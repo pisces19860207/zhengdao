@@ -1,0 +1,17 @@
+{
+  "_说明": "依赖方向闸存量账（954-C）：debt 只删不增；规则②例外走 docs 白名单；改规则表必须连 rules_hash 一起动。收账：--update-baseline。",
+  "base_commit": "81656bb16",
+  "generated": "2026-11-28",
+  "rules": [
+    "R1",
+    "R2",
+    "R3"
+  ],
+  "rules_hash": "06c00ed37815e67d",
+  "min_scanned": {
+    "R1": 302,
+    "R2": 302,
+    "R3": 29
+  },
+  "debt": []
+}

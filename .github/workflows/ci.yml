@@ -231,6 +231,22 @@ jobs:
           python3 tools/wiring_report_test.py
           python3 tools/wiring-report.py --check
 
+      # ── 954-C（2026-11-28）：依赖方向闸 ────────────────────────────────────────
+      # 为什么先立闸：954-A（搬 :worldmodel 成真模块）与在飞的 947/948/925/926/928/931/894
+      # 全部同域，现在搬包必撞 ⇒ 先不动包，把「谁不许 import 谁」钉成机检：
+      #   ① :app 的 baopu/state/** 不许 import ui / baopu.agent / bridge / browser；
+      #   ② state/** 不许 import android.* 的 UI/Context 类（例外逐条进 docs/dep-direction.md）；
+      #   ③ :policy/:core 不许 import 任何 com.example.zhengdao.baopu.*。
+      # 规则表在 docs/dep-direction.md（机读，rules_hash 钉死——改表必须连基线一起动）；
+      # 存量账 tools/dep-direction-baseline.json 只许减少（--update-baseline 收账，
+      # 想把新违规沉进基线直接拒）。基线/白名单缺失损坏退 2——删表不许变绿。
+      # 排在这里（assembleDebug 之前）与 435/591 同一条理由：纯静态扫描不依赖构建产物，
+      # 秒级跑完；方向闸红了就别白烧一轮 13 分钟构建。
+      - name: 依赖方向闸（954-C · 规则钉死 · 基线只减不增）
+        run: |
+          python3 tools/check-dep-direction.py --selftest
+          python3 tools/check-dep-direction.py
+
       - name: 编译 Debug APK（含 .so 打包验证）
         run: ./gradlew :app:assembleDebug --console=plain
 
