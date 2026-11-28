@@ -1,0 +1,54 @@
+// 独立开发声明：本文件为本项目原创，不含对第三方源码的拷贝。
+//
+// 第九百三十一批 · 调解器接画像（读后**仍须 ≥2 选项**）。
+//
+// 为什么要写死「≥2」：调解器读画像的目的只能是**少打扰、给更省力的选项**，
+// 不能变成「画像说你只要这一个」——单选项就是替用户做决定（W3/F2）。
+// 所以本桥无论怎么读画像，产出的选项表都补足到至少两条；
+// 画像只影响「先给哪一条」，不影响「有没有得选」。
+//
+// 零 Android / 零 IO / 零时钟。
+package com.example.zhengdao.baopu.state.profile
+
+/** 调解器给出的选项表＋一句依据（依据必须指到显式权重项）。 */
+internal data class MediatorOptions(
+    val options: List<String>,
+    val why: String,
+)
+
+internal object MediatorProfileBridge {
+
+    /** 兜底两条：任何情况下都留「换件事」与「存档」这两条退路。 */
+    val FALLBACKS = listOf("换件事", "存档，下次继续")
+
+    /**
+     * 读画像后给选项。
+     *
+     * @param base 调用方原本要给的选项（可能 0/1/多条）
+     * @return 至少两条；V2 打开（变异）时只留一条——W3/F2 必须咬住。
+     */
+    fun optionsAfterReading(
+        values: UserValues,
+        state: UserState,
+        base: List<String>,
+    ): MediatorOptions {
+        val top = values.top().line()
+
+        if (ProfileRuleSwitch.allowSingleOption) {
+            val only = (base + FALLBACKS).firstOrNull() ?: "继续"
+            return MediatorOptions(listOf(only), "只给一条（违规）：$top")
+        }
+
+        val merged = (base + FALLBACKS)
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .distinct()
+
+        // 没空时只留两条最短退路，但**绝不少于两条**。
+        val options = if (state.busy) merged.take(2) else merged
+        return MediatorOptions(
+            options = options,
+            why = "读画像后仍给 ${options.size} 条（权重项 $top 只用来排先后，不用来删选项）",
+        )
+    }
+}
