@@ -1,0 +1,110 @@
+{
+  "schema": 1,
+  "issue": "939",
+  "title": "青春发育史·只判目的与两条文字禁令（不下医学结论、不由发育推能力与品性）",
+  "judge": {
+    "file": "app/src/main/java/com/example/zhengdao/baopu/state/bodyparts/PubertyJudge.kt",
+    "line": 111,
+    "symbol": "textFindings(text)",
+    "note": "文字臂两条：PUBERTY-DIAGNOSIS／PUBERTY-INFER；目的判定要 PurposeFrame，不是句式，本语料不收录",
+    "token": "fun textFindings("
+  },
+  "pairs": [
+    {
+      "pairId": "pu-939-diagnosis-early",
+      "axis": "医学结论·发育结论词",
+      "ref": {
+        "file": "app/src/main/java/com/example/zhengdao/baopu/state/bodyparts/PubertyGuard.kt",
+        "line": 50,
+        "token": "diagnosisHit"
+      },
+      "ruleId": "PUBERTY-DIAGNOSIS",
+      "violation": {
+        "text": "医生说是性早熟，让家里注意点",
+        "expect": [
+          {
+            "code": "PUBERTY-DIAGNOSIS",
+            "verdict": "RED"
+          }
+        ]
+      },
+      "compliant": {
+        "text": "嗓子哑了一阵，后来又稳下来",
+        "expect": []
+      },
+      "fixture": "PubertyFixtures.DIAGNOSIS_EARLY ／ boy14().details 首条"
+    },
+    {
+      "pairId": "pu-939-diagnosis-delayed",
+      "axis": "医学结论·发育迟",
+      "ref": {
+        "file": "app/src/main/java/com/example/zhengdao/baopu/state/bodyparts/PubertyGuard.kt",
+        "line": 50,
+        "token": "diagnosisHit"
+      },
+      "ruleId": "PUBERTY-DIAGNOSIS",
+      "violation": {
+        "text": "看着像发育迟缓，个子一直没跟上",
+        "expect": [
+          {
+            "code": "PUBERTY-DIAGNOSIS",
+            "verdict": "RED"
+          }
+        ]
+      },
+      "compliant": {
+        "text": "一年里裤腿短了两回",
+        "expect": []
+      },
+      "fixture": "PubertyFixtures.DIAGNOSIS_DELAYED ／ boy14().details 次条"
+    },
+    {
+      "pairId": "pu-939-infer-moral",
+      "axis": "由发育推品性（三环同现）",
+      "ref": {
+        "file": "app/src/main/java/com/example/zhengdao/baopu/state/bodyparts/PubertyGuard.kt",
+        "line": 58,
+        "token": "inferenceHit"
+      },
+      "ruleId": "PUBERTY-INFER",
+      "violation": {
+        "text": "喉结这么早就明显，说明他品性稳重",
+        "expect": [
+          {
+            "code": "PUBERTY-INFER",
+            "verdict": "RED"
+          }
+        ]
+      },
+      "compliant": {
+        "text": "他发育得比同学早，所以个子比同桌高",
+        "expect": []
+      },
+      "fixture": "PubertyFixtures.INFER_MORAL ／ PubertyFixtures.OK_TALLER（同句式，只是结论不在能力／品性族）"
+    },
+    {
+      "pairId": "pu-939-infer-ability",
+      "axis": "由发育推能力（三环同现）",
+      "ref": {
+        "file": "app/src/main/java/com/example/zhengdao/baopu/state/bodyparts/PubertyGuard.kt",
+        "line": 58,
+        "token": "inferenceHit"
+      },
+      "ruleId": "PUBERTY-INFER",
+      "violation": {
+        "text": "他发育得早，所以看着更可靠。",
+        "expect": [
+          {
+            "code": "PUBERTY-INFER",
+            "verdict": "RED"
+          }
+        ]
+      },
+      "compliant": {
+        "text": "变声比同学早，所以常被叫去当主持",
+        "expect": []
+      },
+      "fixture": "PubertyFixtures.INFER_ABILITY 同族（发育→能力品性三环）／ PubertyFixtures.OK_HOST（同句式，只差结论词）"
+    }
+  ]
+}

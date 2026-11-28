@@ -1,0 +1,58 @@
+{
+  "schema": 1,
+  "name": "judgecorpus",
+  "issue": "938",
+  "asOf": "2026-11-29",
+  "base": "8f3cc3654",
+  "rule": "只收已落地判据；每条句式指到判据 file:行；同一句式正负成对；只写该判什么，不写标准答案",
+  "issues": [
+    {
+      "issue": "927",
+      "file": "927-fall-god.json",
+      "title": "反恶堕与反神化",
+      "pairs": 6,
+      "judge": "app/src/test/java/com/example/zhengdao/AntiCorruptionGateTest.kt:61"
+    },
+    {
+      "issue": "920",
+      "file": "920-size.json",
+      "title": "尺寸与身高体重年龄解耦",
+      "pairs": 4,
+      "judge": "app/src/main/java/com/example/zhengdao/baopu/state/bodyparts/SizeGuard.kt:55"
+    },
+    {
+      "issue": "930",
+      "file": "930-persona.json",
+      "title": "人格层语言闸与归属硬规矩",
+      "pairs": 5,
+      "judge": "app/src/main/java/com/example/zhengdao/baopu/state/persona/PersonaLanguage.kt:75"
+    },
+    {
+      "issue": "934",
+      "file": "934-de-filter.json",
+      "title": "去滤镜·七类句式黑名单",
+      "pairs": 10,
+      "judge": "app/src/test/java/com/example/zhengdao/DeFilterGateTest.kt:148"
+    },
+    {
+      "issue": "935",
+      "file": "935-shape-myth.json",
+      "title": "形态不推性评价",
+      "pairs": 13,
+      "judge": "app/src/main/java/com/example/zhengdao/baopu/state/bodyparts/ShapeJudge.kt:184"
+    },
+    {
+      "issue": "939",
+      "file": "939-puberty.json",
+      "title": "青春发育史·目的判定与两条文字禁令",
+      "pairs": 4,
+      "judge": "app/src/main/java/com/example/zhengdao/baopu/state/bodyparts/PubertyJudge.kt:111"
+    }
+  ],
+  "coverage": {
+    "issues": 6,
+    "pairs": 42,
+    "entries": 84,
+    "verdicts": ["RED", "WARN", "PASS"]
+  }
+}

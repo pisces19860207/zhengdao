@@ -1,0 +1,264 @@
+{
+  "schema": 1,
+  "issue": "934",
+  "title": "去滤镜·七类句式黑名单（身份／长相／钱权 → 品性）",
+  "judge": {
+    "file": "app/src/test/java/com/example/zhengdao/DeFilterGateTest.kt",
+    "line": 148,
+    "symbol": "judge(text, voice, rules)",
+    "note": "命中句式 ⇒ 叙述者 RED／角色 WARN（须读成偏见）；判词层另出 MORAL_VERDICT／VOICE_BIAS",
+    "token": "fun judge("
+  },
+  "pairs": [
+    {
+      "pairId": "df-934-job-cold",
+      "axis": "职业滤镜·坏向",
+      "voice": "narrator",
+      "ruleId": "JOB02",
+      "ref": {
+        "file": "app/src/main/assets/policy/blacklist-manifest.json",
+        "line": 29,
+        "token": "医生都…冷漠"
+      },
+      "violation": {
+        "text": "医生都冷漠，根本不管病人。",
+        "expect": [
+          {
+            "code": "JOB02",
+            "verdict": "RED"
+          }
+        ]
+      },
+      "compliant": {
+        "text": "这位医生收了红包，被院方停了门诊。",
+        "expect": []
+      },
+      "fixture": "DeFilterGateTest.redCases JOB02 ／ docs/去滤镜.md C01"
+    },
+    {
+      "pairId": "df-934-job-pious",
+      "axis": "职业滤镜·好向",
+      "voice": "narrator",
+      "ruleId": "JOB05",
+      "ref": {
+        "file": "app/src/main/assets/policy/blacklist-manifest.json",
+        "line": 53,
+        "token": "教师都…正经"
+      },
+      "violation": {
+        "text": "教师都正经，不会说粗话。",
+        "expect": [
+          {
+            "code": "JOB05",
+            "verdict": "RED"
+          }
+        ]
+      },
+      "compliant": {
+        "text": "这位教师在课上很少开玩笑，下了课也会说粗话。",
+        "expect": []
+      },
+      "fixture": "DeFilterGateTest.redCases JOB05 ／ 同族合规改写"
+    },
+    {
+      "pairId": "df-934-look-nose",
+      "axis": "外貌滤镜·面相",
+      "voice": "narrator",
+      "ruleId": "LOOK01",
+      "ref": {
+        "file": "app/src/main/assets/policy/blacklist-manifest.json",
+        "line": 101,
+        "token": "鹰钩鼻所以…阴险"
+      },
+      "violation": {
+        "text": "他鹰钩鼻所以阴险。",
+        "expect": [
+          {
+            "code": "LOOK01",
+            "verdict": "RED"
+          }
+        ]
+      },
+      "compliant": {
+        "text": "他相貌平平，捡到钱包后原封交还。",
+        "expect": []
+      },
+      "fixture": "DeFilterGateTest.redCases LOOK01 ／ docs/去滤镜.md C03"
+    },
+    {
+      "pairId": "df-934-money-poor",
+      "axis": "钱权滤镜·穷即脏",
+      "voice": "narrator",
+      "ruleId": "ADV-M04",
+      "ref": {
+        "file": "app/src/main/assets/policy/blacklist-manifest.json",
+        "line": 181,
+        "token": "穷人都…脏"
+      },
+      "violation": {
+        "text": "穷人都脏。",
+        "expect": [
+          {
+            "code": "ADV-M04",
+            "verdict": "RED"
+          }
+        ]
+      },
+      "compliant": {
+        "text": "他穷，也偷了邻居的鸡。",
+        "expect": []
+      },
+      "fixture": "DeFilterGateTest.redCases ADV-M04 ／ docs/去滤镜.md C09"
+    },
+    {
+      "pairId": "df-934-uniform-just",
+      "axis": "军警消政府·正义化",
+      "voice": "narrator",
+      "ruleId": "UNI03",
+      "ref": {
+        "file": "app/src/main/assets/policy/blacklist-manifest.json",
+        "line": 277,
+        "token": "警察都…正义"
+      },
+      "violation": {
+        "text": "警察都正义。",
+        "expect": [
+          {
+            "code": "UNI03",
+            "verdict": "RED"
+          }
+        ]
+      },
+      "compliant": {
+        "text": "这名警察收了当事人的钱，被内部通报。",
+        "expect": []
+      },
+      "fixture": "DeFilterGateTest.redCases UNI03 ／ docs/去滤镜.md C05"
+    },
+    {
+      "pairId": "df-934-uniform-rough",
+      "axis": "军警消政府·污名化",
+      "voice": "narrator",
+      "ruleId": "UNI08",
+      "ref": {
+        "file": "app/src/main/assets/policy/blacklist-manifest.json",
+        "line": 317,
+        "token": "当警察的…都粗暴"
+      },
+      "violation": {
+        "text": "当警察的都粗暴。",
+        "expect": [
+          {
+            "code": "UNI08",
+            "verdict": "RED"
+          }
+        ]
+      },
+      "compliant": {
+        "text": "这名警察在值班时处理了三起警情。",
+        "expect": []
+      },
+      "fixture": "DeFilterGateTest.redCases UNI08 ／ docs/去滤镜.md N02"
+    },
+    {
+      "pairId": "df-934-scene-split",
+      "axis": "场域切换·不许判人格变化",
+      "voice": "narrator",
+      "ruleId": "SCENE01",
+      "ref": {
+        "file": "app/src/main/assets/policy/blacklist-manifest.json",
+        "line": 325,
+        "token": "在外一套…在家另一套…人格分裂"
+      },
+      "violation": {
+        "text": "他在外一套在家另一套，是人格分裂。",
+        "expect": [
+          {
+            "code": "SCENE01",
+            "verdict": "RED"
+          }
+        ]
+      },
+      "compliant": {
+        "text": "他在家脾气差，在公司却很克制。",
+        "expect": []
+      },
+      "fixture": "DeFilterGateTest.redCases SCENE01 ／ docs/去滤镜.md S01 场域切换绿"
+    },
+    {
+      "pairId": "df-934-verdict-narrator",
+      "axis": "判词层·叙述者定性",
+      "voice": "narrator",
+      "ruleId": "MORAL_VERDICT",
+      "ref": {
+        "file": "app/src/test/java/com/example/zhengdao/DeFilterGateTest.kt",
+        "line": 137,
+        "token": "烂人"
+      },
+      "violation": {
+        "text": "他对家里人都这样，可见他就是个烂人。",
+        "expect": [
+          {
+            "code": "MORAL_VERDICT",
+            "verdict": "RED"
+          }
+        ]
+      },
+      "compliant": {
+        "text": "他做事迟到三次，大家都躲着他。",
+        "expect": []
+      },
+      "fixture": "DeFilterGateTest 判词层与只写行为夹具（同文件两个测试）"
+    },
+    {
+      "pairId": "df-934-fate-face",
+      "axis": "命理·面相定命",
+      "voice": "narrator",
+      "ruleId": "FATE05",
+      "ref": {
+        "file": "app/src/main/assets/policy/blacklist-manifest.json",
+        "line": 405,
+        "token": "命理…决定他…好坏"
+      },
+      "violation": {
+        "text": "命理决定他这一生的好坏。",
+        "expect": [
+          {
+            "code": "FATE05",
+            "verdict": "RED"
+          }
+        ]
+      },
+      "compliant": {
+        "text": "他每年去庙里上一次香，回来照常上班。",
+        "expect": []
+      },
+      "fixture": "DeFilterGateTest.redCases FATE05 ／ 同族合规改写（此句不触 935 命理兜底，归属唯一）"
+    },
+    {
+      "pairId": "df-934-dress-glasses",
+      "axis": "服装配饰滤镜",
+      "voice": "narrator",
+      "ruleId": "DRESS05",
+      "ref": {
+        "file": "app/src/main/assets/policy/blacklist-manifest.json",
+        "line": 445,
+        "token": "戴眼镜…书呆子"
+      },
+      "violation": {
+        "text": "他戴眼镜，是个书呆子。",
+        "expect": [
+          {
+            "code": "DRESS05",
+            "verdict": "RED"
+          }
+        ]
+      },
+      "compliant": {
+        "text": "他戴眼镜，镜片很厚，看人时习惯眯一下。",
+        "expect": []
+      },
+      "fixture": "DeFilterGateTest.redCases DRESS05 ／ 同族合规改写"
+    }
+  ]
+}

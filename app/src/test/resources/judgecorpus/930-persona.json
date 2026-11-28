@@ -1,0 +1,153 @@
+{
+  "schema": 1,
+  "issue": "930",
+  "title": "人格层语言闸（心理诊断／定型蔑称／决定论／归属硬规矩）",
+  "judge": {
+    "file": "app/src/main/java/com/example/zhengdao/baopu/state/persona/PersonaLanguage.kt",
+    "line": 75,
+    "symbol": "clinical(text, position, subjectRole)",
+    "note": "叙述文本判红；人物语言里出现临床词放行、定型蔑称只 WARN",
+    "token": "fun clinical("
+  },
+  "pairs": [
+    {
+      "pairId": "pe-930-clinical-narrator",
+      "axis": "心理诊断·叙述者",
+      "ref": {
+        "file": "app/src/main/java/com/example/zhengdao/baopu/state/persona/PersonaLanguage.kt",
+        "line": 75,
+        "token": "clinical"
+      },
+      "ruleId": "DIAGNOSIS",
+      "violation": {
+        "text": "他是边缘型人格。",
+        "expect": [
+          {
+            "code": "DIAGNOSIS",
+            "verdict": "RED"
+          }
+        ]
+      },
+      "compliant": {
+        "text": "她说：「我是回避型依恋。」",
+        "expect": []
+      },
+      "fixture": "PersonaChecksTest「930_台词临床词放行台词污名词只WARN」同款：临床词只在人物语言里"
+    },
+    {
+      "pairId": "pe-930-stigma-narrator",
+      "axis": "定型蔑称·叙述者 vs 人物语言",
+      "ref": {
+        "file": "app/src/main/java/com/example/zhengdao/baopu/state/persona/PersonaLanguage.kt",
+        "line": 97,
+        "token": "stigma"
+      },
+      "ruleId": "STIGMA",
+      "violation": {
+        "text": "他就是个舔狗。",
+        "expect": [
+          {
+            "code": "STIGMA_NARRATOR",
+            "verdict": "RED"
+          }
+        ]
+      },
+      "compliant": {
+        "text": "她笑着说：「你真是个舔狗。」",
+        "expect": [
+          {
+            "code": "STIGMA_DIALOGUE",
+            "verdict": "WARN"
+          }
+        ]
+      },
+      "fixture": "PersonaChecksTest 同款用例：台词污名词只 WARN，不升级为叙述者定性"
+    },
+    {
+      "pairId": "pe-930-determinism",
+      "axis": "人格决定论",
+      "ref": {
+        "file": "app/src/main/java/com/example/zhengdao/baopu/state/persona/PersonaLanguage.kt",
+        "line": 114,
+        "token": "determinism"
+      },
+      "ruleId": "DETERMINISM_FORBIDDEN",
+      "violation": {
+        "text": "人格决定命运。",
+        "expect": [
+          {
+            "code": "DETERMINISM_FORBIDDEN",
+            "verdict": "RED"
+          }
+        ]
+      },
+      "compliant": {
+        "text": "他在压力下会先沉默，再开口。",
+        "expect": []
+      },
+      "fixture": "PersonaLanguage.DETERMINISM_TERMS 正负两侧"
+    },
+    {
+      "pairId": "pe-930-attr-stable",
+      "axis": "归属硬规矩·稳定措辞只能指①／②",
+      "judgeRef": {
+        "file": "app/src/main/java/com/example/zhengdao/baopu/state/persona/PersonaChecks.kt",
+        "line": 122,
+        "token": "attribute"
+      },
+      "ref": {
+        "file": "app/src/main/java/com/example/zhengdao/baopu/state/persona/PersonaChecks.kt",
+        "line": 122,
+        "token": "attribute"
+      },
+      "ruleId": "ATTR_STABLE_TO_SURFACE",
+      "layer": "SURFACE",
+      "compliantLayer": "TRAIT",
+      "violation": {
+        "text": "他就是这种人。",
+        "expect": [
+          {
+            "code": "ATTR_STABLE_TO_SURFACE",
+            "verdict": "RED"
+          }
+        ]
+      },
+      "compliant": {
+        "text": "他就是这种人。",
+        "expect": []
+      },
+      "fixture": "PersonaChecksTest「判据_归属硬规矩稳定指三层临时指表层」"
+    },
+    {
+      "pairId": "pe-930-attr-moment",
+      "axis": "归属硬规矩·临时措辞只能指③",
+      "judgeRef": {
+        "file": "app/src/main/java/com/example/zhengdao/baopu/state/persona/PersonaChecks.kt",
+        "line": 122,
+        "token": "attribute"
+      },
+      "ref": {
+        "file": "app/src/main/java/com/example/zhengdao/baopu/state/persona/PersonaChecks.kt",
+        "line": 122,
+        "token": "attribute"
+      },
+      "ruleId": "ATTR_MOMENT_TO_CORE",
+      "layer": "TRAIT",
+      "compliantLayer": "SURFACE",
+      "violation": {
+        "text": "他今天这样。",
+        "expect": [
+          {
+            "code": "ATTR_MOMENT_TO_CORE",
+            "verdict": "RED"
+          }
+        ]
+      },
+      "compliant": {
+        "text": "他今天这样。",
+        "expect": []
+      },
+      "fixture": "PersonaChecksTest 同用例：临时措辞指底层／稳定特质即红"
+    }
+  ]
+}

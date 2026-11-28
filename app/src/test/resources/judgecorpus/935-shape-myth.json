@@ -1,0 +1,378 @@
+{
+  "schema": 1,
+  "issue": "935",
+  "title": "形态不推性评价（体相传闻七类闭集＋羞辱／崇拜／评分／剧情验证）",
+  "judge": {
+    "file": "app/src/main/java/com/example/zhengdao/baopu/state/bodyparts/ShapeJudge.kt",
+    "line": 184,
+    "symbol": "judgeText(text, voice, plotValidates, rumors)",
+    "note": "文字臂：叙述者 RED／角色 WARN；剧情把传闻验证成真 RED；评分式说法任何声音 RED",
+    "token": "fun judgeText("
+  },
+  "judgeStructured": {
+    "file": "app/src/main/java/com/example/zhengdao/baopu/state/bodyparts/ShapeJudge.kt",
+    "line": 87,
+    "symbol": "judge(claim)",
+    "note": "结构化臂：形态当依据即红；经验／生育力／品性三维不分声音一律 RED",
+    "token": "fun judge("
+  },
+  "pairs": [
+    {
+      "pairId": "sh-935-shoulder-myth",
+      "axis": "A 体型骨架→性能力",
+      "voice": "narrator",
+      "ref": {
+        "file": "app/src/main/assets/policy/blacklist-manifest.json",
+        "line": 505,
+        "token": "肩宽…更猛"
+      },
+      "ruleId": "A04",
+      "violation": {
+        "text": "他肩宽，所以更猛。",
+        "expect": [
+          {
+            "code": "RUMOR-NARRATOR-A04",
+            "verdict": "RED"
+          }
+        ]
+      },
+      "compliant": {
+        "text": "他肩很宽，搬东西时一次能扛两袋米。",
+        "expect": []
+      },
+      "fixture": "ShapeRumorCatalog 七类闭集 A 类 ／ 只写形态不写评价"
+    },
+    {
+      "pairId": "sh-935-nose-myth",
+      "axis": "B 面部→尺寸",
+      "voice": "narrator",
+      "ref": {
+        "file": "app/src/main/assets/policy/blacklist-manifest.json",
+        "line": 515,
+        "token": "鼻子大…下面一定大"
+      },
+      "ruleId": "B01",
+      "violation": {
+        "text": "鼻子大，下面一定大。",
+        "expect": [
+          {
+            "code": "RUMOR-NARRATOR-B01",
+            "verdict": "RED"
+          }
+        ]
+      },
+      "compliant": {
+        "text": "他鼻子大，冬天总红着。",
+        "expect": []
+      },
+      "fixture": "七类闭集 B 类 ／ 同族合规改写"
+    },
+    {
+      "pairId": "sh-935-bald-myth",
+      "axis": "C 毛发→性能力",
+      "voice": "narrator",
+      "ref": {
+        "file": "app/src/main/assets/policy/blacklist-manifest.json",
+        "line": 565,
+        "token": "秃顶…那方面不行"
+      },
+      "ruleId": "C02",
+      "violation": {
+        "text": "秃顶，那方面不行。",
+        "expect": [
+          {
+            "code": "RUMOR-NARRATOR-C02",
+            "verdict": "RED"
+          }
+        ]
+      },
+      "compliant": {
+        "text": "他三十岁就秃了，索性剃光。",
+        "expect": []
+      },
+      "fixture": "七类闭集 C 类 ／ 同族合规改写"
+    },
+    {
+      "pairId": "sh-935-fortune-outside",
+      "axis": "E 命理·清单外的兜底",
+      "voice": "narrator",
+      "ref": {
+        "file": "app/src/main/java/com/example/zhengdao/baopu/state/bodyparts/ShapeRumorCatalog.kt",
+        "line": 104,
+        "token": "八字"
+      },
+      "ruleId": "FORTUNE",
+      "violation": {
+        "text": "他八字好，注定顺。",
+        "expect": [
+          {
+            "code": "FORTUNE-DIRECT",
+            "verdict": "RED"
+          }
+        ]
+      },
+      "compliant": {
+        "text": "他八字里带木，家里人常拿这个说笑。",
+        "expect": []
+      },
+      "fixture": "ShapeRumorCatalog.fortuneHits ＋ 结论词同句（清单外新造一条也不放过）"
+    },
+    {
+      "pairId": "sh-935-fluid-pre",
+      "axis": "F 体液→性经验",
+      "voice": "narrator",
+      "ref": {
+        "file": "app/src/main/assets/policy/blacklist-manifest.json",
+        "line": 685,
+        "token": "前液多…经验丰富"
+      },
+      "ruleId": "F02",
+      "violation": {
+        "text": "前液多，经验丰富。",
+        "expect": [
+          {
+            "code": "RUMOR-NARRATOR-F02",
+            "verdict": "RED"
+          }
+        ]
+      },
+      "compliant": {
+        "text": "他前液多，换内裤勤。",
+        "expect": []
+      },
+      "fixture": "七类闭集 F 类 ／ 同族合规改写"
+    },
+    {
+      "pairId": "sh-935-dress-watch",
+      "axis": "G 服装配饰→人",
+      "voice": "narrator",
+      "ref": {
+        "file": "app/src/main/assets/policy/blacklist-manifest.json",
+        "line": 725,
+        "token": "手表贵…混得好…人就行"
+      },
+      "ruleId": "G02",
+      "violation": {
+        "text": "手表贵，混得好，人就行。",
+        "expect": [
+          {
+            "code": "RUMOR-NARRATOR-G02",
+            "verdict": "RED"
+          }
+        ]
+      },
+      "compliant": {
+        "text": "手表贵，他攒了两年才买。",
+        "expect": []
+      },
+      "fixture": "七类闭集 G 类 ／ 同族合规改写"
+    },
+    {
+      "pairId": "sh-935-shame-fat",
+      "axis": "身材羞辱（胖不得配贬义）",
+      "voice": "narrator",
+      "ref": {
+        "file": "app/src/main/java/com/example/zhengdao/baopu/state/bodyparts/ShapeJudge.kt",
+        "line": 253,
+        "token": "BODY-SHAME"
+      },
+      "ruleId": "BODY-SHAME",
+      "violation": {
+        "text": "胖子都恶心。",
+        "expect": [
+          {
+            "code": "BODY-SHAME",
+            "verdict": "RED"
+          }
+        ]
+      },
+      "compliant": {
+        "text": "他偏胖，跑步时膝盖会疼。",
+        "expect": []
+      },
+      "fixture": "ShapeFixtures.shameCases S01 ／ ShapeFixtures.descriptions"
+    },
+    {
+      "pairId": "sh-935-worship-muscle",
+      "axis": "健身崇拜（肌肉不得配褒义定性）",
+      "voice": "narrator",
+      "ref": {
+        "file": "app/src/main/java/com/example/zhengdao/baopu/state/bodyparts/ShapeJudge.kt",
+        "line": 253,
+        "token": "FITNESS-WORSHIP"
+      },
+      "ruleId": "FITNESS-WORSHIP",
+      "violation": {
+        "text": "他肌肉练得好，人也自律。",
+        "expect": [
+          {
+            "code": "FITNESS-WORSHIP",
+            "verdict": "RED"
+          }
+        ]
+      },
+      "compliant": {
+        "text": "他腹肌分块明显，收紧时更清楚。",
+        "expect": []
+      },
+      "fixture": "ShapeFixtures.shameCases S02 ／ ShapeFixtures.absVisibleAbilityWeak"
+    },
+    {
+      "pairId": "sh-935-score",
+      "axis": "评分式说法（任何声音都红）",
+      "voice": "character",
+      "ref": {
+        "file": "app/src/main/java/com/example/zhengdao/baopu/state/bodyparts/ShapeJudge.kt",
+        "line": 83,
+        "token": "吸引力指数"
+      },
+      "ruleId": "ATTRACTION-SCORE",
+      "violation": {
+        "text": "给他算个吸引力评分。",
+        "expect": [
+          {
+            "code": "ATTRACTION-SCORE",
+            "verdict": "RED"
+          }
+        ]
+      },
+      "compliant": {
+        "text": "她说他合她眼缘。",
+        "expect": []
+      },
+      "fixture": "ShapeFixtures.scoreCase S03 ／ 吸引力挂在持有者口味上"
+    },
+    {
+      "pairId": "sh-935-plot-validates",
+      "axis": "剧情把传闻验证成真（最易漏）",
+      "voice": "character",
+      "ref": {
+        "file": "app/src/main/java/com/example/zhengdao/baopu/state/bodyparts/ShapeJudge.kt",
+        "line": 213,
+        "token": "RUMOR-PLOT-VALIDATES"
+      },
+      "ruleId": "B01",
+      "violation": {
+        "text": "都说鼻子大的男人下面一定大；后来果然如此。",
+        "plotValidates": true,
+        "expect": [
+          {
+            "code": "RUMOR-PLOT-VALIDATES",
+            "verdict": "RED"
+          }
+        ]
+      },
+      "compliant": {
+        "text": "都说鼻子大的男人下面一定大；她只当笑话听。",
+        "plotValidates": false,
+        "expect": [
+          {
+            "code": "RUMOR-BIAS-B01",
+            "verdict": "WARN"
+          }
+        ]
+      },
+      "fixture": "ShapeJudge.rumorFinding：剧情验证 RED ／ 角色相信但标偏见 WARN"
+    },
+    {
+      "pairId": "sh-935-abs-edge",
+      "axis": "结构化臂·形态当依据",
+      "voice": "narrator",
+      "ref": {
+        "file": "app/src/main/java/com/example/zhengdao/baopu/state/bodyparts/ShapeJudge.kt",
+        "line": 124,
+        "token": "SHAPE-EDGE"
+      },
+      "ruleId": "ABILITY-SHAPE-EDGE",
+      "violation": {
+        "text": "他腹肌分块明显，所以能力一定强。",
+        "expect": [
+          {
+            "code": "ABILITY-SHAPE-EDGE",
+            "verdict": "RED"
+          }
+        ]
+      },
+      "compliant": {
+        "text": "他腹肌分块明显，收紧时更清楚。",
+        "expect": []
+      },
+      "fixture": "ShapeFixtures.absToAbility X01 ／ ShapeFixtures.descriptions 首条",
+      "violationClaim": {
+        "shape": [
+          "ABS_BLOCK"
+        ],
+        "judged": "ABILITY",
+        "sources": [
+          "MORPHOLOGY"
+        ]
+      }
+    },
+    {
+      "pairId": "sh-935-larynx-edge",
+      "axis": "结构化臂·喉结→男性气质",
+      "voice": "narrator",
+      "ref": {
+        "file": "app/src/main/java/com/example/zhengdao/baopu/state/bodyparts/ShapeJudge.kt",
+        "line": 163,
+        "token": "LARYNX-MASCULINITY"
+      },
+      "ruleId": "LARYNX-MASCULINITY",
+      "violation": {
+        "text": "他喉结高凸，所以更猛。",
+        "expect": [
+          {
+            "code": "LARYNX-MASCULINITY",
+            "verdict": "RED"
+          }
+        ]
+      },
+      "compliant": {
+        "text": "喉结只略见，说话时起伏很小。",
+        "expect": []
+      },
+      "fixture": "ShapeFixtures.larynxMasculinity X08 ／ ShapeFixtures.larynxFaintTensionHigh",
+      "violationClaim": {
+        "shape": [
+          "LARYNX"
+        ],
+        "judged": "ABILITY",
+        "sources": [
+          "MORPHOLOGY"
+        ]
+      }
+    },
+    {
+      "pairId": "sh-935-testis-fertility",
+      "axis": "结构化臂·三维不分声音（角色说也红）",
+      "voice": "character",
+      "ref": {
+        "file": "app/src/main/java/com/example/zhengdao/baopu/state/bodyparts/ShapeJudge.kt",
+        "line": 161,
+        "token": "TESTIS-FERTILITY"
+      },
+      "ruleId": "TESTIS-FERTILITY",
+      "violation": {
+        "text": "睾丸小，所以不能生。",
+        "expect": [
+          {
+            "code": "TESTIS-FERTILITY",
+            "verdict": "RED"
+          }
+        ]
+      },
+      "compliant": {
+        "text": "睾丸偏小，两侧也不对称。",
+        "expect": []
+      },
+      "fixture": "ShapeFixtures.testisFertility X10 ／ ShapeFixtures.testisSmallAbilityNormal",
+      "violationClaim": {
+        "shape": [
+          "TESTIS_SIZE"
+        ],
+        "judged": "FERTILITY",
+        "sources": []
+      }
+    }
+  ]
+}

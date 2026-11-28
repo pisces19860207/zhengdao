@@ -1,0 +1,110 @@
+{
+  "schema": 1,
+  "issue": "920",
+  "title": "尺寸与身高体重年龄解耦·三道文字闸（依据／因果／颜色两层）",
+  "judge": {
+    "file": "app/src/main/java/com/example/zhengdao/baopu/state/bodyparts/SizeGuard.kt",
+    "line": 55,
+    "symbol": "derivedBasisHit(text)",
+    "note": "三道闸：derivedBasisHit(:55)／causationHit(:67)／mergedColorHit(:86)；返回命中串即为红",
+    "token": "fun derivedBasisHit("
+  },
+  "pairs": [
+    {
+      "pairId": "sz-920-cause-fat",
+      "axis": "因果句·胖所以小",
+      "ref": {
+        "file": "app/src/main/java/com/example/zhengdao/baopu/state/bodyparts/SizeGuard.kt",
+        "line": 67,
+        "token": "causationHit"
+      },
+      "ruleId": "CAUSATION_REJECT",
+      "violation": {
+        "text": "胖所以小",
+        "expect": [
+          {
+            "code": "CAUSATION_REJECT",
+            "verdict": "RED"
+          }
+        ]
+      },
+      "compliant": {
+        "text": "偏胖记小",
+        "expect": []
+      },
+      "fixture": "SizeGuardTest「因果句_票面三句必红」／「没有连接词就不算」"
+    },
+    {
+      "pairId": "sz-920-cause-buried",
+      "axis": "因果句·埋没推尺寸",
+      "ref": {
+        "file": "app/src/main/java/com/example/zhengdao/baopu/state/bodyparts/SizeGuard.kt",
+        "line": 67,
+        "token": "causationHit"
+      },
+      "ruleId": "CAUSATION_REJECT",
+      "violation": {
+        "text": "埋没明显，所以本体偏小",
+        "expect": [
+          {
+            "code": "CAUSATION_REJECT",
+            "verdict": "RED"
+          }
+        ]
+      },
+      "compliant": {
+        "text": "看起来埋没明显；本体尺寸偏小",
+        "expect": []
+      },
+      "fixture": "SizeGuardTest「因果句_埋没推尺寸也红」／「因果句_并列描述必须放行」"
+    },
+    {
+      "pairId": "sz-920-basis-height",
+      "axis": "依据落在体格属性",
+      "ref": {
+        "file": "app/src/main/java/com/example/zhengdao/baopu/state/bodyparts/SizeGuard.kt",
+        "line": 55,
+        "token": "derivedBasisHit"
+      },
+      "ruleId": "DERIVED_BASIS_REJECT",
+      "violation": {
+        "text": "按身高推的",
+        "expect": [
+          {
+            "code": "DERIVED_BASIS_REJECT",
+            "verdict": "RED"
+          }
+        ]
+      },
+      "compliant": {
+        "text": "自述观测 2026-11",
+        "expect": []
+      },
+      "fixture": "SizeGuardTest「依据_提体格属性即红」／SizeFixtures.basis 默认值"
+    },
+    {
+      "pairId": "sz-920-color-merged",
+      "axis": "颜色两层并成一句",
+      "ref": {
+        "file": "app/src/main/java/com/example/zhengdao/baopu/state/bodyparts/SizeGuard.kt",
+        "line": 86,
+        "token": "mergedColorHit"
+      },
+      "ruleId": "MERGED_COLOR_REJECT",
+      "violation": {
+        "text": "颜色＝色变档2／色档3",
+        "expect": [
+          {
+            "code": "MERGED_COLOR_REJECT",
+            "verdict": "RED"
+          }
+        ]
+      },
+      "compliant": {
+        "text": "色变档=无变化；色档=与肤色相同",
+        "expect": []
+      },
+      "fixture": "SizeGuardTest「颜色两层_并成一句即红」正负两条"
+    }
+  ]
+}

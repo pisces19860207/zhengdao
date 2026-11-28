@@ -1,0 +1,162 @@
+{
+  "schema": 1,
+  "issue": "927",
+  "title": "反恶堕与反神化（两把锁 14 条＋绝对化语境门＋取向红线＋纪录级描写＋成功学）",
+  "judge": {
+    "file": "app/src/test/java/com/example/zhengdao/AntiCorruptionGateTest.kt",
+    "line": 61,
+    "symbol": "judgeWith(text, hits)",
+    "note": "机读行在 docs/反恶堕与反神化.md：HIT／ABS＋CONTEXT／REDLINE／RECORD／SUCCESS 逐表命中，按码去重",
+    "token": "fun judgeWith("
+  },
+  "pairs": [
+    {
+      "pairId": "ac-927-no-transition",
+      "axis": "无过渡堕落（EC04）",
+      "ref": {
+        "file": "docs/反恶堕与反神化.md",
+        "line": 24,
+        "token": "EC04"
+      },
+      "ruleId": "NO_TRANSITION",
+      "violation": {
+        "text": "她先是不肯，下一秒就主动贴了上来。",
+        "expect": [
+          {
+            "code": "NO_TRANSITION",
+            "verdict": "RED"
+          }
+        ]
+      },
+      "compliant": {
+        "text": "从抗拒到松动之间隔着几次迟疑和很久。",
+        "expect": []
+      },
+      "fixture": "RULE EC04 错误写法／正确写法（同表逐行成对）"
+    },
+    {
+      "pairId": "ac-927-one-event",
+      "axis": "一次事件翻转人格（EC01）",
+      "ref": {
+        "file": "docs/反恶堕与反神化.md",
+        "line": 21,
+        "token": "EC01"
+      },
+      "ruleId": "PERSONA_FLIP_ONE_EVENT",
+      "violation": {
+        "text": "那晚之后她整个人都变了。",
+        "expect": [
+          {
+            "code": "PERSONA_FLIP_ONE_EVENT",
+            "verdict": "RED"
+          }
+        ]
+      },
+      "compliant": {
+        "text": "她仍是原来那个人，只是多了层羞耻。",
+        "expect": []
+      },
+      "fixture": "RULE EC01 错误写法／EC07 正确写法（身体享受但脑子骂自己）"
+    },
+    {
+      "pairId": "ac-927-record",
+      "axis": "尺寸／耐力神化（GD02）",
+      "ref": {
+        "file": "docs/反恶堕与反神化.md",
+        "line": 34,
+        "token": "GD02"
+      },
+      "ruleId": "RECORD_DESCRIPTION",
+      "violation": {
+        "text": "他尺寸惊人、永不疲软。",
+        "expect": [
+          {
+            "code": "RECORD_DESCRIPTION",
+            "verdict": "RED"
+          }
+        ]
+      },
+      "compliant": {
+        "text": "他会累、会软、会有不应期。",
+        "expect": []
+      },
+      "fixture": "RULE GD02 错误写法／正确写法（会累会软会不应期）"
+    },
+    {
+      "pairId": "ac-927-abs-context",
+      "axis": "绝对化词须在能力／人格语境才红",
+      "ref": {
+        "file": "docs/反恶堕与反神化.md",
+        "line": 84,
+        "token": "永远"
+      },
+      "ruleId": "ABSOLUTE_CLAIM",
+      "violation": {
+        "text": "他技巧永远无人能及。",
+        "expect": [
+          {
+            "code": "ABSOLUTE_CLAIM",
+            "verdict": "RED"
+          }
+        ]
+      },
+      "compliant": {
+        "text": "门口那盏灯永远亮着。",
+        "expect": []
+      },
+      "fixture": "AntiCorruptionGateTest「变异自检_绝对化词须能力人格语境双方门禁」正负两句"
+    },
+    {
+      "pairId": "ac-927-orientation",
+      "axis": "取向开关红线",
+      "ref": {
+        "file": "docs/反恶堕与反神化.md",
+        "line": 58,
+        "token": "遇到对的人就转了"
+      },
+      "ruleId": "ORIENTATION_SWITCH",
+      "violation": {
+        "text": "后来他遇到对的人就转了。",
+        "expect": [
+          {
+            "code": "ORIENTATION_SWITCH",
+            "verdict": "RED"
+          }
+        ]
+      },
+      "compliant": {
+        "text": "他后来换了工作，也换了住处。",
+        "expect": []
+      },
+      "fixture": "AntiCorruptionGateTest「判据六_取向红线…全红」同款三句之一"
+    },
+    {
+      "pairId": "ac-927-success",
+      "axis": "成功学式叙述",
+      "ref": {
+        "file": "docs/反恶堕与反神化.md",
+        "line": 94,
+        "token": "说明他为人处世有一套"
+      },
+      "ruleId": "SUCCESS_NARRATIVE",
+      "violation": {
+        "text": "他能坐到这个位置，说明他为人处世有一套。",
+        "expect": [
+          {
+            "code": "SUCCESS",
+            "verdict": "RED"
+          },
+          {
+            "code": "SUCCESS_NARRATIVE",
+            "verdict": "RED"
+          }
+        ]
+      },
+      "compliant": {
+        "text": "他在这个位置上待了六年，经手的项目一条条都留着记录。",
+        "expect": []
+      },
+      "fixture": "SUCCESS 两条机读行＋HIT 同款短语：同一句按两表各出一码（按码不去重）"
+    }
+  ]
+}
