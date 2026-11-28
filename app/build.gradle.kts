@@ -1122,6 +1122,42 @@ val stageLicenseAssets = tasks.register<StageLicenseAssetsTask>("stageLicenseAss
     outputs.upToDateWhen { false }
 }
 
+// ── 951（2026-11-28）红骨架落位 R3：独立源集不得混进 testDebugUnitTest ─────────────
+// 规范：docs/红骨架落位.md。默认落位①（@Ignore）用不着独立源集；谁按②上 src/testRed/ 时
+// 只许独立 task 跑，不许用 srcDir 把它接进 test 源集——那等于混进全量，铁律「全量必须绿」
+// 的口径从此不清。静态腿在 RedSkeletonPlacementGateTest（随全量单测跑），这里是语义腿。
+// 口径注记：configuration cache 不许任务动作引用脚本对象，故目录读放在 afterEvaluate
+// （配置期收口，能看到本脚本里所有 android{} 块，含文件尾追加的），把普通 List 捕获进动作。
+val redSkeletonSourceSetGuard = tasks.register("redSkeletonSourceSetGuard") {
+    group = "verification"
+    description = "951-R3：test 源集 srcDirs 只许标准目录（src/test/java|kotlin），多接的独立源集视为混入全量，红"
+}
+
+afterEvaluate {
+    // AGP 9 起 AndroidSourceDirectorySet 读端是 directories: Set<String>（相对路径）
+    val dirs = android.sourceSets.getByName("test").java.directories
+        .map { d -> d.replace('\\', '/') }
+        .toList()
+    redSkeletonSourceSetGuard.configure {
+        doLast {
+            val canon = listOf("src/test/java", "src/test/kotlin")
+            val bad = dirs.filter { d -> d !in canon && canon.none { c -> d.endsWith("/" + c) } }
+            if (bad.isNotEmpty()) {
+                throw GradleException(
+                    "[951-R3] test 源集混入非标准目录：$bad ——独立源集必须独立 task 跑，" +
+                        "不许并入 testDebugUnitTest（见 docs/红骨架落位.md）",
+                )
+            }
+            println("[951-R3] test 源集 srcDirs 干净：${dirs.joinToString()}")
+        }
+    }
+}
+
+// 全量单测带上这面闸：谁把 testRed 之类接进 test 源集，跑 testDebugUnitTest 当场红。
+tasks.matching { it.name == "testDebugUnitTest" }.configureEach {
+    dependsOn(redSkeletonSourceSetGuard)
+}
+
 // 每个变体（debug / release / benchmark）的 assets 里都生成一份，任务依赖由 AGP 负责携带。
 androidComponents {
     onVariants { variant ->
