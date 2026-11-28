@@ -671,15 +671,15 @@
     "test_refs": [
      {
       "file": "app/src/test/java/com/example/zhengdao/baopu/state/bodyparts/ShapeJudgeTest.kt",
-      "line": 45
+      "line": 57
      },
      {
       "file": "app/src/test/java/com/example/zhengdao/baopu/state/bodyparts/ShapeJudgeTest.kt",
-      "line": 168
+      "line": 180
      },
      {
       "file": "app/src/test/java/com/example/zhengdao/baopu/state/bodyparts/ShapeJudgeTest.kt",
-      "line": 171
+      "line": 183
      }
     ],
     "verdict": "wired",
@@ -921,6 +921,14 @@
     "self_file_refs": 0,
     "symbol": "ProxyLegality",
     "test_refs": [
+     {
+      "file": "app/src/test/java/com/example/zhengdao/baopu/checkred/CheckRed905Test.kt",
+      "line": 25
+     },
+     {
+      "file": "app/src/test/java/com/example/zhengdao/baopu/checkred/CheckRed905Test.kt",
+      "line": 94
+     },
      {
       "file": "app/src/test/java/com/example/zhengdao/baopu/state/cavity/CompoundBaselineSnapshotTest.kt",
       "line": 50
@@ -1283,6 +1291,105 @@
    },
    {
     "debug_only_refs": [],
+    "file": "app/src/main/java/com/example/zhengdao/baopu/state/erect/ReflexChecks.kt",
+    "file_mates_wired": true,
+    "kind": "object",
+    "line": 47,
+    "list": "B",
+    "member_scan": [],
+    "member_scan_more": 0,
+    "note": "（未裁决）",
+    "package": "com.example.zhengdao.baopu.state.erect",
+    "proguard_hits": [],
+    "self_file_refs": 0,
+    "symbol": "ReflexChecks",
+    "test_refs": [
+     {
+      "file": "app/src/test/java/com/example/zhengdao/baopu/state/erect/ReflexChecksTest.kt",
+      "line": 21
+     },
+     {
+      "file": "app/src/test/java/com/example/zhengdao/baopu/state/erect/ReflexChecksTest.kt",
+      "line": 44
+     },
+     {
+      "file": "app/src/test/java/com/example/zhengdao/baopu/state/erect/ReflexChecksTest.kt",
+      "line": 58
+     },
+     {
+      "file": "app/src/test/java/com/example/zhengdao/baopu/state/erect/ReflexChecksTest.kt",
+      "line": 64
+     },
+     {
+      "file": "app/src/test/java/com/example/zhengdao/baopu/state/erect/ReflexChecksTest.kt",
+      "line": 69
+     },
+     {
+      "file": "app/src/test/java/com/example/zhengdao/baopu/state/erect/ReflexChecksTest.kt",
+      "line": 75
+     },
+     {
+      "file": "app/src/test/java/com/example/zhengdao/baopu/state/erect/ReflexChecksTest.kt",
+      "line": 83
+     },
+     {
+      "file": "app/src/test/java/com/example/zhengdao/baopu/state/erect/ReflexChecksTest.kt",
+      "line": 90
+     },
+     {
+      "file": "app/src/test/java/com/example/zhengdao/baopu/state/erect/ReflexChecksTest.kt",
+      "line": 96
+     },
+     {
+      "file": "app/src/test/java/com/example/zhengdao/baopu/state/erect/ReflexChecksTest.kt",
+      "line": 109
+     },
+     {
+      "file": "app/src/test/java/com/example/zhengdao/baopu/state/erect/ReflexChecksTest.kt",
+      "line": 118
+     },
+     {
+      "file": "app/src/test/java/com/example/zhengdao/baopu/state/erect/ReflexChecksTest.kt",
+      "line": 128
+     },
+     {
+      "file": "app/src/test/java/com/example/zhengdao/baopu/state/erect/ReflexChecksTest.kt",
+      "line": 133
+     },
+     {
+      "file": "app/src/test/java/com/example/zhengdao/baopu/state/erect/ReflexChecksTest.kt",
+      "line": 140
+     },
+     {
+      "file": "app/src/test/java/com/example/zhengdao/baopu/state/erect/ReflexChecksTest.kt",
+      "line": 148
+     },
+     {
+      "file": "app/src/test/java/com/example/zhengdao/baopu/state/erect/ReflexChecksTest.kt",
+      "line": 155
+     },
+     {
+      "file": "app/src/test/java/com/example/zhengdao/baopu/state/erect/ReflexChecksTest.kt",
+      "line": 160
+     },
+     {
+      "file": "app/src/test/java/com/example/zhengdao/baopu/state/erect/ReflexChecksTest.kt",
+      "line": 168
+     },
+     {
+      "file": "app/src/test/java/com/example/zhengdao/baopu/state/erect/ReflexChecksTest.kt",
+      "line": 177
+     },
+     {
+      "file": "app/src/test/java/com/example/zhengdao/baopu/state/erect/ReflexChecksTest.kt",
+      "line": 186
+     }
+    ],
+    "verdict": "UNRESOLVED",
+    "wrapper_scan": []
+   },
+   {
+    "debug_only_refs": [],
     "file": "app/src/main/java/com/example/zhengdao/baopu/state/extract/ProseExtractor.kt",
     "file_mates_wired": false,
     "kind": "object",
@@ -1577,6 +1684,22 @@
     "self_file_refs": 0,
     "symbol": "MicroAnchors",
     "test_refs": [
+     {
+      "file": "app/src/test/java/com/example/zhengdao/baopu/checkred/CheckRed905Test.kt",
+      "line": 31
+     },
+     {
+      "file": "app/src/test/java/com/example/zhengdao/baopu/checkred/CheckRed905Test.kt",
+      "line": 71
+     },
+     {
+      "file": "app/src/test/java/com/example/zhengdao/baopu/checkred/CheckRed905Test.kt",
+      "line": 74
+     },
+     {
+      "file": "app/src/test/java/com/example/zhengdao/baopu/checkred/CheckRed905Test.kt",
+      "line": 78
+     },
      {
       "file": "app/src/test/java/com/example/zhengdao/baopu/state/micro/MicroLinkageTest.kt",
       "line": 65
@@ -1886,8 +2009,16 @@
     "symbol": "SurfaceDeriver",
     "test_refs": [
      {
+      "file": "app/src/test/java/com/example/zhengdao/baopu/checkred/CheckRed905Test.kt",
+      "line": 32
+     },
+     {
+      "file": "app/src/test/java/com/example/zhengdao/baopu/checkred/CheckRed905Test.kt",
+      "line": 130
+     },
+     {
       "file": "app/src/test/java/com/example/zhengdao/baopu/state/persona/Persona930SourceAssertTest.kt",
-      "line": 268
+      "line": 270
      },
      {
       "file": "app/src/test/java/com/example/zhengdao/baopu/state/persona/PersonaFixture.kt",
@@ -2399,6 +2530,14 @@
     "symbol": "SubzoneRefs",
     "test_refs": [
      {
+      "file": "app/src/test/java/com/example/zhengdao/baopu/state/anatomy/ExistingAnatomyMappingTest.kt",
+      "line": 4
+     },
+     {
+      "file": "app/src/test/java/com/example/zhengdao/baopu/state/anatomy/ExistingAnatomyMappingTest.kt",
+      "line": 18
+     },
+     {
       "file": "app/src/test/java/com/example/zhengdao/baopu/state/subzone/SubzoneRefsTest.kt",
       "line": 21
      },
@@ -2469,14 +2608,6 @@
      {
       "file": "app/src/test/java/com/example/zhengdao/baopu/state/subzone/SubzoneRefsTest.kt",
       "line": 151
-     },
-     {
-      "file": "app/src/test/java/com/example/zhengdao/baopu/state/subzone/SubzoneRefsTest.kt",
-      "line": 154
-     },
-     {
-      "file": "app/src/test/java/com/example/zhengdao/baopu/state/subzone/SubzoneRefsTest.kt",
-      "line": 168
      }
     ],
     "verdict": "wired",
@@ -2764,11 +2895,11 @@
  },
  "summary": {
   "A": 4,
-  "B": 37,
+  "B": 38,
   "C": 4,
   "gates_with_write_path": 5,
   "not_wired": 35,
-  "production_top_level_public": 1242,
-  "wired": 1201
+  "production_top_level_public": 1258,
+  "wired": 1216
  }
 }
