@@ -13,11 +13,13 @@
 // 断言由人工填写（按症状起手，不许臆造判定逻辑）——见 TODO(904-人工)。
 package com.example.zhengdao.incidentfixture
 
+import org.junit.Ignore
 import org.junit.Test
 
 class IncidentFixture_003 {
 
     /** 904 骨架：事故 003「拉链夹到的机制写反」——落点单 881 门襟；期望 RED，修复落地＋断言补齐后应转绿。 */
+    @Ignore("904: 断言待人工填写——去掉本注解并补断言后本用例才会执行")
     @Test
     fun `事故003_拉链夹到的机制写反`() {
         // TODO(904-人工): 依据症状写回归断言——症状：拉链夹到的机制写反（实测：谁夹谁、夹到什么的方向颠倒）

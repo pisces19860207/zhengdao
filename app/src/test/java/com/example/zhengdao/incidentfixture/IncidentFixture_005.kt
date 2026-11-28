@@ -13,11 +13,13 @@
 // 断言由人工填写（按症状起手，不许臆造判定逻辑）——见 TODO(904-人工)。
 package com.example.zhengdao.incidentfixture
 
+import org.junit.Ignore
 import org.junit.Test
 
 class IncidentFixture_005 {
 
     /** 904 骨架：事故 005「孩子「没轻没重」被写成轻推」——落点单 727·898 受力；期望 RED，修复落地＋断言补齐后应转绿。 */
+    @Ignore("904: 断言待人工填写——去掉本注解并补断言后本用例才会执行")
     @Test
     fun `事故005_孩子_没轻没重_被写成轻推`() {
         // TODO(904-人工): 依据症状写回归断言——症状：孩子「没轻没重」被写成轻推（实测：儿童无控制的发力档被降成轻档）

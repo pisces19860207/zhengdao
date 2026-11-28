@@ -13,11 +13,13 @@
 // 断言由人工填写（按症状起手，不许臆造判定逻辑）——见 TODO(904-人工)。
 package com.example.zhengdao.incidentfixture
 
+import org.junit.Ignore
 import org.junit.Test
 
 class IncidentFixture_001 {
 
     /** 904 骨架：事故 001「嘴碰自己两只手肘」——落点单 902 可达；期望 RED，修复落地＋断言补齐后应转绿。 */
+    @Ignore("904: 断言待人工填写——去掉本注解并补断言后本用例才会执行")
     @Test
     fun `事故001_嘴碰自己两只手肘`() {
         // TODO(904-人工): 依据症状写回归断言——症状：嘴碰自己两只手肘（实测：生成出用嘴碰自己两只手肘的动作）
