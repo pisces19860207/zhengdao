@@ -16,7 +16,7 @@ const val REFLEX_SOURCE: String =
 const val REFLEX_AS_OF: String = "2026-11-28"
 
 /** 硬度字符串引用口径：906 已合，EHS 0–4，0=FLACCID。本包不重立刻度、不新增分级。 */
-const val HARDNESS_REF: String = "EHS 0–4"
+const val REFLEX_HARDNESS_REF: String = "EHS 0–4"
 
 /** 时间进程的字符串引用口径：只引用 868 实测，不自己写时间曲线。 */
 const val TIME_REF: String = "868"

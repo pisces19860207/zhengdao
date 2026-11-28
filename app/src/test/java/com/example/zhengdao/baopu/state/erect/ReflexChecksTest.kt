@@ -139,7 +139,7 @@ class ReflexChecksTest {
     fun `E8无能力词_通过`() {
         val f = ReflexChecks.noAbility(ReflexFixtures.claim())
         assertEquals(ReflexVerdict.PASS, f.verdict)
-        assertTrue(f.why.contains(HARDNESS_REF))
+        assertTrue(f.why.contains(REFLEX_HARDNESS_REF))
         assertTrue(f.why.contains(TIME_REF))
     }
 

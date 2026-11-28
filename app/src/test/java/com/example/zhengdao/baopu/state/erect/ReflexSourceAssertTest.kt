@@ -76,7 +76,7 @@ class ReflexSourceAssertTest {
         val text = code()
         assertFalse("不定义 EHS 枚举", text.contains("enum class Hardness"))
         assertFalse("不定义 EHS1..4 常量", text.contains("EHS1(\""))
-        assertTrue("只字符串引用 EHS 0–4", text.contains(HARDNESS_REF))
+        assertTrue("只字符串引用 EHS 0–4", text.contains(REFLEX_HARDNESS_REF))
     }
 
     @Test

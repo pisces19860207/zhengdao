@@ -14,8 +14,8 @@ package com.example.zhengdao.baopu.state.erect
 /** 本包自有闸。纯字符串判断，无 IO、无正则回溯风险。 */
 object ReflexGuard {
 
-    const val ABILITY_REJECT: String =
-        "只描述反射与硬度档（" + HARDNESS_REF + "／" + TIME_REF + "）：不推那方面强"
+    val ABILITY_REJECT: String =
+        "只描述反射与硬度档（" + REFLEX_HARDNESS_REF + "／" + TIME_REF + "）：不推那方面强"
     const val MEDICAL_REJECT: String =
         "本包只描述形态与反射，不下医学结论：不写异常与就医判定"
     const val DILUTE_REJECT: String =

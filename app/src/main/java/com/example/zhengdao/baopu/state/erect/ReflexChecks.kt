@@ -163,7 +163,7 @@ object ReflexChecks {
         return if (hit == null) {
             ReflexFinding(
                 ReflexVerdict.PASS, "NO-ABILITY",
-                "不推能力：硬度只引 " + HARDNESS_REF + "、时间只引 " + TIME_REF + " 实测",
+                "不推能力：硬度只引 " + REFLEX_HARDNESS_REF + "、时间只引 " + TIME_REF + " 实测",
             )
         } else {
             ReflexFinding(ReflexVerdict.DENY, "ABILITY-LEAK", "叙述含推能力说法——不推能力，只引实测")
