@@ -268,7 +268,8 @@ internal object PathologyGuard {
         "发" + "热", "发" + "烧", "炎" + "症", "感" + "染",
         "病" + "变", "肿" + "瘤", "就" + "医", "诊" + "断",
     )
-    fun hits(text: String): List<String> = TERMS.filter { it in text }
+    /** 词表可注入（948）：默认值引用原常量 [TERMS]，测试传坏词表不需要反射。 */
+    fun hits(text: String, terms: List<String> = TERMS): List<String> = terms.filter { it in text }
     fun requireClean(text: String) {
         val h = hits(text)
         require(h.isEmpty()) { THERMO_DISCLAIMER + "：病理词命中「" + h.joinToString("、") + "」" }
@@ -281,8 +282,9 @@ internal object ContinuousGuard {
         "摄" + "氏度", "°C", "℃", "c" + "m", "m" + "m", "m" + "L",
         "毫" + "米", "厘" + "米", "毫" + "升", "秒", "赫" + "兹", "H" + "z",
     )
-    fun hits(text: String): List<String> {
-        val found = TERMS.filter { it in text }.toMutableList()
+    /** 词表可注入（948）：默认值引用原常量 [TERMS]；小数扫描不看词表，照旧跑。 */
+    fun hits(text: String, terms: List<String> = TERMS): List<String> {
+        val found = terms.filter { it in text }.toMutableList()
         var i = 0
         while (i + 2 < text.length) {
             if (text[i].isDigit() && text[i + 1] == '.' && text[i + 2].isDigit()) {

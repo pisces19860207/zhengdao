@@ -7,9 +7,9 @@ package com.example.zhengdao.baopu.state.thermo
 /** 判据检查器。每个 check 返回错误码+消息，收集齐了一次性判红。 */
 internal object ThermoChecks {
 
-    /** 判据①：七条机制齐全，一个都不能少。 */
-    fun mechanismsComplete(): List<String> {
-        val ids = MechanismTable.ALL.map { it.id }
+    /** 判据①：七条机制齐全，一个都不能少。方向表可注入（948）：默认值引用原常量 [MechanismTable.ALL]。 */
+    fun mechanismsComplete(mechanisms: List<MechanismSpec> = MechanismTable.ALL): List<String> {
+        val ids = mechanisms.map { it.id }
         return if (ids.toSet() == MechanismIds.ALL.toSet() && ids.size == 7) emptyList()
         else listOf(ThermoCodes.MECHANISM_MISSING + ":七条方向表不齐全")
     }
@@ -17,13 +17,18 @@ internal object ThermoChecks {
     /**
      * 判据②：提睾必须可回落——时间夹具：第 1 拍抬升、走完恢复预算必落回松垂。
      * 只上不落（liftAt 恒等于峰值）在这里会被判红。
+     * 恢复预算可注入（948）：默认值引用原常量（[ThermoClock.recoveryBeats] 读原预算表），
+     * 生产调用零改；测试传坏预算（如 5000 拍）不需要反射改表。
      */
-    fun recoilWorks(trigger: CremasterTrigger, recoveryLevel: Int): List<String> {
+    fun recoilWorks(
+        trigger: CremasterTrigger,
+        recoveryLevel: Int,
+        budget: Int = ThermoClock.recoveryBeats(recoveryLevel),
+    ): List<String> {
         if (trigger == CremasterTrigger.NONE) return emptyList()
         val top = 3 * ThermoClock.PER_GRADE
-        val first = ThermoSolver.liftAt(trigger, 1, recoveryLevel)
-        val budget = ThermoClock.recoveryBeats(recoveryLevel)
-        val settled = ThermoSolver.liftAt(trigger, budget + 2, recoveryLevel)
+        val first = ThermoSolver.liftAt(trigger, 1, recoveryLevel, budget)
+        val settled = ThermoSolver.liftAt(trigger, budget + 2, recoveryLevel, budget)
         val issues = ArrayList<String>()
         if (first <= 0) issues.add(ThermoCodes.RECOIL_STUCK + ":触发后第1拍未上提")
         if (settled != 0) issues.add(ThermoCodes.RECOIL_STUCK + ":走完恢复预算未回落到松垂")

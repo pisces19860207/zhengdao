@@ -120,10 +120,15 @@ internal object ThermoSolver {
     /**
      * 提睾高度：触发后的第 1 拍抬到 3 档，之后按 726 恢复预算线性回落。
      * 无触发恒松垂；一旦触发，beats 拍后必然回落——只上不落在这里走不通。
+     * 恢复预算可注入（948）：默认值引用原常量（[ThermoClock.recoveryBeats] 读原预算表）。
      */
-    fun liftAt(trigger: CremasterTrigger, beats: Int, recoveryLevel: Int): Int {
+    fun liftAt(
+        trigger: CremasterTrigger,
+        beats: Int,
+        recoveryLevel: Int,
+        budget: Int = ThermoClock.recoveryBeats(recoveryLevel),
+    ): Int {
         if (trigger == CremasterTrigger.NONE || beats <= 0) return 0
-        val budget = ThermoClock.recoveryBeats(recoveryLevel)
         val top = 3 * ThermoClock.PER_GRADE
         val dropPerBeat = top / budget
         val remaining = (top - (beats - 1) * dropPerBeat).coerceIn(0, top)

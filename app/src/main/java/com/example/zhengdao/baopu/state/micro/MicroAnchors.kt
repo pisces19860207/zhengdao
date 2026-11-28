@@ -20,16 +20,19 @@ object MicroAnchors {
         Anchor("词表", "669", "共用 anatomy-zones.json·不复制"),
     )
 
-    /** 三块都在、mode 非空即合规；缺块或空 mode ⇒ 红。 */
-    fun check(): List<MicroFinding> {
+    /**
+     * 三块都在、mode 非空即合规；缺块或空 mode ⇒ 红。
+     * 挂靠表可注入（948）：默认值引用原常量 [ALL]，生产调用零改；测试传坏表不需要反射。
+     */
+    fun check(anchors: List<Anchor> = ALL): List<MicroFinding> {
         val out = mutableListOf<MicroFinding>()
-        val blocks = ALL.map { it.block }.toSet()
+        val blocks = anchors.map { it.block }.toSet()
         for (need in listOf("速率", "联动", "词表")) {
             if (need !in blocks) {
                 out += MicroFinding("X1", MicroSeverity.ERROR, null, "挂靠声明缺 $need 块")
             }
         }
-        if (ALL.any { it.target.isBlank() || it.mode.isBlank() }) {
+        if (anchors.any { it.target.isBlank() || it.mode.isBlank() }) {
             out += MicroFinding("X1", MicroSeverity.ERROR, null, "挂靠声明存在空 target/mode")
         }
         return out

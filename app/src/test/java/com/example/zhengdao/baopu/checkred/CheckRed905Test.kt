@@ -3,6 +3,7 @@
 // 第九百零五批 · 判定函数「该红就红」负例夹具。
 // 十一条夹具各只坏一处，断言精确到红分支的消息前缀/红码，避免被第二道锁顶替。
 // 每条夹具配一次变异：把对应红分支关掉，该夹具必须红；判定逻辑在本单零改。
+// 948 起 F01/F02 改为直传坏表（默认参数注入）：不再反射改表、不再 finally 还原。
 package com.example.zhengdao.baopu.checkred
 
 import com.example.zhengdao.baopu.consequence.PreventionRules
@@ -24,7 +25,6 @@ import com.example.zhengdao.baopu.preread.ReadFirstOrder
 import com.example.zhengdao.baopu.state.cavity.CavityFixtures
 import com.example.zhengdao.baopu.state.cavity.ProxyLegality
 import com.example.zhengdao.baopu.state.geometry.Environment
-import com.example.zhengdao.baopu.state.micro.Anchor
 import com.example.zhengdao.baopu.state.micro.LinkagePair
 import com.example.zhengdao.baopu.state.micro.LinkageSource
 import com.example.zhengdao.baopu.state.micro.LinkageTable
@@ -33,7 +33,6 @@ import com.example.zhengdao.baopu.state.persona.SurfaceDeriver
 import com.example.zhengdao.baopu.state.persona.TrackStateSnapshot
 import com.example.zhengdao.baopu.state.thermo.CremasterTrigger
 import com.example.zhengdao.baopu.state.thermo.ThermoChecks
-import com.example.zhengdao.baopu.state.thermo.ThermoClock
 import com.example.zhengdao.baopu.state.thermo.ThermoCodes
 import com.example.zhengdao.baopu.verify.ValueCheck
 import org.junit.Assert.assertEquals
@@ -44,45 +43,25 @@ import org.junit.Test
 class CheckRed905Test {
 
     /** F01 · 730 真缺口：默认求解器三种恢复档都会回落，走不进红分支。
-     *  这里从测试侧临时把恢复预算表改成 5000 拍（只上不落），用完立刻还原；生产判定零改。 */
+     *  948 已把恢复预算改成参数注入：坏预算（5000 拍，只上不落）直接传参，生产判定零改。 */
     @Test
     fun `F01_提睾走完预算还悬着必须红`() {
-        val field = ThermoClock::class.java.getDeclaredField("RECOVERY_BEATS")
-        field.isAccessible = true
-        @Suppress("UNCHECKED_CAST")
-        val table = field.get(ThermoClock) as IntArray
-        val saved = table.copyOf()
-        try {
-            table[0] = 5000
-            val issues = ThermoChecks.recoilWorks(CremasterTrigger.COLD, 0)
-            assertTrue(
-                "恢复预算跑到五千拍还不落必须红：$issues",
-                issues.any { it == ThermoCodes.RECOIL_STUCK + ":走完恢复预算未回落到松垂" },
-            )
-        } finally {
-            System.arraycopy(saved, 0, table, 0, saved.size)
-        }
+        val issues = ThermoChecks.recoilWorks(CremasterTrigger.COLD, 0, budget = 5000)
+        assertTrue(
+            "恢复预算跑到五千拍还不落必须红：$issues",
+            issues.any { it == ThermoCodes.RECOIL_STUCK + ":走完恢复预算未回落到松垂" },
+        )
     }
 
-    /** F02 · 自查型：MicroAnchors.check() 读的是 ALL 常量，现有「负例」只造了副本，没喂进检查器。
-     *  这里临时把一条挂靠声明的 mode 抹空，用完还原。 */
+    /** F02 · 自查型：948 已把挂靠表改成参数注入：坏表（首条 mode 抹空）直接传参，不反射改 ALL。 */
     @Test
     fun `F02_挂靠声明空mode必须红`() {
-        val field = MicroAnchors::class.java.getDeclaredField("ALL")
-        field.isAccessible = true
-        @Suppress("UNCHECKED_CAST")
-        val list = field.get(MicroAnchors) as MutableList<Anchor>
-        val saved = list[0]
-        try {
-            list[0] = saved.copy(mode = "")
-            val found = MicroAnchors.check()
-            assertTrue(
-                "空 mode 必须被 check 自己说出来：$found",
-                found.any { it.message.startsWith("挂靠声明存在空 target/mode") },
-            )
-        } finally {
-            list[0] = saved
-        }
+        val broken = MicroAnchors.ALL.mapIndexed { idx, a -> if (idx == 0) a.copy(mode = "") else a }
+        val found = MicroAnchors.check(broken)
+        assertTrue(
+            "空 mode 必须被 check 自己说出来：$found",
+            found.any { it.message.startsWith("挂靠声明存在空 target/mode") },
+        )
     }
 
     /** F03 · 代理体缺关节锚点：判据用 requireNotNull 抛错，文案在测试目录里一次都没出现过。 */
