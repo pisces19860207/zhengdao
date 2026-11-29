@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 第九百八十八批：精确计算工具文案单独成文件 —— 不改共享 strings.xml，避开合并闸。 -->
+<resources>
+    <string name="baopu_tool_calc">精确计算</string>
+    <string name="baopu_tool_calc_desc">算数、换算单位、比较数值用精确计算，不靠心算：支持四则、括号、整数幂、百分号、单位后缀（3.5kg+200g）、开方、四舍五入。除不尽时给精确分数和小数两栏；不同量纲相加会报错并说清是哪两个单位，不猜换算。纯本机计算，不联网、不改文件。</string>
+</resources>

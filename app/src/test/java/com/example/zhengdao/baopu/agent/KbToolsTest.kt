@@ -230,7 +230,8 @@ class KbToolsTest {
         // 它们不进组级默认可见，但走 UNLOCK_FREE_SILENT 那条免解锁通路，所以确实在 tools 数组里）
         // 609：+小说资产读四件（novel_roster/novel_relations/novel_timeline/novel_annotations
         // 进工具级默认可见名单；写两件 DEFAULT_DISABLED 默认关，不在默认面）
-        assertEquals(32, reg.visibleSpecs(ToolRegistry.NO_SESSION).size)
+        // 988：+calc（DATA 组但进免解锁名单，冷启即可调）⇒ 33
+        assertEquals(33, reg.visibleSpecs(ToolRegistry.NO_SESSION).size)
     }
 
     @Test

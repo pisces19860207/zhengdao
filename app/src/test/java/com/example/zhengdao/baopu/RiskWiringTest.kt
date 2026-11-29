@@ -390,7 +390,8 @@ class RiskWiringTest {
         // 第五百零二批：MCP 自配五件进表 ⇒ 10/85（list R0；add/set_token R3；connect/disconnect R1）
         // 609 小说资产六件进表 ⇒ 11/102（读四件 R0；写两件 R1 必问。按 RiskMatrix KDoc
         // 「改表必须同时动 DEFAULT_VERSION」+1；不新造档，只复用 R0/R1）
-        assertEquals("矩阵版本与表不配套（改表必 +1）", 11, RiskTable.DEFAULT_VERSION)
+        // 988 calc R0 进表 ⇒ 12/122（同样按「改表必 +1」）
+        assertEquals("矩阵版本与表不配套（改表必 +1）", 12, RiskTable.DEFAULT_VERSION)
         // 399 event_trigger 进表（与 schedule_task 同族同档 R2/必问）＝ 8/76（版本没动：没加新风险维度）
         // 527 治理出口进表（R0，只读）＝ 86 行（版本没动：没加新风险维度，同 399 先例）
         // 322 模型小黑板两件进表（board_read R0 / board_write R1）＝ 88 行（版本仍没动：没有新维度）
@@ -406,9 +407,10 @@ class RiskWiringTest {
                 // 614 进表一件（delegate_peer_task R2+alwaysAsk）＝ 118 行
                 // 654 进表两件（learn_draft_submit R1 / learn_trace_summary R0）＝ 120 行（无新风险维度，版本不动）
                 // 648 进表一件（exam_peer_agent R2+alwaysAsk：出题也是外发，必问）＝ 121 行（无新风险维度，版本不动）
+                // 988 进表一件（calc R0 纯函数）＝ 122 行
         assertEquals(
-            "表行数变了：先对账再改（121 个注册工具 = 121 行；614 基线 118，654 加 2，648 加 1 ⇒ 121）",
-            121,
+            "表行数变了：先对账再改（988 基线 121 + calc 1 ⇒ 122）",
+            122,
             RiskTable.DEFAULT.tools.size,
         )
         assertEquals("豁免集合变了", setOf("bash"), RiskTable.DEFAULT.exempt)

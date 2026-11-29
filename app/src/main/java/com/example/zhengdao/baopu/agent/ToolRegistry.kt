@@ -8,6 +8,7 @@ package com.example.zhengdao.baopu.agent
 
 import com.example.zhengdao.baopu.agent.multiagent.SubTaskTool
 import com.example.zhengdao.baopu.mcp.McpSelfService
+import com.example.zhengdao.baopu.calc.CalcTool
 import com.example.zhengdao.baopu.peer.EnvoyExamTool
 import com.example.zhengdao.baopu.peer.EnvoyTool
 import com.example.zhengdao.baopu.ledger.LedgerAddTool
@@ -229,6 +230,9 @@ enum class ToolGroup(val key: String, val oneLine: String, val dynamic: Boolean 
             "todo_add", "todo_list", "todo_mark_done",
             // 544：项目账本三件同理（用户 2026-11-09 派工单「三工具免解锁、不在 capabilities 清单」）
             "ledger_add", "ledger_status", "ledger_list",
+            // 988：精确计算——纯函数 R0、零副作用，冷启即可调用；系统提示那句
+            // 「需要算数必须调 calc」必须配一个首屏就看得见的执行体，否则等于没写。
+            "calc",
         )
 
         /**
@@ -302,6 +306,10 @@ internal object ToolGroupTable {
         "novel_annotation_reply" to ToolGroup.LIBRARY,
         // 649 批一：内容创作资料包检索（组默认关，靠设置开关＋本轮 L1 命中挂载）
         "pack_search" to ToolGroup.PACK,
+        // 988：精确计算（纯函数 R0）。归 DATA 组（默认不可见），但进 UNLOCK_FREE_SILENT
+        // ——冷启首屏就能被模型调用：系统提示写了「算数必须调 calc」，工具若藏在锁着的组里，
+        // 那句话就是空话。走免解锁名单不占「默认可见 12 条」的组名额（542/544 同房型）。
+        "calc" to ToolGroup.DATA,
         // ── 以下默认不可见，要 capabilities 解锁
         "browser_click" to ToolGroup.BROWSER,
         "browser_type" to ToolGroup.BROWSER,
@@ -1532,6 +1540,8 @@ internal object BaopuToolCatalog {
      * CONFIRM，够不着「静默动手」——真要防，用户自己在设置里关。
      */
     val DEFAULT_ENABLED: Set<String> = setOf(
+        // 988：精确计算默认启用（组归 DATA、免解锁名单里，冷启即可调用）
+        "calc",
         // 649 批一：内容创作资料包检索。**必须在表里**，否则挂载了也看不见
         // （"注册了但默认关"是这一族的经典翻车点）。可见性另由 PACK 组挂载位控制。
         "pack_search",
@@ -1744,6 +1754,8 @@ internal object BaopuToolCatalog {
 
     /** 一张表（顺序即 tools 数组顺序——稳定，缓存友好；读类在前，写类在后）。 */
     val ENTRIES: List<Entry> = listOf(
+        // 第九百八十八批 · 精确计算（纯函数，真解析器＋有理数；两栏输出）
+        Entry("calc") { CalcTool.spec() },
         // 第二百一十八批 · 工具补齐 v1（六件；riskTier：R0/R0/R2/R1/R1/R1，协作注意 #1）
         Entry("sheet_read") { SheetReadTool.spec(it) },
         // 第二百三十二批：通用表格问答（一句话/结构化两种入口；PDF 明确不支持）。

@@ -76,6 +76,8 @@ class ToolRegistrySwitchTest {
         )
         assertEquals(
             listOf(
+                // 988：精确计算（ENTRIES 表首；DATA 组但免解锁，首屏可见）
+                "calc",
                 // 218：工具补齐 v1 六件（ENTRIES 最前；组默认不可见但默认启用）
                 "sheet_read", "table_query", "search_web", "schedule_task",
                 // 399：事件触发（表序即注册序，schedule_task 之后）

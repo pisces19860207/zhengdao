@@ -28,6 +28,8 @@ internal object BaopuToolLabels {
 
     /** 工具名 → 开关标签。键集必须与目录逐名相等（`BaopuToolLabelCoverageTest` 钉）。 */
     val LABEL: Map<String, Int> = mapOf(
+        // 第九百八十八批：精确计算
+        "calc" to R.string.baopu_tool_calc,
         // 第二百一十八批：工具补齐 v1（六件）
         "sheet_read" to R.string.baopu_tool_sheet_read,
         // 第二百三十二批：通用表格问答
@@ -190,6 +192,8 @@ internal object BaopuToolLabels {
 
     /** 工具名 → 开关副标题。键集必须与 [LABEL] 完全一致（同一张目录，缺一即红）。 */
     val DESC: Map<String, Int> = mapOf(
+        // 第九百八十八批：精确计算
+        "calc" to R.string.baopu_tool_calc_desc,
         // 第二百一十八批：工具补齐 v1（六件）
         "sheet_read" to R.string.baopu_tool_sheet_read_desc,
         // 第二百三十二批：通用表格问答

@@ -50,7 +50,8 @@ class RiskMatrixTest {
         // 624C 纠正两件（115 → 117：teach_correct_apply R1 / teach_correct_resume R2 必问——边看边纠）
         // 614 合并批（117 → 118：delegate_peer_task R2+alwaysAsk）
         // 654 模型提交口两件（118 → 120：learn_draft_submit R1 / learn_trace_summary R0）
-        assertEquals("注册表工具数变了：先更新本批的工具→档表，再回来改这条", 121, names.size)
+        // 988：calc 入表（121 → 122）
+        assertEquals("注册表工具数变了：先更新本批的工具→档表，再回来改这条", 122, names.size)
         assertEquals(
             "这些注册工具没有风险档（fail-closed 门禁）：${RiskMatrix.uncovered(names)}",
             emptyList<String>(),
@@ -384,9 +385,10 @@ class RiskMatrixTest {
     fun `matrixVersion_表里带版本且原样回填`() {
         // 228 B 片九行＋224 form_fill＋228 C 片示教/回放五件 ⇒ 4；232 table_query ⇒ 5；262 browser_evidence ⇒ 6；
         // 269 archive_pack/archive_extract ⇒ 7；288 复制/批量/整理五件 ⇒ 8；491 备份/还原 ⇒ 9；
-        // 502 MCP 自配五件 ⇒ 10；609 小说资产六件（读四 R0／写二 R1，只加行不造档）⇒ 11
-        assertEquals(11, RiskTable.DEFAULT.matrixVersion)
-        assertEquals(11, verdict("read_file", mapOf("path" to "产物/a.md")).matrixVersion)
+        // 502 MCP 自配五件 ⇒ 10；609 小说资产六件（读四 R0／写二 R1，只加行不造档）⇒ 11；
+        // 988 calc R0 ⇒ 12
+        assertEquals(12, RiskTable.DEFAULT.matrixVersion)
+        assertEquals(12, verdict("read_file", mapOf("path" to "产物/a.md")).matrixVersion)
 
         val bumped = RiskTable.DEFAULT_VERSION + 1
         val v2 = RiskTable.DEFAULT.copy(matrixVersion = bumped)

@@ -291,8 +291,9 @@ internal data class RiskTable(
          * v11（第六百零九批）：小说资产六件入表——读四件 R0（roster/relations/timeline/
          * annotations，只读结构不读正文）；写两件 R1＋必问（timeline_append/annotation_reply，
          * 只追加不改已有，且 DEFAULT_DISABLED 默认关）。不新造档。
+         * v12（第九百八十八批）：calc 入表——纯函数计算，零 IO、零模型、零网络 ⇒ R0 免确认。
          */
-        const val DEFAULT_VERSION: Int = 11
+        const val DEFAULT_VERSION: Int = 12
 
         /**
          * 唯一一张默认表（70 行 = 注册工具 70 个全有账；bash 豁免行留作后备——248 COMPAT 退役后它不在注册表里）。
@@ -305,6 +306,8 @@ internal data class RiskTable(
         val DEFAULT: RiskTable = RiskTable(
             tools = mapOf(
                 // ── R0 读 ─────────────────────────────────────────────────────
+                // 988：精确计算——纯函数、零副作用，R0 免确认
+                "calc" to ToolRule(RiskClass.R0),
                 "read_file" to ToolRule(RiskClass.R0),
                 "list_dir" to ToolRule(RiskClass.R0),
                 "search_in_files" to ToolRule(RiskClass.R0),

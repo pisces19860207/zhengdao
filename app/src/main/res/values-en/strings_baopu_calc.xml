@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Batch 988: exact-calculator tool strings, kept in its own file (shared strings.xml untouched). -->
+<resources>
+    <string name="baopu_tool_calc">Exact calculator</string>
+    <string name="baopu_tool_calc_desc">Use exact calculation for arithmetic, unit conversion and comparisons instead of mental math: four operations, parentheses, integer powers, percent, unit suffixes (3.5kg+200g), sqrt and round. Non-terminating results show an exact fraction plus a decimal; adding mismatched units fails and names both units — no guessing. Pure on-device math: no network, no file changes.</string>
+</resources>
