@@ -455,6 +455,8 @@ class ToolSchemaAllTest {
          * 值本身不求真（契约只看类型/必填/枚举），求的是**每个工具都被点到**。
          */
         val REQUIRED_ONLY: Map<String, JSONObject> = mapOf(
+            // 988：精确计算
+            "calc" to JSONObject().put("expression", "7*8"),
             // 第二百一十八批：工具补齐 v1（六件）
             "sheet_read" to JSONObject().put("path", "biao.xlsx"),
             // 第六百三十二批：轻办公两件（最小合法参数 = 一个段落 / 一个空 sheet）

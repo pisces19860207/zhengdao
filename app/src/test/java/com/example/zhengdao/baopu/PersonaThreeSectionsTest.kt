@@ -8,7 +8,7 @@
 //   ③ 每段 ≤4 行；
 //   ④ 文案里出现「情绪/安慰/柔和语气」类指令即红（防与调解器双重定义——语气归 238 的
 //      `MediatorWiring.PROMPT_CONTRACT`，A 内核只许写内容口径）；
-//   ⑤ VERSION v16→v17 且 KDoc 记了理由（点名调解器）；
+//   ⑤ VERSION v16→v17→v18（988 加算数纪律）且 KDoc 记了理由（点名调解器）；
 //   ⑥ 旧纪律一字未动（抽三条既有锚点断言仍在）。
 //
 // 为什么增量测在**新块**上而不是整段 persona 的长度差：长度差要把 git 基线搬进单测（脆），
@@ -131,7 +131,7 @@ class PersonaThreeSectionsTest {
 
     @Test
     fun `版本升到17_KDoc记了理由并点名调解器`() {
-        assertEquals("文案版本必须 v16→v17", 17, BaopuPreset.VERSION)
+        assertEquals("文案版本必须 v17→v18", 18, BaopuPreset.VERSION)
         val src = presetSource()
         assertTrue("KDoc 必须有 v17 行且带日期", src.contains("v17（2026-11-14"))
         assertTrue("v17 理由必须点名调解器（语气归它，本批只补内容口径）", src.contains("调解器"))

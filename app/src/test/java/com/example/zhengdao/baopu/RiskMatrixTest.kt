@@ -354,7 +354,7 @@ class RiskMatrixTest {
         assertTrue(v.unclassified)
         assertEquals("unclassified_tool", v.auditTag)
         assertEquals(RiskCode.UNCLASSIFIED_TOOL, v.reasonCode)
-        assertEquals("未分类也要带矩阵版本", 11, v.matrixVersion)
+        assertEquals("未分类也要带矩阵版本", 12, v.matrixVersion)
         assertFalse("必问不是硬拒", v.hardDeny)
         assertFalse("未分类绝不能被当 R0 放行", v.risk == RiskClass.R0)
     }
