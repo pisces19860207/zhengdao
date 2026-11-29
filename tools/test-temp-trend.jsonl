@@ -4,3 +4,4 @@
 {"date": "2026-11-20", "measured": 295, "budget": 315, "commit": "7b5d955e8", "commitFull": "7b5d955e8ae7c3691064f8226bb5007c3056fa0b", "baseline": 295, "mode": "local", "run": null, "platform": "win32"}
 {"date": "2026-11-20", "measured": 295, "budget": 315, "commit": "7b5d955e8", "commitFull": "7b5d955e8ae7c3691064f8226bb5007c3056fa0b", "baseline": 295, "mode": "local", "run": null, "platform": "win32"}
 {"date": "2026-11-30", "measured": 0, "budget": 315, "commit": "a3e0977fd", "commitFull": "a3e0977fd5cd34b0971e2bc8566ae40655407eac", "baseline": 295, "mode": "local", "run": null, "platform": "win32"}
+{"date": "2026-11-30", "measured": 297, "budget": 315, "commit": "aa566ffb4", "commitFull": "aa566ffb44a122ecc175fb3c8cb66866424d3ebe", "baseline": 295, "mode": "local", "run": null, "platform": "win32"}
