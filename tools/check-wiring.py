@@ -608,6 +608,23 @@ def selftest() -> int:
         expect("F6 895 行在表", "CompoundWiring（app/src/main/java/com/example/zhengdao/baopu/state/cavity/CompoundWiring.kt:12）" in
                open(real_table, encoding="utf-8").read(), "895 行缺失")
 
+        # F7 953 首批实登钉住（953 批；同 F6 钉 895 行的房式）——只断言不写表，独立成块：
+        # V1 删①行／V2 ①改计划中 ⇒ 自检必红（E1/E2 的机械咬口）；docstring 与既有断言零改动（只增不改）
+        real_text = open(real_table, encoding="utf-8").read()
+        row953 = next((ln for ln in real_text.splitlines() if ln.startswith("| 730 Thermo 温湿仿真")), "")
+        expect("F7 953 ①行在表且证据落点齐（730 surface→731 ZoneAdapters）",
+               "ThermoModel.kt:28" in row953 and "ThermoEval.kt:16" in row953 and "ZoneAdapters.kt:101-103" in row953,
+               "①行缺失或证据不全")
+        expect("F7 953 ①行状态＝已接通（E1：不许降为计划中）",
+               bool(row953) and row953.rstrip().endswith("| 已接通 |"), "①行缺失或状态异常")
+        expect("F7 953 ⑥⑦行在表（943 manifest／904 夹具生成器）",
+               "| 943 共享黑名单 manifest" in real_text and "| 904 事故→夹具生成器" in real_text, "⑥/⑦行缺失")
+        expect("F7 953 890 落地互指（旧挂账语已作废）",
+               "953 批实核落地＝上表第 5 行" in real_text and "暂不立行，避免凭记忆虚登" not in real_text,
+               "890 互指未更新")
+        expect("F7 953 936 不立行有理由（非静默）",
+               "936（953 批裁定：不立行＋理由）" in real_text, "936 处置缺失")
+
     for tag, ok, detail in results:
         print(("  PASS " if ok else "  RED  ") + tag + ("" if ok else "  —— " + detail))
     print("SELFTEST %s（%d/%d 过）" % ("GREEN" if failures == 0 else "RED", len(results) - failures, len(results)))
