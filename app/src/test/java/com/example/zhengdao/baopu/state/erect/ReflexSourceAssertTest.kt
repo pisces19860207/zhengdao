@@ -23,11 +23,15 @@ class ReflexSourceAssertTest {
 
     private fun readSrc(rel: String): String {
         // 多候选根：Gradle 的工作目录是 app/，独立直跑是仓库根。
-        val candidates = listOf(
-            java.io.File(rel),
-            java.io.File("..", rel),
-            java.io.File("C:/Users/guoli/AndroidStudioProjects/wt-926", rel),
-        )
+        // 2026-11-29 修 ci #2209：原来第三个候选写死了交付方的本机工作树
+        // （`C:/Users/.../wt-926`）—— T2 盘符闸当场红，换台机器也找不到。
+        // 改成从 cwd 逐级向上取候选根：仓库根 / 模块目录都覆盖，且零平台字面量。
+        val roots = generateSequence(java.io.File(".").canonicalFile) { it.parentFile }
+            .take(6)
+            .toList()
+        val candidates = roots.flatMap { root ->
+            listOf(java.io.File(root, rel), java.io.File(root, "app/" + rel))
+        }
         return candidates.firstOrNull { it.isFile }?.readText()
             ?: error("找不到源码 $rel（试过 ${candidates.joinToString { it.path }}）")
     }
