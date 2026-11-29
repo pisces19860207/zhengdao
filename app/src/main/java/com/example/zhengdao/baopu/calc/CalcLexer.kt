@@ -18,43 +18,40 @@ internal object CalcLexer {
         var i = 0
         while (i < input.length) {
             val c = input[i]
-            when {
-                c.isWhitespace() -> i++
-                c in OPERATORS -> {
-                    out += CalcToken(CalcTokenKind.OP, c.toString(), i)
-                    i++
-                }
-                c == '(' -> {
-                    out += CalcToken(CalcTokenKind.LPAREN, "(", i)
-                    i++
-                }
-                c == ')' -> {
-                    out += CalcToken(CalcTokenKind.RPAREN, ")", i)
-                    i++
-                }
-                c == ',' -> {
-                    out += CalcToken(CalcTokenKind.COMMA, ",", i)
-                    i++
-                }
-                c == '%' -> {
-                    out += CalcToken(CalcTokenKind.OP, "%", i)
-                    i++
-                }
-                c.isDigit() || c == '.' -> {
-                    val start = i
-                    while (i < input.length && (input[i].isDigit() || input[i] == '.')) i++
-                    out += CalcToken(CalcTokenKind.NUMBER, input.substring(start, i), start)
-                }
-                isIdentStart(c) -> {
-                    val start = i
-                    while (i < input.length && isIdentPart(input[i])) i++
-                    out += CalcToken(CalcTokenKind.IDENT, input.substring(start, i), start)
-                }
+            if (c.isWhitespace()) {
+                i++
+                continue
+            }
+            val token = when {
+                c in OPERATORS -> single(CalcTokenKind.OP, c, i)
+                c == '(' -> single(CalcTokenKind.LPAREN, c, i)
+                c == ')' -> single(CalcTokenKind.RPAREN, c, i)
+                c == ',' -> single(CalcTokenKind.COMMA, c, i)
+                c == '%' -> single(CalcTokenKind.OP, c, i)
+                c.isDigit() || c == '.' -> scanNumber(input, i)
+                isIdentStart(c) -> scanIdent(input, i)
                 else -> throw CalcException("不认识的字符「$c」（位置 $i）")
             }
+            out += token
+            i += token.text.length
         }
         out += CalcToken(CalcTokenKind.EOF, "", input.length)
         return out
+    }
+
+    private fun single(kind: CalcTokenKind, c: Char, pos: Int): CalcToken =
+        CalcToken(kind, c.toString(), pos)
+
+    private fun scanNumber(input: String, start: Int): CalcToken {
+        var i = start
+        while (i < input.length && (input[i].isDigit() || input[i] == '.')) i++
+        return CalcToken(CalcTokenKind.NUMBER, input.substring(start, i), start)
+    }
+
+    private fun scanIdent(input: String, start: Int): CalcToken {
+        var i = start
+        while (i < input.length && isIdentPart(input[i])) i++
+        return CalcToken(CalcTokenKind.IDENT, input.substring(start, i), start)
     }
 
     private fun isIdentStart(c: Char): Boolean = c.isLetter() || c == '_'
