@@ -2,6 +2,8 @@
 //
 // 第七百三十批 · 契约测试：surface 三字段逐字对齐 731 / 禁连续读数 / 禁病理性温度 /
 // 体位口径 / 与 686·726·658 分工（只给档不动几何、抬多少多久用 726 口径）。
+// 注（889 溯源核对 2026-11-29）：「726 口径」挂 726 计划口径·未合；核对结论＝726 原文未写 1/3/6 数值（只有快/中/慢档名），
+// 数值系已合代码（730 起）自定的工程假设；726 合入 ⇒ 核对口径与数值，变则回填。
 package com.example.zhengdao.baopu.state.thermo
 
 import org.junit.Assert.assertEquals
@@ -73,6 +75,7 @@ class ThermoContractTest {
         )
     }
 
+    // 计划口径·726 未合（726 原文未写数值，数值系已合代码自定；溯源 889）：本测试钉住现行落地值；726 合入后区间若变，随回填改。
     @Test
     fun `与726分工_恢复拍档口径1比3比6`() {
         assertEquals(1, ThermoClock.recoveryBeats(0))

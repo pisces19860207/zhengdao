@@ -19,6 +19,7 @@ internal object ThermoChecks {
      * 只上不落（liftAt 恒等于峰值）在这里会被判红。
      * 恢复预算可注入（948）：默认值引用原常量（[ThermoClock.recoveryBeats] 读原预算表），
      * 生产调用零改；测试传坏预算（如 5000 拍）不需要反射改表。
+     * 注（889 溯源核对）：默认预算＝计划口径·726 未合（726 原文未写数值，数值系已合代码自定）；726 合入 ⇒ 核对，变则回填。
      */
     fun recoilWorks(
         trigger: CremasterTrigger,

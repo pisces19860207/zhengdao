@@ -4,6 +4,8 @@
 //
 // 「真跑通」在本文件里的意思：从上游包（657 求解器 / 658 求解器 / 728 档 / 725 档）出发，
 // 经本包的链构造器生成事件 → 回放 → 投影，断言**下游档确实变了**，且时间不够时**确实不变**。
+// 注（889 溯源核对 2026-11-29）：链③断言所用的 734 恢复预算 1/3/6 挂 726 计划口径·未合；核对结论＝726 原文未写数值
+// （只有快/中/慢档名），数值系已合代码（730 起）自定的工程假设；726 合入 ⇒ 核对口径与数值，区间变则回填（两条「链三_…」测试随改）。
 package com.example.zhengdao.baopu.state.causal
 
 import com.example.zhengdao.baopu.state.injury.InjuryGrade
@@ -116,6 +118,7 @@ class CausalChainRunTest {
         assertEquals("跨日回满", Fatigue.AWAKE.level, replay.at(Span825.CROSS_DAY).level(CausalDim.SENSE_FATIGUE))
     }
 
+    // 1 拍＝分钟级 / 3 拍＝小时级 / 6 拍＝过夜：计划口径·726 未合（726 原文未写数值，数值系已合代码自定；见文件头注 889）。
     @Test
     fun `链三_734的恢复预算换成825四档是单调的`() {
         assertEquals("1 拍 ⇒ 分钟级", Span825.MINUTES, CausalRules.recoverySpan(Fatigue.LIGHT, 0))

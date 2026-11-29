@@ -81,6 +81,8 @@ internal enum class FlattenTier(val level: Int, val label: String) {
 /**
  * 恢复档 0–3。[budgetRounds] 是内部轮次刻度，只用于「时间夹具必落回 0 档」，不进输出文案。
  * 刻度沿用 726 / 728 的 1 / 3 / 6 预算档。
+ * 注（889 溯源核对 2026-11-29）：1 / 3 / 6 挂 726 计划口径·未合；核对结论＝726 原文未写数值（只有快/中/慢档名），
+ * 数值系已合代码自定的工程假设（728 同挂）· 726 合入 ⇒ 核对口径与数值，变则回填。
  */
 internal enum class RecoveryTier(val level: Int, val label: String, val budgetRounds: Int) {
     NOW(0, "当轮消", 0), SOON(1, "稍后消", 1), LATER(2, "一段后消", 3), LONG(3, "许久才消", 6),

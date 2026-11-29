@@ -38,6 +38,7 @@ internal object WetSolver {
     /**
      * 偏温回落：第 1 拍守住起点，其后按 1/3/6 拍预算线性回落，走完预算必归零。
      * 预算来自 726 派工单计划口径（未合），溯源见 889；本包不把它写成已实现口径。
+     * 注（889 溯源核对）：726 原文未写 1/3/6 数值（只有快/中/慢档名）；数值系已合代码（730 起）自定 · 726 合入 ⇒ 核对，变则回填。
      */
     fun warmAt(startLevel: Int, beats: Int, recoveryLevel: Int): Int {
         if (startLevel <= 0 || beats <= 0) return 0

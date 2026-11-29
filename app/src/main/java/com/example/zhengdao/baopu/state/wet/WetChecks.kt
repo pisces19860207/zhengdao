@@ -28,6 +28,7 @@ internal data class DripRecord(val from: DripSource, val to: DripSource?)
 /**
  * 一项浴后陈述。五件都可以缺席——缺席不是崩溃，是判据①的红。
  * note 是自由描述，steamNote 专写蒸汽感受；拍数只走 recoveryLevel（0/1/2 → 1/3/6）。
+ * 注（889 溯源核对）：1/3/6 为计划口径·726 未合（726 原文未写数值，数值系已合代码自定）；726 合入 ⇒ 核对，变则回填。
  */
 internal data class WetClaim(
     val skinWet: SkinWet? = null,
@@ -158,6 +159,7 @@ internal object WetChecks {
         val settled = WetSolver.warmAt(
             warm.level, WetClock.MAX_STEPS + WetClock.DT, claim.recoveryLevel
         )
+        // 「拍预算」＝WetClock 恢复预算：计划口径·726 未合（726 原文未写数值，数值系已合代码自定；溯源 889）。
         return if (settled == 0) emptyList()
         else listOf(WetIssue(WetCodes.WARM_STUCK, WetSeverity.RED, "偏温走完拍预算仍未回落"))
     }

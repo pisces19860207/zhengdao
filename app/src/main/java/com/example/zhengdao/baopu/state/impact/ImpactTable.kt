@@ -95,6 +95,7 @@ internal object ImpactTable {
 
     /**
      * 时间夹具：轮次达到恢复档预算就落回 0 档；超过最慢档也必为 0。
+     * 注（889 溯源核对）：预算刻度＝计划口径·726 未合（726 原文未写数值，数值系已合代码自定；见 ImpactGrades.RecoveryTier）。
      * 只推进档位，不做时间积分、不做连续仿真。
      */
     fun recoveryAt(tier: ImpactTier, rounds: Int): RecoveryTier {
