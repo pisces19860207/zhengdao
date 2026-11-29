@@ -71,6 +71,14 @@ internal object CalibrationWiring {
     @Volatile
     var torsoProvider: (() -> List<String>)? = null
 
+    /**
+     * 995 装配缝：立绘比例块（`[比例] 身高档=…；头身比档=…`，对外只给档、一行无数字）。
+     * 纯追加在本轮 notes 尾部（教材块之后、外观卡之前，理由见 [notes] 里那一行注释）；
+     * null／未装配 ⇒ 空表 ⇒ 与没有本单逐字节一致。只进本轮上下文，不落库、不进闸、不改判定。
+     */
+    @Volatile
+    var ratioProvider: (() -> List<String>)? = null
+
     @Volatile
     var compoundProvider: (() -> List<CompoundRegistration>)? = null
 
@@ -98,6 +106,11 @@ internal object CalibrationWiring {
         val teach = runCatching { textbookNotesProvider?.invoke(decision.matchedZones) }
             .getOrDefault(emptyList()).orEmpty()
         notes += teach
+        // 995 比例块：在教材块之后、外观卡之前追加。**为什么不在最末**：852 判据三把
+        // `[外观]` 钉在末段（CastingWiringTest 的两条断言），本单不动别人的门禁；
+        // 而 `[外观]` 段在未绑卡源时恒空，所以生产上比例块照样落在最末，两种情形都对。
+        val ratio = runCatching { ratioProvider?.invoke() }.getOrDefault(emptyList()).orEmpty()
+        notes += ratio
         // 852 外观卡：再纯追加在教材块之后，仍是本轮 notes 最末一段。
         // 回执按前缀计数（只认 738 自己的 `[校准·` 条目），`[外观]` 行不进 entryCount／categories，
         // 所以 722 三行与敏感层预算的读数与本单之前逐字相同（判据④）。
@@ -136,6 +149,7 @@ internal object CalibrationWiring {
         textbookNotesProvider = null
         castingProvider = null
         torsoProvider = null
+        ratioProvider = null
         compoundProvider = null
         CompoundWiring.detach()
     }

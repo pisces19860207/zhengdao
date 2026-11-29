@@ -15,6 +15,8 @@ import android.content.Context
 import com.example.zhengdao.baopu.BaopuRuntime
 import com.example.zhengdao.baopu.body.AnatomyZone
 import com.example.zhengdao.baopu.body.AnatomyZones
+import com.example.zhengdao.baopu.state.bodyparts.ProportionCatalog
+import com.example.zhengdao.baopu.state.bodyparts.ProportionRuntime
 import com.example.zhengdao.baopu.state.form.BodyState
 import com.example.zhengdao.baopu.state.form.FactRange
 import com.example.zhengdao.baopu.state.form.GenitalZone
@@ -82,6 +84,19 @@ internal object CalibrationAssembly {
         CalibrationWiring.enabled = { CalibrationGovernance.on() }
         CalibrationWiring.lexiconProvider = { lexicon() }
         CalibrationWiring.readbackProvider = { lines() }
+        // 995：立绘比例块与 722 三行同源（660 的身高／头身比／肩峰宽／臂展），对外只给档。
+        // 设定缺 ⇒ current().state 为 null ⇒ 块为 null ⇒ 空表 ⇒ 与没有本单逐字节一致；
+        // 这里不做"缺了给默认身材"——那正是 774 判据② 要挡的。
+        ProportionRuntime.install({
+            current().state?.let { s ->
+                ProportionCatalog.blockOf(
+                    stature = s.spec.heightCm,
+                    headBody = s.frame.ratios.headBody.value,
+                    shoulder = s.frame.ratios.shoulder.value,
+                    armSpan = s.frame.ratios.armSpan.value,
+                )
+            }
+        })
         // ② PhysiologyProvider 的缝在 CalibrationPhysiology.sceneProvider：658 已合入本基线，
         //    但它的入参（六类逐场档位）在本单允许的数据源 660/665/719/711 里都没有 ⇒ 保持未绑，
         //    状态行按事实留"未接入＋前置单"。真源单落地时只改这一行，装配层其余不动。
@@ -111,6 +126,7 @@ internal object CalibrationAssembly {
         workspaceProvider = null
         ledgerProvider = null
         CalibrationPhysiology.sceneProvider = null
+        ProportionRuntime.resetForTest()
         CalibrationGovernance.resetForTest()
         CalibrationWiring.resetForTest()
     }

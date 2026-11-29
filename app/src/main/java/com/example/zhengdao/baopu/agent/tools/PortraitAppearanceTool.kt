@@ -17,6 +17,10 @@
 //
 // 纪律（判据⑦）：图片字节只活在 describe 的 dataUrl 里（人批那次）；账本/草稿只存
 // 路径与颜色文本，产物目录不会多出任何图片文件。
+//
+// 第九百九十五批（2026-11-29）· 生成后比例粗自查：`look` 每张图多一两行「比例自查」——
+// 拿 995 的比例块（与生成前注入 738 的是同一块）比 597 的取景与宽高比，判据五：
+// **只判落没落在区间外，本层不另做像素测量**；拿不到块就明说"不判"，不拿默认身材凑。
 package com.example.zhengdao.baopu.agent
 
 import android.graphics.BitmapFactory
@@ -26,6 +30,7 @@ import com.example.zhengdao.baopu.LlmEvent
 import com.example.zhengdao.baopu.LlmMessage
 import com.example.zhengdao.baopu.Provider
 import com.example.zhengdao.baopu.VisionRules
+import com.example.zhengdao.baopu.portrait.Extent
 import com.example.zhengdao.baopu.portrait.PortraitAccount
 import com.example.zhengdao.baopu.portrait.PortraitDecoder
 import com.example.zhengdao.baopu.portrait.PortraitDescribeGate
@@ -35,6 +40,10 @@ import com.example.zhengdao.baopu.portrait.PortraitLedger
 import com.example.zhengdao.baopu.portrait.PortraitMerge
 import com.example.zhengdao.baopu.portrait.PortraitPixels
 import com.example.zhengdao.baopu.portrait.PortraitRead
+import com.example.zhengdao.baopu.state.bodyparts.GeneratedGeometry
+import com.example.zhengdao.baopu.state.bodyparts.ProportionBlock
+import com.example.zhengdao.baopu.state.bodyparts.ProportionJudge
+import com.example.zhengdao.baopu.state.bodyparts.ProportionRuntime
 import java.io.File
 import java.util.Base64
 import java.util.concurrent.CountDownLatch
@@ -107,6 +116,9 @@ internal object PortraitAppearanceTool {
     /** 一次最多看几张（与 VisionRules.MAX_IMAGES 同口径）。 */
     const val MAX_PATHS = 4
 
+    /** 995：没有比例块时的一句实话——有这一句，输出里才看得出"自查跑了、但没块可比"。 */
+    private const val PROPORTION_NO_BLOCK = "比例自查：本轮没有比例块（身材未设定）⇒ 不判。"
+
     /** 单图外发上限（与 VisionRules.MAX_IMAGE_BYTES 同口径；超了让模型先 resize）。 */
     private const val MAX_SEND_BYTES = VisionRules.MAX_IMAGE_BYTES
 
@@ -129,7 +141,8 @@ internal object PortraitAppearanceTool {
         name = "portrait_look",
         description = "看立绘的本地特征（不调模型、不发网）：每张给出 尺寸/宽高比、半身还是全身" +
             "（头身比）、发区/瞳区/服饰区主色。同一批 ≥2 张自动列差异（发色/瞳色/取景/宽高比），" +
-            "**只报不改**——本工具没有任何写卡参数。每次看图落一行账（产物/.appearance.jsonl，" +
+            "**只报不改**——本工具没有任何写卡参数。身材已设定时另做一次比例粗自查" +
+            "（995：只比取景与宽高比，不量像素）。每次看图落一行账（产物/.appearance.jsonl，" +
             "模型=本地、未外发）。",
         inputSchema = lookSchema(),
         permission = ToolPermission.FREE, // 读图＋落一行账；每张弹卡就把"看一眼"变成打扰（ledger_add 同口径）
@@ -166,11 +179,14 @@ internal object PortraitAppearanceTool {
         val character = args.optString(ARG_CHARACTER).trim()
         val lines = StringBuilder()
         val reads = ArrayList<Pair<String, PortraitRead?>>()
+        // 995：生成后粗自查用的那一块，与生成前注入的是同一块（同一次 currentBlock 取值）。
+        val block = ProportionRuntime.currentBlock()
         for (i in 0 until paths.length()) {
             val rel = paths.optString(i).trim()
             val read = readOne(e.decoder, root, rel)?.second
             reads.add(rel to read)
             lines.appendLine(lookLine(rel, read))
+            if (read != null) proportionLines(read, block).forEach { lines.appendLine(it) }
             PortraitLedger.appendAccount(
                 root,
                 PortraitAccount(
@@ -180,10 +196,26 @@ internal object PortraitAppearanceTool {
                 ),
             )
         }
+        if (block == null) lines.appendLine(PROPORTION_NO_BLOCK)
         if (character.isNotEmpty()) lines.insert(0, "角色：$character\n")
         if (reads.size >= 2) appendDiffs(lines, reads)
         lines.appendLine("——已落账 ${reads.size} 张（模型=本地；未外发）→ 产物/.appearance.jsonl")
         return ToolOutcome.Ok(lines.toString().trimEnd())
+    }
+
+    /**
+     * 995 生成后粗自查：只吃 597 已经算好的取景与宽高比，本层不另做像素测量（判据五）。
+     * 拿不到比例块（身材未设定／未绑块源）⇒ 空表，一行都不加，不拿默认身材凑。
+     */
+    private fun proportionLines(read: PortraitRead, block: ProportionBlock?): List<String> {
+        if (block == null) return emptyList()
+        val geometry = GeneratedGeometry(
+            width = read.width,
+            height = read.height,
+            halfShot = read.extent == Extent.HALF,
+            judged = read.extent != Extent.UNKNOWN,
+        )
+        return ProportionJudge.checkGenerated(block, geometry).map { "　" + it.line() }
     }
 
     /** 一张图的一行读数（判不出的位置如实写"判不出"）。 */
