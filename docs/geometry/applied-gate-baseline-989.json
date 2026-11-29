@@ -1,0 +1,158 @@
+{
+  "schema": "zd-applied-gate/1",
+  "batch": "989",
+  "unit": "cm",
+  "note": "刚体杆穿矩形门洞三态判定的 M5 基准；期望值来源=解析几何手算（F1–F5），非主实现输出；可被 984 直接读取回放。",
+  "fields": {
+    "id": "用例编号",
+    "boundary": "边界类别（0/负/极大/极小/退化/并列/原题）",
+    "gate.h": "门高 H（正有限数）",
+    "gate.w": "门宽 W（正有限数）",
+    "gate.t": "墙厚 T（正有限数）",
+    "pole.l": "杆长 L（正有限数）",
+    "pole.d": "杆直径 D（≥0）",
+    "pole.rigid": "是否刚体",
+    "space.outsideClearance": "门外净空（≥0，可 null）",
+    "space.turnRadius": "门外转向半径（≥0，可 null）",
+    "expect.verdict": "CAN_PASS / CANNOT_PASS / INSUFFICIENT",
+    "expect.code": "判定代码",
+    "source": "期望值来源：解析几何手算公式号"
+  },
+  "cases": [
+    {
+      "id": "B01",
+      "boundary": "原题",
+      "gate": { "h": 400, "w": 300, "t": 24 },
+      "pole": { "l": 1000, "d": 0, "rigid": true },
+      "space": { "outsideClearance": 1200, "turnRadius": 1000 },
+      "expect": { "verdict": "CAN_PASS", "code": "AXIAL_CLEAR" },
+      "source": "F1+F3：10m 细杆净空≥L，长度不构成限制"
+    },
+    {
+      "id": "B02",
+      "boundary": "边界 L=H",
+      "gate": { "h": 400, "w": 300, "t": 24 },
+      "pole": { "l": 400, "d": 0, "rigid": true },
+      "space": { "outsideClearance": 400, "turnRadius": 400 },
+      "expect": { "verdict": "CAN_PASS", "code": "AXIAL_CLEAR" },
+      "source": "F1+F3：L=H=400，净空=400≥L"
+    },
+    {
+      "id": "B03",
+      "boundary": "边界 L=W",
+      "gate": { "h": 400, "w": 300, "t": 24 },
+      "pole": { "l": 300, "d": 0, "rigid": true },
+      "space": { "outsideClearance": 300, "turnRadius": 300 },
+      "expect": { "verdict": "CAN_PASS", "code": "AXIAL_CLEAR" },
+      "source": "F1+F3：L=W=300，净空=300≥L"
+    },
+    {
+      "id": "B04",
+      "boundary": "边界 D≈W",
+      "gate": { "h": 400, "w": 300, "t": 24 },
+      "pole": { "l": 1000, "d": 299.999, "rigid": true },
+      "space": { "outsideClearance": 2000, "turnRadius": 2000 },
+      "expect": { "verdict": "CAN_PASS", "code": "AXIAL_CLEAR" },
+      "source": "F2：D=299.999 < min(H,W)=300，恰好容得下"
+    },
+    {
+      "id": "B05",
+      "boundary": "边界 D>W",
+      "gate": { "h": 400, "w": 300, "t": 24 },
+      "pole": { "l": 1000, "d": 300.001, "rigid": true },
+      "space": { "outsideClearance": 2000, "turnRadius": 2000 },
+      "expect": { "verdict": "CANNOT_PASS", "code": "SECTION_TOO_THICK" },
+      "source": "F2：D=300.001 > min(H,W)=300，截面放不下"
+    },
+    {
+      "id": "B06",
+      "boundary": "极大 T",
+      "gate": { "h": 400, "w": 300, "t": 1000000 },
+      "pole": { "l": 1000, "d": 0, "rigid": true },
+      "space": { "outsideClearance": 2000, "turnRadius": 2000 },
+      "expect": { "verdict": "CAN_PASS", "code": "AXIAL_CLEAR" },
+      "source": "F1：墙厚 T 不进闭式解，10m 细杆仍可直推"
+    },
+    {
+      "id": "B07",
+      "boundary": "0 净空+平面斜放",
+      "gate": { "h": 300, "w": 400, "t": 24 },
+      "pole": { "l": 500, "d": 0, "rigid": true },
+      "space": { "outsideClearance": 0, "turnRadius": 0 },
+      "expect": { "verdict": "CAN_PASS", "code": "IN_PLANE_DIAGONAL" },
+      "source": "F4：net=0<L=500，但门平面对角线 sqrt(300²+400²)=500≥L，斜放可过"
+    },
+    {
+      "id": "B08",
+      "boundary": "0 净空+超对角线",
+      "gate": { "h": 300, "w": 400, "t": 24 },
+      "pole": { "l": 500.001, "d": 0, "rigid": true },
+      "space": { "outsideClearance": 0, "turnRadius": 0 },
+      "expect": { "verdict": "CANNOT_PASS", "code": "NO_ROOM_AND_TOO_LONG" },
+      "source": "F4：可容纳长 500 < L=500.001，两路都不成立"
+    },
+    {
+      "id": "B09",
+      "boundary": "0 净空+带粗杆斜放",
+      "gate": { "h": 300, "w": 400, "t": 24 },
+      "pole": { "l": 360, "d": 100, "rigid": true },
+      "space": { "outsideClearance": 0, "turnRadius": 0 },
+      "expect": { "verdict": "CAN_PASS", "code": "IN_PLANE_DIAGONAL" },
+      "source": "F5：中心线可容纳 sqrt(200²+300²)=360.555≥L=360"
+    },
+    {
+      "id": "B10",
+      "boundary": "极小",
+      "gate": { "h": 0.001, "w": 0.001, "t": 0.001 },
+      "pole": { "l": 1000, "d": 0, "rigid": true },
+      "space": { "outsideClearance": 2000, "turnRadius": 2000 },
+      "expect": { "verdict": "CAN_PASS", "code": "AXIAL_CLEAR" },
+      "source": "F1+F3：极小门洞+无限净空，细杆长度仍不构成限制"
+    },
+    {
+      "id": "B11",
+      "boundary": "缺参",
+      "gate": { "h": 400, "w": null, "t": 24 },
+      "pole": { "l": 1000, "d": 0, "rigid": true },
+      "space": { "outsideClearance": 1200, "turnRadius": 1000 },
+      "expect": { "verdict": "INSUFFICIENT", "code": "ABSENT_PARAMETERS" },
+      "source": "G5：门宽 W 缺失，不给结论"
+    },
+    {
+      "id": "B12",
+      "boundary": "非刚体",
+      "gate": { "h": 400, "w": 300, "t": 24 },
+      "pole": { "l": 1000, "d": 0, "rigid": false },
+      "space": { "outsideClearance": 1200, "turnRadius": 1000 },
+      "expect": { "verdict": "INSUFFICIENT", "code": "ABSENT_NON_RIGID" },
+      "source": "边界：柔性杆不在本判定器范围，不外推"
+    },
+    {
+      "id": "B13",
+      "boundary": "并列 D=W",
+      "gate": { "h": 400, "w": 300, "t": 24 },
+      "pole": { "l": 1000, "d": 300, "rigid": true },
+      "space": { "outsideClearance": 2000, "turnRadius": 2000 },
+      "expect": { "verdict": "CAN_PASS", "code": "AXIAL_CLEAR" },
+      "source": "F2：D=min(H,W)=300 取等号，仍能过（并列口径）"
+    },
+    {
+      "id": "B14",
+      "boundary": "负 W",
+      "gate": { "h": 400, "w": -300, "t": 24 },
+      "pole": { "l": 1000, "d": 0, "rigid": true },
+      "space": { "outsideClearance": 1200, "turnRadius": 1000 },
+      "expect": { "verdict": "INSUFFICIENT", "code": "ABSENT_PARAMETERS" },
+      "source": "G5：门宽 W 为负即非法，按缺参处理不判"
+    },
+    {
+      "id": "B15",
+      "boundary": "退化 零净空+净空=L 并列",
+      "gate": { "h": 300, "w": 400, "t": 24 },
+      "pole": { "l": 500, "d": 0, "rigid": true },
+      "space": { "outsideClearance": 500, "turnRadius": 0 },
+      "expect": { "verdict": "CAN_PASS", "code": "AXIAL_CLEAR" },
+      "source": "F3：净空=L=500 取等号，可对中直推（并列口径）"
+    }
+  ]
+}
