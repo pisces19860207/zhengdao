@@ -141,8 +141,16 @@ class LogisticsGateTest {
     @Test
     fun `测试与仓库里没有真实导出件`() {
         // 判据：只用脱敏假数据。真的 .csv/.xlsx 一旦被 commit，里面就是她的客户名单与车牌。
+        // 993（2026-11-30）豁免：`resources/workspace/` 下放的是 sheet_read **真表复验夹具**
+        // （合成数据：张三/李四/成绩单，无任何客户名单字段），不是物流导出件。豁免**只认
+        // 这一个目录**，目录外的表照样红——负例金丝雀钉在方法尾部。
+        fun exempt(rel: String): Boolean =
+            rel.startsWith("resources/workspace/") || rel.startsWith("workspace/")
         val root = File("src/test").takeIf { it.isDirectory } ?: File("app/src/test")
-        val data = root.walkTopDown().filter { it.isFile && (LogisticsPaths.isReadable(it.name) || it.name.endsWith(".db")) }.toList()
+        val data = root.walkTopDown()
+            .filter { it.isFile && (LogisticsPaths.isReadable(it.name) || it.name.endsWith(".db")) }
+            .filterNot { exempt(it.relativeTo(root).path.replace('\\', '/')) }
+            .toList()
         assertEquals("测试目录里不许放真的表：$data", emptyList<Any>(), data)
         // 335 起 test/resources 合法用于评测用例（eval-adversarial/cases.json）——但**真实的客户表**仍不许进：
         // 判据从「目录不许存在」收窄成「目录里没有可读的物流数据文件」，保护面不变。
@@ -150,8 +158,23 @@ class LogisticsGateTest {
         if (res.isDirectory) {
             val leaked = res.walkTopDown()
                 .filter { it.isFile && (LogisticsPaths.isReadable(it.name) || it.name.endsWith(".db")) }
+                .filterNot { exempt(it.relativeTo(res).path.replace('\\', '/')) }
                 .toList()
             assertEquals("resources 里不许放真的表：$leaked", emptyList<Any>(), leaked)
+
+            // 993 豁免要窄（负例）：workspace 之外再造一张表，扫描器必须仍能抓到它——
+            // 豁免放宽了保护面的话，这条金丝雀先红。
+            val canary = File(res, "门禁金丝雀.csv")
+            try {
+                canary.writeText("姓名,车牌\n张三,A12345\n", Charsets.UTF_8)
+                val caught = res.walkTopDown()
+                    .filter { it.isFile && (LogisticsPaths.isReadable(it.name) || it.name.endsWith(".db")) }
+                    .filterNot { exempt(it.relativeTo(res).path.replace('\\', '/')) }
+                    .any { it.name == "门禁金丝雀.csv" }
+                assertTrue("豁免要窄：workspace 之外的表必须仍被抓到", caught)
+            } finally {
+                canary.delete()
+            }
         }
     }
 
