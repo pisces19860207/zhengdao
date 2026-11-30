@@ -31,7 +31,7 @@ int json_escape_c(const char *in, int n, char *out, int cap)
           loop invariant \forall integer k; 0 <= k < j && out[k] == '"' ==>
                          k > 0 && out[k - 1] == '\\';
           loop assigns i, j, out[0 .. 6 * n - 1];
-          variant n - i;
+          loop variant n - i;
         */
         if (c == '"') {
             out[j++] = '\\';
