@@ -8,7 +8,6 @@
  * 这两条安全性质与 Rust 版等价。
  */
 
-int json_escape_c(const char *in, int n, char *out, int cap)
 /*@
   requires 0 <= n <= 256;
   requires cap >= 6 * n;
@@ -20,6 +19,7 @@ int json_escape_c(const char *in, int n, char *out, int cap)
   ensures \forall integer i; 0 <= i < \result && out[i] == '"' ==>
             i > 0 && out[i - 1] == '\\';
 */
+int json_escape_c(const char *in, int n, char *out, int cap)
 {
     int j = 0;
     for (int i = 0; i < n; i++) {
