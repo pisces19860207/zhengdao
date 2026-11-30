@@ -1,0 +1,15 @@
+# 986 spike 探针（非生产）：只用于回答「Creusot 在 Rust 子集里能不能真证」。
+# 独立 crate，不在 rust/ workspace 里、不进 App 构建（V8）。
+[package]
+name = "creusot_probe"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+creusot-std = "0.15"
