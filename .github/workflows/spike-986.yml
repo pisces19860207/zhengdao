@@ -41,7 +41,7 @@ jobs:
 
       - name: 装 Creusot v0.15.0（官方 INSTALL 脚本：nightly 工具链 + why3 + 求解器）
         run: |
-          set -uo pipefail
+          set +e; set -uo pipefail   # runner 默认 bash -e：失败会在写计时前中止整个脚本
           T0=$SECONDS
           git clone --depth 1 --branch v0.15.0 https://github.com/creusot-rs/creusot /tmp/creusot
           # INSTALL 会问 "Pin and install them? [Y/n]"——run #2 实测卡死在交互确认
@@ -53,7 +53,7 @@ jobs:
 
       - name: 跑 cargo creusot（verify feature）
         run: |
-          set -uo pipefail
+          set +e; set -uo pipefail
           source ~/.opam/opam-init/env.sh 2>/dev/null || true
           export PATH="$HOME/.cargo/bin:$PATH"
           cd rust/core
@@ -119,7 +119,7 @@ jobs:
 
       - name: 跑 cargo kani（harness＝verify_json_escape）
         run: |
-          set -uo pipefail
+          set +e; set -uo pipefail
           cd rust/core
           T0=$SECONDS
           cargo kani --harness verify_json_escape 2>&1 | tee /tmp/kani.log
@@ -174,12 +174,24 @@ jobs:
       - name: clang 编译自证（C 移植本身可编译）
         run: clang -std=c11 -Wall -c spike/986/json_escape.c -o /tmp/json_escape.o
 
-      - name: 跑 frama-c -wp（WP 生成验证条件 → Z3/Alt-Ergo）
+      # run #5 实测：镜像 framac/frama-c:33.0 里没有 z3（[wp] Unknown prover z3，z3 --version 退 127）
+      # ⇒ 容器内自适应：探测在场的求解器 → why3 config detect → 用探测到的名单跑 WP。
+      - name: 跑 frama-c -wp（WP 生成验证条件 → 在场求解器）
         run: |
-          set -uo pipefail
+          set +e; set -uo pipefail
           T0=$SECONDS
-          docker run --rm -v "$PWD:/work" -w /work "framac/frama-c:${FRAMA_TAG:-latest}" \
-            frama-c -wp -wp-prover z3,alt-ergo -wp-timeout 30 spike/986/json_escape.c 2>&1 | tee /tmp/frama.log
+          docker run --rm -v "$PWD:/work" -w /work "framac/frama-c:${FRAMA_TAG:-latest}" bash -c '
+            echo "=== 容器内求解器探测 ==="
+            PROVERS=""
+            for p in z3 alt-ergo cvc5 cvc4 eprover; do
+              if command -v "$p" >/dev/null 2>&1; then echo "$p: $(command -v $p)"; PROVERS="$PROVERS,$p"; else echo "$p: MISSING"; fi
+            done
+            PROVERS="${PROVERS#,}"
+            [ -n "$PROVERS" ] || { echo "NO PROVERS AVAILABLE"; exit 1; }
+            why3 config detect 2>&1 | tail -8 || true
+            echo "=== frama-c -wp -wp-prover $PROVERS ==="
+            frama-c -wp -wp-prover "$PROVERS" -wp-timeout 60 spike/986/json_escape.c
+          ' 2>&1 | tee /tmp/frama.log
           rc=${PIPESTATUS[0]}
           echo "frama_run_rc=$rc" | tee -a /tmp/timing-frama.txt
           echo "frama_run_seconds=$((SECONDS - T0))" | tee -a /tmp/timing-frama.txt
@@ -189,9 +201,8 @@ jobs:
       - name: 版本读数
         if: always()
         run: |
-          { echo "--- frama-c ---"; docker run --rm "framac/frama-c:${FRAMA_TAG:-latest}" frama-c -version; \
-            echo "--- z3 ---"; docker run --rm "framac/frama-c:${FRAMA_TAG:-latest}" z3 --version; \
-            echo "--- alt-ergo ---"; docker run --rm "framac/frama-c:${FRAMA_TAG:-latest}" alt-ergo --version; } > /tmp/frama-versions.txt 2>&1
+          { echo "--- frama-c ---"; docker run --rm "framac/frama-c:${FRAMA_TAG:-latest}" frama-c -version || true; \
+            echo "--- provers in image ---"; docker run --rm "framac/frama-c:${FRAMA_TAG:-latest}" bash -c 'for p in z3 alt-ergo cvc5 cvc4 eprover why3; do command -v $p >/dev/null && echo "$p=$($p --version 2>&1 | head -1)" || echo "$p MISSING"; done' || true; } > /tmp/frama-versions.txt 2>&1
 
       - uses: actions/upload-artifact@v7
         if: always()
