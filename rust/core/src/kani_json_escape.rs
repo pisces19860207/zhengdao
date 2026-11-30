@@ -45,19 +45,21 @@ fn unescape(s: &str) -> Option<String> {
 }
 
 #[kani::proof]
-#[kani::unwind(40)]
+#[kani::unwind(25)]
 fn verify_json_escape() {
-    // Kani 0.68 实测：String 不实现 kani::Arbitrary（run #3 编译错误 E0277）
-    // ⇒ 用符号字节向量 + lossy 转换造符号字符串（lossy 保证输入恒为合法 String）。
-    // run #5 实测 12 字节 + unwind(90) 在 CI 30 分钟未跑完 ⇒ 缩到 6 字节（输出 ≤36 字符），
-    // 有界检查的覆盖域本来就是「小输入全域」，6 字节足以踩到所有分支组合。
-    let bytes: Vec<u8> = kani::vec::any_vec::<u8, 6>();
-    let input = String::from_utf8_lossy(&bytes).into_owned();
-    let out = json_escape(&input);
+    // Kani 0.68 实测：String 不实现 kani::Arbitrary（run #3 编译错误 E0277）。
+    // run #5/#7 实测：`Vec<u8> + from_utf8_lossy` 的 fmt 替换机器把 CBMC 公式炸到
+    // 30 分钟不收敛 ⇒ 改「符号定长数组 + from_utf8 纯校验 + assume 丢弃非法路径」，
+    // 无额外分配、无 fmt，公式规模骤降。4 字节足以踩到全部分支组合。
+    let arr: [u8; 4] = kani::any();
+    let parsed = std::str::from_utf8(&arr);
+    kani::assume(parsed.is_ok());
+    let input: &str = parsed.unwrap();
+    let out = json_escape(input);
     // E2：输出不含任何原始控制字符（JSON 注入面封死）。
     for c in out.chars() {
         assert!((c as u32) >= 0x20);
     }
     // E3（比 E1 更强）：往返律 unescape(escape(s)) == s——转义无损、可逆、结构不逃逸。
-    assert_eq!(unescape(&out), Some(input));
+    assert_eq!(unescape(&out).as_deref(), Some(input));
 }
