@@ -9,8 +9,8 @@
 
 | 口径 | 数 |
 |---|---:|
-| 顶层公开面（app/src/main/java，剥注释后计数） | 1292 |
-| 生产可达（有生产引用，含同文件） | 1249 |
+| 顶层公开面（app/src/main/java，剥注释后计数） | 1296 |
+| 生产可达（有生产引用，含同文件） | 1253 |
 | A 有定义无调用 | 4 |
 | B 只有测试在调 | 39 |
 | C 已接线默认关、无开启路径 | 4 |
@@ -26,7 +26,7 @@
 | 符号 | 文件:行 | 结论 | 说明/证据 |
 |---|---|---|---|
 | `AnchorSpecSource` | `app/src/main/java/com/example/zhengdao/baopu/state/anchor/AnchorFields.kt:145` | 不急 | 理由：747 批规格真源的**出处钉**（AnchorFields.kt:145－157：md 路径＋sha256 前 16 位 4ab930c29f3d9c02＋44,995 B／1,031 行＋dot 指纹＋VERIFIED_ON＝2026-11-19）。它按设计就该零调用：判据「规格只读、一字不抄进仓」由 AnchorSourceAssertTest.kt:191－197 读**源码文本**断言（路径与指纹须活在代码字符串里，防注释被剥掉后出处失踪），运行期没有任何消费者。删它等于拆掉回查锚点，故留不删；接线批来了也不该改成「有人调」——它调不到，只被对账。 |
-| `GenitalResult` | `app/src/main/java/com/example/zhengdao/baopu/state/form/GenitalModel.kt:81` | 接线 | 谁接：**699**。本件是 `GenitalModel.kt:81 data class GenitalResult`＝13 区参数求解的返回类型，当前只有测试在构造（A 桶：生产零引用）——它天然由 699 的装配层产出、给读写面消费；口径不许在此处自造判定（源断言钉死），故只登记不改。 |
+| `GenitalResult` | `app/src/main/java/com/example/zhengdao/baopu/state/form/GenitalModel.kt:84` | 接线 | 谁接：**699**。本件是 `GenitalModel.kt:81 data class GenitalResult`＝13 区参数求解的返回类型，当前只有测试在构造（A 桶：生产零引用）——它天然由 699 的装配层产出、给读写面消费；口径不许在此处自造判定（源断言钉死），故只登记不改。 |
 | `MotionNotes` | `app/src/main/java/com/example/zhengdao/baopu/state/motion/MotionNotes.kt:6` | 接线 | 谁接：**后续装配单**（725 派工单边界为「形轨·动作关键帧」数据层，6 生产件全新增、零改既有、零装配）；本包只吃强度档吐档位，弧度映射仅在内部喂 655 四项，**零时间积分、零连续轨迹**。 本件＝**口径件**（只有两条常量：ASSUMPTION 说明「档位→弧度是工程抽象、非真实解剖 FK」，NOTE 写「模拟非测量」）；它是给读代码的人与后续装配单看的边界声明，**按设计就不该有调用点**，故落 A 桶。 |
 | `OffscreenCaptureProbe` | `app/src/main/java/com/example/zhengdao/browser/offscreen/OffscreenCaptureProbe.kt:47` | 不急 | 理由：263 批真机探针（量「后台新载入的页能不能渲染」的实证工具，BATCH=263），只有 app/src/debug/.../OffscreenProbeActivity.kt:21／:25 引用，release 不可达；属复现证据不是生产功能，留作对照不删（503 悬空清单同一件，508／509 未处置） |
 
