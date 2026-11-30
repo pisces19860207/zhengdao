@@ -14,6 +14,8 @@
 // 本表只回答「这一个失败该走哪条既有出口」，物理动作全在 RunEngine 里现成的地方。
 package com.example.zhengdao.baopu.agent
 
+import com.example.zhengdao.baopu.kernel.BaopuKernel
+
 /**
  * 失败分类（派工单 §2 的六类，一一对应，不多不少）。
  *
@@ -77,8 +79,8 @@ internal val FAILURE_DEFAULT_RETRIES: Map<FailureKind, Int> = mapOf(
 internal data class FailurePolicyConfig(
     val retries: Map<FailureKind, Int> = FAILURE_DEFAULT_RETRIES,
     /** 退避基数：第 n 次重试等 `base × 2^(n-1)`，封顶 [backoffMaxMs]。 */
-    val backoffBaseMs: Long = 500L,
-    val backoffMaxMs: Long = 8_000L,
+    val backoffBaseMs: Long = BaopuKernel.Harness.RETRY_BASE_MS,
+    val backoffMaxMs: Long = BaopuKernel.Harness.RETRY_MAX_MS,
     /** 关掉这一项 ⇒ 通道类失败一律问人，绝不自动换（对照实验用）。 */
     val allowFallback: Boolean = true,
     /** 通道熔断线（默认就是 [RunRules.CHANNEL_BREAK_THRESHOLD]；留成配置项只为可测）。 */
@@ -105,7 +107,7 @@ internal object FailurePolicy {
      * 是这类策略最典型的退化（无限重试＝把一步烧成一百步）。上限写死在这里，
      * 配置再大也只到 2 —— 负例用例钉的就是这一条。
      */
-    const val MAX_RETRY_ATTEMPTS = 2
+    const val MAX_RETRY_ATTEMPTS = BaopuKernel.Harness.RETRY_MAX_ATTEMPTS
 
     /** 生产口径（引擎不传 config 时用的那一份）。 */
     val DEFAULT: FailurePolicyConfig = FailurePolicyConfig()

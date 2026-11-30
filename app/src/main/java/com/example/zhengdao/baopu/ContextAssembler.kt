@@ -6,6 +6,8 @@
 package com.example.zhengdao.baopu
 
 import com.example.zhengdao.baopu.agent.RunRules
+import com.example.zhengdao.baopu.harness.AppendArbiter
+import com.example.zhengdao.baopu.harness.HarnessSwitches
 import com.example.zhengdao.baopu.kernel.BaopuKernel
 
 /** 一条会话历史消息（id 用于压缩留痕：哪几条被压成摘要）。 */
@@ -22,6 +24,11 @@ data class HardFacts(
     val model: String,
     val decisions: List<String> = emptyList(),
     val formatRules: List<String> = emptyList(),
+    /**
+     * 978 #9：环境基线一行（时间/工作区/模型/通道，≤N 字）。默认空 ⇒ 与接线前逐字节一致；
+     * 由引擎每轮算好经 [EnvBaseline] 渲染后传进来（组装器不摸时钟）。
+     */
+    val envBaseline: String = "",
 )
 
 /** 组装段类型（顺序即枚举序——**顺序固定是缓存判据，不是风格**）。 */
@@ -318,6 +325,12 @@ internal object ContextAssembler {
          */
         nowMillis: Long = 0L,
         tokensOf: (String) -> Int = { TokenEstimator.estimate(it) },
+        /**
+         * 978 #13：追加面 token 统一仲裁（默认关 ⇒ 与接线前逐字节一致）。
+         * 开时把 extraNotes 九路合成一份过 [AppendArbiter]（谁多谁让，缺尺子走 absent）。
+         */
+        appendArbitrationEnabled: Boolean = false,
+        appendArbitrationBudget: Int = AppendArbiter.BUDGET,
     ): AssembledPrompt {
         // ── 记忆段：sticky 恒前，new 追加；预算 = 按窗口取的召回预算 − sticky 已占 ──
         // （第一百八十一批 #2：预算从常量换成 recallBudgetFor(windowTokens)——
@@ -382,9 +395,25 @@ internal object ContextAssembler {
         // 开新段会让 SegmentKind 枚举顺序里多一个位置，压缩与前缀判据都要跟着改；
         // 而这句话本来就是"关于本轮输入"的，跟在后面最自然。
         val vision = VisionRules.select(images, visionSupported, visionAuthorized)
+        // 978 #13：追加面统一仲裁——vision.note 是硬说明不参与让位，只仲裁 extraNotes。
+        // 开关交给 arbitrate 自己（关 ⇒ 原样全留，与接线前逐字节一致），不在调用处写死 true。
+        val arbitratedExtras = AppendArbiter.arbitrate(
+            notes = extraNotes.filter { it.isNotBlank() }
+                .mapIndexed { i, text -> com.example.zhengdao.baopu.harness.AppendNote("追加${i + 1}", text) },
+            tokensOf = tokensOf,
+            enabled = appendArbitrationEnabled,
+            budget = appendArbitrationBudget,
+        ).kept
         val notes = buildList {
             if (vision.note.isNotEmpty()) add(vision.note)
-            extraNotes.forEach { if (it.isNotBlank()) add(it) }
+            // 仲裁输出恒为 extraNotes 的子序列：按下标消费，重复注也不误留/误删。
+            var keptAt = 0
+            extraNotes.forEach { note ->
+                if (note.isNotBlank() && keptAt < arbitratedExtras.size && arbitratedExtras[keptAt] == note) {
+                    add(note)
+                    keptAt++
+                }
+            }
         }
         val currentText = if (notes.isEmpty()) {
             current
@@ -477,6 +506,8 @@ internal object ContextAssembler {
     /** 硬事实卡渲染（字段固定，无序号）。 */
     fun renderFacts(f: HardFacts): String = buildString {
         append("【硬事实】\n")
+        // 978 #9：环境基线排在硬事实卡首行后（不改段序、不动缓存前缀的其余字节）。
+        if (f.envBaseline.isNotBlank()) append(f.envBaseline).append('\n')
         append("工作区：").append(f.workspacePath).append('\n')
         append("模型：").append(f.model).append('\n')
         if (f.decisions.isNotEmpty()) {

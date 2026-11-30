@@ -285,4 +285,65 @@ object BaopuKernel {
         /** 进化闸门的用例数下限（`eval/` 里那 10 例）。 */
         const val EVAL_MIN_CASES = 10
     }
+
+    /**
+     * ⑧ harness 韧性/预算/收工阈值（978 批 · harness 缺口实现）。
+     *
+     * 为什么进内核：派工单 #2/#3 明写「阈值不许硬编码在调用处」，H4 要求常量进 kernel
+     * 并写来源。这一族都是「模型不可提案放宽」的刹车/仲裁线，与 [Budget] 同一条纪律。
+     * 具体判据在 `baopu/harness/`（纯函数，无 Android/IO），引擎只委托、不自带字面量。
+     */
+    object Harness {
+        // ── #2 模型端失败退遻f重试 ────────────────────────────
+        /**
+         * 同一失败最多重试几次（不含首次）。来源：FailurePolicy.MAX_RETRY_ATTEMPTS=2
+         * （第八十七批统一失败策略），978 保持原值、只把真相源从策略类搬进内核；
+         * 放宽须走 [BaopuKernel] 变更留痕。
+         */
+        const val RETRY_MAX_ATTEMPTS = 2
+
+        /** 退遻f基数（毫秒）。来源：FailurePolicyConfig.backoffBaseMs=500L（第八十七批）。 */
+        const val RETRY_BASE_MS = 500L
+
+        /** 退遻f封顶（毫秒）。来源：FailurePolicyConfig.backoffMaxMs=8_000L（第八十七批）。 */
+        const val RETRY_MAX_MS = 8_000L
+
+        // ── #3 token 口径熔断 ───────────────────────────────────
+        /**
+         * 单轮累计 token 熔断线。来源：978 派工单 §一「#3 token 口径熔断」——
+         * 今天 `runTokens` 只记账不拦（拿不到算 0）；熔断线取单轮步数上限
+         * ([Budget.MAX_STEPS]=300) × 每条回复保守 6k token ≈ 1.8M。
+         * 这是「先读数后阈值」的护栏：缺读数 ⇒ absent(reason)，不按 0 放行。
+         */
+        const val TOKEN_CIRCUIT_LIMIT = 1_800_000L
+
+        // ── #9 环境基线进 prompt ──────────────────────
+        /**
+         * 环境基线单条最大字符数。来源：978 派工单 §一「#9 ≤N 字」——
+         * 取 80 字（与硬事实卡同量级，够写「时间/工作区/模型/通道」四字段）。
+         */
+        const val ENV_BASELINE_MAX_CHARS = 80
+
+        // ── #13 追加面 token 统一仲裁 ──────────────────────
+        /**
+         * 追加面（extraNotes 九路）合计 token 预算。来源：978 派工单 §一「#13 谁多谁让」——
+         * 取 1_500 token（与上述回灌预算量级），
+         * 超出按优先级让位，缺 tokensOf 读数 ⇒ absent(reason)，不按 0 放行。
+         */
+        const val APPEND_TOKEN_BUDGET = 1_500
+
+        // ── #14 三层验收硬闸 ───────────────────────────
+        /**
+         * 三层验收红档的「硬失败条数」线（达到即拦）。来源：978 派工单 H2「红必须停」——
+         * 红档定义见 `harness/AcceptanceGate`；此值=1 意为「一条红就停」。
+         */
+        const val ACCEPT_RED_LIMIT = 1
+
+        // ── #15 显式收工 ────────────────────────────────────
+        /**
+         * done 判定要求的最低证据条数。来源：978 派工单 H3「done 需证据」——
+         * 至少 1 条（验收结论行在即可），缺证据 ⇒ 不 done 并列出缺什么。
+         */
+        const val DONE_MIN_EVIDENCE = 1
+    }
 }

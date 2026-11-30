@@ -224,20 +224,20 @@
 | # | 件 | 缺口 | 证据 | 性质 |
 |---|---|---|---|---|
 | 1 | ① | 编排模式（一次请求多条 tool_calls＋分段预算） | `B/agent/RunEngine.kt:4574`＋抱朴现行架构 §4.1 | 未实现（183 设计单） |
-| 2 | ① | 模型端失败无退避重试 | `B/agent/RunRules.kt:169-192` | 未实现 |
-| 3 | ① | 无 token 口径运行熔断 | `B/agent/RunEngine.kt:837,3244` | 未实现 |
+| 2 | ① | 模型端失败无退避重试 | `B/agent/RunRules.kt:169-192` | **已实现（978）**：次数/间隔/可放弃，阈值在 `BaopuKernel.Harness`，判据 `harness/ModelRetry` |
+| 3 | ① | 无 token 口径运行熔断 | `B/agent/RunEngine.kt:837,3244` | **已实现（978）**：先读数后阈值，缺读数 `absent(reason)`，判据 `harness/TokenCircuit` |
 | 4 | ② | 授权链开单口 `buildOffer`/`openGrant` | `B/authz/TaskGrantWire.kt:228,280` | 零消费（三法查实） |
 | 5 | ② | 租约/授权用户撤销 `endRun`/`endSession`/`revokeGrants` | `B/agent/ConfirmFlow.kt:444,447,456` | 零消费（三法查实） |
 | 6 | ② | 原生 `role=tool` 配对缺失 | `B/agent/RunEngine.kt:4568` | 形态取舍（188 门禁钉住） |
 | 7 | ③ | `TOOL_RESULT_MAX_CHARS` 回灌硬闸 | `B/kernel/BaopuKernel.kt:146` | 零消费（三法查实） |
 | 8 | ③ | 环读数生产写点 | `B/loops/LoopReadingsLedger.kt:25,38-49` | 零消费（仅测试调用） |
-| 9 | ③ | 时间等环境基线行进 prompt | `B/ContextAssembler.kt:20-25,315` | 未实现 |
+| 9 | ③ | 时间等环境基线行进 prompt | `B/ContextAssembler.kt:20-25,315` | **已实现（978）**：`HardFacts.envBaseline`，≤80 字，缺时间不编，判据 `harness/EnvBaseline` |
 | 10 | ③ | R3 预算降级阶梯 | `B/ContextBudget.kt:279,326` | 未接线（默认 false） |
 | 11 | ④ | 单轮输入预算 `min(0.6 窗口, 0.9 输出)` | `B/ContextAssembler.kt:216-219` | 未接线（自述刻意） |
 | 12 | ④ | 技能/工具使用指南进上下文 | `B/ContextAssembler.kt:29-38`（九段无技能段） | 形态取舍（对照 Harness² 八件） |
-| 13 | ④ | 追加面 token 级统一仲裁 | `B/agent/RunEngine.kt:3456-3512` | 未实现 |
-| 14 | ⑤ | 硬验收闸（三层验收全只报不拦） | `B/agent/AnswerGate.kt:11` | 未实现 |
-| 15 | ⑤ | 显式收工协议（done 判定器） | `B/agent/RunEngine.kt:2849` | 未实现 |
+| 13 | ④ | 追加面 token 级统一仲裁 | `B/agent/RunEngine.kt:3456-3512` | **已实现（978）**：九路合账 1.5k 预算、谁多谁让、恒为子序列，判据 `harness/AppendArbiter` |
+| 14 | ⑤ | 硬验收闸（三层验收全只报不拦） | `B/agent/AnswerGate.kt:11` | **已实现（978）**：红/黄/绿三档，红 `mustStop` 真拦（settle ABORTED 并 return），判据 `harness/AcceptanceGate` |
+| 15 | ⑤ | 显式收工协议（done 判定器） | `B/agent/RunEngine.kt:2849` | **已实现（978）**：done 需证据（验收行/回答/验收放行），缺则 NotDone 并列缺口，判据 `harness/DoneJudge` |
 | 16 | ⑤ | 工作/创作双模式口径 | `B/agent/AnswerGate.kt:11-12` | 未实现（173ac 设计） |
 
 ## 七、判据（H1–H6，自查结论）

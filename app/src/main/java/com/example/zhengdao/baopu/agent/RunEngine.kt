@@ -59,6 +59,19 @@ import com.example.zhengdao.baopu.TaskModeBoundary
 import com.example.zhengdao.baopu.VisionConsent
 import com.example.zhengdao.baopu.VisionFiles
 import com.example.zhengdao.baopu.VisionRouting
+import com.example.zhengdao.baopu.harness.AcceptanceGate
+import com.example.zhengdao.baopu.harness.AcceptanceLayer
+import com.example.zhengdao.baopu.harness.AcceptanceTier
+import com.example.zhengdao.baopu.harness.CircuitVerdict
+import com.example.zhengdao.baopu.harness.AppendArbiter
+import com.example.zhengdao.baopu.harness.EnvBaseline
+import com.example.zhengdao.baopu.harness.EnvBaselineInput
+import com.example.zhengdao.baopu.harness.DoneEvidence
+import com.example.zhengdao.baopu.harness.DoneJudge
+import com.example.zhengdao.baopu.harness.HarnessSwitches
+import com.example.zhengdao.baopu.harness.ModelRetry
+import com.example.zhengdao.baopu.harness.TokenCircuit
+import com.example.zhengdao.baopu.harness.TokenReading
 import com.example.zhengdao.baopu.plan.AmendRiskBaseline
 import com.example.zhengdao.baopu.plan.AmendRiskProbe
 import com.example.zhengdao.baopu.plan.AmendRiskRecheck
@@ -342,6 +355,15 @@ internal class RunEngine(
      * 域内 WetClock/ThermoClock 本轮不动（982 边界：只登记）。
      */
     private val clock: Clock = RealClock,
+
+    // ── 978 harness 六件开关（默认从 HarnessSwitches；装配层可注入覆盖） ──
+    // 每件都有独立可关闭口（H1）；引擎只吃布尔，不摸 SP/Context（同一老规矩）。
+    private val modelRetryEnabled: () -> Boolean = { HarnessSwitches.MODEL_RETRY_ENABLED_DEFAULT },
+    private val tokenCircuitEnabled: () -> Boolean = { HarnessSwitches.TOKEN_CIRCUIT_ENABLED_DEFAULT },
+    private val envBaselineEnabled: () -> Boolean = { HarnessSwitches.ENV_BASELINE_ENABLED_DEFAULT },
+    private val appendArbitrationEnabled: () -> Boolean = { HarnessSwitches.APPEND_ARBITRATION_ENABLED_DEFAULT },
+    private val acceptanceGateEnabled: () -> Boolean = { HarnessSwitches.ACCEPTANCE_GATE_ENABLED_DEFAULT },
+    private val doneEvidenceEnabled: () -> Boolean = { HarnessSwitches.DONE_EVIDENCE_ENABLED_DEFAULT },
 ) {
 
     /**
@@ -2277,7 +2299,6 @@ internal class RunEngine(
         )
         log(com.example.zhengdao.baopu.PersonaInjection.report(listOf(globalInjected, projectInjected)))
         activePack?.let { log("人设包：本轮套用「${it.name}」") }
-        val facts = HardFacts(workspacePath = workspacePath, model = provider.model)
         // 第一百八十一批 #2：召回预算按本通道模型窗口取（recallBudgetOf 判据；大窗口仍封顶 2k）。
         val recalled = memoryStore
             ?.let { MemoryRules.trimToBudget(it.loadAll(), ContextAssembler.recallBudgetFor(windowTokens)) }
@@ -2286,6 +2307,22 @@ internal class RunEngine(
         // 第四百三十八批：本轮时刻随召回一起定（记忆「待复核→仅供参考」的判定基准；
         // 与 recalledCache 同一转级口径——循环内不变，前缀稳定）。
         turnNowMillis = clock.nowMillis()
+        // 978 #9：环境基线进 prompt（≤N 字，阈值来自 kernel）。每轮算好一次喂给组装器；
+        // 开关关 / 时钟缺 ⇒ EnvBaseline.render 返回 null ⇒ facts 不带这一行（逐字节不变）。
+        val envLine = EnvBaseline.render(
+            EnvBaselineInput(
+                nowMillis = turnNowMillis,
+                workspacePath = workspacePath,
+                model = provider.model,
+                providerId = provider.id,
+            ),
+            enabled = envBaselineEnabled(),
+        )
+        val facts = HardFacts(
+            workspacePath = workspacePath,
+            model = provider.model,
+            envBaseline = envLine.orEmpty(),
+        )
         // 第二百五十九批 #7（A-P2-17）＋第四百九十四批：扫描结论按四类分列。
         // 259 只报「N 个文件解析失败」，把「合法 markdown 但没有 front-matter」也并进「坏」
         // ⇒ `项目记忆.md` 天天被报「解析失败」，用户以为记忆坏了。494 起合法 .md 永不进坏，
@@ -2538,6 +2575,26 @@ internal class RunEngine(
             // 189 §1.2：段边界只是记账点（只写一行复盘日志；可选的非阻塞提示整轮最多
             // 一次）——**不许**在这里等人点（§1.4.3），用户没点也继续跑。
             maybeSegmentCheckpoint(sessionId, stepCount, userText, history)
+            // 978 #3：token 口径熔断（先读数后阈值）。runTokens 是本 run 已花的真读数；
+            // 从未拿到 usage（runTokens 仍 0）时走 Absent（H5：不按 0 放行），交 TokenCircuit 判。
+            // 达线 ⇒ 如实停手（不记 DONE）；缺读数 ⇒ 只提示不误判；开关关 ⇒ 旧行为。
+            val tokenReading = if (runTokens > 0L) {
+                TokenReading.Present(runTokens)
+            } else {
+                TokenReading.Absent("本 run 还没拿到任何 token usage（runTokens 仍为 0）")
+            }
+            when (val tv = TokenCircuit.check(tokenReading, tokenCircuitEnabled())) {
+                is CircuitVerdict.Tripped -> {
+                    log("抱朴引擎：${TokenCircuit.notice(tv)}")
+                    TokenCircuit.notice(tv)?.let { _notice.value = it }
+                    trace.settleStep(stepCount, TraceStatus.FAILED, FailureKind.TOOL_ERROR)
+                    settle(sessionId, stepCount, RunState.ABORTED, "TokenCircuit")
+                    return
+                }
+                is CircuitVerdict.Absent ->
+                    log("抱朴引擎：token 熔断读数缺失——${tv.reason}（未判是否超限）")
+                else -> Unit
+            }
             _step.intValue = stepCount
             _state.value = RunState.THINKING
             persistStep(sessionId, stepCount, "Thinking")
@@ -2796,6 +2853,8 @@ internal class RunEngine(
                     // （verify/RunContractWiring → 332 判据表，判据一个字没改）；证据是本轮
                     // 真落盘的文档产物，打勾的依据是上面收尾闸的既有读数——本层不新造判据、
                     // 不判卷。只进日志（FAIL 也不贴 notice：见下面 317 那段）。
+                    // 978 #14：留一份契约三态给验收硬闸（只搬运 report.status，不重算判据）。
+                    var roundContractStatus: String? = null
                     runOrder?.let { order ->
                         // 682：把本轮工具行读数一起交上去——收工先认形态（只读/写入/混合），
                         // 只读任务不再按产物判据收卷（673 那条"只读也判缺证据"的误判在这条线上断）。
@@ -2812,6 +2871,7 @@ internal class RunEngine(
                         )
                         // 457：收工行同样两路全落（起单/前置读/收工三行 × 三处对齐）。
                         contractLine(sessionId, stepCount, RunContractWiring.reportLine(report))
+                        roundContractStatus = report.status.name
                         // 第三百一十七批：同一份三态翻成人话，交给壳层在对话流里上那一行。
                         // 这里**只发布读数**（键名＋参数），一个字不在这儿判、一句中文不在这儿写。
                         // 378 原先往 `_notice` 贴的那一句（`noticeLine`）带着 `PASS`／
@@ -2870,6 +2930,38 @@ internal class RunEngine(
                         sinceMs = roundStartedAtMs,
                         nowMs = clock.nowMillis(),
                     )
+                    // ── 978 #14/#15：验收硬闸 + 显式收工判定 ──
+                    // 三层读数早有（产物闸 findings / 契约 status / 回答自检 answerFindings），
+                    // 但一直只报不拦；这里映射成档交 AcceptanceGate 裁决（H2：红必须停）。
+                    val layers = listOf(
+                        AcceptanceLayer("产物闸", AcceptanceGate.fromArtifacts(findings.size)),
+                        AcceptanceLayer("任务契约", AcceptanceGate.fromContract(roundContractStatus)),
+                        AcceptanceLayer("回答自检", AcceptanceGate.fromAnswer(answerFindings.size)),
+                    )
+                    val acceptance = AcceptanceGate.judge(layers, acceptanceGateEnabled())
+                    log("抱朴引擎：${acceptance.summary}")
+                    if (acceptance.mustStop) {
+                        val note = AcceptanceGate.stopNotice(acceptance)
+                        log("抱朴引擎：$note")
+                        _notice.value = note
+                        settle(sessionId, stepCount, RunState.ABORTED, "AcceptanceRed")
+                        return
+                    }
+                    // #15：done 判定器要求证据（验收行/回答正文/验收放行），缺则不 done 并说缺什么。
+                    val doneVerdict = DoneJudge.judge(
+                        DoneEvidence(
+                            hasVerifyLine = _roundVerifyLine.value != null,
+                            hasAnswer = outcome.text.isNotBlank(),
+                            acceptancePassed = acceptance.tier != AcceptanceTier.RED,
+                        ),
+                        doneEvidenceEnabled(),
+                    )
+                    DoneJudge.notice(doneVerdict)?.let {
+                        log("抱朴引擎：$it")
+                        _notice.value = it
+                        settle(sessionId, stepCount, RunState.ABORTED, "DoneEvidenceMissing")
+                        return
+                    }
                     emitLearnCardIfDue()
                     settle(sessionId, stepCount, RunState.DONE, "Done")
                     return
@@ -3143,6 +3235,19 @@ internal class RunEngine(
                     )
                     // 第八十七批 R1：这一步失败点 ＋ 策略结论都进轨迹（回放时一眼看出当时判了什么）
                     trace.settleStep(stepCount, TraceStatus.FAILED, failureKind, action)
+                    // 978 #2：退避预算用尽给一条明确「可放弃」结论（次数/间隔/理由全有出处，
+                    // 阈值来自 kernel 经 ModelRetry；不建第二套状态机，只补人话与读数标签）。
+                    if (action !is FailureAction.Retry) {
+                        // 开关只在 decide 这一处起作用：关 ⇒ Disabled ⇒ notice 为 null，与上面老的
+                        // 「不出这条结论」完全等价（不在调用处写死 true，也不留第二个开关点）。
+                        val gave = ModelRetry.decide(
+                            consecutiveChannelFailures,
+                            enabled = modelRetryEnabled(),
+                        )
+                        ModelRetry.notice(gave)?.let {
+                            log("抱朴引擎：#2 ${ModelRetry.label(gave)}——$it")
+                        }
+                    }
                     if (action is FailureAction.Retry) {
                         // 有界重试：延迟退避后**重跑同一步**（步数不涨，与换通道同一个 reuseStep 口子）。
                         // 为什么敢在这里睡：循环跑在 zd-baopu-run 这颗专用线程上（它本来就在等网络），
@@ -3527,6 +3632,9 @@ internal class RunEngine(
         // 走默认），但显式传参从此有效。
         diaryEntries = diaryEntries,
         diaryQuery = diaryQuery,
+        // 978 #13：追加面 token 级统一仲裁（开关关 ⇒ 组装器原样返回，逐字节不变）。
+        appendArbitrationEnabled = appendArbitrationEnabled(),
+        appendArbitrationBudget = AppendArbiter.BUDGET,
     )
 
     /**
