@@ -29,9 +29,19 @@ jobs:
   # ────────────────────────────────────────────────────────────────
   creusot:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v7
+
+      # INSTALL 的 opam switch（why3/why3find 源码编译）实测 >30 分钟——跨轮缓存它，
+      # 重跑只付 cargo 编译 creusot 本体的几分钟。
+      - name: 缓存 Creusot 本地 switch
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.local/share/creusot
+            ~/.opam
+          key: creusot-v0.15.0-ubuntu26
 
       - name: 装 opam 前置（INSTALL 脚本要求）
         run: |
