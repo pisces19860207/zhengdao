@@ -14,6 +14,12 @@ name: spike-986-verify
 on:
   push:
     branches: [ feat/verify-spike ]
+    # 只改文档/自检脚本时不重跑：一轮 nix 全栈构建 ≈78 分钟（run #21 实测 4700 s），
+    # 报告回填一次就烧一轮是不可接受的成本。
+    paths-ignore:
+      - 'docs/**'
+      - 'spike/986/check-report.py'
+      - 'spike/986/README*.md'
   workflow_dispatch:
 
 concurrency:
@@ -88,6 +94,13 @@ jobs:
             "github:creusot-rs/creusot/v0.15.0" --command bash -c '
               set +e
               cd "$GITHUB_WORKSPACE/spike/986/creusot_probe"
+              # run #21 实测：新建 crate 直接 `cargo creusot` 会红在
+              # "why3find.json not found. Perhaps you are in the wrong directory,
+              #  or you need to run `cargo creusot init`"——这是机械前置，不是证明失败。
+              # 本 crate 的 creusot-std 本来就是非可选依赖，init 不会像 run #18 那样
+              # 把 optional 改成必选而撞坏 feature 校验。
+              cargo creusot init 2>&1
+              ls -l why3find.json 2>&1 || { echo "why3find.json 仍缺失，init 没生效"; exit 3; }
               cargo creusot 2>&1
             ' 2>&1 | tee /tmp/creusot-probe.log
           rc=${PIPESTATUS[0]}
