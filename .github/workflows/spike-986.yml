@@ -44,7 +44,8 @@ jobs:
           set -uo pipefail
           T0=$SECONDS
           git clone --depth 1 --branch v0.15.0 https://github.com/creusot-rs/creusot /tmp/creusot
-          ( cd /tmp/creusot && ./INSTALL ) 2>&1 | tee /tmp/creusot-install.log
+          # INSTALL 会问 "Pin and install them? [Y/n]"——run #2 实测卡死在交互确认
+          ( cd /tmp/creusot && yes | ./INSTALL ) 2>&1 | tee /tmp/creusot-install.log
           rc=${PIPESTATUS[0]}
           echo "creusot_install_rc=$rc" >> /tmp/timing-creusot.txt
           echo "creusot_install_seconds=$((SECONDS - T0))" >> /tmp/timing-creusot.txt
@@ -153,12 +154,19 @@ jobs:
 
       # ubuntu-26.04 runner 的 apt 源里没有 frama-c（实测 2026-11-30：Unable to locate package）
       # ⇒ 走官方 Docker 镜像 `framac/frama-c`（基于 Debian，自带 opam/Why3/WP + Alt-Ergo/CVC4/Z3）。
-      - name: 拉 Frama-C 官方镜像
+      - name: 拉 Frama-C 官方镜像（自动选最高数字 tag：latest 不存在，run #3 实测）
         run: |
           set -uo pipefail
           T0=$SECONDS
-          docker pull framac/frama-c:latest 2>&1 | tail -3
+          TAGS=$(curl -fsSL "https://hub.docker.com/v2/repositories/framac/frama-c/tags?page_size=100" \
+            | python3 -c "import json,sys;print('\n'.join(r['name'] for r in json.load(sys.stdin)['results']))")
+          echo "可用 tag: $TAGS"
+          TAG=$(echo "$TAGS" | grep -E '^[0-9]+(\.[0-9]+)?$' | sort -V | tail -1)
+          [ -n "$TAG" ] || TAG=latest
+          echo "选用 tag: $TAG"
+          docker pull "framac/frama-c:$TAG" 2>&1 | tail -3
           rc=${PIPESTATUS[0]}
+          echo "FRAMA_TAG=$TAG" >> "$GITHUB_ENV"
           echo "frama_install_rc=$rc" >> /tmp/timing-frama.txt
           echo "frama_install_seconds=$((SECONDS - T0))" >> /tmp/timing-frama.txt
           exit $rc
@@ -170,7 +178,7 @@ jobs:
         run: |
           set -uo pipefail
           T0=$SECONDS
-          docker run --rm -v "$PWD:/work" -w /work framac/frama-c:latest \
+          docker run --rm -v "$PWD:/work" -w /work "framac/frama-c:${FRAMA_TAG:-latest}" \
             frama-c -wp -wp-prover z3,alt-ergo -wp-timeout 30 spike/986/json_escape.c 2>&1 | tee /tmp/frama.log
           rc=${PIPESTATUS[0]}
           echo "frama_run_rc=$rc" >> /tmp/timing-frama.txt
@@ -181,9 +189,9 @@ jobs:
       - name: 版本读数
         if: always()
         run: |
-          { echo "--- frama-c ---"; docker run --rm framac/frama-c:latest frama-c -version; \
-            echo "--- z3 ---"; docker run --rm framac/frama-c:latest z3 --version; \
-            echo "--- alt-ergo ---"; docker run --rm framac/frama-c:latest alt-ergo --version; } > /tmp/frama-versions.txt 2>&1
+          { echo "--- frama-c ---"; docker run --rm "framac/frama-c:${FRAMA_TAG:-latest}" frama-c -version; \
+            echo "--- z3 ---"; docker run --rm "framac/frama-c:${FRAMA_TAG:-latest}" z3 --version; \
+            echo "--- alt-ergo ---"; docker run --rm "framac/frama-c:${FRAMA_TAG:-latest}" alt-ergo --version; } > /tmp/frama-versions.txt 2>&1
 
       - uses: actions/upload-artifact@v7
         if: always()
