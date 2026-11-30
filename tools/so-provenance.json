@@ -2,7 +2,7 @@
   "version": 1,
   "comment": "libzhengdao_core.so 与 rust/core/src 的同源基线；只允许在确认重编后用 --write 刷新",
   "hash_mode": "so=raw-bytes; src=text-crlf-to-lf",
-  "generated_at": "2026-11-30T11:14:13",
+  "generated_at": "2026-11-30T11:47:26",
   "so": {
     "native-core/src/main/jniLibs/arm64-v8a/libzhengdao_core.so": "e5674dcadc98978bb5e19ae205ef7de8dcc3e22e424178a45822ceda6b6b6da9"
   },
@@ -11,13 +11,13 @@
     "rust/core/src/ed25519.rs": "c943bcaeb57db69c6ff2da36f0170945c5bf52b4ed5a1b391d9a7e711f7a5e88",
     "rust/core/src/extract.rs": "e12a1f0ea006a0903237884fab402f95ab643777a83492a39a4bba54d517e702",
     "rust/core/src/jni_bridge.rs": "a4e3d1cabd94c3e1b96f6844bad93580e368f6a5026a2675d198c399d1efa464",
-    "rust/core/src/json.rs": "bbeafe1b747182273bfc5fc3f73e1f7bbd882794dc4123c1053998cc1d6eeedb",
-    "rust/core/src/kani_json_escape.rs": "b97886695ef975766768bf78d61006f84afa27a6e278d88b027742077e67c2de",
+    "rust/core/src/json.rs": "aa3c504fd10067ae7b06166ca21656eb0da193fb27383ac6a754398ddff6998a",
+    "rust/core/src/kani_json_escape.rs": "d8f20eefc8dc9f22afb6200b4a4603801255391a3519d946a91b42e582cd4451",
     "rust/core/src/lib.rs": "b0289cee3d88e6494328d9a2ea6337b8cd5abb1b9de501727fea60cd1fc44834",
     "rust/core/src/sha256.rs": "2e48a47f774f407f0049d9575b3ec53652f60d95fc93396f54c450b25a82674d",
     "rust/core/src/tests.rs": "ad72e5594b247bbb4bab9dd8c6d46d119c873fcba35e5f578a6a8f3cd7f86a67"
   },
-  "source_tree_fingerprint": "2fa3bce43b0c7bd9dcd3f2649b1ac040cd3b5b9a47c4d54718c020f556e0fa36",
+  "source_tree_fingerprint": "7c381fa69ce6ec65a01e4cd2a7a2c5f21b8220d63824d29750f7b3b9be8f4d75",
   "build_inputs": {
     "comment": "第㉗②-A 构建输入锁：这些输入决定入库 .so 里的机器码。rustc.* / clang / linker 全部取自 .so 自身内嵌的编译器指纹（产物自证：换一把 rustc/NDK 编出来的 .so，即使源码一字未改，这里也会红）；ndk.version 取自 app/build.gradle.kts（单一真源，ci.yml 从同一行读）；cargo_lock_sha256 按 CRLF→LF 归一；page_size_link_flags 是 16KB 对齐的输入。探测不到的键写 null，校验时按 fail-closed 处理。",
     "target_triple": "aarch64-linux-android",

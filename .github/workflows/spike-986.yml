@@ -73,8 +73,8 @@ jobs:
               rc=${PIPESTATUS[0]}
             fi
           fi
-          echo "creusot_run_rc=$rc" >> /tmp/timing-creusot.txt
-          echo "creusot_run_seconds=$((SECONDS - T0))" >> /tmp/timing-creusot.txt
+          echo "creusot_run_rc=$rc" | tee -a /tmp/timing-creusot.txt
+          echo "creusot_run_seconds=$((SECONDS - T0))" | tee -a /tmp/timing-creusot.txt
           exit $rc
         continue-on-error: true
 
@@ -124,8 +124,8 @@ jobs:
           T0=$SECONDS
           cargo kani --harness verify_json_escape 2>&1 | tee /tmp/kani.log
           rc=${PIPESTATUS[0]}
-          echo "kani_run_rc=$rc" >> /tmp/timing-kani.txt
-          echo "kani_run_seconds=$((SECONDS - T0))" >> /tmp/timing-kani.txt
+          echo "kani_run_rc=$rc" | tee -a /tmp/timing-kani.txt
+          echo "kani_run_seconds=$((SECONDS - T0))" | tee -a /tmp/timing-kani.txt
           exit $rc
         continue-on-error: true
 
@@ -181,8 +181,8 @@ jobs:
           docker run --rm -v "$PWD:/work" -w /work "framac/frama-c:${FRAMA_TAG:-latest}" \
             frama-c -wp -wp-prover z3,alt-ergo -wp-timeout 30 spike/986/json_escape.c 2>&1 | tee /tmp/frama.log
           rc=${PIPESTATUS[0]}
-          echo "frama_run_rc=$rc" >> /tmp/timing-frama.txt
-          echo "frama_run_seconds=$((SECONDS - T0))" >> /tmp/timing-frama.txt
+          echo "frama_run_rc=$rc" | tee -a /tmp/timing-frama.txt
+          echo "frama_run_seconds=$((SECONDS - T0))" | tee -a /tmp/timing-frama.txt
           exit $rc
         continue-on-error: true
 

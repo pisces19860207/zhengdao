@@ -21,8 +21,8 @@ use creusot_std::prelude::*;
 /// 986 契约（仅 `--features verify` 时参与验证）：
 /// - E1 输出字节数不减（转义只膨胀、不丢数据）；
 /// - E2 输出不含任何原始控制字符（JSON 注入面封死——这是本函数的安全语义）。
-#[cfg_attr(feature = "verify", creusot_std::ensures(result.len()@ >= s.len()@))]
-#[cfg_attr(feature = "verify", creusot_std::ensures(forall<i: Int> 0 <= i && i < result.len()@ ==> (result.as_bytes()@[i])@ >= 0x20@))]
+#[cfg_attr(feature = "verify", ensures(result.len()@ >= s.len()@))]
+#[cfg_attr(feature = "verify", ensures(forall<i: Int> 0 <= i && i < result.len()@ ==> (result.as_bytes()@[i])@ >= 0x20@))]
 pub fn json_escape(s: &str) -> String {
     let mut out = String::with_capacity(s.len() + 2);
     for c in s.chars() {
