@@ -29,7 +29,7 @@ jobs:
   # ────────────────────────────────────────────────────────────────
   creusot:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v7
 
@@ -39,25 +39,60 @@ jobs:
       - name: 装 Nix
         uses: cachix/install-nix-action@v30
 
-      - name: 跑 cargo creusot（nix 壳内，verify feature）
+      # 成本拆分（V2）：把「环境构造成本」与「验证成本」分开计时。
+      # run #20 实测：nix 全栈构建 ≈59 分钟（rustc nightly + why3 + 4 求解器），
+      # 若与验证混在一个读数里就说不清「装工具贵还是证明贵」。
+      - name: 预热 nix 环境（计入安装成本）
         run: |
           set +e; set -uo pipefail
-          # run #15 实测：alt-ergo 在 nixpkgs 里是 ocamlpro_nc 许可证，默认拒评——放行 unfree
+          export NIXPKGS_ALLOW_UNFREE=1
+          T0=$SECONDS
+          nix --extra-experimental-features 'nix-command flakes' shell --impure \
+            "github:creusot-rs/creusot/v0.15.0" --command bash -c \
+            'cargo creusot --version; why3 --version'
+          rc=$?
+          echo "creusot_env_rc=$rc" | tee -a /tmp/timing-creusot.txt
+          echo "creusot_env_seconds=$((SECONDS - T0))" | tee -a /tmp/timing-creusot.txt
+          exit 0
+
+      # 试证 A：被验证的函数是 `rust/core/src/json.rs` 的 `json_escape` **逐字副本**
+      # （`spike/986/creusot_copy`，函数体已用脚本比对「identical: True」）。
+      # 不走生产源码的原因：同源门禁（E-128）要求改 rust/core/src 就重编 .so，
+      # 而 V8 不许动生产产物 ⇒ spike 不碰它。工具只看函数体，副本与原件等价。
+      - name: 试证 A：json_escape 逐字副本（Creusot 契约）
+        run: |
+          set +e; set -uo pipefail
           export NIXPKGS_ALLOW_UNFREE=1
           T0=$SECONDS
           nix --extra-experimental-features 'nix-command flakes' shell --impure \
             "github:creusot-rs/creusot/v0.15.0" --command bash -c '
               set +e
-              cd "$GITHUB_WORKSPACE/rust/core"
-              # run #18 实测：cargo creusot init 会往 Cargo.toml 追加非可选的 creusot-std，
-              # 与本仓库的 optional 定义冲突（cargo metadata 直接红）⇒ 不调 init。
-              # cargo creusot 也不吃 --features ⇒ 直接 sed 注入 default（只影响本 CI 检出）。
-              sed -i "/^\[features\]/a default = [\"verify\"]" Cargo.toml
+              cd "$GITHUB_WORKSPACE/spike/986/creusot_copy"
               cargo creusot 2>&1
             ' 2>&1 | tee /tmp/creusot.log
           rc=${PIPESTATUS[0]}
-          echo "creusot_run_rc=$rc" | tee -a /tmp/timing-creusot.txt
-          echo "creusot_run_seconds=$((SECONDS - T0))" | tee -a /tmp/timing-creusot.txt
+          echo "creusot_a_rc=$rc" | tee -a /tmp/timing-creusot.txt
+          echo "creusot_a_seconds=$((SECONDS - T0))" | tee -a /tmp/timing-creusot.txt
+          exit $rc
+        continue-on-error: true
+
+      # 试证 B：探针函数（clamp_u32 / count_ctrl / is_ctrl_byte）。
+      # 目的：把「工具装不起来/证明不收敛」与「这个函数不在子集内」两件事分开——
+      # 若 B 能证而 A 不能，结论就是「工具可用、但本仓的 String/fmt 函数不在子集」。
+      - name: 试证 B：spike 探针（Creusot 子集内的同形函数）
+        run: |
+          set +e; set -uo pipefail
+          export NIXPKGS_ALLOW_UNFREE=1
+          T0=$SECONDS
+          nix --extra-experimental-features 'nix-command flakes' shell --impure \
+            "github:creusot-rs/creusot/v0.15.0" --command bash -c '
+              set +e
+              cd "$GITHUB_WORKSPACE/spike/986/creusot_probe"
+              cargo creusot 2>&1
+            ' 2>&1 | tee /tmp/creusot-probe.log
+          rc=${PIPESTATUS[0]}
+          echo "creusot_b_rc=$rc" | tee -a /tmp/timing-creusot.txt
+          echo "creusot_b_seconds=$((SECONDS - T0))" | tee -a /tmp/timing-creusot.txt
           exit $rc
         continue-on-error: true
 
@@ -80,6 +115,7 @@ jobs:
           name: evidence-creusot
           path: |
             /tmp/creusot.log
+            /tmp/creusot-probe.log
             /tmp/creusot-install.log
             /tmp/creusot-versions.txt
             /tmp/timing-creusot.txt
