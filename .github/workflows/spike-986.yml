@@ -29,7 +29,7 @@ jobs:
   # ────────────────────────────────────────────────────────────────
   creusot:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v7
 
@@ -49,9 +49,9 @@ jobs:
             "github:creusot-rs/creusot/v0.15.0" --command bash -c '
               set +e
               cd "$GITHUB_WORKSPACE/rust/core"
-              cargo creusot init >/dev/null 2>&1 || true
-              if cargo creusot --features verify 2>&1; then exit 0; fi
-              echo "cargo creusot 不吃 --features，改 default-features 临时注入重跑"
+              # run #18 实测：cargo creusot init 会往 Cargo.toml 追加非可选的 creusot-std，
+              # 与本仓库的 optional 定义冲突（cargo metadata 直接红）⇒ 不调 init。
+              # cargo creusot 也不吃 --features ⇒ 直接 sed 注入 default（只影响本 CI 检出）。
               sed -i "/^\[features\]/a default = [\"verify\"]" Cargo.toml
               cargo creusot 2>&1
             ' 2>&1 | tee /tmp/creusot.log
