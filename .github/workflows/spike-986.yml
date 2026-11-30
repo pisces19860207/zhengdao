@@ -108,7 +108,8 @@ jobs:
           set +e; set -uo pipefail
           cd rust/core
           T0=$SECONDS
-          cargo kani -Z unstable-options --harness verify_json_escape_printable --cbmc-args --timeout 600 2>&1 | tee /tmp/kani-a.log
+          # CBMC 6.11 不认 --timeout（run #15 实测 Unknown option）⇒ 用 coreutils timeout 封顶
+          timeout 1500 cargo kani -Z unstable-options --harness verify_json_escape_printable 2>&1 | tee /tmp/kani-a.log
           rc=${PIPESTATUS[0]}
           echo "kani_a_rc=$rc" | tee -a /tmp/timing-kani.txt
           echo "kani_a_seconds=$((SECONDS - T0))" | tee -a /tmp/timing-kani.txt
@@ -120,7 +121,7 @@ jobs:
           set +e; set -uo pipefail
           cd rust/core
           T0=$SECONDS
-          cargo kani -Z unstable-options --harness verify_json_escape_full --cbmc-args --timeout 600 2>&1 | tee /tmp/kani-b.log
+          timeout 1200 cargo kani -Z unstable-options --harness verify_json_escape_full 2>&1 | tee /tmp/kani-b.log
           rc=${PIPESTATUS[0]}
           echo "kani_b_rc=$rc" | tee -a /tmp/timing-kani.txt
           echo "kani_b_seconds=$((SECONDS - T0))" | tee -a /tmp/timing-kani.txt
