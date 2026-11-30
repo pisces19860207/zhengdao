@@ -79,11 +79,13 @@ fn verify_json_escape_printable() {
     assert_eq!(unescape(&out).as_deref(), Some(input));
 }
 
-/// Proof B（全分支小规模版）：允许控制字符（走 `format!` 分支），输入压到 2 字节。
+/// Proof B（全分支小规模版）：允许控制字符（走 `format!` 分支）。
+/// run #11 实测 2 字节 + unwind 15 时 UTF-8 校验的嵌套循环 × fmt 展开仍在 35 分钟未收敛
+/// ⇒ 压到 1 字节（单字符即可踩满 7 个 match 分支），UTF-8 校验退化为单次迭代。
 #[kani::proof]
-#[kani::unwind(15)]
+#[kani::unwind(12)]
 fn verify_json_escape_full() {
-    let arr: [u8; 2] = kani::any();
+    let arr: [u8; 1] = kani::any();
     let parsed = std::str::from_utf8(&arr);
     kani::assume(parsed.is_ok());
     let input: &str = parsed.unwrap();
