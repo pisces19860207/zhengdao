@@ -22,17 +22,17 @@
 int json_escape_c(const char *in, int n, char *out, int cap)
 {
     int j = 0;
+    /*@
+      loop invariant 0 <= i <= n;
+      loop invariant 0 <= j <= 6 * i;
+      loop invariant \forall integer k; 0 <= k < j ==> (unsigned char)out[k] >= 0x20;
+      loop invariant \forall integer k; 0 <= k < j && out[k] == '"' ==>
+                     k > 0 && out[k - 1] == '\\';
+      loop assigns i, j, out[0 .. 6 * n - 1];
+      loop variant n - i;
+    */
     for (int i = 0; i < n; i++) {
         unsigned char c = (unsigned char)in[i];
-        /*@
-          loop invariant 0 <= i <= n;
-          loop invariant 0 <= j <= 6 * i;
-          loop invariant \forall integer k; 0 <= k < j ==> (unsigned char)out[k] >= 0x20;
-          loop invariant \forall integer k; 0 <= k < j && out[k] == '"' ==>
-                         k > 0 && out[k - 1] == '\\';
-          loop assigns i, j, out[0 .. 6 * n - 1];
-          loop variant n - i;
-        */
         if (c == '"') {
             out[j++] = '\\';
             out[j++] = '"';
