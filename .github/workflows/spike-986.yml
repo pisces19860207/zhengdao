@@ -42,8 +42,10 @@ jobs:
       - name: 跑 cargo creusot（nix 壳内，verify feature）
         run: |
           set +e; set -uo pipefail
+          # run #15 实测：alt-ergo 在 nixpkgs 里是 ocamlpro_nc 许可证，默认拒评——放行 unfree
+          export NIXPKGS_ALLOW_UNFREE=1
           T0=$SECONDS
-          nix --extra-experimental-features 'nix-command flakes' shell \
+          nix --extra-experimental-features 'nix-command flakes' shell --impure \
             "github:creusot-rs/creusot/v0.15.0" --command bash -c '
               set +e
               cd "$GITHUB_WORKSPACE/rust/core"
@@ -66,7 +68,8 @@ jobs:
             echo "--- rustc ---"; rustc --version || true
             echo "--- nix ---"; nix --version || true
             echo "--- cargo creusot（nix 壳内）---"
-            nix --extra-experimental-features 'nix-command flakes' shell \
+            export NIXPKGS_ALLOW_UNFREE=1
+            nix --extra-experimental-features 'nix-command flakes' shell --impure \
               "github:creusot-rs/creusot/v0.15.0" --command bash -c \
               'cargo creusot --version; why3 --version' 2>&1 || true
           } > /tmp/creusot-versions.txt 2>&1
