@@ -1,0 +1,24 @@
+=== 容器内求解器探测 ===
+z3: MISSING
+alt-ergo: /home/opam/.opam/4.14/bin/alt-ergo
+cvc5: MISSING
+cvc4: MISSING
+eprover: MISSING
+Found prover Alt-Ergo version 2.6.2, OK.
+Found prover Alt-Ergo version 2.6.2 (alternative: counterexamples)
+Found prover Alt-Ergo version 2.6.2 (alternative: BV)
+3 prover(s) added
+Save config to /home/opam/.why3.conf
+=== frama-c -wp -wp-prover alt-ergo ===
+[kernel] Parsing spike/986/json_escape.c (with preprocessing)
+[wp] Running WP plugin...
+[wp] Warning: Missing RTE guards
+[wp] 54 goals scheduled
+[wp] [Timeout] typed_json_escape_c_loop_invariant_4_preserved (Qed 3.9s) (Alt-Ergo)
+[wp] [Timeout] typed_json_escape_c_loop_invariant_3_preserved (Qed 3.7s) (Alt-Ergo)
+[wp] Proved goals:   54 / 56
+  Terminating:       1
+  Unreachable:       1
+  Qed:              32 (21ms-240ms-3.9s)
+  Alt-Ergo 2.6.2:   20 (33ms-124ms)
+  Timeout:           2

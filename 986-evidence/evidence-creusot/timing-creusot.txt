@@ -1,0 +1,6 @@
+creusot_env_rc=0
+creusot_env_seconds=2749
+creusot_a_rc=1
+creusot_a_seconds=30
+creusot_b_rc=0
+creusot_b_seconds=31

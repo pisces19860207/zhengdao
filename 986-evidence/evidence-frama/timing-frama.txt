@@ -1,0 +1,4 @@
+frama_install_rc=0
+frama_install_seconds=81
+frama_run_rc=0
+frama_run_seconds=133

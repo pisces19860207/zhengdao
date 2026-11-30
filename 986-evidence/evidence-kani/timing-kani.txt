@@ -1,0 +1,6 @@
+kani_install_rc=0
+kani_install_seconds=23
+kani_a_rc=124
+kani_a_seconds=1898
+kani_b_rc=124
+kani_b_seconds=1202

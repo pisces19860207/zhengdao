@@ -1,0 +1,38 @@
+ Downloading crates ...
+  Downloaded syn v2.0.119
+  Downloaded creusot-std-proc v0.15.0
+  Downloaded quote v1.0.47
+  Downloaded getrandom v0.4.3
+  Downloaded creusot-std v0.15.0
+  Downloaded pearlite-syn v0.15.0
+  Downloaded unicode-ident v1.0.26
+  Downloaded proc-macro2 v1.0.107
+  Downloaded uuid v1.29.3
+   Compiling proc-macro2 v1.0.107
+   Compiling unicode-ident v1.0.26
+   Compiling quote v1.0.47
+   Compiling getrandom v0.4.3
+   Compiling cfg-if v1.0.5
+   Compiling uuid v1.29.3
+   Compiling syn v2.0.119
+   Compiling pearlite-syn v0.15.0
+   Compiling creusot-std-proc v0.15.0
+   Compiling creusot-std v0.15.0
+   Compiling zhengdao_core v0.1.0 (/home/runner/work/zhengdao/zhengdao/rust/core)
+warning: unexpected `cfg` condition name: `kani`
+  --> core/src/lib.rs:29:7
+   |
+29 | #[cfg(kani)]
+   |       ^^^^
+   |
+   = help: expected names are: `docsrs`, `feature`, and `test` and 34 more
+   = help: consider using a Cargo feature instead
+   = help: or consider adding in `Cargo.toml` the `check-cfg` lint config for the lint:
+            [lints.rust]
+            unexpected_cfgs = { level = "warn", check-cfg = ['cfg(kani)'] }
+   = help: or consider adding `println!("cargo::rustc-check-cfg=cfg(kani)");` to the top of the `build.rs`
+   = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+   = note: `#[warn(unexpected_cfgs)]` on by default
+
+warning: `zhengdao_core` (lib) generated 1 warning
+    Finished `release` profile [optimized] target(s) in 3.78s

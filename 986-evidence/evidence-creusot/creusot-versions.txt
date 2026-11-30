@@ -1,0 +1,19 @@
+--- rustc ---
+info: syncing channel updates for 1.99.0-x86_64-unknown-linux-gnu
+info: latest update on 2026-10-01 for version 1.99.0 (b940084d7 2026-09-28)
+info: downloading 4 components
+warn: the missing active toolchain `1.99.0-x86_64-unknown-linux-gnu` has been auto-installed
+warn: this might cause rustup commands to take longer time to finish than expected
+info: you may opt out with `RUSTUP_AUTO_INSTALL=0` or `rustup set auto-install disable`
+rustc 1.99.0 (b940084d7 2026-09-28)
+--- nix ---
+nix (Nix) 2.24.9
+--- cargo creusot（nix 壳内）---
+error: unexpected argument '--version' found
+
+  tip: to pass '--version' as a value, use '-- --version'
+
+Usage: creusot-rustc [RUSTC_OPTIONS] -- [OPTIONS]
+
+For more information, try '--help'.
+Why3 platform, version 1.8.2+git

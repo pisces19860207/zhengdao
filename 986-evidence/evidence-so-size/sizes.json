@@ -1,0 +1,15 @@
+{
+  "base_main": {
+    "bytes": 434896,
+    "sha256": "1e0bd980a22a7a28fe62aa78ae70700102fb14eba84d4270f81982bb26726e5d"
+  },
+  "spike_verify_off": {
+    "bytes": 434896,
+    "sha256": "1e0bd980a22a7a28fe62aa78ae70700102fb14eba84d4270f81982bb26726e5d"
+  },
+  "spike_verify_on": {
+    "bytes": 434896,
+    "sha256": "d86a298a968a0691b863aef0ac9720e5e7f1bc3bc236519368212f1dd456cdfd"
+  },
+  "rustc": "rustc 1.99.0 (b940084d7 2026-09-28)"
+}
