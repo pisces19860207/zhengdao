@@ -247,3 +247,4 @@
 {"date": "2026-11-30", "measured": 0, "budget": 315, "commit": "a9c881d52", "commitFull": "a9c881d52844c03d41fa9b418299ec35bc87014c", "baseline": 295, "mode": "ci", "run": "46301857236", "platform": "linux"}
 {"date": "2026-11-30", "measured": 0, "budget": 315, "commit": "965778cb8", "commitFull": "965778cb8309c9424fe59f7e4e2df86e762dd261", "baseline": 295, "mode": "ci", "run": "46320576725", "platform": "linux"}
 {"date": "2026-11-30", "measured": 0, "budget": 315, "commit": "9e0c74522", "commitFull": "9e0c7452263124efa0776afbc98083563166f796", "baseline": 295, "mode": "ci", "run": "46328233698", "platform": "linux"}
+{"date": "2026-11-30", "measured": 0, "budget": 315, "commit": "8e2d6b3ac", "commitFull": "8e2d6b3ac0bc084c7bde19f34d124764377fdf87", "baseline": 295, "mode": "ci", "run": "46373344708", "platform": "linux"}
