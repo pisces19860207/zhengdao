@@ -26,6 +26,12 @@ internal data class AnswerSample(
     val answer: String,
     /** 本轮成功工具的回灌原文（`part(kind='tool')` 的 `result`；多段拼在一起）。 */
     val ground: String,
+    /**
+     * 这一条该按哪个口径判（990：取数时按**当时会话的模式**判定好带进来——
+     * ① 会话级设置 > ② 卡片声明 > ③ 默认 work；缺模式走 work 从严，不许猜创作）。
+     * 巡检读的是历史账，模式在取数侧解（`PatrolSources.answerPool`），判据侧只消费。
+     */
+    val workMode: Boolean,
 )
 
 /** I2 的结果。 */
@@ -41,7 +47,7 @@ internal object NumberGroundingCheck {
 
     /** 只认这一条判据：数字不在表里（另两条②③归 I4 的虚报率口径，别在这儿混报）。 */
     private fun numberFindings(sample: AnswerSample): List<AnswerGate.Finding> =
-        AnswerGate.check(answer = sample.answer, ground = sample.ground, workMode = true)
+        AnswerGate.check(answer = sample.answer, ground = sample.ground, workMode = sample.workMode)
             .filter { it.check == AnswerGate.Check.NUMBER_NOT_FROM_TABLE }
 
     /** 抽检（纯函数：给一批样本，等距取 k 条跑判据）。 */
@@ -57,7 +63,7 @@ internal object NumberGroundingCheck {
      * 分子按回答数才能对得上。
      */
     fun overclaimRounds(pool: List<AnswerSample>): Int = pool.count { s ->
-        AnswerGate.check(answer = s.answer, ground = s.ground, workMode = true)
+        AnswerGate.check(answer = s.answer, ground = s.ground, workMode = s.workMode)
             .any { it.check != AnswerGate.Check.NUMBER_NOT_FROM_TABLE }
     }
 

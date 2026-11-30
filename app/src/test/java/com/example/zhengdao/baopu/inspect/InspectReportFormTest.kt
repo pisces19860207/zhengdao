@@ -114,7 +114,7 @@ class InspectReportFormTest {
         val day = 86_400_000L
         val findings = listOf(
             AuditGapCheck.check(listOf(WriteTrace(now, "file_write", 1L, 1)), emptyList<com.example.zhengdao.baopu.DecisionRecord>()),
-            NumberGroundingCheck.check(listOf(AnswerSample(1L, 1L, now, "共 999 项", "空"))),
+            NumberGroundingCheck.check(listOf(AnswerSample(1L, 1L, now, "共 999 项", "空", workMode = true))),
             ContractHollowCheck.check(listOf(SkillSample("空洞", "# 空洞"))),
             MediatorBiasCheck.check(BiasInputs(silentActs = 100, rollbacksAfterSilent = 30)),
             UnarchivedFailureCheck.check(
@@ -143,7 +143,7 @@ class InspectReportFormTest {
 
     @Test
     fun `抽样_等距覆盖整个窗口不只看最新`() {
-        val pool = (1L..50L).map { AnswerSample(it, 1L, now - it * 1000L, "数字 $it", "无") }
+        val pool = (1L..50L).map { AnswerSample(it, 1L, now - it * 1000L, "数字 $it", "无", workMode = true) }
         val picked = NumberGroundingCheck.sample(pool)
         assertEquals(10, picked.size)
         assertEquals(1L, picked.first().messageId)
@@ -154,7 +154,7 @@ class InspectReportFormTest {
 
     @Test
     fun `抽样_不足k条全取_k为零不出样本`() {
-        val pool = listOf(AnswerSample(1L, 1L, now, "1 条", "1"))
+        val pool = listOf(AnswerSample(1L, 1L, now, "1 条", "1", workMode = true))
         assertEquals(1, InspectSample.spread(pool, 10).size)
         assertTrue(InspectSample.spread(pool, 0).isEmpty())
         assertTrue(InspectSample.spread<Int>(emptyList(), 10).isEmpty())

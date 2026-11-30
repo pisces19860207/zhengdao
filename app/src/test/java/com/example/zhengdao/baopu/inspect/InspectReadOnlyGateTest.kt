@@ -126,8 +126,19 @@ class InspectReadOnlyGateTest {
             "com.example.zhengdao.baopu.agent.ToolGroupTable",
             "com.example.zhengdao.baopu.agent.OpinionWiring",
         )
+        // 第九百九十批的**窄口子**：`PatrolSources.kt` 借 `WorkModeRules` 不是借第二条判据——
+        // 判据仍然只有 AnswerGate 一条（上一条断言钉着）；借的是**模式的输入**（工作/创作
+        // 两口径的取数优先级：会话级设置 > 卡片声明 > 默认 work）。巡检读历史账，
+        // 每条样本按当时会话的模式判，缺模式从严走 work——这条纪律只许有一处真相。
+        val patrolSourcesAllowed = setOf(
+            "com.example.zhengdao.baopu.agent.WorkModeRules",
+        )
         inspectFiles().forEach { f ->
-            val fileAllowed = if (f.name == "HealthRun.kt") healthRunAllowed else emptySet()
+            val fileAllowed = when (f.name) {
+                "HealthRun.kt" -> healthRunAllowed
+                "PatrolSources.kt" -> patrolSourcesAllowed
+                else -> emptySet()
+            }
             Regex("""import\s+com\.example\.zhengdao\.baopu\.agent\.[A-Za-z.]+""")
                 .findAll(code(f))
                 .forEach { m ->

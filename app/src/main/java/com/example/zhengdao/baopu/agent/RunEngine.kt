@@ -2184,6 +2184,18 @@ internal class RunEngine(
         // sessionId，读的是同一份「可见组 ∩ 用户开关」判据（[ToolRegistry.visibleSpecs]）——
         // 全仓只有那一处算 tools 数组，门禁 ProgressiveToolsTest 判据 G2 钉的就是那一处。
         registry.currentSessionId = sessionId
+        // 第九百九十批：**同一处、同一个房型**喂本轮模式判定（979 #16 的接线收口——
+        // `AnswerGate` 的 workMode 不再硬传 true，来源优先级：① 会话级设置 > ② 卡片声明 > ③ 默认 work）。
+        // ① 读 `session.work_mode`（v26 列；'' = 没设过，不是"设成了 work"）；
+        // ② 本批仓内还没有会话↔卡片的绑定（173ac 只到设计）⇒ 卡片档如实喂 null，
+        //    档位与映射本体在 `CardModeRules`（领域字面照 §4.2c 表头），卡片接线批供上即可；
+        // 两档都没数 ⇒ Absent(理由) 走 work——§4.2c:160「判不出按工作模式（从严）」，不许猜创作。
+        RoundWorkMode.set(
+            WorkModeRules.resolve(
+                sessionSetting = WorkModeRules.parse(readSessionWorkMode(sessionId)),
+                cardDeclaration = null,
+            ),
+        )
         // ── 第一百二十四批：未验证通道发图**之前**的同意闸 ──────────────────────
         // 触发＝本轮有图片附件 且 `Provider.vision=false`。位置有三条硬约束，少一条都不对：
         // 1. **在 runLoop 里、不在 send() 里**：`askUser` 是阻塞调用，而 send() 在 UI 线程上跑
@@ -2754,11 +2766,13 @@ internal class RunEngine(
                     )?.notice
                     // 227 §0.5：产物闸之外，再对**回答本身**跑三条程序判据（纯问答轮也验收）。
                     // 只报可疑、只进 notice 与日志——**不进上面的修复回路**（不阻断、不判卷）。
-                    // 工作/创作模式还没有设置项（173ac 只到设计，未实现），拿不准按工作模式。
+                    // 990：workMode 从轮入口的判定来（会话级设置 > 卡片声明 > 默认 work）——
+                    // 创作模式一条都不报，工作模式照旧三条全判；判不出走 work（§4.2c:160 从严）。
+                    val modeVerdict = RoundWorkMode.get()
                     val answerFindings = AnswerGate.check(
                         answer = outcome.text,
                         ground = roundToolText.toString(),
-                        workMode = true,
+                        workMode = modeVerdict.workMode,
                     )
                     if (answerFindings.isNotEmpty()) {
                         log(
@@ -4071,6 +4085,23 @@ internal class RunEngine(
             }
         }
     }
+
+    /**
+     * 读会话级模式（990 ①档；`session.work_mode`，''/无行/读败 ⇒ 空串＝没设过）。
+     *
+     * 读败不炸轮：这一档拿不到数就是"缺模式信息"——`WorkModeRules.parse('')` 给 null，
+     * 判定落③默认 work（保守）。把 IO 异常冒到收尾闸，等于让"模式读数失败"
+     * 反过来拦人，与 227「只报 finding 不阻断」同一条纪律。
+     */
+    private fun readSessionWorkMode(sessionId: Long): String =
+        runCatching {
+            val stmt = com.example.zhengdao.baopu.BaopuSql.sessionWorkModeSelect(sessionId)
+            db.read { d ->
+                d.rawQuery(stmt.sql, stmt.args).use { c ->
+                    if (c.moveToFirst()) c.getString(0) ?: "" else ""
+                }
+            }
+        }.getOrDefault("")
 
     // ── 确认制落库（刀 3 A 段；与 run_log 同事务） ────────────────────────
 

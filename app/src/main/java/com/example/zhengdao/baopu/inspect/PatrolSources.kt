@@ -24,6 +24,7 @@ import com.example.zhengdao.baopu.DecisionReview
 import com.example.zhengdao.baopu.RiskTable
 import com.example.zhengdao.baopu.SkillRules
 import com.example.zhengdao.baopu.agent.AnswerGate
+import com.example.zhengdao.baopu.agent.WorkModeRules
 import java.io.File
 import org.json.JSONObject
 
@@ -183,19 +184,29 @@ internal object PatrolSources {
      *
      * `ground` 只从 `part(kind='tool')` 拼——那 227 的口径（"表里的读数"就是回灌原文），
      * 也是本批 §7.3 的口径：**证据来自账，不来自模型的自述**。
+     * `workMode` 在取数这侧解好带进样本（990）：JOIN `session` 读 `work_mode`（①会话级设置），
+     * 卡片声明档本批无会话↔卡片绑定 ⇒ null；两档都没数 ⇒ Absent 走 work（从严，不猜创作）。
      */
     fun answerPool(db: BaopuDb, fromMs: Long, pool: Int = PatrolBudget.ANSWER_POOL): List<AnswerSample> =
         runCatching {
             db.read { d ->
-                val heads = ArrayList<Triple<Long, Long, Long>>() // (messageId, sessionId, atMs)
+                // (messageId, sessionId, atMs, work_mode 原始串)
+                val heads = ArrayList<Pair<Triple<Long, Long, Long>, String>>()
                 d.rawQuery(
-                    "SELECT p.message_id, m.session_id, p.created_at FROM part p " +
+                    "SELECT p.message_id, m.session_id, p.created_at, COALESCE(s.work_mode, '') " +
+                        "FROM part p " +
                         "JOIN message m ON m.id = p.message_id " +
+                        "JOIN session s ON s.id = m.session_id " +
                         "WHERE p.kind = 'text' AND m.role = 'assistant' AND p.created_at >= ? " +
                         "ORDER BY p.id DESC LIMIT ?",
                     arrayOf(fromMs.toString(), pool.toString()),
-                ).use { c -> while (c.moveToNext()) heads += Triple(c.getLong(0), c.getLong(1), c.getLong(2)) }
-                heads.mapNotNull { (msgId, sessionId, at) ->
+                ).use { c ->
+                    while (c.moveToNext()) {
+                        heads += Triple(c.getLong(0), c.getLong(1), c.getLong(2)) to (c.getString(3) ?: "")
+                    }
+                }
+                heads.mapNotNull { (key, modeRaw) ->
+                    val (msgId, sessionId, at) = key
                     val answer = textOf(d, msgId) ?: return@mapNotNull null
                     if (answer.isBlank()) return@mapNotNull null
                     AnswerSample(
@@ -204,6 +215,7 @@ internal object PatrolSources {
                         atMs = at,
                         answer = answer,
                         ground = groundOf(d, sessionId, at),
+                        workMode = WorkModeRules.resolve(WorkModeRules.parse(modeRaw), null).workMode,
                     )
                 }
             }

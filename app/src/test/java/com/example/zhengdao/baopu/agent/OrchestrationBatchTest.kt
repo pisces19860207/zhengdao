@@ -332,7 +332,7 @@ class OrchestrationBatchTest {
         val db = repoRel("src/main/java/com/example/zhengdao/baopu/BaopuDb.kt").readText()
         assertTrue(
             "本批不动 BaopuDb.VERSION（动了就是迁移，必须回来改这一行并说明）",
-            db.contains("const val VERSION = 25"), // v25 = 764（run_trace.created_at）；v24 = 755 run_log.step_ref（失败归因列）
+            db.contains("const val VERSION = 26"), // v26 = 990（session.work_mode 会话级双模式列）；v25 = 764（run_trace.created_at）；v24 = 755 run_log.step_ref（失败归因列）
         )
         val mainRoot = repoRel("src/main/java")
         val offenders = mainRoot.walkTopDown()

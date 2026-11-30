@@ -403,6 +403,37 @@ internal object BaopuSql {
         arrayOf<String?>(path, sessionId.toString()),
     )
 
+    // ── 会话级工作/创作模式（第九百九十批：v26 加一列）────────────────────
+    //
+    // 979 §四 #16 查出：`AnswerGate.check` 的 `workMode` 被调用方硬传 true，
+    // 创作模式永远不生效。模式来源优先级①就是这一列——**会话级设置**：
+    // '' = 没设过（不是"设成了 work"，两档都要显式说，见 WorkModeRules.parse）；
+    // 'work' / 'create' = 用户/接线方为该会话选定的模式。
+    // 本批不做 UI 开关（派工单 §五边界）：列先立起来，读写口给判定与以后的设置页共用。
+
+    /** session 表 v26 新增一列（会话级模式；'' = 未设置，一眼可判）。 */
+    val SESSION_WORK_MODE_COLUMNS: List<Pair<String, String>> = listOf(
+        "work_mode" to "TEXT NOT NULL DEFAULT ''",
+    )
+
+    /** work_mode 列的加列语句（**纯函数**：缺列才给 ALTER，幂等；同 [sessionWorkspaceColumnStmt] 房型）。 */
+    fun sessionWorkModeColumnStmt(existingColumns: List<String>): List<Stmt> =
+        SESSION_WORK_MODE_COLUMNS
+            .filterNot { (col, _) -> existingColumns.any { it.equals(col, ignoreCase = true) } }
+            .map { (col, type) -> Stmt("ALTER TABLE session ADD COLUMN $col $type", emptyArray()) }
+
+    /** 写会话级模式（[wire] 只认 'work'/'create'/''（清空回"未设置"）；认不出由调用方挡）。 */
+    fun setSessionWorkMode(sessionId: Long, wire: String): Stmt = Stmt(
+        "UPDATE session SET work_mode = ? WHERE id = ?",
+        arrayOf<String?>(wire, sessionId.toString()),
+    )
+
+    /** 读会话级模式（''/NULL = 未设置；无此行也回空——"没这个会话"与"没设模式"都不炸）。 */
+    fun sessionWorkModeSelect(sessionId: Long): Stmt = Stmt(
+        "SELECT work_mode FROM session WHERE id = ?",
+        arrayOf<String?>(sessionId.toString()),
+    )
+
     /**
      * 会话库列表（第二十批 §2.1：列表六要素 + 排序；第二十五批 A 段：轮数要真）。
      *
@@ -1582,6 +1613,7 @@ class BaopuDb(context: Context) : SQLiteOpenHelper(
         applyV23Migration(db)
         applyV24Migration(db)
         applyV25Migration(db)
+        applyV26Migration(db)
     }
 
     /**
@@ -1625,6 +1657,7 @@ class BaopuDb(context: Context) : SQLiteOpenHelper(
         if (oldVersion < 23) applyV23Migration(db)
         if (oldVersion < 24) applyV24Migration(db)
         if (oldVersion < 25) applyV25Migration(db)
+        if (oldVersion < 26) applyV26Migration(db)
     }
 
     /** v2 迁移体：memory 表 ＋ 索引（IF NOT EXISTS）＋ session 加列（看列再动）。 */
@@ -1967,6 +2000,18 @@ class BaopuDb(context: Context) : SQLiteOpenHelper(
 
     /** v25 加列 DDL（唯一一份字面量；迁移体在冻结点之下，加行零位移）。 */
     private val RUN_TRACE_CREATED_AT_ADD = "ALTER TABLE run_trace ADD COLUMN created_at INTEGER"
+
+    /**
+     * v25 → v26 迁移体（第九百九十批）：session 加 `work_mode` 列（会话级模式，
+     * '' = 未设置）。加列走「先看列况再动」的纯函数 ⇒ 幂等，重复跑不炸；v25 库
+     * 升级与新安装走同一条路径（onCreate 也调它）。照 v8 `workspace` 房型。
+     */
+    private fun applyV26Migration(db: SQLiteDatabase) {
+        val sessionCols = tableColumns(db, "session")
+        BaopuSql.sessionWorkModeColumnStmt(sessionCols).forEach { stmt ->
+            if (stmt.args.isEmpty()) db.execSQL(stmt.sql) else db.execSQL(stmt.sql, stmt.args)
+        }
+    }
     /**
      * v19（第一百七十二批 L4 · 玄览页签快照）：`browser_tab` 表 ＋ LRU 索引。
      *
@@ -2027,7 +2072,8 @@ class BaopuDb(context: Context) : SQLiteOpenHelper(
          *  `sub_task.writes` 一列＝父显式授予的写类；老行回填空串＝当时本就只读）。
          *  v24 = 755（run_log 加可空 `step_ref` 列：失败/工具报错行**当场**落的三态
          *  归因线；成功行与历史行 NULL 不回填——"不是机制覆盖的行"与"判不了"两回事）。
- *  v25 = 764（G-716-1：`run_trace` 加可空 `created_at` 毫秒写入时刻，**看列再动**⇒幂等；老行 NULL 不回填、绝不拿「迁移那一刻」冒充历史时刻）。 */        const val VERSION = 25
+ *  v25 = 764（G-716-1：`run_trace` 加可空 `created_at` 毫秒写入时刻，**看列再动**⇒幂等；老行 NULL 不回填、绝不拿「迁移那一刻」冒充历史时刻）。
+ *  v26 = 990（双模式接线：session 加 `work_mode` 列（'' = 未设置），模式来源优先级①「会话级设置」的落库形态；**看列再动**⇒幂等；老行 '' = 当时本就没人设过）。 */        const val VERSION = 26
 
         /** 库目录名（App 私有；设计 §9 定版落点）。 */
         const val DIR_BAOPU = "baopu"

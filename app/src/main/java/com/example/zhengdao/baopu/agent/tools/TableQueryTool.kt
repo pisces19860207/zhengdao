@@ -209,7 +209,7 @@ internal object TableQueryTool {
         // PDF：**在碰任何文件之前**拒（负例 6：不许硬解 PDF）
         listOfNotNull(tableRaw, args.optString(ARG_JOIN_WITH).trim().ifEmpty { null }).forEach { name ->
             if (TableRegistry.isPdf(name)) {
-                return ToolOutcome.Ok(jsonOf(TableAnswer.pdf(name), null).toString())
+                return ToolOutcome.Ok(jsonOf(TableAnswer.pdf(name), null, RoundWorkMode.get().workMode).toString())
             }
         }
         // 613：表参数先统一解析（相对 / 绝对 / `file://` 走同一处 `UserPath`），
@@ -270,7 +270,7 @@ internal object TableQueryTool {
         }
         // 日志：只写这一行（**纯函数**产出，拿不到任何单元格取值；查询原话也不在里面）
         runCatching { RunLog.log(logLine(answer, opRaw.ifEmpty { "question" })) }
-        return ToolOutcome.Ok(jsonOf(answer, registry).toString())
+        return ToolOutcome.Ok(jsonOf(answer, registry, RoundWorkMode.get().workMode).toString())
     }
 
     /**
@@ -350,8 +350,9 @@ internal object TableQueryTool {
      * `answer` 是给模型照抄的三行话；`selfCheck` 是 227 [AnswerGate] 对这句话的核对
      * （数字必须在 ground 里出现过）。ground 由**这次真读到的行**与**算出来的数**拼成，
      * 所以「模型把 3 说成 5」会在下一层的 gate 上显形。
+     * `workMode` 照 990 从轮判定来（[RoundWorkMode]）——创作模式不报，缺省从严走工作模式。
      */
-    internal fun jsonOf(answer: TableAnswer, registry: TableRegistry?): JSONObject {
+    internal fun jsonOf(answer: TableAnswer, registry: TableRegistry?, workMode: Boolean): JSONObject {
         val out = JSONObject()
             .put("ok", answer.ok)
             .put("kind", answer.kind.name)
@@ -375,7 +376,7 @@ internal object TableQueryTool {
             out.put("tables", JSONArray(r.entries().map { it.rel }))
             out.put("pdfSkipped", r.pdfSkipped)
         }
-        val findings = AnswerGate.check(answer.text(), groundOf(answer), workMode = true)
+        val findings = AnswerGate.check(answer.text(), groundOf(answer), workMode = workMode)
         if (findings.isNotEmpty()) {
             out.put("selfCheck", JSONArray(findings.map { it.text }))
         }

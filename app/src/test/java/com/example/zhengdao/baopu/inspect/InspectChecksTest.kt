@@ -138,12 +138,13 @@ class InspectChecksTest {
 
     // ── I2 数字无出处 ───────────────────────────────────────────────────────
 
-    private fun sample(id: Long, answer: String, ground: String) = AnswerSample(
+    private fun sample(id: Long, answer: String, ground: String, workMode: Boolean = true) = AnswerSample(
         messageId = id,
         sessionId = 1L,
         atMs = now + id * 1000L,
         answer = answer,
         ground = ground,
+        workMode = workMode,
     )
 
     @Test

@@ -13,8 +13,11 @@
 // 纪律：只报 finding——**不判卷、不打分、不阻断**，也**不引模型裁判**；
 // 零 Android/IO/网络，输入两个字符串、输出一串值，JVM 直测。
 //
-// 工作/创作模式本身还没有设置项（173ac 只到设计；**未实现，见台账 173ac**）——
-// 调用方拿不准时按工作模式，这正是 173ac 的默认口径。
+// 工作/创作模式的判定在 990 接线收口（979 #16 查出：本文件只有半个布尔口，
+// 调用方硬传 true ⇒ 创作模式永远不生效）——`workMode` 现在从 `WorkModeRules` 的
+// 优先级来：① 会话级设置（`session.work_mode`，v26 列）> ② 卡片声明（`CardModeRules`，
+// 领域字面照 §4.2c 表）> ③ 默认 work。缺模式 ⇒ absent(理由) 走 work（从严，不许猜创作）。
+// 本文件的三条判据与判定分支**一个字没改**（990 判据 D6：只换输入，不碰口径）。
 package com.example.zhengdao.baopu.agent
 
 internal object AnswerGate {
