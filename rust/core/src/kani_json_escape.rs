@@ -45,10 +45,13 @@ fn unescape(s: &str) -> Option<String> {
 }
 
 #[kani::proof]
-#[kani::unwind(80)]
+#[kani::unwind(90)]
 fn verify_json_escape() {
-    let input: String = kani::any();
-    kani::assume(input.chars().count() <= 8);
+    // Kani 0.68 实测：String 不实现 kani::Arbitrary（run #3 编译错误 E0277）
+    // ⇒ 用符号字节向量 + lossy 转换造符号字符串（lossy 保证输入恒为合法 String）。
+    // 12 字节输入 ⇒ 输出至多 72 字符，unescape 循环在 unwind(90) 覆盖范围内。
+    let bytes: Vec<u8> = kani::vec::any_vec::<u8, 12>();
+    let input = String::from_utf8_lossy(&bytes).into_owned();
     let out = json_escape(&input);
     // E2：输出不含任何原始控制字符（JSON 注入面封死）。
     for c in out.chars() {
