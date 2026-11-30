@@ -102,7 +102,7 @@ jobs:
   # ────────────────────────────────────────────────────────────────
   kani:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
 
@@ -122,7 +122,7 @@ jobs:
           set +e; set -uo pipefail
           cd rust/core
           T0=$SECONDS
-          cargo kani --harness verify_json_escape 2>&1 | tee /tmp/kani.log
+          cargo kani 2>&1 | tee /tmp/kani.log
           rc=${PIPESTATUS[0]}
           echo "kani_run_rc=$rc" | tee -a /tmp/timing-kani.txt
           echo "kani_run_seconds=$((SECONDS - T0))" | tee -a /tmp/timing-kani.txt
