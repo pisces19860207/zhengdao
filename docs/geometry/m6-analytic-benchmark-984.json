@@ -1,0 +1,139 @@
+{
+  "schema": "zd-m6-geometry-benchmark/1",
+  "batch": "984",
+  "unit": "cm",
+  "note": "GJK/EPA 数值内核的 M6 真数基准。期望值全部来自解析几何手算（source 列逐组给公式），非主实现输出（963 §2②）。容差在造表时钉死（tolerancePolicy 与各组 tol 字段），跑后不许放宽。",
+  "tolerancePolicy": "距离组：|实得−期望| ≤ max(1e-9, 1e-9×|期望|) cm；深度组：≤1e-6 cm；法向组：normalTol 单列（角误差口径，默认同 tol）；intersecting/status/verdict：完全相等零容差。口径出处：GJK 相对收敛 REL_EPS=1e-12（Gjk.kt:58）、EPA 改进容差 1e-9 绝对＋相对（Epa.kt:55-56，承诺深度维、法向角误差 ~√EPS≈4.5e-5，故法向钉 1e-3）、接触带 1e-8 cm（ZERO_NORM_SQ=1e-16，Gjk.kt:67）。",
+  "fields": {
+    "id": "用例编号",
+    "boundary": "边界类别（0/负-越下界/极大/极小/退化/并列/常规）",
+    "query": "distance（GJK）/ penetration（EPA）/ construct（形状构造契约）",
+    "a/b": "凸体：sphere{center,radius} capsule{a,b,radius} box{center,half} ellipsoid{center,radii}",
+    "expect": "期望读数（distanceCm/depthCm/normal/intersecting/status）",
+    "tol": "该组容差（cm），造表时钉死",
+    "source": "期望值来源：解析公式＋手算过程号"
+  },
+  "cases": [
+    {
+      "id": "G01", "boundary": "常规", "query": "distance",
+      "a": { "type": "sphere", "center": [0, 0, 0], "radius": 1 },
+      "b": { "type": "sphere", "center": [3, 4, 0], "radius": 2 },
+      "expect": { "distanceCm": 2.0, "intersecting": false, "status": "Success" },
+      "tol": 1e-9,
+      "source": "解析：球球距离=|Δc|−rA−rB；|Δc|=√(3²+4²)=5（勾股 3-4-5 手算）⇒ 5−1−2=2"
+    },
+    {
+      "id": "G02", "boundary": "0/外切并列", "query": "distance",
+      "a": { "type": "sphere", "center": [0, 0, 0], "radius": 1 },
+      "b": { "type": "sphere", "center": [3, 4, 0], "radius": 4 },
+      "expect": { "distanceCm": 0.0, "intersecting": true, "status": "Success" },
+      "tol": 0,
+      "source": "解析：|Δc|=5=rA+rB 恰好外切 ⇒ 间隙 0；655 接触带（≤1e-8 cm 报接触）⇒ intersecting=true 且 distanceCm=0 精确"
+    },
+    {
+      "id": "G03", "boundary": "穿透", "query": "penetration",
+      "a": { "type": "sphere", "center": [0, 0, 0], "radius": 1 },
+      "b": { "type": "sphere", "center": [2, 0, 0], "radius": 2 },
+      "expect": { "depthCm": 1.0, "normal": [1, 0, 0], "status": "Success" },
+      "tol": 1e-6,
+      "normalTol": 1e-3,
+      "source": "解析：深度=rA+rB−|Δc|=1+2−2=1；分离方向唯一=+X（A 沿 −X 平移 1 恰分离，Epa.kt:17 口径）。法向容差 1e-3 为角误差口径（EPA 公开容差只承诺深度维 1e-9，法向角误差理论地板 ~√EPS≈4.5e-5，留余量钉 1e-3；本轮跑前修订并记档，见交付报告 §3.3 口径更正块）"
+    },
+    {
+      "id": "G04", "boundary": "退化", "query": "penetration",
+      "a": { "type": "sphere", "center": [0, 0, 0], "radius": 2 },
+      "b": { "type": "sphere", "center": [0, 0, 0], "radius": 2 },
+      "expect": { "depthCm": 0.0, "status": "Degenerate" },
+      "tol": 0,
+      "source": "解析论证：同心等球无唯一分离方向 ⇒ EPA 必须报退化不出假深度（Epa.kt:76-78 公开契约）"
+    },
+    {
+      "id": "G05", "boundary": "并列", "query": "distance",
+      "a": { "type": "capsule", "a": [0, 0, 0], "b": [2, 0, 0], "radius": 0.5 },
+      "b": { "type": "capsule", "a": [0, 3, 0], "b": [2, 3, 0], "radius": 0.5 },
+      "expect": { "distanceCm": 2.0, "intersecting": false, "status": "Success" },
+      "tol": 1e-9,
+      "source": "解析：平行胶囊间距=轴线间距−rA−rB=3−0.5−0.5=2；整段等距 ⇒ 最近点对不唯一（witness 并列），本组只比距离不比 witness"
+    },
+    {
+      "id": "G06", "boundary": "常规/异面", "query": "distance",
+      "a": { "type": "capsule", "a": [0, 0, 0], "b": [2, 0, 0], "radius": 0.5 },
+      "b": { "type": "capsule", "a": [1, 3, 1], "b": [1, 3, -1], "radius": 0.5 },
+      "expect": { "distanceCm": 2.0, "intersecting": false, "status": "Success" },
+      "tol": 1e-9,
+      "source": "解析：异面线段公垂线 (1,0,0)–(1,3,0) 长 3 ⇒ 3−0.5−0.5=2（线段-线段距离公式手算）"
+    },
+    {
+      "id": "G07", "boundary": "常规/面区", "query": "distance",
+      "a": { "type": "box", "center": [0, 0, 0], "half": [1, 1, 1] },
+      "b": { "type": "sphere", "center": [5, 0, 0], "radius": 1 },
+      "expect": { "distanceCm": 3.0, "intersecting": false, "status": "Success" },
+      "tol": 1e-9,
+      "source": "解析：球-盒 clamp 公式——球心夹到盒面 (1,0,0)，间隙=5−1−rB=3"
+    },
+    {
+      "id": "G08", "boundary": "常规/棱区", "query": "distance",
+      "a": { "type": "box", "center": [0, 0, 0], "half": [1, 1, 1] },
+      "b": { "type": "sphere", "center": [4, 5, 0], "radius": 1 },
+      "expect": { "distanceCm": 4.0, "intersecting": false, "status": "Success" },
+      "tol": 1e-9,
+      "source": "解析：clamp 到棱点 (1,1,0)，Δ=(3,4,0) 长 5（勾股 3-4-5）⇒ 5−rB=4"
+    },
+    {
+      "id": "G09", "boundary": "常规/轴隙", "query": "distance",
+      "a": { "type": "box", "center": [0, 0, 0], "half": [1, 1, 1] },
+      "b": { "type": "box", "center": [4, 0, 0], "half": [1, 1, 1] },
+      "expect": { "distanceCm": 2.0, "intersecting": false, "status": "Success" },
+      "tol": 1e-9,
+      "source": "解析：轴对齐 AABB 面隙=4−1−1=2"
+    },
+    {
+      "id": "G10", "boundary": "常规/角区", "query": "distance",
+      "a": { "type": "box", "center": [0, 0, 0], "half": [1, 1, 1] },
+      "b": { "type": "box", "center": [4, 5, 8], "half": [1, 1, 1] },
+      "expect": { "distanceCm": 7.0, "intersecting": false, "status": "Success" },
+      "tol": 1e-9,
+      "source": "解析：最近角点对 (1,1,1)–(3,4,7)，Δ=(2,3,6)，|Δ|=√(4+9+36)=√49=7（勾股数组 2-3-6→7 手算）"
+    },
+    {
+      "id": "G11", "boundary": "常规/长轴", "query": "distance",
+      "a": { "type": "ellipsoid", "center": [0, 0, 0], "radii": [2, 1, 1] },
+      "b": { "type": "sphere", "center": [6, 0, 0], "radius": 1 },
+      "expect": { "distanceCm": 3.0, "intersecting": false, "status": "Success" },
+      "tol": 1e-9,
+      "source": "解析：沿长轴方向椭球支撑点=(2,0,0)（Shapes.kt:57 闭式支撑）⇒ 6−2−1=3"
+    },
+    {
+      "id": "G12", "boundary": "极大", "query": "distance",
+      "a": { "type": "sphere", "center": [-1500000, 0, 0], "radius": 1000000 },
+      "b": { "type": "sphere", "center": [1500000, 0, 0], "radius": 1000000 },
+      "expect": { "distanceCm": 1000000.0, "intersecting": false, "status": "Success" },
+      "tol": 1e-3,
+      "source": "解析：|Δc|=3e6 ⇒ 3e6−1e6−1e6=1e6；容差按政策 max(1e-9,1e-9×1e6)=1e-3（GJK 相对收敛 1e-12 在此尺度误差 ~3e-6）"
+    },
+    {
+      "id": "G13", "boundary": "极小", "query": "distance",
+      "a": { "type": "sphere", "center": [0, 0, 0], "radius": 1e-6 },
+      "b": { "type": "sphere", "center": [3e-6, 0, 0], "radius": 1e-6 },
+      "expect": { "distanceCm": 1e-6, "intersecting": false, "status": "Success" },
+      "tol": 1e-9,
+      "source": "解析：3e-6−2e-6=1e-6，间隙 1e-6 cm > 接触带 1e-8 cm ⇒ 必须报分离（物理口径下 0.01 μm 间隙非接触）"
+    },
+    {
+      "id": "G14", "boundary": "退化/0 半径", "query": "penetration",
+      "a": { "type": "sphere", "center": [0, 0, 0], "radius": 0 },
+      "b": { "type": "box", "center": [0, 0, 0], "half": [1, 1, 1] },
+      "expect": { "depthCm": 1.0, "status": "Degenerate" },
+      "tol": 1e-6,
+      "source": "解析：点(零半径球)在盒心，到最近面距离=1；六面等距 ⇒ 法向并列不比（tie 口径记档）；零半径球=点退化 ⇒ status 必须 Degenerate（KernelBoundary.kt:53）"
+    },
+    {
+      "id": "G15", "boundary": "负（越下界替代：本域无负半径）", "query": "construct",
+      "a": { "type": "sphere", "center": [0, 0, 0], "radius": -1 },
+      "b": { "type": "sphere", "center": [5, 0, 0], "radius": 1 },
+      "expect": { "status": "Rejected" },
+      "tol": 0,
+      "source": "构造契约：Sphere init require(radius>=0)（Shapes.kt:18-20）⇒ 负半径必须抛 IllegalArgumentException，非法形体进不了内核"
+    }
+  ]
+}
