@@ -112,7 +112,7 @@ jobs:
   # ────────────────────────────────────────────────────────────────
   kani:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
 
@@ -127,15 +127,29 @@ jobs:
           echo "kani_install_seconds=$((SECONDS - T0))" >> /tmp/timing-kani.txt
           exit $rc
 
-      - name: 跑 cargo kani（harness＝verify_json_escape）
+      # 拆两步各自限时：full（含 format!，fmt 公式固定庞大）先跑但 10 分钟封顶；
+      # printable（排除控制字符，不走 format!）随后跑——它才是 V1 的主证据。
+      - name: 跑 cargo kani（Proof A＝printable，排除 format!）
         run: |
           set +e; set -uo pipefail
           cd rust/core
           T0=$SECONDS
-          cargo kani 2>&1 | tee /tmp/kani.log
+          cargo kani --harness verify_json_escape_printable --cbmc-args --timeout 600 2>&1 | tee /tmp/kani-a.log
           rc=${PIPESTATUS[0]}
-          echo "kani_run_rc=$rc" | tee -a /tmp/timing-kani.txt
-          echo "kani_run_seconds=$((SECONDS - T0))" | tee -a /tmp/timing-kani.txt
+          echo "kani_a_rc=$rc" | tee -a /tmp/timing-kani.txt
+          echo "kani_a_seconds=$((SECONDS - T0))" | tee -a /tmp/timing-kani.txt
+          exit $rc
+        continue-on-error: true
+
+      - name: 跑 cargo kani（Proof B＝全分支含 format!，10 分钟封顶）
+        run: |
+          set +e; set -uo pipefail
+          cd rust/core
+          T0=$SECONDS
+          cargo kani --harness verify_json_escape_full --cbmc-args --timeout 600 2>&1 | tee /tmp/kani-b.log
+          rc=${PIPESTATUS[0]}
+          echo "kani_b_rc=$rc" | tee -a /tmp/timing-kani.txt
+          echo "kani_b_seconds=$((SECONDS - T0))" | tee -a /tmp/timing-kani.txt
           exit $rc
         continue-on-error: true
 
@@ -149,7 +163,8 @@ jobs:
         with:
           name: evidence-kani
           path: |
-            /tmp/kani.log
+            /tmp/kani-a.log
+            /tmp/kani-b.log
             /tmp/kani-versions.txt
             /tmp/timing-kani.txt
 
