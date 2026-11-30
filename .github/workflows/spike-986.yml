@@ -116,7 +116,7 @@ jobs:
           echo "kani_install_seconds=$((SECONDS - T0))" >> /tmp/timing-kani.txt
           exit $rc
 
-      - name: 跑 cargo kani（harness: verify_json_escape）
+      - name: 跑 cargo kani（harness＝verify_json_escape）
         run: |
           set -uo pipefail
           cd rust/core
