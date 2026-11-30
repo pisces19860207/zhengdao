@@ -95,7 +95,7 @@ class RunEngineStopPersistenceGateTest {
     fun `stop在门外落盘_记下停的是哪个会话`() {
         val body = slice(engine, "fun stop() {", "fun stopRequestedNow()")
         assertTrue("stop 必须先经门（150 批纪律不动）", body.contains("queueGate.onStopArrived("))
-        assertTrue("stop 必须落盘叫停记录", body.contains("stopState?.mark(stoppedSid, System.currentTimeMillis())"))
+        assertTrue("stop 必须落盘叫停记录", body.contains("stopState?.mark(stoppedSid, clock.nowMillis())"))
         assertTrue("stop 必须记住停的是哪个会话", body.contains("stoppedSessionId = stoppedSid"))
         // 落盘在门外：临界区纪律「全是非阻塞调用」
         assertTrue(

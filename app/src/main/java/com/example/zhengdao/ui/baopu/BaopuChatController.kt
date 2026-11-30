@@ -285,7 +285,18 @@ private data class PreAdoptionBaseline(
 /** 灵感唤醒读近期上下文的字数上限（只喂词面匹配，不灌全文——上下文是大段也能算得快）。 */
 private const val INSPIRATION_CONTEXT_CHARS = 2_000
 
-internal class BaopuChatController(context: Context) {
+internal class BaopuChatController(
+    context: Context,
+    /**
+     * 982 时钟注入（不可回放总根的第一刀）：壳层的落库时刻/自省便签戳/导出时间戳
+     * 全部从这口钟读，壳层不再直调系统墙钟（本文件原 65 处直调
+     * 归零＝判据 C2）。默认 [RealClock] ⇒ 行为与改动前逐字节一致（判据 C3）；
+     * 宿主构造点（MainActivity 的 `remember{}`）一个字不用改。域内 WetClock/
+     * ThermoClock 本轮不动（982 边界：只登记）。
+     */
+    private val clock: com.example.zhengdao.baopu.science.time.Clock =
+        com.example.zhengdao.baopu.science.time.RealClock,
+) {
 
     private val appCtx = context.applicationContext
     // 2026-10-18 真机：「这次学到怎么没有啊」——自省便签原来只在内存里，进程一重启就没了，
@@ -436,7 +447,7 @@ internal class BaopuChatController(context: Context) {
         // 触发①：进抱朴时若今天没跑过（跑没跑过按日算；IO 上跑，绝不拦着进抱朴）。
         scope.launch {
             val last = notePrefs.getLong(reflectionLastRunKey, 0L)
-            if (ReflectionTrigger.dueToday(last, System.currentTimeMillis())) {
+            if (ReflectionTrigger.dueToday(last, clock.nowMillis())) {
                 withContext(Dispatchers.IO) { reflectionRunInternal() }
             }
         }
@@ -481,7 +492,7 @@ internal class BaopuChatController(context: Context) {
             },
             BaopuNoteLevel.Info,
         )
-        notePrefs.edit { putLong(reflectionLastRunKey, System.currentTimeMillis()) }
+        notePrefs.edit { putLong(reflectionLastRunKey, clock.nowMillis()) }
         // 第二百二十六批 G4：「本轮无候选」那一行只由 ReflectionRunner.present() 写
         // （scanAndPresent 内部已写）。这里再写一遍就是 222 验收里 `08:52:26 ×2` 的来源。
     }
@@ -529,7 +540,7 @@ internal class BaopuChatController(context: Context) {
             globalRoot = globalRoot,
             personaFiles = pf,
             lastUseMs = lastUse,
-            nowMs = System.currentTimeMillis(),
+            nowMs = clock.nowMillis(),
             log = { com.example.zhengdao.core.RunLog.log(it) },
             // 第二百二十批：技能自治的影响提示（**无卡场景**：技能页治理是自动跑的，
             // 没有确认卡 ⇒ 按 §2.5 屏幕上一个字都不显示，只把摘要写进事后账，
@@ -599,7 +610,7 @@ internal class BaopuChatController(context: Context) {
         val suggestions = SkillHygiene.hygieneSuggestions(
             (rows.filter { it.status != SkillLibraryStatus.RETIRED }.map { it.name } + lastUse.keys).distinct()
                 .map { name -> SkillHygiene.UsageStat(name, lastUse[name], usage.oks[name].orEmpty()) },
-            nowMs = System.currentTimeMillis(),
+            nowMs = clock.nowMillis(),
         )
         val totalReminder = SkillHygiene.totalReminder(
             rows.count { it.status != SkillLibraryStatus.RETIRED },
@@ -782,7 +793,7 @@ internal class BaopuChatController(context: Context) {
                         globalRoot,
                         pf,
                         row.name,
-                        System.currentTimeMillis(),
+                        clock.nowMillis(),
                     ).message
                 }
                 when (
@@ -821,7 +832,7 @@ internal class BaopuChatController(context: Context) {
                             reason = "退役恢复（${row.name}）",
                             beforeSha = "-",
                             indexUpdated = r.index == RestoredIndex.Added,
-                            nowMs = System.currentTimeMillis(),
+                            nowMs = clock.nowMillis(),
                         )
                         if (r.index == RestoredIndex.Added) null else "正文恢复了，但索引行没补上（上限？）——去技能索引看一眼"
                     }
@@ -840,7 +851,7 @@ internal class BaopuChatController(context: Context) {
                 val stat = SkillDraftGovernor.draftStats(workspaceRoot, globalRoot, emptyMap(), scenarios)
                     .firstOrNull { it.name == peerName }
                     ?: return "拿不到 $peerName 的草稿读数——刷新一下再看"
-                when (retireDraft(stat, pf, stamp, "重复合并（保留 ${row.name}）", System.currentTimeMillis())) {
+                when (retireDraft(stat, pf, stamp, "重复合并（保留 ${row.name}）", clock.nowMillis())) {
                     is SkillWriteResult.Written -> null
                     is SkillWriteResult.Rejected -> "合并失败：$peerName 没有退役成，两条都还在"
                 }
@@ -889,7 +900,7 @@ internal class BaopuChatController(context: Context) {
         val runsToday = if (notePrefs.getString(evalQuotaDateKey, "") == today) notePrefs.getInt(evalQuotaCountKey, 0) else 0
         val outcome = runner.runOnce(fixture, provider, notePrefs.getLong(key, 0L), runsToday)
         notePrefs.edit {
-            putLong(key, System.currentTimeMillis())
+            putLong(key, clock.nowMillis())
             putString(evalQuotaDateKey, today)
             putInt(evalQuotaCountKey, runsToday + 1)
         }
@@ -917,7 +928,7 @@ internal class BaopuChatController(context: Context) {
                         evidence = "eval:${fixture.id}/$skillName",
                         before = "无结论",
                         after = c.verdict.name,
-                        atMs = System.currentTimeMillis(),
+                        atMs = clock.nowMillis(),
                         sessionId = sessionId ?: -1L,
                     ),
                 )
@@ -937,7 +948,7 @@ internal class BaopuChatController(context: Context) {
                         evidence = "eval:${fixture.id}/$skillName",
                         before = "无结论",
                         after = "UNRUN",
-                        atMs = System.currentTimeMillis(),
+                        atMs = clock.nowMillis(),
                         sessionId = sessionId ?: -1L,
                     ),
                 )
@@ -969,7 +980,7 @@ internal class BaopuChatController(context: Context) {
                 withContext(Dispatchers.IO) {
                     val pf = BaopuRuntime.personaFiles(appCtx)
                     val globalRoot = java.io.File(pf.globalFile().parentFile ?: workspaceRoot, "")
-                    val weekAgo = System.currentTimeMillis() - 7L * 24 * 60 * 60 * 1000
+                    val weekAgo = clock.nowMillis() - 7L * 24 * 60 * 60 * 1000
                     val recent = mutableListOf<Pair<String, SkillScope>>()
                     for ((scope, dir) in listOf(
                         SkillScope.PROJECT to SkillRules.projectSkillDir(workspaceRoot),
@@ -1109,7 +1120,7 @@ internal class BaopuChatController(context: Context) {
                 enabled = true,
                 networkAvailable = networkAvailable(ctx),
                 lastRanAt = ProdEvalSchedule.lastRanAt(ctx),
-                now = System.currentTimeMillis(),
+                now = clock.nowMillis(),
             )
             if (!due) {
                 ProdEvalSchedule.release()
@@ -1127,7 +1138,7 @@ internal class BaopuChatController(context: Context) {
                 }.getOrNull()
                 // 只有真跑成了才记节流账（NotRun 不记：没 key 记一笔会堵掉之后 24h）。
                 if (out is ProdEvalOutcome.Recorded) {
-                    ProdEvalSchedule.markRan(ctx, System.currentTimeMillis())
+                    ProdEvalSchedule.markRan(ctx, clock.nowMillis())
                 }
                 ProdEvalSchedule.release()
             }
@@ -1162,8 +1173,8 @@ internal class BaopuChatController(context: Context) {
      */
     private fun wireBOnSettle() {
         runCatching {
-            com.example.zhengdao.baopu.evolution.EvolutionWiring.onRunSettled(System.currentTimeMillis())
-            com.example.zhengdao.baopu.agent.TakeoverWiring.sweepStalled(System.currentTimeMillis())
+            com.example.zhengdao.baopu.evolution.EvolutionWiring.onRunSettled(clock.nowMillis())
+            com.example.zhengdao.baopu.agent.TakeoverWiring.sweepStalled(clock.nowMillis())
             // 第五百一十一批：后台维护的机会式触发（负载那一截）——收工是"又干完一批活"的唯一
             // 权威信号；巡按是重活，所以放到 IO 上跑（判据不满足时它只读两本小账就返回）。
             // 第七百一十四批：补传刚收尾那轮的会话号（可空）——六体读数用它定位本轮用户
@@ -1267,7 +1278,7 @@ internal class BaopuChatController(context: Context) {
         pruneUndoing = true
         scope.launch {
             val msg = withContext(Dispatchers.IO) {
-                com.example.zhengdao.baopu.memoryprune.undoLatestPrune(appCtx, System.currentTimeMillis())
+                com.example.zhengdao.baopu.memoryprune.undoLatestPrune(appCtx, clock.nowMillis())
             }
             pruneUndoing = false
             pruneNote = msg
@@ -1476,7 +1487,7 @@ internal class BaopuChatController(context: Context) {
     /** 记一条灵感（用户手记；一句话直写 L0——判据①）。IO 上落盘，结果回调回主线程。 */
     fun recordInspiration(text: String, tags: List<String>, onResult: (String?) -> Unit) {
         scope.launch(Dispatchers.IO) {
-            val result = inspirationStore().record(System.currentTimeMillis(), text, tags)
+            val result = inspirationStore().record(clock.nowMillis(), text, tags)
             when (result) {
                 is com.example.zhengdao.baopu.subconscious.InspirationStore.SaveResult.Saved -> {
                     RunLog.log("灵感 L0：落盘 ${result.record.id}（原文 ${result.record.body.length} 字可点开）")
@@ -1509,7 +1520,7 @@ internal class BaopuChatController(context: Context) {
             com.example.zhengdao.baopu.subconscious.InspirationLedger.append(
                 inspirationLedgerFile(),
                 com.example.zhengdao.baopu.subconscious.InspirationLedger.openedEvent(
-                    System.currentTimeMillis(), row.l0Id,
+                    clock.nowMillis(), row.l0Id,
                 ),
             )
         }
@@ -1525,7 +1536,7 @@ internal class BaopuChatController(context: Context) {
             com.example.zhengdao.baopu.subconscious.InspirationLedger.append(
                 inspirationLedgerFile(),
                 com.example.zhengdao.baopu.subconscious.InspirationLedger.ignoredEvent(
-                    System.currentTimeMillis(), l0Id,
+                    clock.nowMillis(), l0Id,
                 ),
             )
         }
@@ -1556,7 +1567,7 @@ internal class BaopuChatController(context: Context) {
         }
         scope.launch(Dispatchers.IO) {
             runCatching {
-                val now = System.currentTimeMillis()
+                val now = clock.nowMillis()
                 val ws = workspaceRoot
                 val own = com.example.zhengdao.baopu.subconscious.SilentRecallLedger.fileOf(ws)
                 val items = com.example.zhengdao.baopu.ledger.LedgerStore.items(ws)
@@ -1610,7 +1621,7 @@ internal class BaopuChatController(context: Context) {
             com.example.zhengdao.baopu.subconscious.SilentRecallLedger.append(
                 com.example.zhengdao.baopu.subconscious.SilentRecallLedger.fileOf(workspaceRoot),
                 com.example.zhengdao.baopu.subconscious.SilentRecallLedger.openedEvent(
-                    System.currentTimeMillis(), line,
+                    clock.nowMillis(), line,
                 ),
             )
         }
@@ -1622,7 +1633,7 @@ internal class BaopuChatController(context: Context) {
      */
     private fun inspirationContextSignals(): com.example.zhengdao.baopu.subconscious.RecallSignals {
         val sid = sessionId ?: return com.example.zhengdao.baopu.subconscious.RecallSignals(
-            System.currentTimeMillis(), "", 0L, "",
+            clock.nowMillis(), "", 0L, "",
         )
         return db.read { d ->
             d.rawQuery(
@@ -1643,7 +1654,7 @@ internal class BaopuChatController(context: Context) {
                     if (texts.length < INSPIRATION_CONTEXT_CHARS) texts.append(payload).append('\n')
                 }
                 com.example.zhengdao.baopu.subconscious.RecallSignals(
-                    nowMs = System.currentTimeMillis(),
+                    nowMs = clock.nowMillis(),
                     contextText = texts.toString(),
                     lastMessageAtMs = newestAt,
                     latestUserText = latestUser,
@@ -1691,7 +1702,7 @@ internal class BaopuChatController(context: Context) {
             runCatching {
                 com.example.zhengdao.baopu.subconscious.runReplayRound(
                     appCtx,
-                    System.currentTimeMillis(),
+                    clock.nowMillis(),
                     com.example.zhengdao.baopu.subconscious.screenOnNow(appCtx),
                 )
             }.onSuccess {
@@ -1706,7 +1717,7 @@ internal class BaopuChatController(context: Context) {
             val note = runCatching {
                 com.example.zhengdao.baopu.subconscious.undoLatestReplay(
                     appCtx,
-                    System.currentTimeMillis(),
+                    clock.nowMillis(),
                 )
             }.getOrDefault("撤销没跑成（见日志）")
             withContext(Dispatchers.Main) {
@@ -1968,7 +1979,7 @@ internal class BaopuChatController(context: Context) {
                         com.example.zhengdao.baopu.wish.WishFlow.pipeline(appCtx)
                             .submit(text, com.example.zhengdao.baopu.wish.WishProduct.SKILL)
                     },
-                    System.currentTimeMillis(),
+                    clock.nowMillis(),
                 )
                 if (notice != null) RunLog.log("纹状体采纳：$notice")
             }
@@ -1984,7 +1995,7 @@ internal class BaopuChatController(context: Context) {
                 if (root != null) {
                     val before = com.example.zhengdao.baopu.insula.resetTuningToDefaults(
                         root,
-                        System.currentTimeMillis(),
+                        clock.nowMillis(),
                     )
                     RunLog.log("岛叶回默认：$before → 出厂档（账行已记）")
                 }
@@ -2292,7 +2303,7 @@ internal class BaopuChatController(context: Context) {
         decisionActionLog.value = decisionActionLog.value + DecisionActionEntry(
             action = action,
             name = name,
-            atMs = System.currentTimeMillis(),
+            atMs = clock.nowMillis(),
         )
     }
 
@@ -2486,7 +2497,7 @@ internal class BaopuChatController(context: Context) {
         return com.example.zhengdao.baopu.evolution.midrisk.MidRiskEvo.revertThreshold(
             toValue,
             r.after.toIntOrNull(),
-            System.currentTimeMillis(),
+            clock.nowMillis(),
         )
     }
 
@@ -2501,7 +2512,7 @@ internal class BaopuChatController(context: Context) {
         com.example.zhengdao.baopu.evolution.highrisk.HighRiskEvo.revertWhitelist(
             com.example.zhengdao.baopu.evolution.highrisk.WhitelistRules.decode(r.before),
             com.example.zhengdao.baopu.evolution.highrisk.WhitelistRules.decode(r.after),
-            System.currentTimeMillis(),
+            clock.nowMillis(),
         )
 
     /**
@@ -2517,7 +2528,7 @@ internal class BaopuChatController(context: Context) {
         return com.example.zhengdao.baopu.evolution.highrisk.RouteEvo.revertRoute(
             com.example.zhengdao.baopu.evolution.highrisk.RouteSemantics.decode(r.before),
             com.example.zhengdao.baopu.evolution.highrisk.RouteSemantics.decode(r.after),
-            System.currentTimeMillis(),
+            clock.nowMillis(),
         )
     }
 
@@ -2550,7 +2561,7 @@ internal class BaopuChatController(context: Context) {
                     target = record,
                     root = decisionLedgerRoot(),
                     handler = com.example.zhengdao.baopu.DecisionRollbackHandler { rollbackDecisionNow(it) },
-                    atMs = System.currentTimeMillis(),
+                    atMs = clock.nowMillis(),
                 )
             }
             decisionRecordVersion += 1
@@ -2601,7 +2612,7 @@ internal class BaopuChatController(context: Context) {
                             .removePrefix(com.example.zhengdao.baopu.consequence.ConsequenceEvidence.CANARY)
                             .substringBefore(':')
                         val now = com.example.zhengdao.baopu.consequence.ConsequenceWiring
-                            .humanRevertCanary(cap, System.currentTimeMillis())
+                            .humanRevertCanary(cap, clock.nowMillis())
                         now != com.example.zhengdao.baopu.consequence.CanaryBand.ofWire(r.after)
                     }
                     // 第五百六十八批 B 域①：判定阈值调整行（`threshold:` 前缀）⇒ 回滚＝把值退回
@@ -2727,7 +2738,7 @@ internal class BaopuChatController(context: Context) {
             } else {
                 com.example.zhengdao.baopu.DecisionRecord.VERDICT_CONFIRMED
             },
-            System.currentTimeMillis(),
+            clock.nowMillis(),
         )
         val ok = com.example.zhengdao.baopu.DecisionReview.append(decisionLedgerRoot(), entry)
         decisionRecordVersion += 1
@@ -2774,7 +2785,7 @@ internal class BaopuChatController(context: Context) {
                 gRoot,
                 pf,
                 name,
-                System.currentTimeMillis(),
+                clock.nowMillis(),
             )
             return r.ok to r.message
         }
@@ -2807,7 +2818,7 @@ internal class BaopuChatController(context: Context) {
                     resolved.file,
                     if (rowScope == com.example.zhengdao.baopu.SkillScope.GLOBAL) "global" else "project",
                     name,
-                    System.currentTimeMillis(),
+                    clock.nowMillis(),
                 )
                 if (!audited) {
                     com.example.zhengdao.core.RunLog.log("技能回退记录写入失败：$name")
@@ -2930,7 +2941,7 @@ internal class BaopuChatController(context: Context) {
                             impact = impact,
                             records = com.example.zhengdao.baopu.DecisionLedger.read(root),
                             reviews = com.example.zhengdao.baopu.DecisionReview.read(root),
-                            nowMs = System.currentTimeMillis(),
+                            nowMs = clock.nowMillis(),
                         )
                     }.getOrNull()
                     // 注入限流：只对写/删/移动（tier>=2 已保证）；同一句 8 秒内只注一次。
@@ -3486,7 +3497,7 @@ internal class BaopuChatController(context: Context) {
         val newArtifacts = DiaryRules.sanitizeArtifacts(engine.roundArtifacts.value)
         if (!DiaryRules.hasActivity(okSteps, newArtifacts.size)) return // 判据 3：结构化无产出不记
 
-        val now = System.currentTimeMillis()
+        val now = clock.nowMillis()
         val date = DiaryRules.dateOf(now)
         // 157：日记根随记忆目录走 `<工作区>/记忆/日记/`（MemoryLayout 单一真源）。
         val wsRoot = BaopuRuntime.workspaceRoot(appCtx)
@@ -3857,7 +3868,7 @@ internal class BaopuChatController(context: Context) {
             userText = text,
             modelText = lastNonUserPartText(messages),
             sessionId = sessionId ?: com.example.zhengdao.baopu.MediatorWiring.NO_SESSION,
-            now = System.currentTimeMillis(),
+            now = clock.nowMillis(),
         )
         // 第五百零七批收口 §二：本轮三数（问卡 N／被压 M／必问 K）跟调解器的回合同源同清——
         // send 是 onUserTurn 的唯一调用点，beginTurn 只许在这里调（别处清会让守恒对不上）。
@@ -3874,7 +3885,7 @@ internal class BaopuChatController(context: Context) {
             val plan = com.example.zhengdao.unattended.UnattendedChatTrigger.onUserSend(
                 ctx = appCtx,
                 text = text,
-                nowMs = System.currentTimeMillis(),
+                nowMs = clock.nowMillis(),
             )
             plan.noticeLine?.let { engine.showNotice(it) }
         }
@@ -3909,7 +3920,7 @@ internal class BaopuChatController(context: Context) {
         val imageRelPaths = AttachmentParts.imageRelPaths(attachments)
         val sid = sessionId ?: engine.createSession(
             title = text.take(40),
-            now = System.currentTimeMillis(),
+            now = clock.nowMillis(),
         ).also { created ->
             sessionId = created
             recordSessionWorkspace(created)
@@ -4002,7 +4013,7 @@ internal class BaopuChatController(context: Context) {
     private fun attachImageParts(messageId: Long, relPaths: List<String>) {
         if (relPaths.isEmpty()) return
         runCatching {
-            val now = System.currentTimeMillis()
+            val now = clock.nowMillis()
             db.write { d ->
                 d.beginTransaction()
                 try {
@@ -4407,7 +4418,7 @@ internal class BaopuChatController(context: Context) {
         if (busy) return false // 在跑不许删：引擎还在往库里写
         val ok = runCatching {
             db.write { d ->
-                val stmt = com.example.zhengdao.baopu.BaopuSql.softDeleteSession(sid, System.currentTimeMillis())
+                val stmt = com.example.zhengdao.baopu.BaopuSql.softDeleteSession(sid, clock.nowMillis())
                 d.execSQL(stmt.sql, stmt.args)
             }.get()
         }.isSuccess
@@ -4420,7 +4431,7 @@ internal class BaopuChatController(context: Context) {
     /** 从回收站恢复一个会话（第四十七批）；返回是否成功。 */
     fun restoreSession(sid: Long): Boolean = runCatching {
         db.write { d ->
-            val stmt = com.example.zhengdao.baopu.BaopuSql.restoreSession(sid, System.currentTimeMillis())
+            val stmt = com.example.zhengdao.baopu.BaopuSql.restoreSession(sid, clock.nowMillis())
             d.execSQL(stmt.sql, stmt.args)
         }.get()
     }.isSuccess
@@ -4437,7 +4448,7 @@ internal class BaopuChatController(context: Context) {
     /** 记忆候选：确认（落盘 CONFIRMED）。 */
     fun confirmMemory(id: String) {
         val e = memoryCandidates.firstOrNull { it.id == id } ?: return
-        val confirmed = e.copy(status = MemoryStatus.CONFIRMED, updatedAt = System.currentTimeMillis())
+        val confirmed = e.copy(status = MemoryStatus.CONFIRMED, updatedAt = clock.nowMillis())
         store.update(confirmed)
         syncIndex(confirmed)
         refreshMemory()
@@ -4474,7 +4485,7 @@ internal class BaopuChatController(context: Context) {
      */
     fun confirmPendingMemory(id: String) {
         val e = pendingMemories.firstOrNull { it.id == id } ?: return
-        val confirmed = e.copy(status = MemoryStatus.CONFIRMED, updatedAt = System.currentTimeMillis())
+        val confirmed = e.copy(status = MemoryStatus.CONFIRMED, updatedAt = clock.nowMillis())
         val r = store.write(confirmed)
         if (!r.ok) {
             pendingNote = r.reason
@@ -4825,7 +4836,7 @@ internal class BaopuChatController(context: Context) {
             TasteProfile.cardNote(injection)?.let { pendingNote = it }
             val sid = sessionId ?: engine.createSession(
                 title = "题材批量写作",
-                now = System.currentTimeMillis(),
+                now = clock.nowMillis(),
             ).also { created ->
                 sessionId = created
                 recordSessionWorkspace(created)
@@ -4976,7 +4987,7 @@ internal class BaopuChatController(context: Context) {
             val imp = BaopuRuntime.libraryImport(appCtx)
             val store = BaopuRuntime.libraryStore(appCtx)
             val pipeline = BaopuRuntime.libraryPipeline(appCtx)
-            val out = withContext(Dispatchers.IO) { imp.execute(choice, System.currentTimeMillis()) }
+            val out = withContext(Dispatchers.IO) { imp.execute(choice, clock.nowMillis()) }
             // ① 索引镜像（library_item）：复制档当场标 isolated=0（A 段第 3 步）
             withContext(Dispatchers.IO) {
                 out.copied.forEach { c ->
@@ -4986,12 +4997,12 @@ internal class BaopuChatController(context: Context) {
                                 sha256 = c.sha256,
                                 name = c.relPath,
                                 size = c.size,
-                                mtime = System.currentTimeMillis(),
+                                mtime = clock.nowMillis(),
                                 source = LibrarySource.DELIVER,
                                 isolated = c.isolated,
                                 kind = LibraryKind.TEXT,
                                 privatePath = c.privateRelPath,
-                                createdAt = System.currentTimeMillis(),
+                                createdAt = clock.nowMillis(),
                             ),
                         ).get()
                     }
@@ -5015,7 +5026,7 @@ internal class BaopuChatController(context: Context) {
                                     source = item.source,
                                     isolated = item.isolated,
                                     kind = item.kind,
-                                    createdAt = System.currentTimeMillis(),
+                                    createdAt = clock.nowMillis(),
                                 ),
                             ).get()
                         }
@@ -5072,9 +5083,9 @@ internal class BaopuChatController(context: Context) {
                         runCatching { store.markExported(sha, at).get() }
                     }
                     if (textOnly) {
-                        pipeline.exportKind(LibraryKind.TEXT, System.currentTimeMillis(), onExported)
+                        pipeline.exportKind(LibraryKind.TEXT, clock.nowMillis(), onExported)
                     } else {
-                        pipeline.exportAll(System.currentTimeMillis(), onExported)
+                        pipeline.exportAll(clock.nowMillis(), onExported)
                     }
                 }
                 libraryNote = when {
@@ -5301,7 +5312,7 @@ internal class BaopuChatController(context: Context) {
         val root = workspaceRoot
         scope.launch {
             val write = withContext(Dispatchers.IO) {
-                runCatching { TodoStore.add(root, summary, source, System.currentTimeMillis()) }
+                runCatching { TodoStore.add(root, summary, source, clock.nowMillis()) }
                     .getOrElse { TodoWrite.Refused(verifyNoteFailText(res)) }
             }
             // 级别随回执一起定：记上了是进度（8 秒自清），没记上是错误（常驻可点掉）。
@@ -5355,7 +5366,7 @@ internal class BaopuChatController(context: Context) {
                     arrayOf(sid.toString()),
                 ).use { c -> if (c.moveToFirst()) c.getString(0) ?: "Done" else "Done" }
             },
-            now = System.currentTimeMillis(),
+            now = clock.nowMillis(),
         )
         val r = MemoryRefine.refine(facts)
         // 追加（不冲掉用户还没过目的老候选）＋ 同正文去重 ＋ 上限截断（先到先得）
@@ -5393,7 +5404,7 @@ internal class BaopuChatController(context: Context) {
         val sid = sessionId ?: return
         // Compose State 只在主线程读；先快照，再进 IO。
         val learn = engine.learn.value.orEmpty()
-        val now = System.currentTimeMillis()
+        val now = clock.nowMillis()
         scope.launch {
             val settled = runCatching {
                 withContext(Dispatchers.IO) {
@@ -5607,7 +5618,7 @@ internal class BaopuChatController(context: Context) {
         // 开起来，这条会批／会拒／会搁置」，只往 进化影子.jsonl 追加账。红线三条：
         //   不改候选状态、不自批、不碰开关（L3_AUTO_LOW_RISK 仍是 false，本类也不实例化策略）。
         val shadowLog = EvolutionShadowLog.under(globalRoot)
-        val shadowAt = System.currentTimeMillis()
+        val shadowAt = clock.nowMillis()
         val shadowRows = ArrayList<ShadowJudgement>(pending.size)
 
         // 第一百八十一批 #1：证据装配先行（每条各自兜，装不出来的只 log 跳过——
@@ -5752,7 +5763,7 @@ internal class BaopuChatController(context: Context) {
         val evalResult = com.example.zhengdao.baopu.eval.selectEvalEvidence(
             prod = prodEval,
             release = releaseEval,
-            now = System.currentTimeMillis(),
+            now = clock.nowMillis(),
             trigger = triggerEval,
         )
         if (prodEval != null && evalResult !== prodEval) {
@@ -5862,7 +5873,7 @@ internal class BaopuChatController(context: Context) {
             return
         }
         val backups = file?.let { com.example.zhengdao.baopu.SkillStore.backupsOf(it) }.orEmpty()
-        val now = System.currentTimeMillis()
+        val now = clock.nowMillis()
         val event = com.example.zhengdao.baopu.PostAdoptionEvent(
             eventId = "adopt-" + (candidateId ?: skillName) + "-" + now,
             channel = channel,
@@ -6007,7 +6018,7 @@ internal class BaopuChatController(context: Context) {
         // 触发点判据（K6）：技能提炼只挂在会话封卷，每轮结束留给记忆候选
         if (com.example.zhengdao.baopu.SkillRefine.skillTriggerFor("new_session") == null) return
         val sid = sessionId ?: return
-        val now = System.currentTimeMillis()
+        val now = clock.nowMillis()
         db.write { d ->
             val stmt = com.example.zhengdao.baopu.BaopuSql.markSessionClosed(sid, now)
             d.execSQL(stmt.sql, stmt.args)
@@ -6042,7 +6053,7 @@ internal class BaopuChatController(context: Context) {
                     )
                 }
                 .isSuccess
-            if (ok) markRefined(sid, System.currentTimeMillis())
+            if (ok) markRefined(sid, clock.nowMillis())
         }
     }
 
@@ -6073,7 +6084,7 @@ internal class BaopuChatController(context: Context) {
         val facts = com.example.zhengdao.baopu.MemoryRefine.SessionFacts(
             sessionId = sid,
             userTexts = readUserTextsFor(sid),
-            now = System.currentTimeMillis(),
+            now = clock.nowMillis(),
         )
         // 第五十七批 §1.3：被丢弃过的候选（名称＋正文摘要 hash）这一轮直接跳过——
         // 丢弃留痕的另一半：丢过的东西不许下轮再端上来。读失败 ⇒ 空 set（只记录的链
@@ -6232,7 +6243,7 @@ internal class BaopuChatController(context: Context) {
     private fun recordSkillDecision(name: String, adopted: Boolean, hash: String?, detail: String?) {
         runCatching {
             val stmt = com.example.zhengdao.baopu.BaopuSql.insertSkillDecision(
-                "skill", name, adopted, hash, detail, System.currentTimeMillis(),
+                "skill", name, adopted, hash, detail, clock.nowMillis(),
             )
             db.write { d -> d.execSQL(stmt.sql, stmt.args) }
                 .get(3, java.util.concurrent.TimeUnit.SECONDS)
@@ -6315,7 +6326,7 @@ internal class BaopuChatController(context: Context) {
                     memories = memories,
                     injectionPreview = MemoryInjectionBudget.plan(
                         memories.filter { it.status == MemoryStatus.CONFIRMED },
-                        System.currentTimeMillis(),
+                        clock.nowMillis(),
                     ),
                 )
             }
@@ -6411,7 +6422,7 @@ internal class BaopuChatController(context: Context) {
         memoryCandidates = entries.filter { it.status == MemoryStatus.CANDIDATE }
         memoryInjectionPreview = preview ?: MemoryInjectionBudget.plan(
             entries.filter { it.status == MemoryStatus.CONFIRMED },
-            System.currentTimeMillis(),
+            clock.nowMillis(),
         )
     }
 

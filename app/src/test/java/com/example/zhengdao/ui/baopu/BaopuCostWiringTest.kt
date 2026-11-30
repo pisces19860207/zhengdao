@@ -102,7 +102,7 @@ class BaopuCostWiringTest {
     /** A2 的源头：每步记下开步时刻，步号用引擎自己的 stepCount（不是壳层的到达序号）。 */
     @Test
     fun A2_步号与耗时都取自引擎自己() {
-        assertTrue(engine().contains("stepStartedAtMs = System.currentTimeMillis()"))
+        assertTrue(engine().contains("stepStartedAtMs = clock.nowMillis()"))
         val invoke = engine().substringAfter("onUsage?.invoke(").substringBefore("\n        )")
         assertTrue("切块要真切到那一次回调（里面必须有 BaopuUsageStep）", invoke.contains("BaopuUsageStep("))
         assertTrue("步号取自 persistUsage 的形参 step（＝引擎侧步号）", invoke.contains("step = step"))

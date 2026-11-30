@@ -38,6 +38,8 @@ import com.example.zhengdao.baopu.Provider
 import com.example.zhengdao.baopu.ReflectionWiring
 import com.example.zhengdao.baopu.ShotTier
 import com.example.zhengdao.baopu.ShotTierRule
+import com.example.zhengdao.baopu.science.time.Clock
+import com.example.zhengdao.baopu.science.time.RealClock
 import com.example.zhengdao.baopu.ScaffoldSwitches
 import com.example.zhengdao.baopu.ScreenshotConsent
 import com.example.zhengdao.baopu.ScreenshotSwitchConsent
@@ -331,6 +333,15 @@ internal class RunEngine(
      * 解除只能人做——发一条新消息，或把活跃点切到别的会话）。
      */
     private val stopState: StopStateStore? = null,
+    /**
+     * 982 时钟注入（不可回放总根的第一刀）：落库时刻/账本时间戳/截止期全部从这口钟读，
+     * 引擎体不再直调系统墙钟（本文件原 57 处直调归零＝判据 C2）。
+     *
+     * 为什么是注入而不是 object 直取：回放、单测（[FixedClock] 把"现在"钉死）、
+     * 状态复现三件事都要能换钟。默认 [RealClock] ⇒ 与改动前逐字节一致（判据 C3）；
+     * 域内 WetClock/ThermoClock 本轮不动（982 边界：只登记）。
+     */
+    private val clock: Clock = RealClock,
 ) {
 
     /**
@@ -755,7 +766,7 @@ internal class RunEngine(
         // workspace 存绝对路径**字符串**（与 session.workspace 同一取法：spillRoot() 就是
         // BaopuRuntime.workspaceRoot ⇒ 与 hostDir 同一个目录），产物按工作区隔离全靠它。
         val workspace = root.absolutePath
-        val now = System.currentTimeMillis()
+        val now = clock.nowMillis()
         val stmts = com.example.zhengdao.baopu.artifactEntries(root, kept).map { e ->
             com.example.zhengdao.baopu.BaopuSql.upsertArtifact(sessionId, workspace, e.relPath, e.fileBytes, now)
         }
@@ -1051,7 +1062,7 @@ internal class RunEngine(
         store = pendingStore,
         foregroundElapsedMs = {
             synchronized(confirmTimingLock) {
-                RunRules.confirmElapsedMs(confirmForegroundMs, confirmResumeAt, System.currentTimeMillis())
+                RunRules.confirmElapsedMs(confirmForegroundMs, confirmResumeAt, clock.nowMillis())
             }
         },
         onPersistPending = { sid, step, tool, argsJson, at, runId, taskId ->
@@ -1147,7 +1158,7 @@ internal class RunEngine(
             text = text,
             imageRelPaths = imageRelPaths,
             persist = persistQueuedTurn(sessionId, text, imageRelPaths),
-            submittedAt = System.currentTimeMillis(),
+            submittedAt = clock.nowMillis(),
         )
         runQueue.enqueue(turn)
         emitQueueChanged(sessionId)
@@ -1204,7 +1215,7 @@ internal class RunEngine(
     ): java.util.concurrent.Future<Long>? = runCatching {
         db.write { d ->
             val stmt = BaopuSql.insertRunQueue(
-                sessionId, text, imageRelPaths, System.currentTimeMillis(),
+                sessionId, text, imageRelPaths, clock.nowMillis(),
             )
             d.execSQL(stmt.sql, stmt.args)
             lastInsertId(d)
@@ -1345,7 +1356,7 @@ internal class RunEngine(
         return runCatching {
             db.write { d ->
                 val stmt = BaopuSql.insertRunQueue(
-                    turn.sessionId, turn.text, turn.imageRelPaths, System.currentTimeMillis(),
+                    turn.sessionId, turn.text, turn.imageRelPaths, clock.nowMillis(),
                 )
                 d.execSQL(stmt.sql, stmt.args)
                 lastInsertId(d)
@@ -1514,8 +1525,8 @@ internal class RunEngine(
         synchronized(choiceLock) {
             _choice.value = req
             choiceResult = null
-            val deadline = System.currentTimeMillis() + RunRules.CONFIRM_TIMEOUT_MS
-            while (choiceResult == null && System.currentTimeMillis() < deadline) {
+            val deadline = clock.nowMillis() + RunRules.CONFIRM_TIMEOUT_MS
+            while (choiceResult == null && clock.nowMillis() < deadline) {
                 runCatching { choiceLock.wait(RunRules.CONFIRM_POLL_MS) }
             }
             val picked = choiceResult
@@ -1613,8 +1624,8 @@ internal class RunEngine(
                     note = if (index == 0) AskGroupRules.moreNote(questions.size, chunk.size) else "",
                 )
                 groupResult = null
-                val deadline = System.currentTimeMillis() + RunRules.CONFIRM_TIMEOUT_MS
-                while (groupResult == null && System.currentTimeMillis() < deadline) {
+                val deadline = clock.nowMillis() + RunRules.CONFIRM_TIMEOUT_MS
+                while (groupResult == null && clock.nowMillis() < deadline) {
                     runCatching { groupLock.wait(RunRules.CONFIRM_POLL_MS) }
                 }
                 val got = groupResult
@@ -1650,7 +1661,7 @@ internal class RunEngine(
      * 被压的卡没消失（在 [quietGate] 的队列里），只是这一轮不问。
      */
     private fun quietDefer(req: AskUserRequest): Boolean {
-        val now = System.currentTimeMillis()
+        val now = clock.nowMillis()
         val locked = awayLocked()
         val outcome = quietGate.onAsk(quietGrant, quietShape(now), now, req, locked)
         // 619：**豁免**放行的那一张要留痕——"照常弹"的账行是空串（这行平时什么都不做），
@@ -1690,7 +1701,7 @@ internal class RunEngine(
     private fun drainQuietQueue() {
         synchronized(quietDrainLock) {
             while (true) {
-                val now = System.currentTimeMillis()
+                val now = clock.nowMillis()
                 val locked = awayLocked()
                 val item = quietGate.takeNext(quietGrant, quietShape(now), now, locked) ?: return
                 log(quietGate.comebackLine(item, quietGrant, quietShape(now), now, locked))
@@ -1746,7 +1757,7 @@ internal class RunEngine(
      * 授权当生效。取用（useAuthorization）本批照旧零消费——重试是模型下一次决策的事。
      */
     private fun reflowDisposition(item: DeferredAsk): Boolean {
-        val now = System.currentTimeMillis()
+        val now = clock.nowMillis()
         val card = reflowCardOf(item)
         val picked = askUserRaw(card) ?: return false
         val (kind, scopeWire) = when (picked.id) {
@@ -1828,7 +1839,7 @@ internal class RunEngine(
             // 会话号读不出来就当没有任务号（空串）：宁可被"等于无限"拒掉，不编一个 session:null。
             // 本路的 INFO 不查这一格，写在这里是给 UI 批的 AUTH 留同一个口径。
             currentTaskId = sessionId?.let { "session:$it" }.orEmpty(),
-            nowMs = System.currentTimeMillis(),
+            nowMs = clock.nowMillis(),
         )
         when (outcome) {
             is ReflowOutcome.Accepted ->
@@ -1865,7 +1876,7 @@ internal class RunEngine(
      * 认不出 ⇒ 什么都不动：普通句子不开授权，也没资格关授权。
      */
     private fun noteQuietGrant(sessionId: Long, text: String) {
-        val now = System.currentTimeMillis()
+        val now = clock.nowMillis()
         if (QuietMode.justExpired(quietGrant, quietSeenMs, now)) {
             log("免打扰：已自动退出（满 ${QuietLimits.MAX_MINUTES / 60} 小时）；" +
                 "延后的问题在下一个检查点按序补问")
@@ -1893,7 +1904,7 @@ internal class RunEngine(
      */
     private fun noteQuietVerify(sessionId: Long, text: String) {
         val trigger = QuietVerify.triggerOf(text) ?: return
-        val now = System.currentTimeMillis()
+        val now = clock.nowMillis()
         log(QuietVerify.armLine(trigger, sessionId, quietGrant, quietShape(now), now))
         askUser(QuietVerify.request(trigger), mustAsk = true)
     }
@@ -1930,7 +1941,7 @@ internal class RunEngine(
         // 被停的会话（闸）」还是「停了别的会话来续这个（放行，176 §2 同口径）」。
         val stoppedSid = _sessionKey.value?.removePrefix("id:")?.toLongOrNull()
         stoppedSessionId = stoppedSid
-        runCatching { stopState?.mark(stoppedSid, System.currentTimeMillis()) }
+        runCatching { stopState?.mark(stoppedSid, clock.nowMillis()) }
             .onFailure { log("抱朴引擎：停机记录落盘失败 ${it.javaClass.simpleName}: ${it.message}") }
     }
 
@@ -2041,7 +2052,7 @@ internal class RunEngine(
     fun noteConfirmBackground() {
         synchronized(confirmTimingLock) {
             val since = confirmResumeAt ?: return
-            confirmForegroundMs += (System.currentTimeMillis() - since).coerceAtLeast(0L)
+            confirmForegroundMs += (clock.nowMillis() - since).coerceAtLeast(0L)
             confirmResumeAt = null
         }
     }
@@ -2049,7 +2060,7 @@ internal class RunEngine(
     /** 确认等待期间App回前台：前台计时继续。 */
     fun noteConfirmForeground() {
         synchronized(confirmTimingLock) {
-            if (confirmResumeAt == null) confirmResumeAt = System.currentTimeMillis()
+            if (confirmResumeAt == null) confirmResumeAt = clock.nowMillis()
         }
     }
 
@@ -2274,7 +2285,7 @@ internal class RunEngine(
         recalledCache = recalled
         // 第四百三十八批：本轮时刻随召回一起定（记忆「待复核→仅供参考」的判定基准；
         // 与 recalledCache 同一转级口径——循环内不变，前缀稳定）。
-        turnNowMillis = System.currentTimeMillis()
+        turnNowMillis = clock.nowMillis()
         // 第二百五十九批 #7（A-P2-17）＋第四百九十四批：扫描结论按四类分列。
         // 259 只报「N 个文件解析失败」，把「合法 markdown 但没有 front-matter」也并进「坏」
         // ⇒ `项目记忆.md` 天天被报「解析失败」，用户以为记忆坏了。494 起合法 .md 永不进坏，
@@ -2433,7 +2444,7 @@ internal class RunEngine(
         // 第八十七批 R1：**新 run ⇒ 新轨迹**。runId ＝ `r<sessionId>@<开跑时刻>`，
         // 回放时一眼看出是哪个会话、什么时候起的（续跑也是新 run，与 run_log 同口径）。
         // 265 R1：runId 与起点一并留下来——收工后那一次反思要按 `[起点, 收工]` 认领本轮证据。
-        roundStartedAtMs = System.currentTimeMillis()
+        roundStartedAtMs = clock.nowMillis()
         roundRunId = trace.newRun(sessionId, roundStartedAtMs)
         // 第三百八十六批：本轮出处进接线信箱（工具/确认两条判定线落账时取；每轮覆盖）。
         DeviationWiring.installRun(roundRunId)
@@ -2532,7 +2543,7 @@ internal class RunEngine(
             persistStep(sessionId, stepCount, "Thinking")
             // 第三十八批 A 段：记开步时刻 ⇒ usage 到手时能说「这步花了多久」。
             // 口径写进界面文案（耗时 = 本步开步到模型读数到手），别当成整步含工具的墙钟时间。
-            stepStartedAtMs = System.currentTimeMillis()
+            stepStartedAtMs = clock.nowMillis()
             // 第八十七批 R1：轨迹的开步时刻——与 usage 的 elapsedMs 同一个起点
             // （两处读数因此永远同源，不会出现「界面 3.2s、轨迹 2.1s」）。
             trace.beginStep(stepCount, stepStartedAtMs)
@@ -2647,7 +2658,7 @@ internal class RunEngine(
                         funnelSuggestion,
                         tools.length(),
                         funnelExtraNotes.size,
-                        System.currentTimeMillis() - stepStartedAtMs,
+                        clock.nowMillis() - stepStartedAtMs,
                     ),
                 )
             }
@@ -2705,7 +2716,7 @@ internal class RunEngine(
                         history += HistoryMessage(
                             "local-verify-${System.nanoTime()}",
                             HistoryMessage.ROLE_ASSISTANT,
-                            DataFence.wrap("verify_output", System.currentTimeMillis(), report),
+                            DataFence.wrap("verify_output", clock.nowMillis(), report),
                         )
                         continue
                     }
@@ -2719,7 +2730,7 @@ internal class RunEngine(
                     // 未升级的缺口 ⇒ 照收尾闸的修复环回灌一次、续一轮（补做，或如实申报
                     // abandoned 带原因）；缺口全升级／回灌到线／文案没动 ⇒ 如实收官——
                     // 任务记未完成（缺口与弃单在 settle 里已进未办成单），不许静默。
-                    val pledgeVerdict = PlanPledgeBoard.settle(planController.doneTexts(), System.currentTimeMillis())
+                    val pledgeVerdict = PlanPledgeBoard.settle(planController.doneTexts(), clock.nowMillis())
                     if (pledgeVerdict != null && !pledgeVerdict.complete) {
                         val feed = PlanPledgeRules.gapFeedback(pledgeVerdict)
                         if (feed != null && feed != lastPledgeFeedback && pledgeRepairs < PlanPledgeRules.ESCALATE_FAILURES) {
@@ -2762,7 +2773,7 @@ internal class RunEngine(
                         pledgeVerdict?.ended?.size ?: 0,
                         pledgeVerdict?.total ?: 0,
                         { rel -> File(spillRoot(), rel).exists() },
-                        System.currentTimeMillis(),
+                        clock.nowMillis(),
                     )?.notice
                     // 227 §0.5：产物闸之外，再对**回答本身**跑三条程序判据（纯问答轮也验收）。
                     // 只报可疑、只进 notice 与日志——**不进上面的修复回路**（不阻断、不判卷）。
@@ -2857,7 +2868,7 @@ internal class RunEngine(
                         deliveryId = roundRunId,
                         sessionId = sessionId,
                         sinceMs = roundStartedAtMs,
-                        nowMs = System.currentTimeMillis(),
+                        nowMs = clock.nowMillis(),
                     )
                     emitLearnCardIfDue()
                     settle(sessionId, stepCount, RunState.DONE, "Done")
@@ -2931,7 +2942,7 @@ internal class RunEngine(
                     // （文件 5s / 浏览器 20s / ask_user 等用户 15 分钟），拍死一个值要么掐死
                     // 正经的等用户，要么形同虚设；按段求和在任何合法批次上都够用，又给
                     // 「线程卡死不返回」留了上界。
-                    val batchDeadlineMs = System.currentTimeMillis() +
+                    val batchDeadlineMs = clock.nowMillis() +
                         ToolScheduling.batchBudgetMs(stages) { call -> timeoutOfCall(call) }
                     // 214 §4：编排开时为这一批开一行 run_log BatchCheckpoint（批首）——
                     // payload 只写 err 列，state 用新行型；**表结构与 VERSION 都不动**。
@@ -3349,7 +3360,7 @@ internal class RunEngine(
             db.write { d ->
                 d.beginTransaction()
                 try {
-                    val now = System.currentTimeMillis()
+                    val now = clock.nowMillis()
                     val seq = nextSeq(d, sessionId)
                     val m = BaopuSql.insertMessage(sessionId, seq, HistoryMessage.ROLE_USER, now, "done")
                     d.execSQL(m.sql, m.args)
@@ -3779,7 +3790,7 @@ internal class RunEngine(
      */
     private fun reapScratch() {
         runCatching {
-            val n = com.example.zhengdao.baopu.TempScratch.reap(spillRoot(), System.currentTimeMillis())
+            val n = com.example.zhengdao.baopu.TempScratch.reap(spillRoot(), clock.nowMillis())
             if (n > 0) onEvent?.invoke(EngineEvent.ScratchLeft(n))
         }.onFailure { log("抱朴引擎：临时目录回收失败 ${it.javaClass.simpleName}") }
     }
@@ -3903,7 +3914,7 @@ internal class RunEngine(
         // 第三百四十七批③：中止／停止这几条收尾路同样要过结项门（正常完成那条在贴
         // notice 时结过，这里取回同一份——板上"一轮只结一次"）。没状 ⇒ null：
         // 无状任务不设门，一行不记，完全惰性（不许事后补状掩盖漏项）。
-        PlanPledgeBoard.settle(planController.doneTexts(), System.currentTimeMillis())
+        PlanPledgeBoard.settle(planController.doneTexts(), clock.nowMillis())
         // 第四百八十二批④（收口那条链的最后一格）：目标在**每条**收尾路上都要结——
         // 中止／停止／熔断同样过（正常完成那条在贴 notice 时结过，板子「一轮只结一次」⇒
         // 这里返 null，不重写账、不重复贴话）。判据照判；被打断的记「已停下」而不是「未达成」。
@@ -3939,7 +3950,7 @@ internal class RunEngine(
             verdict?.ended?.size ?: 0,
             verdict?.total ?: 0,
             { rel -> File(spillRoot(), rel).exists() },
-            System.currentTimeMillis(),
+            clock.nowMillis(),
             stopped = stopped,
         ) ?: return
         log("抱朴目标（收尾路）：${outcome.goal.state.cn}（进度 ${outcome.goal.done}/${outcome.goal.total}）")
@@ -4036,7 +4047,7 @@ internal class RunEngine(
             ok = true,
             latencyMs = 0,
             err = "",
-            createdAt = System.currentTimeMillis(),
+            createdAt = clock.nowMillis(),
         )
         runCatching { db.write { d -> d.execSQL(stmt.sql, stmt.args) }.get() }
             .onFailure {
@@ -4065,7 +4076,7 @@ internal class RunEngine(
             ok = err.isEmpty(),
             latencyMs = 0,
             err = err,
-            createdAt = System.currentTimeMillis(),
+            createdAt = clock.nowMillis(),
             // 755：失败收尾行同样当场归因（熔断/中止死在哪一步，收工读数才追得到）；
             // 成功收尾行 null（门只盖失败）。
             stepRef = if (err.isEmpty()) null else stepRefNow(sessionId).wire,
@@ -4073,7 +4084,7 @@ internal class RunEngine(
         return db.write { d ->
             d.beginTransaction()
             try {
-                val now = System.currentTimeMillis()
+                val now = clock.nowMillis()
                 d.execSQL(
                     "UPDATE session SET updated_at = ?, interrupted_step = ? WHERE id = ?",
                     arrayOf<Any?>(now.toString(), step.toString(), sessionId.toString()),
@@ -4207,7 +4218,7 @@ internal class RunEngine(
             BaopuUsageStep(
                 step = step,
                 usage = readings,
-                elapsedMs = if (stepStartedAtMs == 0L) -1L else System.currentTimeMillis() - stepStartedAtMs,
+                elapsedMs = if (stepStartedAtMs == 0L) -1L else clock.nowMillis() - stepStartedAtMs,
             ),
         )
     }
@@ -4244,7 +4255,7 @@ internal class RunEngine(
             is LadderPlan.RetryArgs -> {
                 ladderCounters = ladderCounters.markStage1()
                 ladderAttempts += "①同工具换参数：${plan.why}"
-                val target = ToolCall("tf1-${System.currentTimeMillis()}", plan.tool, plan.args)
+                val target = ToolCall("tf1-${clock.nowMillis()}", plan.tool, plan.args)
                 if (plan.autoRun && !ladderGateHeldByUser(plan.tool)) {
                     auditFailure(facts, "①", "换参数重跑：${plan.why}", com.example.zhengdao.baopu.DecisionActor.MODEL)
                     rerunOnce(sessionId, step, facts, target, history)
@@ -4263,7 +4274,7 @@ internal class RunEngine(
             is LadderPlan.SwapTool -> {
                 ladderCounters = ladderCounters.markStage2()
                 ladderAttempts += "②换等价工具：${plan.from}→${plan.to}"
-                val target = ToolCall("tf2-${System.currentTimeMillis()}", plan.to, plan.args)
+                val target = ToolCall("tf2-${clock.nowMillis()}", plan.to, plan.args)
                 if (plan.autoRun && !ladderGateHeldByUser(plan.to)) {
                     auditFailure(facts, "②", "${plan.from}→${plan.to}", com.example.zhengdao.baopu.DecisionActor.MODEL)
                     rerunOnce(sessionId, step, facts, target, history)
@@ -4323,7 +4334,7 @@ internal class RunEngine(
         attempt: ToolCall,
         history: MutableList<HistoryMessage>,
     ): ToolResultFlow {
-        val startedAt = System.currentTimeMillis()
+        val startedAt = clock.nowMillis()
         val outcome = pipeline.execute(attempt) { name, text -> writeSpill(sessionId, name, text) }
         trace.noteTool(
             step = step,
@@ -4372,7 +4383,7 @@ internal class RunEngine(
             if (done != null) {
                 text
             } else {
-                DataFence.wrap(attempt.name, System.currentTimeMillis(), text)
+                DataFence.wrap(attempt.name, clock.nowMillis(), text)
             },
         )
         return done != null
@@ -4433,7 +4444,7 @@ internal class RunEngine(
             val draft = ladderDrafts().firstOrNull { it.name == skill }
             val uses = draft?.uses ?: 0
             val wrote = com.example.zhengdao.baopu.DecisionLedger.record(
-                ToolFallback.draftAllowedRecord(skill, uses, sessionId, System.currentTimeMillis()),
+                ToolFallback.draftAllowedRecord(skill, uses, sessionId, clock.nowMillis()),
             ) != null
             if (!wrote) log("抱朴引擎：②的 208 账没落上（本次允许仍只在历史里生效一句）")
             injectLadderNote(
@@ -4509,7 +4520,7 @@ internal class RunEngine(
         actor: com.example.zhengdao.baopu.DecisionActor,
     ) {
         val group = registry.find(facts.tool)?.group ?: ToolGroup.CORE
-        val now = System.currentTimeMillis()
+        val now = clock.nowMillis()
         FailureAuditLog.append(
             FailureAuditLog.row(
                 tool = facts.tool,
@@ -4642,7 +4653,7 @@ internal class RunEngine(
                 history += HistoryMessage(
                     "local-tool-${System.nanoTime()}",
                     HistoryMessage.ROLE_ASSISTANT,
-                    DataFence.wrap(name, System.currentTimeMillis(), failureText),
+                    DataFence.wrap(name, clock.nowMillis(), failureText),
                 )
             } else {
                 batch?.recordFailed(result.call, failureText)
@@ -4689,7 +4700,7 @@ internal class RunEngine(
                 history += HistoryMessage(
                     "local-tool-${System.nanoTime()}",
                     HistoryMessage.ROLE_ASSISTANT,
-                    DataFence.wrap(name, System.currentTimeMillis(), rejectedText),
+                    DataFence.wrap(name, clock.nowMillis(), rejectedText),
                 )
             } else {
                 batch?.recordRejected(result.call, rejectedText)
@@ -4753,7 +4764,7 @@ internal class RunEngine(
         result: GuardPipeline.Result,
         history: MutableList<HistoryMessage>,
         startedAtMs: Long,
-        endedAtMs: Long = System.currentTimeMillis(),
+        endedAtMs: Long = clock.nowMillis(),
     ): ToolResultFlow {
         trace.noteTool(
             step = step,
@@ -4832,7 +4843,7 @@ internal class RunEngine(
         // 于是"契约内 R0/R1 不弹卡"从这一步之后才成立。不批准**不拦这次** update_plan：
         // 计划照旧落库、卡面照旧看得见，只是本次不设执行范围上限（不封顶 ≠ 可以乱来）。
         askContractApproval(call)
-        val toolStartedAt = System.currentTimeMillis()
+        val toolStartedAt = clock.nowMillis()
         // 262 征询式：同意切屏 ⇒ 执行包在切进玄览/切回原页签之间（两处 execute 都包——
         // 偏离卡批准后重跑的那一次，也还是同一场「切过去截一张」）。
         val result = executeWithSwitch(switchForShot) {
@@ -5220,8 +5231,8 @@ internal class RunEngine(
 
     /** 等玄览真正上屏（组合进界面才算，[ScreenSwitch.browserOnScreen]）；超时如实回 false。 */
     private fun waitBrowserOnScreen(sw: ScreenSwitch): Boolean {
-        val deadline = System.currentTimeMillis() + switchOnScreenTimeoutMs
-        while (System.currentTimeMillis() < deadline) {
+        val deadline = clock.nowMillis() + switchOnScreenTimeoutMs
+        while (clock.nowMillis() < deadline) {
             if (sw.browserOnScreen()) return true
             Thread.sleep(switchPollIntervalMs)
         }
@@ -5370,7 +5381,7 @@ internal class RunEngine(
             goal,
             call.name,
             GoalRules.pathsOf(call.arguments),
-            System.currentTimeMillis(),
+            clock.nowMillis(),
         )
         if (check !is GoalRules.StepCheck.Stop) return null
         log("抱朴目标：${check.kind.cn} ⇒ 这一步不执行（${call.name}）")
@@ -5440,7 +5451,7 @@ internal class RunEngine(
         if (call.name != PlanTool.NAME) return null
         if (PlanPledgeBoard.activeSnapshot() == null) return null
         val items = (PlanRules.parseItems(call.arguments) as? PlanRules.Parse.Ok)?.items
-        when (val first = PlanPledgeBoard.amend(items, call.arguments, null, System.currentTimeMillis())) {
+        when (val first = PlanPledgeBoard.amend(items, call.arguments, null, clock.nowMillis())) {
             is AmendDecision.Reject -> {
                 log("抱朴军令状：变更被拒（${first.message}）")
                 return GuardPipeline.Result.Failed(
@@ -5511,7 +5522,7 @@ internal class RunEngine(
         override fun recordDowngrade(recheck: AmendRiskRecheck, requirement: String) {
             log("抱朴军令状：改约降档 ⇒ 落变更账（${recheck.brief()}）")
             PlanPledgeBoard.noteRiskDowngrade(
-                AmendRiskLedger.downgradeRow(recheck, requirement, System.currentTimeMillis()),
+                AmendRiskLedger.downgradeRow(recheck, requirement, clock.nowMillis()),
             )
         }
     }
@@ -5722,7 +5733,7 @@ internal class RunEngine(
     ): ToolResultFlow {
         val ready = ArrayList<GuardPipeline.Prepared.Ready>(stage.calls.size)
         for (call in stage.calls) {
-            val before = System.currentTimeMillis()
+            val before = clock.nowMillis()
             // 第四百八十二批（接线缝）：**并行段也过同一道出卡前闸**。
             // 三条判据（347 军令状组合／482 目标越界与预算／378 闲聊弹卡）只认工具名与参数，
             // 与"串行还是并行"无关；只在 handleSerialCall 里判＝换个写法（模型一次发多个并行读）
@@ -5850,7 +5861,7 @@ internal class RunEngine(
                             log("抱朴引擎：队列行兜底删（id=$newestMatch，同文案仅删最新一条）")
                         }
                     }
-                    val now = System.currentTimeMillis()
+                    val now = clock.nowMillis()
                     val seq = nextSeq(d, sessionId)
                     val m = BaopuSql.insertMessage(sessionId, seq, HistoryMessage.ROLE_USER, now, "done")
                     d.execSQL(m.sql, m.args)
@@ -5889,7 +5900,7 @@ internal class RunEngine(
             db.write { d ->
                 d.beginTransaction()
                 try {
-                    val now = System.currentTimeMillis()
+                    val now = clock.nowMillis()
                     val seq = nextSeq(d, sessionId)
                     val m = BaopuSql.insertMessage(sessionId, seq, HistoryMessage.ROLE_ASSISTANT, now, "done")
                     d.execSQL(m.sql, m.args)
@@ -5945,7 +5956,7 @@ internal class RunEngine(
             db.write { d ->
                 d.beginTransaction()
                 try {
-                    val now = System.currentTimeMillis()
+                    val now = clock.nowMillis()
                     val seq = nextSeq(d, sessionId)
                     val m = BaopuSql.insertMessage(sessionId, seq, HistoryMessage.ROLE_ASSISTANT, now, "done")
                     d.execSQL(m.sql, m.args)
@@ -6014,7 +6025,7 @@ internal class RunEngine(
             ok = true,
             latencyMs = 0,
             err = payload,
-            createdAt = System.currentTimeMillis(),
+            createdAt = clock.nowMillis(),
         )
         runCatching { db.write { d -> d.execSQL(rl.sql, rl.args) }.get() }
             .onFailure {
@@ -6083,7 +6094,7 @@ internal class RunEngine(
     ): String? {
         // 第八十七批 R1：压缩也是轨迹里的一种边界（耗时/成没成都要看得见——
         // 「压缩中」曾经假了十三批，就是因为没人记它到底跑没跑成）。
-        val compressStartedAt = System.currentTimeMillis()
+        val compressStartedAt = clock.nowMillis()
         val outcome = compression.runOnce(
             sessionId, history, provider, step,
             // 第十六批：把 compressedIds 传给内核扣选区（「压过的不再重发」）——
@@ -6139,7 +6150,7 @@ internal class RunEngine(
         dir.mkdirs()
         val f = File(
             dir,
-            "spill-s$sessionId-$name-${System.currentTimeMillis()}-${spillSeq.incrementAndGet()}.txt",
+            "spill-s$sessionId-$name-${clock.nowMillis()}-${spillSeq.incrementAndGet()}.txt",
         )
         f.writeText(text, Charsets.UTF_8)
         SpillResult(f, text.length)

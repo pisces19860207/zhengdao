@@ -295,7 +295,7 @@ class ReflectionWiringTest {
         assertFalse("轮次开始就反思＝反思残缺状态（本轮一行轨迹都还没写）", slice.contains("reflectOnSettled"))
         assertFalse(slice.contains("ReflectionWiring"))
         // 起点与 runId 在轮次开始只许"记下来"，留给收工那次用
-        assertTrue(slice.contains("roundStartedAtMs = System.currentTimeMillis()"))
+        assertTrue(slice.contains("roundStartedAtMs = clock.nowMillis()"))
         assertTrue(slice.contains("roundRunId = trace.newRun(sessionId, roundStartedAtMs)"))
     }
 

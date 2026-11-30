@@ -268,7 +268,7 @@ class NoteLevelTest {
             "fun exportOriginals(textOnly: Boolean)",
             "fun confirmSkillProposal(",
             "val ok = pf.applyProposal(p)",
-            "imp.execute(choice, System.currentTimeMillis())",
+            "imp.execute(choice, clock.nowMillis())",
         ).forEach { assertTrue("动作入口没在：$it", c.contains(it)) }
         // 只许这一处返回类型改型（String → BaopuNote）：级别由写盘结果自己带
         assertEquals(1, Regex("fun writeLearnedSkill\\([^)]*\\): BaopuNote").findAll(c).count())
