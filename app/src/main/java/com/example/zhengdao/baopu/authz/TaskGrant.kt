@@ -13,6 +13,7 @@
 // 「放不放行」由 [TaskGrantGate] 的六步回答——三件事分在三个文件里，谁都不替另一个下结论（§4）。
 package com.example.zhengdao.baopu.authz
 
+import com.example.zhengdao.baopu.science.math.MathPolicy
 import java.security.MessageDigest
 
 /** 授权里能写哪些动作（**闭集**；[grantable] 是 §2 那句「不含…」的机器形态）。 */
@@ -120,10 +121,11 @@ internal data class GrantBudget(
 ) {
     /** 只许收紧：超上限的一律按上限（负例「把限额调大」不成立）。 */
     fun clamped(): GrantBudget = GrantBudget(
-        maxObjects = maxObjects.coerceIn(0, GrantLimits.MAX_OBJECTS),
-        maxActions = maxActions.coerceIn(0, GrantLimits.MAX_ACTIONS),
-        maxBytesPerFile = maxBytesPerFile.coerceIn(0L, GrantLimits.MAX_BYTES_PER_FILE),
-        maxBytesTotal = maxBytesTotal.coerceIn(0L, GrantLimits.MAX_BYTES_TOTAL),
+        /* 981：四处原 `.coerceIn(0, / 0L, ...)` → MathPolicy.clampInt/clampLong（与 coerceIn 同构，逐位一致）。 */
+        maxObjects = MathPolicy.clampInt(maxObjects, 0, GrantLimits.MAX_OBJECTS),
+        maxActions = MathPolicy.clampInt(maxActions, 0, GrantLimits.MAX_ACTIONS),
+        maxBytesPerFile = MathPolicy.clampLong(maxBytesPerFile, 0L, GrantLimits.MAX_BYTES_PER_FILE),
+        maxBytesTotal = MathPolicy.clampLong(maxBytesTotal, 0L, GrantLimits.MAX_BYTES_TOTAL),
     )
 }
 

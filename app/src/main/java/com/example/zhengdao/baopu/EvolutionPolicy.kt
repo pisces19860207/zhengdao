@@ -20,6 +20,7 @@ package com.example.zhengdao.baopu
 
 import com.example.zhengdao.baopu.policy.Policy
 import com.example.zhengdao.baopu.policy.PolicyRuntime
+import com.example.zhengdao.baopu.science.math.MathPolicy
 
 /**
  * 风险类别：调用方按候选内容判定，本类只做**类别 → 等级**的确定性映射。
@@ -285,7 +286,8 @@ internal class EvolutionPolicy(
             EffectVerdict.INSUFFICIENT -> Unit
         }
         if (selfCheck?.rollbackAvailable == true) score += 0.1
-        return score.coerceIn(0.0, 1.0)
+        /* 981：原 `.coerceIn(0.0, 1.0)` → MathPolicy.clamp01（与 coerceIn 同构，逐位一致）。 */
+        return MathPolicy.clamp01(score)
     }
 
     companion object {

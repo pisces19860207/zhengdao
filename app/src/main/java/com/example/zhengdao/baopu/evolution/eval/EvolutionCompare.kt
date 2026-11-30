@@ -7,6 +7,7 @@
 // 它只代表「值得进人工审 + 真评测」，不是上线许可，更不是自动晋升。
 package com.example.zhengdao.baopu.evolution.eval
 
+import com.example.zhengdao.baopu.science.math.MathPolicy
 import org.json.JSONObject
 
 /** 两臂共享的配置指纹（设计 §3.3：任何一项不同 ⇒ 拒跑，不出判定）。 */
@@ -113,7 +114,8 @@ internal object EvolutionCompare {
     const val TOKEN_LIMIT_NUMERATOR = 130
     const val TOKEN_LIMIT_DENOMINATOR = 100
 
-    private const val EPS = 1e-9
+    /* 981：原字面量 `1e-9` → MathPolicy.EPS_FINE（同值，逐位一致）。 */
+    private const val EPS = MathPolicy.EPS_FINE
 
     fun judge(
         baseline: ArmResult,

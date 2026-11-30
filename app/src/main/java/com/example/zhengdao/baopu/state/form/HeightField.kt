@@ -7,6 +7,7 @@
 package com.example.zhengdao.baopu.state.form
 
 import com.example.zhengdao.baopu.body.HeightFieldSource
+import com.example.zhengdao.baopu.science.math.MathPolicy
 import com.example.zhengdao.baopu.body.SilhouettePosition
 import com.example.zhengdao.baopu.state.geometry.GeometryNotes
 import com.example.zhengdao.baopu.state.geometry.Vec3
@@ -282,7 +283,8 @@ class BodyHeightField(
         val front = bumps.filter { it.side == "front" }
         fun gap(b: Bump) = maxOf(0.0, abs(y - b.centerCm.y) - b.radiiCm.y)
         val best = front.minOfOrNull { gap(it) } ?: return reliefAt(0.0, y)
-        val pool = front.filter { gap(it) <= best + 1e-9 }
+        /* 981：原字面量 `1e-9` → MathPolicy.EPS_FINE（同值，逐位一致）。 */
+        val pool = front.filter { gap(it) <= best + MathPolicy.EPS_FINE }
         return pool.map { reliefAt(it.centerCm.x, it.centerCm.y) }.maxByOrNull { it.mid() }
             ?: reliefAt(0.0, y)
     }

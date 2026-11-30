@@ -18,6 +18,7 @@ package com.example.zhengdao.baopu
 import com.example.zhengdao.baopu.eval.RollbackVia
 import com.example.zhengdao.baopu.eval.SkillBodyInput
 import com.example.zhengdao.baopu.eval.SkillBodySelfCheck
+import com.example.zhengdao.baopu.science.math.MathPolicy
 import com.example.zhengdao.baopu.eval.SkillBodyVerdict
 import com.example.zhengdao.baopu.eval.EvalEvidenceSource
 import com.example.zhengdao.baopu.evolution.trigger.TriggerRow
@@ -123,7 +124,8 @@ internal fun triggerEvalOf(
         }
     }
     return EvolutionEval(
-        score = score.coerceIn(0.0, 1.0),
+        /* 981：原 `.coerceIn(0.0, 1.0)` → MathPolicy.clamp01（与 coerceIn 同构，逐位一致）。 */
+        score = MathPolicy.clamp01(score),
         caseIds = failedCases,
         source = EvalEvidenceSource.TRIGGER,
         ranAt = readings.maxOf { it.atMs },

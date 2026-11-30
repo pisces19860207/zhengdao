@@ -13,6 +13,9 @@ data class JointLimit(val minRad: Double, val maxRad: Double) {
         require(minRad <= maxRad) { "关节限位 min 不得大于 max" }
     }
 
+    // 981：此处不迁——原式 `min(maxRad, max(minRad, rad))` 与 coerceIn 同构式在「值＝∓0.0 且界＝±0.0」
+    // 时原始位不同（原式出 +0.0，比较式出 -0.0；数值与比较全等但 rawBits 不同）。
+    // 零行为变化承诺按逐位口径执行 ⇒ min/max 形态留原地，不入 MathPolicy 首批迁移。
     fun clamp(rad: Double) = kotlin.math.min(maxRad, kotlin.math.max(minRad, rad))
 
     fun contains(rad: Double) = rad in minRad..maxRad

@@ -8,6 +8,7 @@
 package com.example.zhengdao.baopu.agent.multiagent
 
 import com.example.zhengdao.baopu.LlmMessage
+import com.example.zhengdao.baopu.science.math.MathPolicy
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -176,7 +177,8 @@ internal object SubAgentRules {
     /** `timeout_seconds`（秒）⇒ ms；0/缺省 ⇒ 默认；越界钳制（不拒绝——模型估不准时长是常态）。 */
     fun clampTimeoutMs(seconds: Int): Long = when {
         seconds <= 0 -> DEFAULT_TIMEOUT_MS
-        else -> (seconds.toLong() * 1000L).coerceIn(MIN_TIMEOUT_MS, MAX_TIMEOUT_MS)
+        /* 981：原 `.coerceIn(MIN_TIMEOUT_MS, MAX_TIMEOUT_MS)` → MathPolicy.clampLong（与 coerceIn 同构，逐位一致）。 */
+        else -> MathPolicy.clampLong(seconds.toLong() * 1000L, MIN_TIMEOUT_MS, MAX_TIMEOUT_MS)
     }
 
     private fun toStringList(arr: JSONArray?): List<String>? {

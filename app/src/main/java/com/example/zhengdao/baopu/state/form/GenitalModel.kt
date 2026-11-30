@@ -6,9 +6,10 @@
 package com.example.zhengdao.baopu.state.form
 
 import com.example.zhengdao.baopu.body.AnatomyZone
+import com.example.zhengdao.baopu.science.math.MathPolicy
+import com.example.zhengdao.baopu.science.units.UnitSystem
 import com.example.zhengdao.baopu.state.geometry.GeometryNotes
 import com.example.zhengdao.baopu.state.geometry.Vec3
-import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
@@ -72,9 +73,11 @@ data class GenitalZone(
     val lengthRef: String,
 ) {
     /** 当前半径中值（cm）：代理体用点值，区间仍随 radiusMm 一起交付。 */
-    val radiusCm: Double get() = radiusMm.mid() / MM_PER_CM
+    /* 981：原 `radiusMm.mid() / MM_PER_CM`（MM_PER_CM=10.0）→ UnitSystem.mmToCm 同式（÷10.0，逐位一致）。 */
+    val radiusCm: Double get() = UnitSystem.mmToCm(radiusMm.mid())
 
-    val axialSpanCm: Double get() = abs(axialToMm - axialFromMm) / MM_PER_CM
+    /* 981：原 `abs(...) / MM_PER_CM` → 同式迁 UnitSystem.mmToCm。 */
+    val axialSpanCm: Double get() = UnitSystem.mmToCm(abs(axialToMm - axialFromMm))
 }
 
 /** 生殖器模型读数。ok=false 表示有 vocab_error：只报不改写。 */
@@ -106,7 +109,8 @@ private const val GENITAL_ASSUMPTION =
     "13 区参数：尺寸经 FactSource 分位表取中位作代表值并随附区间；充血增量与形态分数是工程假设；" +
         "规范系原点在根部、轴沿 +Z、腹侧 −Y；姿态角归 655/699，本模型只给规范形"
 
-private const val MM_PER_CM = 10.0
+// 981：MM_PER_CM=10.0 已退役——mm/cm 换算统一走 baopu.science.units.UnitSystem
+// （÷10.0 / ×10.0 与原乘除向逐位一致；护栏见 ScienceParityTest / ScienceSourceAssertTest）。
 
 /** 表面粗糙度序：明显皱 → 细皱 → 光滑。龟头比柱身光滑一档由此序推。 */
 private val SURFACE_ORDER = listOf("pronounced", "fine_wrinkle", "smooth")
@@ -299,9 +303,11 @@ class GenitalModel(
     private fun monsRadius(): FactRange {
         val d = table.domain("mons_pad_thickness_frac")
         val fat = frame.props.constant("body_fat_range_pct")
-        val t = ((spec.bodyFatPct - fat.low) / (fat.high - fat.low)).coerceIn(0.0, 1.0)
+        /* 981：原 `((bodyFatPct-fat.low)/(fat.high-fat.low)).coerceIn(0.0, 1.0)` → MathPolicy.clamp01（与 coerceIn 同构，逐位一致）。 */
+        val t = MathPolicy.clamp01((spec.bodyFatPct - fat.low) / (fat.high - fat.low))
         val half = spec.heightCm * d.at(t) / 2.0
-        return FactRange("mons.radius", half * MM_PER_CM, half * MM_PER_CM, "mm", d.source, d.asOf, d.evidence)
+        /* 981：原 `half * MM_PER_CM`（×10.0）→ UnitSystem.cmToMm 同式。 */
+        return FactRange("mons.radius", UnitSystem.cmToMm(half), UnitSystem.cmToMm(half), "mm", d.source, d.asOf, d.evidence)
     }
 
     private fun shaftRadiusMm(): Double {
@@ -319,18 +325,23 @@ class GenitalModel(
 
     /** 轴线：等曲率圆弧，总弯角＝curvature×表上限。curvature=0 退化为直线。 */
     fun axisPoint(sMm: Double): Vec3 {
-        val theta = curvature * table.domain("curvature_deg_max").default * PI / 180.0
+        /* 981：原 `curvature * d * PI / 180.0` → UnitSystem.degToRad 同式（×PI/180.0，逐位一致）。 */
+        val theta = UnitSystem.degToRad(curvature * table.domain("curvature_deg_max").default)
         val len = lengthErectMm.value
-        if (theta <= 0.0 || len <= 0.0) return Vec3(0.0, 0.0, sMm / MM_PER_CM)
+        /* 981：原 `sMm / MM_PER_CM` → UnitSystem.mmToCm 同式。 */
+        if (theta <= 0.0 || len <= 0.0) return Vec3(0.0, 0.0, UnitSystem.mmToCm(sMm))
         val rc = len / theta
         val ang = theta * sMm / len
-        val off = rc * (1.0 - cos(ang)) / MM_PER_CM
+        /* 981：原 `rc * (1.0 - cos(ang)) / MM_PER_CM` → mmToCm 同式。 */
+        val off = UnitSystem.mmToCm(rc * (1.0 - cos(ang)))
         val d = bendVector()
-        return Vec3(d.x * off, d.y * off, rc * sin(ang) / MM_PER_CM)
+        /* 981：原 `rc * sin(ang) / MM_PER_CM` → mmToCm 同式。 */
+        return Vec3(d.x * off, d.y * off, UnitSystem.mmToCm(rc * sin(ang)))
     }
 
     private fun sideOffset(z: ZoneSpec): Vec3 {
-        val d = shaftRadiusMm() * z.lateralFactor / MM_PER_CM
+        /* 981：原 `shaftRadiusMm() * z.lateralFactor / MM_PER_CM` → mmToCm 同式。 */
+        val d = UnitSystem.mmToCm(shaftRadiusMm() * z.lateralFactor)
         return when (z.side) {
             "ventral" -> Vec3(0.0, -d, 0.0)
             "dorsal" -> Vec3(0.0, d, 0.0)
@@ -339,10 +350,11 @@ class GenitalModel(
     }
 
     private fun centerOf(z: ZoneSpec, sMid: Double): Vec3 = when {
-        z.zoneId == "mons" -> Vec3(0.0, zoneRadius(z).mid() / MM_PER_CM, 0.0)
+        /* 981：以下四处原 `/ MM_PER_CM` → UnitSystem.mmToCm 同式。 */
+        z.zoneId == "mons" -> Vec3(0.0, UnitSystem.mmToCm(zoneRadius(z).mid()), 0.0)
         z.axial.low < 0.0 -> Vec3(
-            zoneRadius(table.zone("scrotum")).low * z.lateralFactor / MM_PER_CM,
-            -abs(sMid) / MM_PER_CM,
+            UnitSystem.mmToCm(zoneRadius(table.zone("scrotum")).low * z.lateralFactor),
+            UnitSystem.mmToCm(-abs(sMid)),
             0.0,
         )
         else -> axisPoint(sMid) + sideOffset(z)
@@ -392,11 +404,12 @@ class GenitalModel(
 
     private fun boxHalf(z: ZoneSpec, r: FactRange): Vec3? {
         if (z.proxy != "box") return null
-        val rc = r.mid() / MM_PER_CM
+        /* 981：以下三处原 `/ MM_PER_CM` → UnitSystem.mmToCm 同式。 */
+        val rc = UnitSystem.mmToCm(r.mid())
         val halfZ = if (z.zoneId == "meatus") {
-            table.domain("meatus_slit_length_mm").default / 2.0 / MM_PER_CM
+            UnitSystem.mmToCm(table.domain("meatus_slit_length_mm").default / 2.0)
         } else {
-            abs(z.axial.high - z.axial.low) * lengthErectMm.value / 2.0 / MM_PER_CM
+            UnitSystem.mmToCm(abs(z.axial.high - z.axial.low) * lengthErectMm.value / 2.0)
         }
         if (z.zoneId == "mons") {
             val w = frame.sections.first { it.id == "pelvis" }.widthCm.value *
@@ -414,7 +427,7 @@ class GenitalModel(
     private fun bilateral(z: ZoneSpec, c: Vec3, side: String): Vec3 {
         val sign = if (side == "left") -1.0 else 1.0
         val lower = if (z.zoneId == "testis" && z.leftLower && side == "left") {
-            table.domain("testis_left_lower_mm").default / MM_PER_CM
+            UnitSystem.mmToCm(table.domain("testis_left_lower_mm").default)
         } else {
             0.0
         }
@@ -442,7 +455,8 @@ class GenitalModel(
     }
 
     private fun resolveBulge(): Double {
-        val dCm = shaftRadiusMm() * 2.0 / MM_PER_CM
+        /* 981：原 `shaftRadiusMm() * 2.0 / MM_PER_CM` → mmToCm 同式（乘除求值序不变）。 */
+        val dCm = UnitSystem.mmToCm(shaftRadiusMm() * 2.0)
         return table.bulge.diameterFactor * dCm * table.bulge.coefficient(fill)
     }
 
@@ -490,8 +504,9 @@ class GenitalModel(
     fun zoneEnds(z: GenitalZone): Pair<Vec3, Vec3> {
         if (z.axialFromMm < 0.0) {
             val x = z.centerCm.x
-            return Vec3(x, -abs(z.axialFromMm) / MM_PER_CM, 0.0) to
-                Vec3(x, -abs(z.axialToMm) / MM_PER_CM, 0.0)
+            /* 981：以下两处原 `/ MM_PER_CM` → UnitSystem.mmToCm 同式。 */
+            return Vec3(x, UnitSystem.mmToCm(-abs(z.axialFromMm)), 0.0) to
+                Vec3(x, UnitSystem.mmToCm(-abs(z.axialToMm)), 0.0)
         }
         val off = z.centerCm - axisPoint((z.axialFromMm + z.axialToMm) / 2.0)
         return axisPoint(z.axialFromMm) + off to axisPoint(z.axialToMm) + off

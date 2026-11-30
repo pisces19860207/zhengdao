@@ -5,6 +5,8 @@
 // 输入只放"她填什么"，一切可行域与默认值都在 docs/facts 两张口径表里，不在本文件写死。
 package com.example.zhengdao.baopu.state.form
 
+import com.example.zhengdao.baopu.science.units.UnitSystem
+
 /** 读数出身：实测覆盖值 vs 比例推算值，必须分清（工单 §一⑤）。 */
 enum class Origin(val label: String) {
     MEASURED("实测"),
@@ -153,9 +155,6 @@ data class HumanBodySpec(
         require(sections.keys.all { it.isNotBlank() }) { "截面覆盖键为空" }
     }
 
-    val heightM: Double get() = heightCm / CM_PER_M
-
-    private companion object {
-        const val CM_PER_M = 100.0
-    }
+    /* 981：原 `heightCm / CM_PER_M`（CM_PER_M=100.0）→ UnitSystem.cmToM 同式（÷100.0，逐位一致）。 */
+    val heightM: Double get() = UnitSystem.cmToM(heightCm)
 }

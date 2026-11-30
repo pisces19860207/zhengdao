@@ -5,6 +5,7 @@
 // 表里每条数值都必须带 caliber＋source＋asOf＋evidence，缺任一即拒收。
 package com.example.zhengdao.baopu.state.form
 
+import com.example.zhengdao.baopu.science.math.MathPolicy
 import java.io.File
 import org.json.JSONArray
 import org.json.JSONObject
@@ -36,7 +37,8 @@ data class NumericSpec(
     /** 把归一值 t∈[0,1] 映到区间内；t 越界即拒（不外推）。 */
     fun at(t: Double): Double {
         require(t in 0.0..1.0) { "$id 归一值 $t 越界" }
-        return low + (high - low) * t
+        /* 981：原 `low + (high - low) * t` → MathPolicy.lerp 同式（求值序逐位一致，禁换写法）。 */
+        return MathPolicy.lerp(low, high, t)
     }
 }
 

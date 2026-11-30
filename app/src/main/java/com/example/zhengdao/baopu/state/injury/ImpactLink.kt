@@ -7,6 +7,8 @@
 // 换成真实现即可，三张映射表与判据一个字都不用改。
 package com.example.zhengdao.baopu.state.injury
 
+import com.example.zhengdao.baopu.science.math.MathPolicy
+
 /** 冲击档来源（只读一个整数）。727 未合入时只有 [UnwiredImpact]。 */
 internal interface ImpactTierSource {
     fun tier(): Int
@@ -31,5 +33,6 @@ internal object ImpactLink {
 
     fun recoveryStart(tier: Int): RecoveryGrade = RecoveryGrade.values()[RECOVERY_START[clamp(tier)]]
 
-    private fun clamp(tier: Int): Int = tier.coerceIn(0, MAX_TIER)
+    /* 981：原 `tier.coerceIn(0, MAX_TIER)` → MathPolicy.clampInt（与 coerceIn 同构，逐位一致）。 */
+    private fun clamp(tier: Int): Int = MathPolicy.clampInt(tier, 0, MAX_TIER)
 }

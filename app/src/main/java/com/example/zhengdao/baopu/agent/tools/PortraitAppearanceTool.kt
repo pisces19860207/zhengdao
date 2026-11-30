@@ -28,6 +28,7 @@ import com.example.zhengdao.baopu.BaopuGuardCore
 import com.example.zhengdao.baopu.LlmClient
 import com.example.zhengdao.baopu.LlmEvent
 import com.example.zhengdao.baopu.LlmMessage
+import com.example.zhengdao.baopu.science.math.MathPolicy
 import com.example.zhengdao.baopu.Provider
 import com.example.zhengdao.baopu.VisionRules
 import com.example.zhengdao.baopu.portrait.Extent
@@ -221,7 +222,8 @@ internal object PortraitAppearanceTool {
     /** 一张图的一行读数（判不出的位置如实写"判不出"）。 */
     private fun lookLine(rel: String, read: PortraitRead?): String {
         if (read == null) return "· $rel：读不了（不是图或文件坏）"
-        val head = 1.0 / read.headFraction.coerceAtLeast(1e-9)
+        /* 981：原字面量 `coerceAtLeast(1e-9)` → MathPolicy.EPS_FINE（同值，逐位一致）。 */
+        val head = 1.0 / read.headFraction.coerceAtLeast(MathPolicy.EPS_FINE)
         return "· $rel：${read.width}×${read.height}（宽高比 ${read.aspect}）" +
             "·${read.extent.label}（头身比≈1:%.1f）".format(head) +
             "·发 ${read.hairColor?.hex ?: "判不出"}" +

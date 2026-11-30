@@ -6,6 +6,8 @@
 // 装哪些进上下文；两边都不删文件、不改存储。
 package com.example.zhengdao.baopu
 
+import com.example.zhengdao.baopu.science.math.MathPolicy
+
 /**
  * 记忆注入预算（纯函数）：排序 → 按条数/字符两个上限挑 → 其余**只是不注入**。
  *
@@ -109,7 +111,8 @@ internal object MemoryInjectionBudget {
         } else {
             Math.pow(0.5, age.toDouble() / config.freshHalfLifeMs.toDouble())
         }
-        val usage = (entry.useCount.toDouble() / USAGE_FULL_COUNT.toDouble()).coerceIn(0.0, 1.0)
+        /* 981：原 `.coerceIn(0.0, 1.0)` → MathPolicy.clamp01（与 coerceIn 同构，逐位一致）。 */
+        val usage = MathPolicy.clamp01(entry.useCount.toDouble() / USAGE_FULL_COUNT.toDouble())
         val total = relevance * config.relevanceWeight +
             freshness * config.freshnessWeight +
             usage * config.usageWeight

@@ -19,6 +19,7 @@
 // 热输入必须得到第 3 档「烫」、正午必须得到第 3 档「强」——抄错一个字就红。
 package com.example.zhengdao.baopu.state.causal
 
+import com.example.zhengdao.baopu.science.math.MathPolicy
 import com.example.zhengdao.baopu.state.environment.WindTable
 import com.example.zhengdao.baopu.state.injury.InjuryGrade
 import com.example.zhengdao.baopu.state.injury.PainGrade
@@ -66,7 +67,8 @@ internal enum class CausalDim(
     val count: Int get() = max - min + 1
 
     /** fail-closed 钳位：越界写到端点，但调用方（检查器）会单独判一条红，不静默吞掉。 */
-    fun clamp(level: Int): Int = level.coerceIn(min, max)
+    /* 981：原 `level.coerceIn(min, max)` → MathPolicy.clampInt（与 coerceIn 同构，逐位一致）。 */
+    fun clamp(level: Int): Int = MathPolicy.clampInt(level, min, max)
 
     fun inRange(level: Int): Boolean = level in min..max
 

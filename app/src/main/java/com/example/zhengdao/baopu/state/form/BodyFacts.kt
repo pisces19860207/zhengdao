@@ -5,6 +5,7 @@
 // 只读取值：业务码不许写分布字面量，一律经 FactSource；换底只换实现，调用点一行不动。
 package com.example.zhengdao.baopu.state.form
 
+import com.example.zhengdao.baopu.science.math.MathPolicy
 import kotlin.math.PI
 
 /** 证据等级（事实底盘 §五 口径）：分布有据 / 临床共识 / 工程假设。 */
@@ -73,7 +74,8 @@ class PercentileTable(
         val hi = points.first { it.pct > pct }
         val lo = points.last { it.pct < pct }
         val t = (pct - lo.pct).toDouble() / (hi.pct - lo.pct).toDouble()
-        return lo.value + (hi.value - lo.value) * t
+        /* 981：原 `lo.value + (hi.value - lo.value) * t` → MathPolicy.lerp 同式（逐位一致）。 */
+        return MathPolicy.lerp(lo.value, hi.value, t)
     }
 
     /** 取一段分位区间，来源与日期随表走。 */

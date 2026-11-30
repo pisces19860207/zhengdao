@@ -17,6 +17,7 @@
 // - 圆角只用 `CircleShape` 与既有令牌（`rSheet`／`rButton`），不写裸值（`check-radius-tokens.py`）。
 package com.example.zhengdao.ui.browser
 
+import com.example.zhengdao.baopu.science.math.MathPolicy
 import android.content.Context
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
@@ -163,13 +164,14 @@ internal object CapsuleGeometry {
 
     fun defaultTop(height: Float): Float = clampTop(height - BAR - BAR_GAP - CAPSULE, height)
 
+    /* 981：以下三处原 `.coerceIn(...)` → MathPolicy.clampFloat（与 coerceIn 同构，逐位一致）。 */
     fun clampLeft(x: Float, width: Float): Float =
-        x.coerceIn(MARGIN, (width - MARGIN - CAPSULE).coerceAtLeast(MARGIN))
+        MathPolicy.clampFloat(x, MARGIN, (width - MARGIN - CAPSULE).coerceAtLeast(MARGIN))
 
     fun clampTop(y: Float, height: Float): Float =
-        y.coerceIn(TOP_SAFE, (height - BAR - BAR_GAP - CAPSULE).coerceAtLeast(TOP_SAFE))
+        MathPolicy.clampFloat(y, TOP_SAFE, (height - BAR - BAR_GAP - CAPSULE).coerceAtLeast(TOP_SAFE))
 
-    fun normalize(pos: Float, total: Float): Float = (pos / span(total)).coerceIn(0f, 1f)
+    fun normalize(pos: Float, total: Float): Float = MathPolicy.clampFloat(pos / span(total), 0f, 1f)
 
     fun denormalize(norm: Float, total: Float): Float = norm.coerceIn(0f, 1f) * span(total)
 

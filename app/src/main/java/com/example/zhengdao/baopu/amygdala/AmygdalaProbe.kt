@@ -24,6 +24,7 @@ import com.example.zhengdao.baopu.agent.TraceRow
 import com.example.zhengdao.baopu.agent.TraceStatus
 import com.example.zhengdao.baopu.bio.Amygdala
 import com.example.zhengdao.baopu.bio.BioAnalog
+import com.example.zhengdao.baopu.science.math.MathPolicy
 import com.example.zhengdao.baopu.bio.BioEvent
 import com.example.zhengdao.baopu.bio.BioLog
 
@@ -68,7 +69,8 @@ internal class AmygdalaProbe(
         val base = baseOf(reading, labels)
         // 语气突变＝新异升级，习惯化对它豁免（生物同款：习惯化对新刺激恢复反应）。
         val habitFactor = if (ThreatLabel.TONE_SHIFT in labels) DEFAULT_FACTOR else factors.first
-        val salience = (base * habitFactor * factors.second).coerceIn(0.0, 1.0)
+        /* 981：原 `.coerceIn(0.0, 1.0)` → MathPolicy.clamp01（与 coerceIn 同构，逐位一致）。 */
+        val salience = MathPolicy.clamp01(base * habitFactor * factors.second)
         val raised = salience >= MARK_THRESHOLD
         state.recordEvent(
             classKey = classKey,

@@ -11,6 +11,8 @@
 // 的 ratio 字段；本文件只是把「界面上的整数百分比」翻译成那个比例，别处不许再抄一份范围。
 package com.example.zhengdao.ui.baopu
 
+import com.example.zhengdao.baopu.science.math.MathPolicy
+
 /** 拨盘上的整数百分比档位；[ratioOf] 之后才交给 630 的 [com.example.zhengdao.baopu.mcp.McpBudgetStore.setRatio]。 */
 internal object McpBudgetDial {
 
@@ -31,7 +33,8 @@ internal object McpBudgetDial {
     const val SUBTITLE = "超出后按最近使用优先装载，未装载的会被告知，不会截断"
 
     /** 控件之外的坏值（旧配置、拖动浮点误差）一律夹回 4–20，界面上不可能出现越界档。 */
-    fun clampPercent(raw: Int): Int = raw.coerceIn(MIN_PERCENT, MAX_PERCENT)
+    /* 981：原 `raw.coerceIn(MIN_PERCENT, MAX_PERCENT)` → MathPolicy.clampInt（与 coerceIn 同构，逐位一致）。 */
+    fun clampPercent(raw: Int): Int = MathPolicy.clampInt(raw, MIN_PERCENT, MAX_PERCENT)
 
     /** 百分比 → 630 吃的比例（0.04–0.20，落在 clampRatio 的 0.01–0.50 之内，不动算法）。 */
     fun ratioOf(percent: Int): Double = clampPercent(percent) / 100.0

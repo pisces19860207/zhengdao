@@ -8,6 +8,7 @@
 // 落盘与计数。
 package com.example.zhengdao.baopu.agent
 
+import com.example.zhengdao.baopu.science.math.MathPolicy
 import java.io.File
 import kotlin.math.abs
 import kotlin.math.floor
@@ -256,7 +257,8 @@ internal object DrawText {
         val base = 10.0.pow(exp)
         for (m in listOf(1.0, 2.0, 2.5, 5.0, 10.0)) {
             val candidate = m * base
-            if (candidate + 1e-9 >= v) return candidate
+            /* 981：原字面量 `1e-9` → MathPolicy.EPS_FINE（同值，逐位一致）。 */
+            if (candidate + MathPolicy.EPS_FINE >= v) return candidate
         }
         return 10.0 * base
     }
