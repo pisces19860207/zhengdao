@@ -11,7 +11,18 @@
 //! 分层理由（同 lib.rs 的纪律）：纯逻辑、不碰 JNI ⇒ **PC 上 `cargo test` 直接验**；
 //! JNI 薄层（jni_bridge）只负责调用。
 
+// ── 986 spike：Creusot 契约（`verify` feature-gate，生产零开销） ──
+// 引入口径同 Creusot 官方教程；cfg_attr 让属性在默认构建里整体消失。
+#[cfg(feature = "verify")]
+use creusot_std::prelude::*;
+
 /// JSON 字符串值转义：只动必须动的字符，其余（含中文）原样。
+///
+/// 986 契约（仅 `--features verify` 时参与验证）：
+/// - E1 输出字节数不减（转义只膨胀、不丢数据）；
+/// - E2 输出不含任何原始控制字符（JSON 注入面封死——这是本函数的安全语义）。
+#[cfg_attr(feature = "verify", creusot_std::ensures(result.len()@ >= s.len()@))]
+#[cfg_attr(feature = "verify", creusot_std::ensures(forall<i: Int> 0 <= i && i < result.len()@ ==> (result.as_bytes()@[i])@ >= 0x20@))]
 pub fn json_escape(s: &str) -> String {
     let mut out = String::with_capacity(s.len() + 2);
     for c in s.chars() {

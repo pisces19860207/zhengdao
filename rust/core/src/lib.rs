@@ -25,6 +25,10 @@ pub mod sha256;
 #[cfg(target_os = "android")]
 mod jni_bridge;
 
+// 986 spike：Kani harness 仅在 `cargo kani`（注入 --cfg kani）下编译，普通构建零参与。
+#[cfg(kani)]
+mod kani_json_escape;
+
 #[cfg(test)]
 #[path = "tests.rs"]
 mod tests;

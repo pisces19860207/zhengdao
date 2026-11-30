@@ -1,0 +1,287 @@
+# 证道（Zhengdao）—— 986 验证工具链可行性 spike（一次性流水线，结论落 docs 后本文件随分支废弃）
+# 独立开发声明：本文件为本项目原创，不含对第三方源码的拷贝。
+#
+# 回答一个问题：Rust 内核的 `json_escape` 能不能被「证明」，不只是被测试？
+#   - creusot  : Pearlite 契约（feature-gate）→ Why3 → SMT 求解器（演绎证明）
+#   - kani     : MIR 有界模型检查（CBMC 后端，符号输入）
+#   - frama-c  : 同一函数的 C 移植 + ACSL 契约 → WP → Z3/Alt-Ergo（对比分支）
+#   - so-size  : 生产 .so 体积对比（基线 / 契约关 / 契约开 三个字节数）
+# 全部读数（工具原始输出 + 耗时 + 体积）由 emit 推回专用分支 `spike/986-evidence`，
+# 本地 `git fetch origin spike/986-evidence` 即可取证据，不依赖 Actions API 权限。
+
+name: spike-986-verify
+
+on:
+  push:
+    branches: [ feat/verify-spike ]
+  workflow_dispatch:
+
+concurrency:
+  group: spike-986
+  cancel-in-progress: false
+
+permissions:
+  contents: write   # 只为推 spike/986-evidence 证据分支；main 不碰。
+
+jobs:
+  # ────────────────────────────────────────────────────────────────
+  # ① Creusot：Pearlite 契约 → Coma → Why3/why3find → SMT
+  # ────────────────────────────────────────────────────────────────
+  creusot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: 装 opam 前置（INSTALL 脚本要求）
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y opam m4 pkg-config
+          opam init --disable-sandboxing -y -a
+
+      - name: 装 Creusot v0.15.0（官方 INSTALL 脚本：nightly 工具链 + why3 + 求解器）
+        run: |
+          set -uo pipefail
+          T0=$SECONDS
+          git clone --depth 1 --branch v0.15.0 https://github.com/creusot-rs/creusot /tmp/creusot
+          ( cd /tmp/creusot && ./INSTALL ) 2>&1 | tee /tmp/creusot-install.log
+          rc=${PIPESTATUS[0]}
+          echo "creusot_install_rc=$rc" >> /tmp/timing-creusot.txt
+          echo "creusot_install_seconds=$((SECONDS - T0))" >> /tmp/timing-creusot.txt
+          exit $rc
+
+      - name: 跑 cargo creusot（verify feature）
+        run: |
+          set -uo pipefail
+          source ~/.opam/opam-init/env.sh 2>/dev/null || true
+          export PATH="$HOME/.cargo/bin:$PATH"
+          cd rust/core
+          cargo creusot init >/dev/null 2>&1 || true
+          T0=$SECONDS
+          # 首选：直接传 feature。若 cargo-creusot 不吃这个参数，退而求其次：
+          # 临时把 verify 加进 default（只影响本 CI 检出，不入库）。
+          if cargo creusot --features verify 2>&1 | tee /tmp/creusot.log; then
+            rc=0
+          else
+            rc=${PIPESTATUS[0]}
+            if grep -qiE 'unexpected|error: unexpected argument' /tmp/creusot.log; then
+              echo "cargo creusot 不接受 --features，改用 default-features 临时注入重跑" | tee -a /tmp/creusot.log
+              sed -i '/^\[features\]/a default = ["verify"]' Cargo.toml
+              T0=$SECONDS
+              cargo creusot 2>&1 | tee -a /tmp/creusot.log
+              rc=${PIPESTATUS[0]}
+            fi
+          fi
+          echo "creusot_run_rc=$rc" >> /tmp/timing-creusot.txt
+          echo "creusot_run_seconds=$((SECONDS - T0))" >> /tmp/timing-creusot.txt
+          exit $rc
+        continue-on-error: true
+
+      - name: 版本与依赖读数
+        if: always()
+        run: |
+          {
+            echo "--- rustc ---"; rustc --version || true
+            echo "--- cargo creusot ---"; cargo creusot --version || true
+            echo "--- why3 ---"; why3 --version || ls ~/.local/share/creusot/bin 2>/dev/null || true
+          } > /tmp/creusot-versions.txt 2>&1
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: evidence-creusot
+          path: |
+            /tmp/creusot.log
+            /tmp/creusot-install.log
+            /tmp/creusot-versions.txt
+            /tmp/timing-creusot.txt
+
+  # ────────────────────────────────────────────────────────────────
+  # ② Kani：MIR 有界模型检查（CBMC 后端）
+  # ────────────────────────────────────────────────────────────────
+  kani:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: 装 Kani（cargo install + setup 下载工具链）
+        run: |
+          set -uo pipefail
+          T0=$SECONDS
+          cargo install kani-verifier --locked 2>&1 | tail -3
+          cargo kani setup 2>&1 | tail -5
+          rc=$?
+          echo "kani_install_rc=$rc" >> /tmp/timing-kani.txt
+          echo "kani_install_seconds=$((SECONDS - T0))" >> /tmp/timing-kani.txt
+          exit $rc
+
+      - name: 跑 cargo kani（harness: verify_json_escape）
+        run: |
+          set -uo pipefail
+          cd rust/core
+          T0=$SECONDS
+          cargo kani --harness verify_json_escape 2>&1 | tee /tmp/kani.log
+          rc=${PIPESTATUS[0]}
+          echo "kani_run_rc=$rc" >> /tmp/timing-kani.txt
+          echo "kani_run_seconds=$((SECONDS - T0))" >> /tmp/timing-kani.txt
+          exit $rc
+        continue-on-error: true
+
+      - name: 版本读数
+        if: always()
+        run: |
+          { echo "--- kani ---"; cargo kani --version; echo "--- rustc ---"; rustc --version; } > /tmp/kani-versions.txt 2>&1
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: evidence-kani
+          path: |
+            /tmp/kani.log
+            /tmp/kani-versions.txt
+            /tmp/timing-kani.txt
+
+  # ────────────────────────────────────────────────────────────────
+  # ③ Frama-C/WP：C 分支对比（同一函数的 ACSL 契约）
+  # ────────────────────────────────────────────────────────────────
+  frama-c:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: 装 Frama-C + 求解器（apt）
+        run: |
+          set -uo pipefail
+          T0=$SECONDS
+          sudo apt-get update
+          sudo apt-get install -y frama-c z3 alt-ergo clang 2>&1 | tail -3
+          rc=$?
+          echo "frama_install_rc=$rc" >> /tmp/timing-frama.txt
+          echo "frama_install_seconds=$((SECONDS - T0))" >> /tmp/timing-frama.txt
+          exit $rc
+
+      - name: clang 编译自证（C 移植本身可编译）
+        run: clang -std=c11 -Wall -c spike/986/json_escape.c -o /tmp/json_escape.o
+
+      - name: 跑 frama-c -wp（WP 生成验证条件 → Z3/Alt-Ergo）
+        run: |
+          set -uo pipefail
+          T0=$SECONDS
+          frama-c -wp -wp-prover z3,alt-ergo -wp-timeout 30 spike/986/json_escape.c 2>&1 | tee /tmp/frama.log
+          rc=${PIPESTATUS[0]}
+          echo "frama_run_rc=$rc" >> /tmp/timing-frama.txt
+          echo "frama_run_seconds=$((SECONDS - T0))" >> /tmp/timing-frama.txt
+          exit $rc
+        continue-on-error: true
+
+      - name: 版本读数
+        if: always()
+        run: |
+          { echo "--- frama-c ---"; frama-c -version; echo "--- z3 ---"; z3 --version; echo "--- alt-ergo ---"; alt-ergo --version; } > /tmp/frama-versions.txt 2>&1
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: evidence-frama
+          path: |
+            /tmp/frama.log
+            /tmp/frama-versions.txt
+            /tmp/timing-frama.txt
+
+  # ────────────────────────────────────────────────────────────────
+  # ④ 体积对比：基线 .so / 契约关 .so / 契约开 .so（真实字节数，V7）
+  # ────────────────────────────────────────────────────────────────
+  so-size:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: 基线构建（origin/main，无契约代码）
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin main
+          git worktree add --detach /tmp/base FETCH_HEAD
+          cd /tmp/base/rust/core
+          cargo build --release
+          cp target/release/libzhengdao_core.so /tmp/so-base.so
+
+      - name: spike 构建（契约关 = 默认）
+        run: |
+          set -euo pipefail
+          cd rust/core
+          cargo build --release
+          cp target/release/libzhengdao_core.so /tmp/so-off.so
+
+      - name: spike 构建（契约开 = --features verify，stable rustc 下必须照常编译）
+        run: |
+          set -uo pipefail
+          cd rust/core
+          cargo build --release --features verify 2>&1 | tee /tmp/so-on-build.log
+          rc=${PIPESTATUS[0]}
+          if [ $rc -eq 0 ]; then cp target/release/libzhengdao_core.so /tmp/so-on.so; fi
+          exit $rc
+        continue-on-error: true
+
+      - name: 汇总字节数与哈希
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, os
+          def rec(p):
+              if not os.path.exists(p): return None
+              b = open(p, 'rb').read()
+              return {"bytes": len(b), "sha256": hashlib.sha256(b).hexdigest()}
+          out = {
+              "base_main": rec("/tmp/so-base.so"),
+              "spike_verify_off": rec("/tmp/so-off.so"),
+              "spike_verify_on": rec("/tmp/so-on.so"),
+              "rustc": os.popen("rustc --version").read().strip(),
+          }
+          json.dump(out, open("/tmp/sizes.json", "w"), indent=2)
+          print(json.dumps(out, indent=2))
+          PY
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: evidence-so-size
+          path: |
+            /tmp/sizes.json
+            /tmp/so-on-build.log
+
+  # ────────────────────────────────────────────────────────────────
+  # ⑤ 证据回推专用分支（本地 git fetch 即得，绕开 Actions API 权限）
+  # ────────────────────────────────────────────────────────────────
+  emit:
+    needs: [creusot, kani, frama-c, so-size]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: evidence-*
+          path: ${{ runner.temp }}/evidence
+
+      - name: 推 spike/986-evidence（孤儿分支，整体覆盖）
+        run: |
+          set -euo pipefail
+          git config user.name "spike-986"
+          git config user.email "actions@users.noreply.github.com"
+          git checkout --orphan spike/986-evidence
+          git rm -rf --cached . -q
+          git clean -fdxq
+          mkdir -p 986-evidence
+          cp -r "${{ runner.temp }}/evidence/." 986-evidence/
+          {
+            echo "run=${GITHUB_RUN_ID} attempt=${GITHUB_RUN_ATTEMPT} head=${GITHUB_SHA}"
+            echo "date=$(date -u +%FT%TZ)"
+            grep -h '' 986-evidence/*/timing-*.txt 2>/dev/null || true
+          } > 986-evidence/HEAD.txt
+          git add 986-evidence
+          git commit -m "986 spike 证据送达 run=${GITHUB_RUN_ID}（head=${GITHUB_SHA}）"
+          git push -f origin spike/986-evidence
