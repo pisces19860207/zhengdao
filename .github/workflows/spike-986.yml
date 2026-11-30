@@ -29,60 +29,31 @@ jobs:
   # ────────────────────────────────────────────────────────────────
   creusot:
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
 
-      # INSTALL 的 opam switch（why3/why3find 源码编译）实测 >30 分钟——跨轮缓存它，
-      # 重跑只付 cargo 编译 creusot 本体的几分钟。
-      - name: 缓存 Creusot 本地 switch
-        uses: actions/cache@v6
-        with:
-          path: |
-            ~/.local/share/creusot
-            ~/.opam
-          key: creusot-v0.15.0-ubuntu26
+      # 成本实锤（run #11–#14）：官方 INSTALL 走 opam 源码编译 why3/why3-ide/why3find
+      # （含 lablgtk 等重依赖），命中部分 switch 缓存后 75 分钟仍未跑完 ⇒ 该安装路径 CI 不可行。
+      # ⇒ 改 Nix flake：why3/求解器走 cache.nixos.org 二进制，绕开 opam 源码编译。
+      - name: 装 Nix
+        uses: cachix/install-nix-action@v30
 
-      - name: 装 opam 前置（INSTALL 脚本要求）
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y opam m4 pkg-config
-          opam init --disable-sandboxing -y -a
-
-      - name: 装 Creusot v0.15.0（官方 INSTALL 脚本：nightly 工具链 + why3 + 求解器）
-        run: |
-          set +e; set -uo pipefail   # runner 默认 bash -e：失败会在写计时前中止整个脚本
-          T0=$SECONDS
-          git clone --depth 1 --branch v0.15.0 https://github.com/creusot-rs/creusot /tmp/creusot
-          # INSTALL 会问 "Pin and install them? [Y/n]"——run #2 实测卡死在交互确认
-          ( cd /tmp/creusot && yes | ./INSTALL ) 2>&1 | tee /tmp/creusot-install.log
-          rc=${PIPESTATUS[0]}
-          echo "creusot_install_rc=$rc" >> /tmp/timing-creusot.txt
-          echo "creusot_install_seconds=$((SECONDS - T0))" >> /tmp/timing-creusot.txt
-          exit $rc
-
-      - name: 跑 cargo creusot（verify feature）
+      - name: 跑 cargo creusot（nix 壳内，verify feature）
         run: |
           set +e; set -uo pipefail
-          source ~/.opam/opam-init/env.sh 2>/dev/null || true
-          export PATH="$HOME/.cargo/bin:$PATH"
-          cd rust/core
-          cargo creusot init >/dev/null 2>&1 || true
           T0=$SECONDS
-          # 首选：直接传 feature。若 cargo-creusot 不吃这个参数，退而求其次：
-          # 临时把 verify 加进 default（只影响本 CI 检出，不入库）。
-          if cargo creusot --features verify 2>&1 | tee /tmp/creusot.log; then
-            rc=0
-          else
-            rc=${PIPESTATUS[0]}
-            if grep -qiE 'unexpected|error: unexpected argument' /tmp/creusot.log; then
-              echo "cargo creusot 不接受 --features，改用 default-features 临时注入重跑" | tee -a /tmp/creusot.log
-              sed -i '/^\[features\]/a default = ["verify"]' Cargo.toml
-              T0=$SECONDS
-              cargo creusot 2>&1 | tee -a /tmp/creusot.log
-              rc=${PIPESTATUS[0]}
-            fi
-          fi
+          nix --extra-experimental-features 'nix-command flakes' shell \
+            "github:creusot-rs/creusot/v0.15.0" --command bash -c '
+              set +e
+              cd "$GITHUB_WORKSPACE/rust/core"
+              cargo creusot init >/dev/null 2>&1 || true
+              if cargo creusot --features verify 2>&1; then exit 0; fi
+              echo "cargo creusot 不吃 --features，改 default-features 临时注入重跑"
+              sed -i "/^\[features\]/a default = [\"verify\"]" Cargo.toml
+              cargo creusot 2>&1
+            ' 2>&1 | tee /tmp/creusot.log
+          rc=${PIPESTATUS[0]}
           echo "creusot_run_rc=$rc" | tee -a /tmp/timing-creusot.txt
           echo "creusot_run_seconds=$((SECONDS - T0))" | tee -a /tmp/timing-creusot.txt
           exit $rc
@@ -93,8 +64,11 @@ jobs:
         run: |
           {
             echo "--- rustc ---"; rustc --version || true
-            echo "--- cargo creusot ---"; cargo creusot --version || true
-            echo "--- why3 ---"; why3 --version || ls ~/.local/share/creusot/bin 2>/dev/null || true
+            echo "--- nix ---"; nix --version || true
+            echo "--- cargo creusot（nix 壳内）---"
+            nix --extra-experimental-features 'nix-command flakes' shell \
+              "github:creusot-rs/creusot/v0.15.0" --command bash -c \
+              'cargo creusot --version; why3 --version' 2>&1 || true
           } > /tmp/creusot-versions.txt 2>&1
 
       - uses: actions/upload-artifact@v7
@@ -134,7 +108,7 @@ jobs:
           set +e; set -uo pipefail
           cd rust/core
           T0=$SECONDS
-          cargo kani --harness verify_json_escape_printable --cbmc-args --timeout 600 2>&1 | tee /tmp/kani-a.log
+          cargo kani -Z unstable-options --harness verify_json_escape_printable --cbmc-args --timeout 600 2>&1 | tee /tmp/kani-a.log
           rc=${PIPESTATUS[0]}
           echo "kani_a_rc=$rc" | tee -a /tmp/timing-kani.txt
           echo "kani_a_seconds=$((SECONDS - T0))" | tee -a /tmp/timing-kani.txt
@@ -146,7 +120,7 @@ jobs:
           set +e; set -uo pipefail
           cd rust/core
           T0=$SECONDS
-          cargo kani --harness verify_json_escape_full --cbmc-args --timeout 600 2>&1 | tee /tmp/kani-b.log
+          cargo kani -Z unstable-options --harness verify_json_escape_full --cbmc-args --timeout 600 2>&1 | tee /tmp/kani-b.log
           rc=${PIPESTATUS[0]}
           echo "kani_b_rc=$rc" | tee -a /tmp/timing-kani.txt
           echo "kani_b_seconds=$((SECONDS - T0))" | tee -a /tmp/timing-kani.txt
@@ -215,7 +189,7 @@ jobs:
             [ -n "$PROVERS" ] || { echo "NO PROVERS AVAILABLE"; exit 1; }
             why3 config detect 2>&1 | tail -8 || true
             echo "=== frama-c -wp -wp-prover $PROVERS ==="
-            frama-c -wp -wp-prover "$PROVERS" -wp-timeout 60 spike/986/json_escape.c
+            frama-c -wp -wp-prover "$PROVERS" -wp-timeout 120 -wp-cache none spike/986/json_escape.c
           ' 2>&1 | tee /tmp/frama.log
           rc=${PIPESTATUS[0]}
           echo "frama_run_rc=$rc" | tee -a /tmp/timing-frama.txt
