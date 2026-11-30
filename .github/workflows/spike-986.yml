@@ -151,13 +151,14 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: 装 Frama-C + 求解器（apt）
+      # ubuntu-26.04 runner 的 apt 源里没有 frama-c（实测 2026-11-30：Unable to locate package）
+      # ⇒ 走官方 Docker 镜像 `framac/frama-c`（基于 Debian，自带 opam/Why3/WP + Alt-Ergo/CVC4/Z3）。
+      - name: 拉 Frama-C 官方镜像
         run: |
           set -uo pipefail
           T0=$SECONDS
-          sudo apt-get update
-          sudo apt-get install -y frama-c z3 alt-ergo clang 2>&1 | tail -3
-          rc=$?
+          docker pull framac/frama-c:latest 2>&1 | tail -3
+          rc=${PIPESTATUS[0]}
           echo "frama_install_rc=$rc" >> /tmp/timing-frama.txt
           echo "frama_install_seconds=$((SECONDS - T0))" >> /tmp/timing-frama.txt
           exit $rc
@@ -169,7 +170,8 @@ jobs:
         run: |
           set -uo pipefail
           T0=$SECONDS
-          frama-c -wp -wp-prover z3,alt-ergo -wp-timeout 30 spike/986/json_escape.c 2>&1 | tee /tmp/frama.log
+          docker run --rm -v "$PWD:/work" -w /work framac/frama-c:latest \
+            frama-c -wp -wp-prover z3,alt-ergo -wp-timeout 30 spike/986/json_escape.c 2>&1 | tee /tmp/frama.log
           rc=${PIPESTATUS[0]}
           echo "frama_run_rc=$rc" >> /tmp/timing-frama.txt
           echo "frama_run_seconds=$((SECONDS - T0))" >> /tmp/timing-frama.txt
@@ -179,7 +181,9 @@ jobs:
       - name: 版本读数
         if: always()
         run: |
-          { echo "--- frama-c ---"; frama-c -version; echo "--- z3 ---"; z3 --version; echo "--- alt-ergo ---"; alt-ergo --version; } > /tmp/frama-versions.txt 2>&1
+          { echo "--- frama-c ---"; docker run --rm framac/frama-c:latest frama-c -version; \
+            echo "--- z3 ---"; docker run --rm framac/frama-c:latest z3 --version; \
+            echo "--- alt-ergo ---"; docker run --rm framac/frama-c:latest alt-ergo --version; } > /tmp/frama-versions.txt 2>&1
 
       - uses: actions/upload-artifact@v7
         if: always()
@@ -206,14 +210,15 @@ jobs:
           git worktree add --detach /tmp/base FETCH_HEAD
           cd /tmp/base/rust/core
           cargo build --release
-          cp target/release/libzhengdao_core.so /tmp/so-base.so
+          # workspace 根在 rust/ ⇒ 产物在 rust/target/
+          cp ../target/release/libzhengdao_core.so /tmp/so-base.so
 
       - name: spike 构建（契约关 = 默认）
         run: |
           set -euo pipefail
           cd rust/core
           cargo build --release
-          cp target/release/libzhengdao_core.so /tmp/so-off.so
+          cp ../target/release/libzhengdao_core.so /tmp/so-off.so
 
       - name: spike 构建（契约开 = --features verify，stable rustc 下必须照常编译）
         run: |
@@ -221,7 +226,7 @@ jobs:
           cd rust/core
           cargo build --release --features verify 2>&1 | tee /tmp/so-on-build.log
           rc=${PIPESTATUS[0]}
-          if [ $rc -eq 0 ]; then cp target/release/libzhengdao_core.so /tmp/so-on.so; fi
+          if [ $rc -eq 0 ]; then cp ../target/release/libzhengdao_core.so /tmp/so-on.so; fi
           exit $rc
         continue-on-error: true
 
