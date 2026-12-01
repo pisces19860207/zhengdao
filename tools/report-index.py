@@ -23,6 +23,8 @@
     python tools/report-index.py --index           # （重）生成 docs/reports/INDEX.md（幂等，F7）
     python tools/report-index.py --check           # 验 INDEX.md＋交付报告（docs/报告对账*）形状规则
     python tools/report-index.py --selftest        # 内置判据自测（F1–F7 夹具＋V1–V3 变异，该红就红）
+    python tools/report-index.py --cross --repo zhengdao --repo zhengdao-term --repo _zd-toolroom
+                                                  # 1026：三仓合并索引（仓/批次/报告/短号/是否在 main）
 退出码
     0 = 通过（--selftest：全部该红的红、该绿的绿）
     1 = 有红（--check 列出红规则；--selftest 有夹具没咬中即红）
@@ -67,6 +69,150 @@ DOMAIN_WHITELIST = [
     "⑦ 门禁与判据", "⑧ 类脑", "⑨ harness", "⑩ 工具与构建", "⑪ 科学基础", "⑫ 素材补全",
 ]
 A_PRIME_LO, A_PRIME_HI = 241, 600          # A′ 早期单区间（工单口径，含端点）
+
+# ---------------------------------------------------------------- 1026 · 多仓合并索引
+# 缺省只扫本仓（R4 向后兼容）；--repo 可重复传：仓库名或绝对路径。
+_KNOWN_REPO_DIRS = {
+    "zhengdao": REPO,
+    "zhengdao-term": WS_ROOT / "zhengdao-term",
+    "_zd-toolroom": WS_ROOT / "_zd-toolroom",
+}
+# 批次号解析口径三仓共用：文件名阿拉伯前缀／文件名中文批号（须交付味）／正文标题的中文或
+# 阿拉伯批号／term 仓的 T1·终端N 标签。term 的批次写在正文标题而非文件名前缀，故读正文前 40 行。
+_HEAD_CN_BATCH = re.compile(r"第([一二三四五六七八九十百千零两]+)批")
+_HEAD_AR_BATCH = re.compile(r"(?<!\d)(\d{3,4})\s*批")
+_TERM_LABEL = re.compile(r"\bT(\d+)\b", re.IGNORECASE)
+_FNAME_TERM = re.compile(r"(?:^|[-_])?(?:T(\d+)|终端\s*(\d+))(?:[-_·\s]|$)", re.IGNORECASE)
+_BATCH_LO, _BATCH_HI = 200, 1200      # 正文批次的可信区间（滤「第一批」这类中文序数）
+
+
+def _cn_or_num(raw: str) -> str:
+    return str(cn2num(raw)) if not raw.isdigit() else str(int(raw))
+
+
+# term 仓前缀不同：批次写在标题任意位置（feat(term): …第二百六十六批 / docs(验收): …终端1…）。
+_STRONG_TERM = [
+    (re.compile(r"第([一二三四五六七八九十百千零两]+)批"), _cn_or_num),
+    (re.compile(r"(?<!\d)(\d{3,4})\s*批"), _cn_or_num),
+    (re.compile(r"\bT(\d+)\b", re.IGNORECASE), lambda s: f"T{int(s)}"),
+    (re.compile(r"终端\s*(\d+)"), lambda s: f"T{int(s)}"),
+]
+
+
+def resolve_repos(names: list[str]) -> list[tuple[str, Path]]:
+    """--repo 名字/路径 → [(显示名, 根)]；空表＝[('zhengdao', REPO)]（R4 向后兼容）。"""
+    if not names:
+        return [("zhengdao", REPO)]
+    out: list[tuple[str, Path]] = []
+    for n in names:
+        p = Path(n)
+        if p.is_dir():
+            root, label = p.resolve(), p.resolve().name
+        elif n in _KNOWN_REPO_DIRS:
+            root, label = _KNOWN_REPO_DIRS[n].resolve(), n
+        else:
+            raise SystemExit(f"红·未知仓库：{n}（可用 {', '.join(_KNOWN_REPO_DIRS)}，或传绝对路径）")
+        if not (root / ".git").exists():
+            raise SystemExit(f"红·不是 git 仓库：{root}")
+        out.append((label, root))
+    return out
+
+
+def repo_main_ref(root: Path) -> str:
+    """每仓自己的 main：优先 origin/main，退回 main／master（工具房只有 master）。"""
+    for ref, full in (("origin/main", "refs/remotes/origin/main"),
+                      ("main", "refs/heads/main"), ("master", "refs/heads/master")):
+        if _git_ok("show-ref", "--verify", "--quiet", full, cwd=root):
+            return ref
+    return "HEAD"
+
+
+def batch_of(path: Path) -> list[str]:
+    """三仓共用的批次解析 → 该文件承载的全部批次（去重保序）。
+    只认文件名前缀/标题行，不扫正文散述：正文中「第一批」「T9」是行文不是批次。"""
+    out: list[str] = []
+    name = path.name
+    m = _FNAME_ARABIC.match(name)
+    if m:
+        out.append(str(int(m.group(1))))
+    mc = _FNAME_CN.search(name)
+    if mc and (name.startswith(_REPORT_FLAVOR) or any(f"-{k}-" in name for k in _REPORT_FLAVOR)):
+        out.append(str(cn2num(mc.group(1))))
+    mt = _FNAME_TERM.search(name)
+    if mt:
+        out.append(f"T{int(mt.group(1) or mt.group(2))}")
+    try:
+        lines = path.read_text(encoding="utf-8", errors="replace").splitlines()[:20]
+    except OSError:
+        lines = []
+    title = next((ln for ln in lines if ln.startswith("#")), "")
+    for c in _HEAD_CN_BATCH.findall(title):
+        n = cn2num(c)
+        if _BATCH_LO <= n <= _BATCH_HI:
+            out.append(str(n))
+    for a in _HEAD_AR_BATCH.findall(title):
+        n = int(a)
+        if _BATCH_LO <= n <= _BATCH_HI:
+            out.append(str(n))
+    for a in _TERM_LABEL.findall(title):
+        out.append(f"T{int(a)}")
+    return list(dict.fromkeys(out))
+
+
+def repo_report_dirs(root: Path, label: str) -> list[tuple[str, Path]]:
+    """zhengdao 沿用 971 三处口径（R4）；另两仓扫 docs/ + 仓根，工具房加 06-docs。"""
+    if label == "zhengdao":
+        return list(REPORT_DIRS)
+    out = [("仓内", root / "docs"), ("仓根", root)]
+    if label == "_zd-toolroom":
+        out.append(("仓内", root / "06-docs"))
+    return out
+
+
+def collect_repo_reports(label: str, root: Path) -> list[dict]:
+    seen: set[str] = set()
+    out: list[dict] = []
+    for loc, d in repo_report_dirs(root, label):
+        if not d.is_dir():
+            continue
+        for f in sorted(d.iterdir()):
+            if not f.is_file() or not f.name.lower().endswith((".md", ".html")):
+                continue
+            if _FNAME_DISPATCH.match(f.name):   # 派工单是派工记录，不是交付报告
+                continue
+            key = str(f.resolve())
+            if key in seen:
+                continue
+            seen.add(key)
+            batches = batch_of(f)
+            if batches:
+                out.append({"repo": label, "loc": loc, "path": str(f),
+                            "name": f.name, "batches": batches})
+    return out
+
+
+def repo_commits(root: Path, term_mode: bool = False) -> dict[str, list[str]]:
+    """{批次: [全 sha...]}：既有强归属口径；term 仓另用前缀适配，同一 sha 多批次都留。"""
+    acc: dict[str, list[str]] = {}
+    for line in _git("log", "--all", "--format=%H%x1f%s", cwd=root).splitlines():
+        parts = line.split("\x1f", 1)
+        if len(parts) != 2:
+            continue
+        sha, subj = parts
+        if _NOISE.match(subj):
+            continue
+        hits: list[str] = []
+        hit = _classify_subject(subj)
+        if hit is not None:
+            hits.append(str(hit))
+        if term_mode:
+            for p, conv in _STRONG_TERM:
+                m = p.search(subj)
+                if m:
+                    hits.append(conv(m.group(1)))
+        for b in dict.fromkeys(hits):
+            acc.setdefault(b, []).append(sha)
+    return acc
 
 _ROW = re.compile(r"^\| (\d{3,4}) \| (.+?) \| (.+?) \| (.+?) \|")
 _SEC = re.compile(r"^## ([①②③④⑤⑥⑦⑧⑨⑩⑪⑫]) (.+)$")
@@ -382,6 +528,107 @@ def scan(literal_mb: bool = True):
             "_resolve": resolve}
 
 
+def _batch_key(b: str):
+    return (0, int(b)) if b.isdigit() else (1, b)
+
+
+def _cross_row(label: str, batch: str, report: str, ev, mains: dict, roots: dict, reach: dict) -> dict:
+    if ev is None:
+        short, in_main = "—", "—"
+    else:
+        full, home = ev
+        short = full[:9]
+        in_main = "是" if full in reach.get((home, mains[home]), set()) else "否"
+    return {"repo": label, "batch": batch, "report": report, "short": short, "in_main": in_main}
+
+
+def build_cross_index(repos: list[tuple[str, Path]]) -> dict:
+    """三仓合并索引：行 = {仓,批次,报告,短号,是否在main}；同批次跨仓分行列、不合并、不去重。"""
+    specs = [(label, root, repo_main_ref(root)) for label, root in repos]
+    mains = {label: ref for label, _root, ref in specs}
+    roots = {label: root for label, root, _ref in specs}
+    all_by_repo = {label: _git("rev-list", "--all", cwd=root).split() for label, root, _ref in specs}
+    reach = {(label, ref): set(_git("rev-list", ref, cwd=root).split()) for label, root, ref in specs}
+    commits_by = {label: repo_commits(root, term_mode=(label == "zhengdao-term"))
+                  for label, root, _ref in specs}
+    reports_by = {label: collect_repo_reports(label, root) for label, root, _ref in specs}
+
+    def resolve(short: str) -> tuple[str, str] | None:
+        """短号在三仓全史里前缀解析；0/多义 ⇒ None。"""
+        s = short.lower()
+        for label, _root in repos:
+            for full in all_by_repo[label]:
+                if full.startswith(s):
+                    return full, label
+        return None
+
+    evidence: dict[tuple[str, str], tuple[str, str]] = {}
+    for label, _root, _ref in specs:
+        for b, shas in commits_by[label].items():   # 本仓提交优先
+            evidence.setdefault((label, b), (shas[0], label))
+        for rep in reports_by[label]:               # 无同仓提交时取交付标记短号（可跨仓解析）
+            try:
+                text = Path(rep["path"]).read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                text = ""
+            delivery = sorted({s.lower() for p in _SHA_DELIVERY for s in p.findall(text)
+                               if _HEX_HAS_LETTER.search(s)})
+            for b in rep["batches"]:
+                if (label, b) in evidence:
+                    continue
+                for s in delivery:
+                    r = resolve(s)
+                    if r:
+                        evidence[(label, b)] = r
+                        break
+
+    problems: list[str] = []
+    for (label, b), (full, home) in evidence.items():
+        # 可达集判「在 main」的第一条证据再跑字面 merge-base 复核（硬口径，矛盾即红）
+        if full in reach.get((home, mains[home]), set()) and not _git_ok(
+                "merge-base", "--is-ancestor", full, mains[home], cwd=roots[home]):
+            problems.append(f"红·跨仓复核：{label}/{b} 可达集判在 main，但 merge-base --is-ancestor 不过")
+
+    rows: list[dict] = []
+    for label, _root, _ref in specs:
+        for rep in reports_by[label]:
+            for b in rep["batches"]:
+                rows.append(_cross_row(label, b, rep["name"], evidence.get((label, b)),
+                                       mains, roots, reach))
+        covered = {b for rep in reports_by[label] for b in rep["batches"]}
+        for b in commits_by[label]:
+            if b not in covered:               # 无报告的提交批次仍入行（工具房 880）
+                rows.append(_cross_row(label, b, "—", evidence.get((label, b)),
+                                       mains, roots, reach))
+    rows.sort(key=lambda r: (_batch_key(r["batch"]), r["repo"], r["report"]))
+    return {"rows": rows, "problems": problems,
+            "repos": [{"repo": label, "root": str(root), "main": mains[label]}
+                      for label, root, _ref in specs]}
+
+
+def cmd_cross(names: list[str], out: Path | None) -> int:
+    repos = resolve_repos(names)
+    data = build_cross_index(repos)
+    lines = [
+        "# 1026 · 三仓合并索引（仓 / 批次 / 报告 / 短号 / 是否在 main）\n\n",
+        "> 同批次跨仓分行列，不合并、不去重；短号在三仓全史里前缀解析，"
+        "「是否在 main」按各仓自己的 main 判（工具房＝master）。\n\n",
+        "| 仓 | 批次 | 报告 | 短号 | 是否在 main |\n|---|---|---|---|---|\n",
+    ]
+    for r in data["rows"]:
+        lines.append(f"| {r['repo']} | {r['batch']} | {r['report']} | {r['short']} | {r['in_main']} |\n")
+    print("".join(lines), end="")
+    for p in data["problems"]:
+        print(p)
+    print(f"--cross：{len(repos)} 仓 / {len(data['rows'])} 行"
+          f"（{'红' if data['problems'] else '绿'}）")
+    if out:
+        out.write_text(json.dumps(data, ensure_ascii=False, indent=1, sort_keys=True),
+                       encoding="utf-8")
+        print(f"机读 JSON → {out}")
+    return 1 if data["problems"] else 0
+
+
 def a_prime_state(r) -> tuple[str, str]:
     """A′（241–600 无报告无强提交）三态＋absent 理由。返回 (三态, 理由)。"""
     st = r["ledger_status"]
@@ -600,6 +847,43 @@ def selftest() -> int:
         reds7 = check_index_rules(data, fake)  # 盘上内容≠重新生成 ⇒ 红
         results.append(("F7 盘上索引过期", any("F7" in r for r in reds7)))
 
+    # ---- 1026 多仓判据（R1 三仓真读数 / R4 缺省兼容 / 同批次跨仓分行）
+    results.append(("R4 缺省只扫 zhengdao",
+                    resolve_repos([]) == [("zhengdao", REPO)]
+                    and resolve_repos(["zhengdao-term"])[0][1].name == "zhengdao-term"
+                    and resolve_repos(["_zd-toolroom"])[0][1].name == "_zd-toolroom"))
+    with tempfile.TemporaryDirectory() as td:
+        tp = Path(td) / "设置页-2026-10-28.md"
+        tp.write_text("# 终端 · 设置页 · 第二百六十六批（终端 2）\n", encoding="utf-8")
+        good = "266" in batch_of(tp)
+        tp.write_text("# 无批次的普通文档\n\n正文只是引述「第二百六十批」的旧事，不是本文件的批次。\n", encoding="utf-8")
+        bad = batch_of(tp) == []
+        results.append(("R1 term 批次解析（正文中文批号）", good and bad))
+    hit = [conv(m.group(1)) for p, conv in _STRONG_TERM
+           for m in [p.search("feat(term): 设置页五项（第二百六十六批）")] if m]
+    nohit = not any(p.search("docs: 普通说明没有批次") for p, _c in _STRONG_TERM)
+    tcommits = repo_commits(_KNOWN_REPO_DIRS["zhengdao-term"], term_mode=True)
+    # T1 只能由 term 前缀适配得到（通用强归属认不出 docs(验收): …终端1… / merge: T1 …）
+    results.append(("R1 term 前缀适配", "266" in hit and nohit and "T1" in tcommits))
+    results.append(("R1 各仓 main ref",
+                    repo_main_ref(REPO) == "origin/main"
+                    and repo_main_ref(_KNOWN_REPO_DIRS["zhengdao-term"]) == "origin/main"
+                    and repo_main_ref(_KNOWN_REPO_DIRS["_zd-toolroom"]) == "master"
+                    and repo_main_ref(_KNOWN_REPO_DIRS["_zd-toolroom"]) != "origin/main"))
+
+    cross = build_cross_index(resolve_repos(["zhengdao", "zhengdao-term", "_zd-toolroom"]))
+    crows = cross["rows"]
+    names = {"zhengdao", "zhengdao-term", "_zd-toolroom"}
+    r880 = [r for r in crows if r["batch"] == "880"]
+    results.append(("R3 同批次跨仓分行不合并",
+                    len(r880) >= 2 and {r["repo"] for r in r880} >= {"zhengdao", "_zd-toolroom"}
+                    and all(r["repo"] in names for r in crows)))
+    results.append(("R1 三仓各一真读数（短号+在 main）",
+                    any(r["repo"] == "zhengdao" and r["short"] != "—" for r in crows)
+                    and any(r["repo"] == "zhengdao-term" and r["short"] != "—" for r in crows)
+                    and any(r["repo"] == "_zd-toolroom" and r["batch"] == "880"
+                            and r["short"] != "—" and r["in_main"] == "是" for r in crows)))
+
     print("自测（该绿的绿，该红的红——负例没咬中＝自测红）：")
     bad_cnt = 0
     for name, ok in results:
@@ -645,8 +929,14 @@ def main() -> int:
     ap.add_argument("--out", type=Path, help="--scan 的机读 JSON 输出路径")
     ap.add_argument("--index", action="store_true", help="（重）生成 docs/reports/INDEX.md（幂等）")
     ap.add_argument("--check", action="store_true", help="验 INDEX.md＋交付报告形状规则")
-    ap.add_argument("--selftest", action="store_true", help="内置判据自测：F1–F7＋V1–V3")
+    ap.add_argument("--selftest", action="store_true", help="内置判据自测：F1–F7＋V1–V3＋1026 R1/R4/跨仓分行")
+    ap.add_argument("--repo", action="append", default=[], metavar="NAME|PATH",
+                    help="参与 --cross 的仓库（可多次；缺省只扫 zhengdao，向后兼容）")
+    ap.add_argument("--cross", action="store_true",
+                    help="输出三仓合并索引：仓/批次/报告/短号/是否在 main（同批次跨仓分行）")
     args = ap.parse_args()
+    if args.cross or (args.repo and not (args.selftest or args.check or args.index or args.scan)):
+        return cmd_cross(args.repo, args.out)
     if args.selftest:
         return selftest()
     if args.check:
