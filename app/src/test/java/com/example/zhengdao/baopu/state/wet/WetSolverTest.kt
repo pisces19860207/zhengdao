@@ -3,6 +3,7 @@
 // 数值系已合代码（730 起）自定的工程假设；726 合入 ⇒ 核对口径与数值，区间变则回填。
 package com.example.zhengdao.baopu.state.wet
 
+import com.example.zhengdao.baopu.science.time.FixedClock
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -27,6 +28,32 @@ class WetSolverTest {
                 assertTrue(
                     "$skin / $air / $waist 三拍后仍为 $actual 档",
                     actual <= skin.level - 1,
+                )
+            }
+        }
+    }
+
+    /**
+     * 1032 · C4：既有"三拍必降档"判据改由 FixedClock 驱动一次，
+     * 拍数与硬编码的 DRY_CHECK_BEATS 逐位一致 ⇒ 收编只换钟源、不换语义。
+     */
+    @Test
+    fun `1032_FixedClock驱动既有三拍判据_与硬编码拍数逐位一致`() {
+        val fixed = FixedClock(1_000L)
+        val since = fixed.uptimeMillis()
+        fixed.advance(WetClock.DRY_CHECK_BEATS.toLong())
+        val beats = WetClock(fixed).beatsSince(since)
+        assertEquals(WetClock.DRY_CHECK_BEATS, beats)
+
+        SkinWet.entries.filter { it.level > 0 }.forEach { skin ->
+            conditions.forEach { (air, waist) ->
+                val start = WetSolver.start(skin, WarmLevel.CLEAR)
+                val driven = WetSolver.advance(start, air, waist, 2, beats)
+                val literal = WetSolver.advance(start, air, waist, 2, WetClock.DRY_CHECK_BEATS)
+                assertEquals("替身驱动与硬编码拍数必须逐位一致：$skin/$air/$waist", literal, driven)
+                assertTrue(
+                    "$skin / $air / $waist 三拍后仍为 ${WetSolver.skinGrade(driven.skinMilli).level} 档",
+                    WetSolver.skinGrade(driven.skinMilli).level <= skin.level - 1,
                 )
             }
         }

@@ -7,30 +7,52 @@
 // 这是"档位的离散推进"，不是热生理/流体仿真，不给秒/度/长度数值。
 package com.example.zhengdao.baopu.state.thermo
 
+import com.example.zhengdao.baopu.science.time.Clock
+import com.example.zhengdao.baopu.science.time.RealClock
+
 /**
  * 离散拍钟：唯一的推进常量都在这里，代码里不出现 MagicNumber。
  * DT 固定为 1 拍（无量纲），MAX_STEPS 步上限；时间档借用 726 的拍口径（1/3/6）。
  * 注（889 溯源核对 2026-11-29）：拍口径挂 726 计划口径·未合；核对结论＝726 派工单原文（§一①）
  * 只有「初摆幅档 0–3 · 周期档（快/中/慢）· 衰减到一半所需节拍数档」，未写 1/3/6 数值——
  * 数值系已合代码（730 起实现侧自定）的工程假设 · 726 合入 ⇒ 核对口径与数值，变则回填。
+ *
+ * 1032：从"域内自带节拍的 object"收编为"统一 [Clock] 注入的类"。原有常量与 1/3/6 预算
+ * 移到 companion（调用写法逐字不变），新增钟口只给回放刻度，不新增物理间隔、不改阈值。
  */
-internal object ThermoClock {
-    /** 固定步长：1 拍，不给秒。 */
-    const val DT = 1
-    // 「6 拍」＝计划口径·726 未合（726 原文未写数值，数值系已合代码自定；溯源 889）。
-    /** 步数上限：一次推进最多 6 拍（与 726 最慢恢复档 6 拍同口径）。 */
-    const val MAX_STEPS = 6
-    /** 每毫档：整档 × 1000，推进的最小分辨率。 */
-    const val PER_GRADE = 1000
-    /** 湿膜上限：3 档 × 1000。 */
-    const val FILM_MAX = 3 * PER_GRADE
-    /** 温度偏移上限：±1 档。 */
-    const val TEMP_MAX = PER_GRADE
-    // 计划口径·726 未合（726 原文未写数值，数值系已合代码自定；溯源 889）；726 合入 ⇒ 核对口径与数值，变则回填。
-    /** 726 三档恢复预算（拍）：快 1 / 中 3 / 慢 6。 */
-    private val RECOVERY_BEATS = intArrayOf(1, 3, 6)
+internal class ThermoClock(
+    /** 生产默认真实钟；单测给 FixedClock。 */
+    private val clock: Clock = RealClock,
+) {
+    companion object {
+        /** 固定步长：1 拍，不给秒。 */
+        const val DT = 1
+        // 「6 拍」＝计划口径·726 未合（726 原文未写数值，数值系已合代码自定；溯源 889）。
+        /** 步数上限：一次推进最多 6 拍（与 726 最慢恢复档 6 拍同口径）。 */
+        const val MAX_STEPS = 6
+        /** 每毫档：整档 × 1000，推进的最小分辨率。 */
+        const val PER_GRADE = 1000
+        /** 湿膜上限：3 档 × 1000。 */
+        const val FILM_MAX = 3 * PER_GRADE
+        /** 温度偏移上限：±1 档。 */
+        const val TEMP_MAX = PER_GRADE
+        // 计划口径·726 未合（726 原文未写数值，数值系已合代码自定；溯源 889）；726 合入 ⇒ 核对口径与数值，变则回填。
+        /** 726 三档恢复预算（拍）：快 1 / 中 3 / 慢 6。 */
+        private val RECOVERY_BEATS = intArrayOf(1, 3, 6)
 
-    fun recoveryBeats(level: Int): Int = RECOVERY_BEATS[level.coerceIn(0, 2)]
+        fun recoveryBeats(level: Int): Int = RECOVERY_BEATS[level.coerceIn(0, 2)]
+    }
+
+    /**
+     * 注入钟的单调读数（1032）：只作为回放刻度喂给既有 `advance(steps)`。
+     * 1 单调毫秒 = 1 拍刻度仅是测试驱动约定，**不是新增物理间隔**；
+     * DT=1 / MAX_STEPS=6 / 1-3-6 预算 / PER_GRADE 常量全未改。
+     */
+    fun beatsSince(sinceUptime: Long): Int =
+        (clock.uptimeMillis() - sinceUptime).coerceIn(0L, Int.MAX_VALUE.toLong()).toInt()
+
+    /** 注入钟的墙钟读数（1032）：供需要与落库时刻对齐的调用点，语义与系统墙钟同义。 */
+    fun nowMillis(): Long = clock.nowMillis()
 }
 
 /**

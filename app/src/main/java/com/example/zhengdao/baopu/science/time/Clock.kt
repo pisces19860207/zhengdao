@@ -19,7 +19,8 @@ package com.example.zhengdao.baopu.science.time
  *   将来迁过来（墙钟跳变会把 15 分钟确认超时改成负数或半天）。本刀只立口子，
  *   122 处替换全是墙钟取时刻，行为不变（判据 C3）；判据迁移是下一刀的事。
  *
- * 域内时钟（`WetClock`/`ThermoClock`）本轮不动（982 边界：只登记）。
+ * 域内时钟（`WetClock`/`ThermoClock`）已在 1032 收编为注入 [Clock] 的实现；
+ * 它们原本就没有系统墙钟直调（自带无量纲节拍），收编只换"现在从哪来"，1/3/6 预算与全部常量一字未改。
  */
 internal interface Clock {
     /** 墙钟毫秒（与系统墙钟直调同义；可回退）。 */

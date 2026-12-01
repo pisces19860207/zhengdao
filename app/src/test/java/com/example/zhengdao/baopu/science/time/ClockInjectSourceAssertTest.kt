@@ -118,16 +118,21 @@ class ClockInjectSourceAssertTest {
         }
     }
 
-    // ── 域内时钟本轮不动（982 边界：只登记） ──────────────────────────────
+    // ── 域内时钟已在 1032 收编（982 时只登记；此闸随那一刀改钉注入形状） ────
 
     @Test
-    fun `WetClock与ThermoClock本轮未被改动`() {
-        // 982 派工单边界：域内 WetClock/ThermoClock 本轮只登记不改。
-        // 门禁钉"它们还在原地、还是 object 直取"——将来把域内时钟也纳入注入
-        // 是那一刀的事，这一刀不许顺手改（改动一进来这条就红）。
+    fun `域内时钟已收编为注入Clock_不再是自持object`() {
+        // 982 钉"域内时钟不动"；1032 就是它明示的后续刀——这里改钉新形状：
+        // 两处必须构造注入统一 Clock（默认 RealClock），且不再自持 object。
         val wet = code("baopu/state/wet/WetClock.kt")
         val thermo = code("baopu/state/thermo/ThermoClock.kt")
-        assertTrue("WetClock 仍是域内 object（本刀不动）", wet.contains("internal object WetClock"))
-        assertTrue("ThermoClock 仍是域内 object（本刀不动）", thermo.contains("internal object ThermoClock"))
+        assertTrue("WetClock 必须是注入 Clock 的类", wet.contains("internal class WetClock("))
+        assertTrue("ThermoClock 必须是注入 Clock 的类", thermo.contains("internal class ThermoClock("))
+        assertFalse("WetClock 不许退回自持 object", wet.contains("internal object WetClock"))
+        assertFalse("ThermoClock 不许退回自持 object", thermo.contains("internal object ThermoClock"))
+        assertTrue("WetClock 必须构造注入统一 Clock（默认 RealClock）", wet.contains("clock: Clock = RealClock"))
+        assertTrue("ThermoClock 必须构造注入统一 Clock（默认 RealClock）", thermo.contains("clock: Clock = RealClock"))
+        assertEquals("WetClock 不许直调墙钟", 0, directClockHits(wet))
+        assertEquals("ThermoClock 不许直调墙钟", 0, directClockHits(thermo))
     }
 }

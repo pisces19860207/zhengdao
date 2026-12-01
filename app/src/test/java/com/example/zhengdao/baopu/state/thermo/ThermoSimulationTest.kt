@@ -4,6 +4,7 @@
 // 初值来源 658·657 / ≥3 步推进 / 同输入逐位一致 / 对外仍档位。
 package com.example.zhengdao.baopu.state.thermo
 
+import com.example.zhengdao.baopu.science.time.FixedClock
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
@@ -54,6 +55,25 @@ class ThermoSimulationTest {
         val s2 = ThermoSolver.step(s1, input())
         assertEquals(1, s1.beat)
         assertEquals(2, s2.beat)
+    }
+
+    /**
+     * 1032 · C4：既有"三拍推进"判据改由 FixedClock 驱动一次，
+     * 拍数与硬编码的 3 逐位一致 ⇒ 收编只换钟源、不换语义。
+     */
+    @Test
+    fun `1032_FixedClock驱动既有三拍推进_与硬编码步数逐位一致`() {
+        val fixed = FixedClock(0L)
+        fixed.advance(3L)
+        val steps = ThermoClock(fixed).beatsSince(0L)
+        assertEquals(3, steps)
+
+        val start = ThermoInit.of(2, ThermalBand.MILD)
+        val inp = input(thermal = ThermalBand.HOT, humidity = HumidityBand.HUMID)
+        val driven = ThermoSolver.advance(start, inp, steps)
+        val literal = ThermoSolver.advance(start, inp, 3)
+        assertEquals("替身驱动与硬编码步数必须逐位一致", literal, driven)
+        assertEquals(3, driven.beat)
     }
 
     @Test

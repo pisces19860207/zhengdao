@@ -63,8 +63,11 @@ private val facilityFiles = mapOf(
     private val facilityHash = mapOf(
         "anatomy" to "672a29240f3920cb6b196bd9fc720b080521ab3b7c676e1d8e7dbb5cca48c208",
         "erect" to "11ec01b2be18a771921ccbb5a69b077a045b5378e6b19f8c92c61b29a4718c81",
-        "wet" to "a5da225ed2137babef34ab165d7a7115085726905bbc23ff158835d79d0aebb6",
-        "thermo" to "26672563fc660c760adea406e89f1bcb83374be6d7092d17630b0b136e110aae",
+        // 1032 重钉：两处域内时钟由自持 object 改为注入 Clock，判定语义/常量未变
+        // （六例行为对比＋12 常量实算见 ClockDomainInjectTest／check-clock-domain-1032.py）。
+        // 指纹按本文件 hashFiles 同算法独立复算；名单未扩、其它 5 处钉值一字未动。
+        "wet" to "2f472fa9dd604d3c85fcf01d26b06f4c98ba19a939cbc550cbd90d231a2a11a0",
+        "thermo" to "9e17bb2e1c52ea90c7ee7224c2f3bc7733afda9291d9e24c4b84a6a9e3f5cf89",
         "smell" to "ec76786d65fae39971c277737cac7ce506d203cfc7de2515c66cdfb9151704d7",
         "view" to "b742f2a033582cba76a0d5fa7579fa45bfee00ed79ac5b89fb88a2552364bc8e",
         "frame" to "f6a03465c9b0598d55bc30b9b058ced0136742edd8432daa45dee3ff31a0c5e6",
