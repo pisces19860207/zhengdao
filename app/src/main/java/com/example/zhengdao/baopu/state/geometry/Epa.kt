@@ -58,10 +58,12 @@ private const val VIS_EPS = 1e-12
 // 第一千零三十五批（915 遗留）：初始四面体体积下限从绝对 1e-12 cm³ 改为相对阈值。
 // L = pairScaleLen(a,b) = shapeScaleLen(a)+shapeScaleLen(b)（822 既有定义：包围盒对角线之和，
 // L<1 cm 按 1 cm 兜底），阈值 = max(VOL_ABS_FLOOR, VOL_REL × L³)。
-// VOL_REL 标定：以人体工作尺度 L=30 cm 为等值点，VOL_REL = 1e-12 / 30³。
-// VOL_ABS_FLOOR 沿用 655/915 已验证的 1e-12 cm³：L≤30 cm 与所有极小形体保持旧判定（R3 结论不变），
+// VOL_REL 标定：VOL_REL = 1e-12 / 1000³ = 1e-20（L=10 m 为等值点）。
+// 上界由 915 两根锚点实测决定：取 3.7e-17（等值点 30 cm）会把 r=50 近贴对与极扁矩阵
+// 的既有判定从 STRICT_SCAN/6 格改掉；1e-20 与 1e-21 均保持，取 1e-20 留一档余量。
+// VOL_ABS_FLOOR 沿用 655/915 已验证的 1e-12 cm³：L≤10 m 与所有极小形体保持旧判定（R3 结论不变），
 // 同时防 L→0 时相对阈消失（F3）；不是公开承诺，只是连续性与数值地板。
-private const val VOL_REL = 3.7037037037037037e-17
+private const val VOL_REL = 1e-20
 private const val VOL_ABS_FLOOR = 1e-12
 
 /** 1035 初始四面体体积下限：相对形体标尺 L，保留绝对下限。 */

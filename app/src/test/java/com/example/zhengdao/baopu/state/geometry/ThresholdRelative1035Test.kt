@@ -97,9 +97,9 @@ class ThresholdRelative1035Test {
         assertEquals(30.0, pairScaleLen(s30, s30), 1e-9)
         assertEquals("工作尺度等值点 L=30cm", 1e-12, volumeFloor(s30, s30), 1e-24)
 
-        // 十倍尺度 ⇒ L=300 cm，体积阈按 L³ 放大 1000 倍（1e-9），不是常数。
-        val r300 = 300.0 / (4.0 * kotlin.math.sqrt(3.0))
-        val s300 = Sphere(Vec3.ZERO, r300)
-        assertEquals(1e-9, volumeFloor(s300, s300), 1e-21)
+        // 相对项超过绝对地板的区间：L=3000 cm ⇒ VOL_REL·L³ = 2.7e-11 > 1e-12，阈值随 L³ 放大。
+        val r3000 = 3000.0 / (4.0 * kotlin.math.sqrt(3.0))
+        val s3000 = Sphere(Vec3.ZERO, r3000)
+        assertEquals(2.7e-10, volumeFloor(s3000, s3000), 1e-20)
     }
 }
