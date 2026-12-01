@@ -106,4 +106,43 @@ class AdoptPreviewWiringGateTest {
             .toList()
         assertTrue("这些文件里还有第二份「原正文＋空行＋新增」拼接：$offenders", offenders.isEmpty())
     }
+
+    /**
+     * 997 · SKILL_BODY 的「后」必须过写盘那一处生成头的函数（只改调用关系）。
+     *
+     * 光靠运行时夹具证明不了「控制器真这么接了」——App 的确认层要 Context＋协程，JVM 跑不起来。
+     * 所以这里钉两件事：① 弹窗分支确实调 `SkillStore.withDraftHeader`；② 弹窗构造的提案与
+     * `writeLearnedSkill` 的字段逐字相同（任一字段被改成另一套写法即红，防「接了一半」）。
+     * `AdoptPreviewRules.kt` 的契约一个字不动（B 方案未获授权）。
+     */
+    @Test
+    fun `G6_技能后过withDraftHeader_提案字段与写盘逐字相同`() {
+        val open = region(text(controller), "private fun openAdoptConfirm(", "fun decideSuggestion(")
+        val write = region(text(controller), "private fun writeLearnedSkill(", "private fun ")
+        assertTrue(
+            "弹窗「后」没过 SkillStore.withDraftHeader（994 的 different-source 复发）",
+            open.contains("SkillStore.withDraftHeader("),
+        )
+        val proposalFields = listOf(
+            "scope = com.example.zhengdao.baopu.SkillScope.PROJECT,",
+            "body = com.example.zhengdao.baopu.SkillRefine.skillBodyFor(p),",
+            "reason = \"「这次学到」卡片采纳\",",
+            "draft = p.suggest != com.example.zhengdao.baopu.SkillRefine.Suggest.FORMAL,",
+        )
+        proposalFields.forEach { field ->
+            assertTrue("弹窗提案字段与写盘不同源（第二处不同源）：$field", open.contains(field))
+            assertTrue("写盘提案字段被改了（不许改语义）：$field", write.contains(field))
+        }
+        // name 在写盘口走了一层别名（val name = nameOf(p) → name = name），
+        // 按「追薄封装」的口径核整条别名链，不许只 grep 类名就放过。
+        assertTrue(
+            "弹窗提案的 name 没走 nameOf(p)（第二处不同源）",
+            open.contains("name = com.example.zhengdao.baopu.SkillRefine.nameOf(p),"),
+        )
+        assertTrue(
+            "写盘口的 name 别名链断了：val name = nameOf(p)",
+            write.contains("val name = com.example.zhengdao.baopu.SkillRefine.nameOf(p)"),
+        )
+        assertTrue("写盘提案的 name 字段被改了（不许改语义）", write.contains("name = name,"))
+    }
 }

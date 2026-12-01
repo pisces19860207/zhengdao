@@ -135,6 +135,74 @@ class AdoptPreviewRulesTest {
         }
     }
 
+    /**
+     * 997 · 三点夹具（SKILL_BODY 弹窗「后」与写盘同源）。
+     *
+     * 994 定位：「后」走 `skillBodyFor`（无机器头），写盘走 `SkillStore.apply` → `withDraftHeader`
+     * （有机器头）。本用例把那一对不同的来源摆在真实临时目录里逐字比对：
+     * ① 弹窗「后」首行必须是本次会写进去的草稿头；
+     * ② 弹窗「前」首行是盘上旧草稿的机器头；
+     * ③ 采纳后盘上文件与弹窗「后」逐字相等；并回查**旧弹窗「后」与盘上只差机器头一行**——
+     *    这一行是 F3 刹车：若不止一行，说明还有第二处不同源，必须停下另立单，不许硬修。
+     */
+    @Test
+    fun `A7_技能后同源_前首行旧机器头_后首行新草稿头_采纳后盘上逐字一致`() {
+        TempSandbox.use("zd997-adopt-same-source") { root ->
+            val targetName = "同源技能"
+            val learn = SkillRefine.LearnProposal(
+                id = "suggestion-$targetName",
+                content = toolRule,
+                source = "进化建议卡",
+                suggest = SkillRefine.Suggest.DRAFT,
+                fromUser = false,
+            )
+            // 与 writeLearnedSkill 同一条提案构造（997 只改调用关系，不动两个函数的语义）
+            val proposal = SkillProposal(
+                scope = SkillScope.PROJECT,
+                name = SkillRefine.nameOf(learn),
+                body = SkillRefine.skillBodyFor(learn),
+                reason = "「这次学到」卡片采纳",
+                draft = learn.suggest != SkillRefine.Suggest.FORMAL,
+            )
+
+            // ② 「前」＝会被覆盖的那份旧草稿，首行是旧机器头
+            val target = AdoptPreviewRules.skillTargetFile(root, targetName)!!
+            target.parentFile.mkdirs()
+            val oldHeader = SkillStore.draftHeader(status = "draft", uses = 1)
+            val oldBody = "# 技能：旧版\n\n## 场景\n旧场景\n"
+            val previous = oldHeader + "\n" + oldBody
+            target.writeText(previous, Charsets.UTF_8)
+            val previewBefore = AdoptPreviewRules.skillBody(previous, "")
+            assertEquals("② 弹窗「前」首行必须是旧机器头", oldHeader, previewBefore.before.lines().first())
+
+            // ① 「后」过 SkillStore.withDraftHeader（写盘那一处生成头的函数）
+            val afterBody = SkillStore.withDraftHeader(proposal)
+            val preview = AdoptPreviewRules.skillBody(previous, afterBody)
+            assertEquals(
+                "① 按 AdoptPreviewRules.kt:27-28 契约，「后」首行必须是本次会写进去的草稿头",
+                SkillStore.draftHeader(),
+                preview.after.lines().first(),
+            )
+
+            // ③ 采纳：走唯一写口 SkillStore.apply（真落盘，不是拿字符串模拟）
+            val globalRoot = File(root, "全局")
+            val pf = PersonaFiles(projectRoot = root, globalRoot = globalRoot)
+            val plan = SkillStore.plan(proposal, root, globalRoot, "20261201-200000")
+            val written = SkillStore.apply(plan, pf, "")
+            assertTrue("③ 采纳要真写成：$written", written is SkillWriteResult.Written)
+            val onDisk = target.readText(Charsets.UTF_8)
+            assertEquals("③ 采纳后盘上文件与弹窗「后」必须逐字相等（同源）", preview.after, onDisk)
+
+            // F3 刹车：旧弹窗「后」（无头）与盘上文件的差必须只有机器头一行。
+            val legacyAfter = SkillRefine.skillBodyFor(learn)
+            assertEquals(
+                "第二处不同源：旧弹窗「后」与盘上文件的差不止机器头一行（F3，停下另立单，不许硬修）",
+                SkillStore.draftHeader() + "\n" + legacyAfter,
+                onDisk,
+            )
+        }
+    }
+
     private fun countOf(haystack: String, needle: String): Int {
         if (needle.isEmpty()) return 0
         var at = haystack.indexOf(needle)

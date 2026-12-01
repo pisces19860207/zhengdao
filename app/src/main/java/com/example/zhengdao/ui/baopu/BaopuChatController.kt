@@ -2090,10 +2090,20 @@ internal class BaopuChatController(
                             // 「前」读**会被覆盖的那一个**（项目落点），不拿全局同名技能顶替
                             val target = com.example.zhengdao.baopu.AdoptPreviewRules.skillTargetFile(projectRoot, s.target)
                             val previous = target?.takeIf { it.isFile }?.readText(Charsets.UTF_8)
+                            // 997：「后」与 [writeLearnedSkill] 真落盘的那一份同源——
+                            // 同一条 skillBodyFor 正文，再过写盘口同一个 withDraftHeader（机器头只由它生成）。
+                            // 两个函数的语义一字未动；AdoptPreviewRules 的逐字契约也未改（B 方案未获授权）。
+                            val p = learnProposalOf(s)
+                            val proposal = com.example.zhengdao.baopu.SkillProposal(
+                                scope = com.example.zhengdao.baopu.SkillScope.PROJECT,
+                                name = com.example.zhengdao.baopu.SkillRefine.nameOf(p),
+                                body = com.example.zhengdao.baopu.SkillRefine.skillBodyFor(p),
+                                reason = "「这次学到」卡片采纳",
+                                draft = p.suggest != com.example.zhengdao.baopu.SkillRefine.Suggest.FORMAL,
+                            )
                             com.example.zhengdao.baopu.AdoptPreviewRules.skillBody(
                                 previous = previous,
-                                // 「后」与 [writeLearnedSkill] 里 `SkillProposal.body` 同一个表达式
-                                body = com.example.zhengdao.baopu.SkillRefine.skillBodyFor(learnProposalOf(s)),
+                                body = com.example.zhengdao.baopu.SkillStore.withDraftHeader(proposal),
                             )
                         }
 
