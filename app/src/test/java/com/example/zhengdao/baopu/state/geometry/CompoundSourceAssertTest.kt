@@ -83,7 +83,8 @@ class CompoundSourceAssertTest {
     fun 六五五边界版哈希锁定且形体算法未动() {
         val baseline = mapOf(
             "Gjk.kt" to "a9302574d39997f82d0255dc67b311e68d3f4b46649544d4f6f8bc82affcbf31",
-            "Epa.kt" to "c805d8acef7e971f09cb4c9e6c3e947c44b71d655ad1160934759bef793092dc",
+            // 1035：体积阈值相对化（VOL_REL/VOL_ABS_FLOOR/volumeFloor 两处应用）后重新钉指纹。
+            "Epa.kt" to "e783bcb88a801c3f08def5f29429562aa5af5a9f10384de0828629e494209792",
             "Shapes.kt" to "619c9af044a92c1006668963ee30257079e7aa3ce15405de93357ff30071b7ef",
         )
         for ((name, expected) in baseline) {
@@ -93,9 +94,13 @@ class CompoundSourceAssertTest {
     }
 
     @Test
-    fun EPA绝对体积阈值未动且非严格兜底与空面零值已移除() {
+    fun EPA体积阈值已相对化且非严格兜底与空面零值已移除() {
         val code = stripped(sourceFile("Epa.kt").readText())
-        assertEquals(1, Regex("var bestVol = 1e-12").findAll(code).count())
+        // 1035：绝对阈退役为「相对 + 绝对下限」，两处应用都走 volumeFloor。
+        assertEquals(1, Regex("var bestVol = volFloor").findAll(code).count())
+        assertEquals(1, Regex("tetraVolume\\(simplex\\) > volFloor").findAll(code).count())
+        assertEquals(1, Regex("maxOf\\(VOL_ABS_FLOOR, VOL_REL \\* l \\* l \\* l\\)").findAll(code).count())
+        assertEquals(0, Regex("var bestVol = 1e-12").findAll(code).count())
         assertFalse(code.contains("pickTetra(candidates, strict = false)"))
         assertFalse(code.contains("faces.indices.minByOrNull { faces[it].dist } ?: 0"))
         assertFalse(code.contains("EpaResult(maxOf(0.0, face.dist)"))
