@@ -21,6 +21,7 @@ import com.example.zhengdao.baopu.BaopuSql
 import com.example.zhengdao.baopu.Compressor
 import com.example.zhengdao.baopu.ContextAssembler
 import com.example.zhengdao.baopu.HardFacts
+import com.example.zhengdao.baopu.BudgetTable
 import com.example.zhengdao.baopu.HistoryMessage
 import com.example.zhengdao.baopu.LlmClient
 import com.example.zhengdao.baopu.LlmEvent
@@ -38,6 +39,7 @@ import com.example.zhengdao.baopu.Provider
 import com.example.zhengdao.baopu.ReflectionWiring
 import com.example.zhengdao.baopu.ShotTier
 import com.example.zhengdao.baopu.ShotTierRule
+import com.example.zhengdao.baopu.TokenBudget
 import com.example.zhengdao.baopu.science.time.Clock
 import com.example.zhengdao.baopu.science.time.RealClock
 import com.example.zhengdao.baopu.ScaffoldSwitches
@@ -72,6 +74,13 @@ import com.example.zhengdao.baopu.harness.HarnessSwitches
 import com.example.zhengdao.baopu.harness.ModelRetry
 import com.example.zhengdao.baopu.harness.TokenCircuit
 import com.example.zhengdao.baopu.harness.TokenReading
+import com.example.zhengdao.baopu.kernel.BaopuKernel
+import com.example.zhengdao.baopu.loops.AppendOutcome
+import com.example.zhengdao.baopu.loops.Loop
+import com.example.zhengdao.baopu.loops.LoopReadingRow
+import com.example.zhengdao.baopu.loops.LoopReadingsLedger
+import com.example.zhengdao.baopu.loops.SourceKind
+import com.example.zhengdao.baopu.loops.Status
 import com.example.zhengdao.baopu.plan.AmendRiskBaseline
 import com.example.zhengdao.baopu.plan.AmendRiskProbe
 import com.example.zhengdao.baopu.plan.AmendRiskRecheck
@@ -2558,6 +2567,13 @@ internal class RunEngine(
                         "可压旧消息 $oldMessageCount 条 / 线 ${RunRules.COMPRESS_OLD_MESSAGE_MIN}）" +
                         "进 Compressing",
                 )
+                // 977 #10：R3 预算读数（只读度量；降级执行仍默认关）。让 usage/plan/note
+                // 接进真实预算决策点——不再是零消费的死代码；不截断、不拒绝、不改判定。
+                log(
+                    "抱朴引擎：R3预算（" +
+                        TokenBudget.degradationNote(BudgetTable.forProvider(provider), probe.estimatedTokens) +
+                        "）",
+                )
                 compressionSummary = runCompression(sessionId, stepCount, history, provider, compressionSummary)
                     ?: compressionSummary
             }
@@ -4038,10 +4054,63 @@ internal class RunEngine(
         // 第三百六十三批：收工读偏差账（判据④「接口存在且被调用」）。静默只读——
         // 一行日志，不弹卡、不改行为；放在 reflectOnSettled 之前是因为那边会把 roundRunId 摘空。
         reportDeviationCount()
+        // 977 #5：run 收尾 ⇒ 收回本轮的 THIS_RUN/THIS_SKILL 范围授权（ConfirmFlow.endRun
+        // 此前零消费）。THIS_SESSION 跨运行仍有效（157 同口径）；失败只记日志、不拦收尾。
+        runCatching { confirmFlow.endRun(sessionId) }
+            .onFailure { log("抱朴授权：收尾清 run 级授权失败 ${it.javaClass.simpleName}: ${it.message}") }
+        // 977 #8：轮末写一条环读数（环读数账本此前只有测试调 append）。静默、不拦收尾。
+        runCatching { noteLoopReadingOnSettle(sessionId, step, state, err) }
+            .onFailure { log("抱朴环读数：轮末写失败 ${it.javaClass.simpleName}: ${it.message}") }
         // 第二百六十五批 R1：**收工后**调一次反思判定（全仓唯一调用点，`ReflectionWiringTest` 钉住）。
         // 放在最后是有意的：状态先切给 UI、通道先排空，反思读的才是刚 `.get()` 落完库的这一轮轨迹；
         // 也绝不在轮次**开始**时调——那时本轮一行轨迹都还没写，反思的是残缺状态（负例②）。
         reflectOnSettled()
+    }
+
+    /**
+     * 977 #8：轮末写一条 PLAN 环读数（`LoopReadingsLedger.append` 此前只有测试调用）。
+     *
+     * 为什么落在 PLAN 环：八环是闭集且没有「轮末总账」环（`LoopReadings.kt:102-154`），
+     * 白名单不接受自造字段。PLAN 环的 `stepsLeft/stuckAt/stepRef/reason` 恰好能承载
+     * 「本轮到哪一步、为什么收」——步数放 `stepsLeft`、当前步号放 `stepRef`、工具数与耗时
+     * 与收尾原因压进 `reason` 一句（≤200 字、清洗控制符）。判不了的项目一律不猜。
+     *
+     * 静默纪律：写失败只出声、不连累收尾（账是留痕不是闸门）。放在 reflectOnSettled 之前，
+     * 因为那边会把 roundRunId 摘空。
+     */
+    private fun noteLoopReadingOnSettle(sessionId: Long, step: Int, state: RunState, err: String) {
+        val runId = roundRunId
+        val scene = (if (runId.isNotBlank()) runId else "session-$sessionId").take(64)
+        val elapsed = if (roundStartedAtMs > 0) (clock.nowMillis() - roundStartedAtMs).coerceAtLeast(0L) else 0L
+        // 收尾原因：状态名必带；err 非空时清洗成单行短句附上（633 红线：禁换行/控制符）。
+        val reason = buildString {
+            append("轮末 步=").append(step)
+            append(" 工具=").append(runToolCalls)
+            append(" 耗时=").append(elapsed).append("ms")
+            append(" 状态=").append(state.name)
+            val tail = err.map { if (it.code < 0x20) ' ' else it }.joinToString("").trim()
+            if (tail.isNotEmpty()) append(" 因=").append(tail.take(80))
+        }.take(200)
+        val row = LoopReadingRow(
+            ts = clock.nowMillis(),
+            sceneId = scene,
+            loop = Loop.PLAN,
+            status = Status.OK,
+            reading = mapOf<String, Any?>(
+                // 剩余步数（到硬刹车 MAX_STEPS 还有多少）；用满 = 0，不会负。
+                "stepsLeft" to (BaopuKernel.Budget.MAX_STEPS - step).coerceAtLeast(0).toLong(),
+                "stuckAt" to null,
+                "stepRef" to if (step >= 1) step.toLong() else null,
+                "reason" to reason,
+            ),
+            source = SourceKind.TOOL,
+            ref = "RunTrace:$runId".take(200),
+        )
+        when (val out = LoopReadingsLedger.append(spillRoot(), row)) {
+            is AppendOutcome.Appended -> log("抱朴环读数：轮末已记 1 行（${out.file.name}）")
+            is AppendOutcome.Rejected -> log("抱朴环读数：轮末行被判废 ${out.problems.joinToString("；")}")
+            is AppendOutcome.Failed -> log("抱朴环读数：轮末写失败 ${out.why}")
+        }
     }
 
     /**

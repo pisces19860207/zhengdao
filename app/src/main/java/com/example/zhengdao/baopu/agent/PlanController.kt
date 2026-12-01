@@ -8,7 +8,10 @@ package com.example.zhengdao.baopu.agent
 import com.example.zhengdao.baopu.PlanRules
 import com.example.zhengdao.baopu.PlanRules.PlanItem
 import com.example.zhengdao.baopu.PlanStore
+import com.example.zhengdao.baopu.authz.ProcessEpoch
 import com.example.zhengdao.baopu.authz.TaskGrantWire
+import com.example.zhengdao.baopu.authz.defaultGrantSelection
+import java.io.File
 import com.example.zhengdao.baopu.plan.GoalBoard
 import com.example.zhengdao.baopu.plan.GoalRules
 import com.example.zhengdao.baopu.plan.GoalRules.GoalParse
@@ -281,6 +284,22 @@ internal class PlanController(
                 val armed = PreReadWiring.armByLongTask(applied.items.size, crossSession())
                 if (armed) log("抱朴预读：本任务要求回执（自动：${applied.items.size} 步${if (crossSession()) "，跨会话" else ""}）")
             }
+            // 977 #4：契约入效 ⇒ 开一张任务级授权单（buildOffer/openGrant 此前零消费）。
+            // 谁提＝她批准的那份契约、谁批＝USER、落哪个账＝208 的 TOOL_GRANT 行（openGrant 内部记）。
+            // 列不出对象清单／额度越界 ⇒ buildOffer 返 null，照旧逐次问（不硬凑一张盖不住范围的单）。
+            runCatching {
+                val root = File(workspaceRoot())
+                val offer = TaskGrantWire.buildOffer(
+                    declared, root, sid, ProcessEpoch.current,
+                    TaskGrantWire.monoMs(), System.currentTimeMillis(),
+                ).first
+                if (offer != null) {
+                    TaskGrantWire.openGrant(
+                        offer, defaultGrantSelection(offer.facts), root, ProcessEpoch.current,
+                        TaskGrantWire.monoMs(), System.currentTimeMillis(), log,
+                    )
+                }
+            }.onFailure { log("抱朴授权：契约入效开单失败 ${it.javaClass.simpleName}: ${it.message}") }
         } else if (inForce) {
             PlanContractBoard.notePlan(applied.items)
         } else if (freshContract) {

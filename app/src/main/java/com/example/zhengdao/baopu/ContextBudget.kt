@@ -230,6 +230,22 @@ internal object TokenBudget {
         "输入 ${usage.inputTokens} tokens；可用 ${usage.availableTokens}；" +
             "触发线 ${Math.round(usage.thresholdTokens)}；" +
             "余量 ${usage.availableHeadroom}（触发线余量 ${usage.triggerHeadroom}）"
+
+    /**
+     * 977 #10：R3 降级阶梯的**只读接入口**——把「预算读数 ＋ 降级规划」压成一行，
+     * 供引擎在压缩决策点记录（此前 [usage]／[note]／[DegradationPolicy.plan] 全是零消费）。
+     *
+     * 只调 [DegradationPolicy.plan]（纯判定）：`ENGAGED_BY_DEFAULT` 仍为 false，
+     * [DegradationPolicy.execute] 保持「没有调用方」的既定状态（`ContextBudgetWiringGateTest`
+     * 钉着）。这一行就是派工单说的「先给开关＋一条真路径」里的真路径——每次压缩决策
+     * 都把预算余量与降级阶梯摆出来，但不自动降级、不截断、不拒绝。
+     */
+    fun degradationNote(budget: ModelBudget, inputTokens: Int): String {
+        val u = usage(inputTokens, budget)
+        val plan = DegradationPolicy.plan(u)
+        val ladder = if (plan.steps.isEmpty()) "装得下" else plan.steps.joinToString("→") { it.name }
+        return note(u) + "；R3 阶梯=" + ladder + "（默认关，只度量）"
+    }
 }
 
 /** 降级阶梯的一级（顺序由 [DegradationPolicy.LADDER] 钉死）。 */
