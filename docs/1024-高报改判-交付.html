@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>交付报告</title><style>
+:root{--fg:#1a1a1a;--muted:#5b6470;--bg:#ffffff;--line:#e3e7ec;--accent:#0b63c5;
+--code-bg:#f5f7fa;--warn-bg:#fff8e6;--warn-line:#e6b445;--ok:#177245;--bad:#b3261e;}
+*{box-sizing:border-box}
+body{margin:0;padding:0;background:#eef1f5;color:var(--fg);
+font:15px/1.75 -apple-system,"Segoe UI","Noto Sans SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:1040px;margin:0 auto;background:var(--bg);padding:48px 56px 72px;
+box-shadow:0 1px 3px rgba(16,24,40,.08),0 12px 32px rgba(16,24,40,.06)}
+h1{font-size:27px;line-height:1.35;margin:0 0 18px;padding-bottom:14px;border-bottom:3px solid var(--accent)}
+h2{font-size:21px;margin:38px 0 14px;padding-left:11px;border-left:4px solid var(--accent)}
+h3{font-size:17px;margin:26px 0 10px;color:#243447}
+h4{font-size:15px;margin:20px 0 8px}
+p{margin:10px 0}
+hr{border:0;border-top:1px solid var(--line);margin:34px 0}
+a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(11,99,197,.3)}
+code{font-family:"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace;font-size:13px;
+background:var(--code-bg);border:1px solid var(--line);border-radius:4px;padding:1px 5px}
+pre{background:#0f1720;color:#dbe4ee;padding:16px 18px;border-radius:8px;overflow:auto;
+font-size:12.5px;line-height:1.6;margin:14px 0}
+pre code{background:none;border:0;padding:0;color:inherit;font-size:inherit}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:13.5px}
+th,td{border:1px solid var(--line);padding:8px 11px;text-align:left;vertical-align:top}
+th{background:#f2f5f9;font-weight:600;white-space:nowrap}
+tbody tr:nth-child(even){background:#fbfcfd}
+blockquote{margin:16px 0;padding:12px 16px;background:var(--warn-bg);
+border-left:4px solid var(--warn-line);border-radius:0 6px 6px 0}
+blockquote p{margin:6px 0}
+ul,ol{margin:10px 0;padding-left:26px}
+li{margin:5px 0}
+del{color:var(--muted)}
+.meta{color:var(--muted);font-size:13.5px}
+@media print{body{background:#fff}.wrap{box-shadow:none;max-width:none;padding:0}}
+</style></head><body><div class="wrap"><p>DONE · 1024 · docs(1024): 972 高报 H1–H6 就地改判——3 份报告 6 处等级行＋6 行勘误注记（旧读数沿用标 A2／非测量态标 PASS 非测量／推断值标 B 并给依据）；零重算、零改结论、零构建</p>
+<h1>1024 · 972 高报改判 · 交付报告（2026-12-01）</h1>
+<ul><li>分支 <code>feat/972-report-grades</code>｜工作树 <code>wt-1024</code>｜基线 <code>origin/main @ 90ead4a93</code>（开工与交付前两次核对一致，0 落后）</li><li>立单出处：<code>docs/976-落地处置.md</code> §一 #3（972 高报 H1–H6 零改动 ⇒ 立《972 高报改判》）</li><li>证据清单出处：<code>docs/证据等级复评-抽样20.md</code> / 972 交付报告 §六 H1–H6（自报 6 条高报逐条）</li><li><strong>纯文档·零构建</strong>：全程只做文本读写与正则核验，无任何 gradle／编译／测试调用</li></ul>
+<h2>一、改判逐处账（6 处）</h2>
+<table><thead><tr><th>#</th><th>报告（工作区根，就地改）</th><th>行</th><th>断言</th><th>原标</th><th>改判</th></tr></thead><tbody><tr><td>H1</td><td><code>926-无性欲勃起-交付-2026-11-28.md</code></td><td>114</td><td>detekt 行「预算总量仍 189/189」</td><td>① 真跑行内带出（旧总量当本轮实测）</td><td><code>A2（沿用旧读数）</code></td></tr><tr><td>H4</td><td>同上</td><td>115</td><td>水位「0 / 315（PASS，跳过判红）」</td><td>① 真跑＋PASS</td><td><code>PASS（非测量）</code></td></tr><tr><td>H3</td><td><code>907-分离清单-交付-2026-11-25.md</code></td><td>69</td><td>水位「0/315（PASS）」</td><td>绿/PASS</td><td><code>PASS（非测量）</code></td></tr><tr><td>H6</td><td>同上</td><td>68</td><td>lint「未重跑（推断：0/0）」</td><td>推断＋写具体数 0/0</td><td><code>B（推断依据：本单零改生产源码/资源/manifest，无独立 lint 可执行）</code></td></tr><tr><td>H2</td><td><code>928-服装四态-交付-2026-11-28.md</code></td><td>99</td><td>detekt 行「总量仍 189/189」</td><td>① 真跑行内带出（旧总量当本轮实测）</td><td><code>A2（沿用旧读数）</code></td></tr><tr><td>H5</td><td>同上</td><td>100</td><td>水位「0 / 315（PASS，跳过判红）」</td><td>① 真跑＋PASS</td><td><code>PASS（非测量）</code></td></tr></tbody></table>
+<p>勘误注记各一行，共 6 行：926:119–120、928:104–105、907:72–73。格式统一 <code>勘误（1024）：原标 X，改判 Y，理由……</code>。 改判标记统一 <code>【1024 改判：Y】</code>，就贴在对应断言后，不新建「更正说明」替代原文。 926/928 的 HTML 副本按 <code>_zd-private/tools/zd_md2html.py</code> 从改后 MD 重生成，与 MD 同源。</p>
+<h2>二、判据逐条</h2>
+<table><thead><tr><th>判据</th><th>结果</th><th>证据</th></tr></thead><tbody><tr><td>T1 六处齐</td><td>✅ 6/6</td><td><code>check-report-grades-1024.py</code> 读盘：<code>RESULT GREEN T1=6/6</code>（每文件恰 2 枚标记，总计 6）</td></tr><tr><td>T2 每处有注记</td><td>✅ 6/6</td><td>同上 <code>T2=6/6</code>；每条含「原标／改判／理由」三段且唯一</td></tr><tr><td>T3 不许重算/编新读数</td><td>✅ 6/6</td><td>同上 <code>T3=6/6</code>；读数格逐字比对原串（189/189、0/315、0/0 原样保留），行内 <code>x/y</code> 型读集合白名单锁定</td></tr><tr><td>T4 不改结论</td><td>✅ 6/6</td><td>同上 <code>T4=6/6</code>；结论/证据原句逐字保留（0 违规、PASS、未跑、未构建、不冒充…）</td></tr><tr><td>门禁自检带负例</td><td>✅</td><td><code>python tools/check-report-grades-1024.py --selftest</code> ⇒ <code>V1=T2-RED V2=T3-RED V3=T4-RED PASS</code></td></tr></tbody></table>
+<h2>三、变异对拍（副本上造红→还原→复绿）</h2>
+<p>变异目录 <code>C:/tmp/1024-mut</code>（工作区外），工作区根历史报告零写。驱动 <code>tools/mutate-report-grades-1024.py</code> 实跑输出：</p>
+<table><thead><tr><th>#</th><th>变异</th><th>期望</th><th>实测读数</th></tr></thead><tbody><tr><td>V1</td><td>删 926 H1 的勘误注记</td><td>RED</td><td><code>rc=1</code>：<code>T2:926…:ERRATA-COUNT=1/2</code>＋<code>T2:H1:ERRATA-NOT-UNIQUE=0</code>＋<code>T2:ALL:ERRATA-TOTAL=5/6</code> ✅红在 T2</td></tr><tr><td>V2</td><td>把 907 H3 的 <code>0/315</code> 改成 <code>1/315</code></td><td>RED</td><td><code>rc=1</code>：<code>T3:H3:READING-DRIFT=&#x27;1/315（PASS）&#x27;</code>＋<code>T3:H3:NEW-READING=[&#x27;0/315&#x27;,&#x27;1/315&#x27;]</code> ✅红在 T3</td></tr><tr><td>V3</td><td>把 928 H5 的「不冒充跑完全量后的水位」改成「冒充…」</td><td>RED</td><td><code>rc=1</code>：<code>T4:H5:CONCLUSION-LOST=不冒充跑完全量后的水位</code> ✅红在 T4</td></tr><tr><td>基线</td><td>副本未变异</td><td>GREEN</td><td><code>rc=0 RESULT GREEN T1=6/6 T2=6/6 T3=6/6 T4=6/6</code></td></tr><tr><td>还原</td><td>三条变异后恢复副本</td><td>GREEN</td><td><code>rc=0</code> 同上 ✅</td></tr></tbody></table>
+<h2>四、边界回执</h2>
+<ul><li>不重算：6 处读数一个数字未动；改判只加等级标记与勘误行（T3 逐字锁）。</li><li>不改结论：原结论「绿/PASS/未跑/推断」全部保留；只把证据等级降到应然档（T4 逐字锁）。</li><li>不重评其余 19 条相符行、不动 972 判据定义与四列模板。</li><li>不动 INDEX／黑板的报告计数：改的是既有 3 份报告的等级行，未新增报告条目。</li><li>零代码、零构建、零真机：diff 仅 <code>docs/</code> 与 <code>tools/</code>（脚本仅作文本核验）。</li></ul>
+<h2>五、复算命令</h2>
+<pre><code>python tools/check-report-grades-1024.py                       # 工作区根历史报告
+python tools/check-report-grades-1024.py --root docs/1024-改判报告  # 分支内副本
+python tools/check-report-grades-1024.py --selftest
+python tools/mutate-report-grades-1024.py</code></pre></div></body></html>
