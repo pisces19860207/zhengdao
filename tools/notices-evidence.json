@@ -468,17 +468,35 @@
         "origin": "第四百二十一批 .crate SHA256 == Cargo.lock checksum 绑定后读 Cargo.toml license 字段",
         "raw": "0BSD OR MIT OR Apache-2.0（Cargo.toml license 字段原文）"
       },
+      "autocfg@1.5.1": {
+        "checksum": "f2032f911046de80f0a198e0901378627c33f59ea0ac00e363d481118bd70a53",
+        "license": "Apache-2.0 OR MIT",
+        "origin": "crates.io API（version.license）＋ checksum 与 Cargo.lock 绑定（2026-12-01 取证）",
+        "raw": "Apache-2.0 OR MIT（crates.io version.license 原文）"
+      },
       "block-buffer@0.10.4": {
         "checksum": "3078c7629b62d3f0439517fa394996acacc5cbc91c5a20d8c658e77abd503a71",
         "license": "MIT OR Apache-2.0",
         "origin": "第四百二十一批 .crate SHA256 == Cargo.lock checksum 绑定后读 Cargo.toml license 字段",
         "raw": "MIT OR Apache-2.0（Cargo.toml license 字段原文）"
       },
+      "bumpalo@3.20.4": {
+        "checksum": "87a0cf66fd1eb2fb7b822cb78370d82303750809bc6ba855f3f58e517d3238db",
+        "license": "MIT OR Apache-2.0",
+        "origin": "crates.io API（version.license）＋ checksum 与 Cargo.lock 绑定（2026-12-01 取证）",
+        "raw": "MIT OR Apache-2.0（crates.io version.license 原文）"
+      },
       "bytes@1.12.1": {
         "checksum": "fc652a48c352aef3ea3aed32080501cf3ef6ed5da78602a020c991775b0aff04",
         "license": "MIT",
         "origin": "第四百二十一批 .crate SHA256 == Cargo.lock checksum 绑定后读 Cargo.toml license 字段",
         "raw": "MIT（Cargo.toml license 字段原文）"
+      },
+      "cc@1.6.0": {
+        "checksum": "f74872d07caf508b30a21f6836e7d7016a2eaf7d9ff4f48deaa58cd8a0407630",
+        "license": "MIT OR Apache-2.0",
+        "origin": "crates.io API（version.license）＋ checksum 与 Cargo.lock 绑定（2026-12-01 取证）",
+        "raw": "MIT OR Apache-2.0（crates.io version.license 原文）"
       },
       "cesu8@1.1.0": {
         "checksum": "6d43a04d8753f35258c91f8ec639f792891f748a1edbd759cf1dcea3382ad83c",
@@ -510,6 +528,18 @@
         "origin": "第四百二十一批 .crate SHA256 == Cargo.lock checksum 绑定后读 Cargo.toml license 字段",
         "raw": "MIT OR Apache-2.0（Cargo.toml license 字段原文）"
       },
+      "creusot-std-proc@0.15.0": {
+        "checksum": "848b1d0c5b674f9eb80e144602ab64d8ddcef5033d60a07a5be112b1c931d029",
+        "license": "LGPL-2.1-or-later",
+        "origin": "crates.io API（version.license）＋ checksum 与 Cargo.lock 绑定（2026-12-01 取证）",
+        "raw": "LGPL-2.1-or-later（crates.io version.license 原文）"
+      },
+      "creusot-std@0.15.0": {
+        "checksum": "3c258fc3bed45edeb0509fce569f66565cae19b583d24a827faaa4e1abe51d2b",
+        "license": "LGPL-2.1-or-later",
+        "origin": "crates.io API（version.license）＋ checksum 与 Cargo.lock 绑定（2026-12-01 取证）",
+        "raw": "LGPL-2.1-or-later（crates.io version.license 原文）"
+      },
       "crypto-common@0.1.7": {
         "checksum": "78c8292055d1c1df0cce5d180393dc8cce0abec0a7102adb6c7b1eef6016d60a",
         "license": "MIT OR Apache-2.0",
@@ -528,11 +558,35 @@
         "origin": "第四百二十一批 .crate SHA256 == Cargo.lock checksum 绑定后读 Cargo.toml license 字段",
         "raw": "MIT/Apache-2.0（Cargo.toml license 字段原文）"
       },
+      "find-msvc-tools@0.1.14": {
+        "checksum": "aedcfb3409746eddb02b9e19ebda1c3394f759a152e48ee875a0844d1b955484",
+        "license": "MIT OR Apache-2.0",
+        "origin": "crates.io API（version.license）＋ checksum 与 Cargo.lock 绑定（2026-12-01 取证）",
+        "raw": "MIT OR Apache-2.0（crates.io version.license 原文）"
+      },
       "flate2@1.1.10": {
         "checksum": "6e634e2e0ebac1ee034020da1ca582e17ffe4e0f5e985823721e168928136dcb",
         "license": "MIT OR Apache-2.0",
         "origin": "第四百二十一批 .crate SHA256 == Cargo.lock checksum 绑定后读 Cargo.toml license 字段",
         "raw": "MIT OR Apache-2.0（Cargo.toml license 字段原文）"
+      },
+      "futures-core@0.3.34": {
+        "checksum": "92d699e522242e69e3003b94ecc1f960f3a5e015aa7c5d7486e65ad01dd94f5e",
+        "license": "MIT OR Apache-2.0",
+        "origin": "crates.io API（version.license）＋ checksum 与 Cargo.lock 绑定（2026-12-01 取证）",
+        "raw": "MIT OR Apache-2.0（crates.io version.license 原文）"
+      },
+      "futures-task@0.3.34": {
+        "checksum": "cd417de3d1d015fc3bfd2b1ea46dfc7bab72ef86f1cc7cc9c78e728b34a6d1fd",
+        "license": "MIT OR Apache-2.0",
+        "origin": "crates.io API（version.license）＋ checksum 与 Cargo.lock 绑定（2026-12-01 取证）",
+        "raw": "MIT OR Apache-2.0（crates.io version.license 原文）"
+      },
+      "futures-util@0.3.34": {
+        "checksum": "0d50a92467f8ba5dd6e3ee5d4bd04d73ab2e4e1c44474a0674821dfce14b79bc",
+        "license": "MIT OR Apache-2.0",
+        "origin": "crates.io API（version.license）＋ checksum 与 Cargo.lock 绑定（2026-12-01 取证）",
+        "raw": "MIT OR Apache-2.0（crates.io version.license 原文）"
       },
       "generic-array@0.14.7": {
         "checksum": "85649ca51fd72272d7821adaf274ad91c288277713d9c18820d8499a7ff69e9a",
@@ -540,11 +594,23 @@
         "origin": "第四百二十一批 .crate SHA256 == Cargo.lock checksum 绑定后读 Cargo.toml license 字段",
         "raw": "MIT（Cargo.toml license 字段原文）"
       },
+      "getrandom@0.4.3": {
+        "checksum": "300e883d756b2e4ec94e02791f39b04b522276138852cfc41d9fb7e904106099",
+        "license": "MIT OR Apache-2.0",
+        "origin": "crates.io API（version.license）＋ checksum 与 Cargo.lock 绑定（2026-12-01 取证）",
+        "raw": "MIT OR Apache-2.0（crates.io version.license 原文）"
+      },
       "hex@0.4.3": {
         "checksum": "7f24254aa9a54b5c858eaee2f5bccdb46aaf0e486a595ed5fd8f86ba55232a70",
         "license": "MIT OR Apache-2.0",
         "origin": "第四百二十一批 .crate SHA256 == Cargo.lock checksum 绑定后读 Cargo.toml license 字段",
         "raw": "MIT OR Apache-2.0（Cargo.toml license 字段原文）"
+      },
+      "jni-sys-macros@0.4.1": {
+        "checksum": "38c0b942f458fe50cdac086d2f946512305e5631e720728f2a61aabcd47a6264",
+        "license": "MIT OR Apache-2.0",
+        "origin": "crates.io API（version.license）＋ checksum 与 Cargo.lock 绑定（2026-12-01 取证）",
+        "raw": "MIT OR Apache-2.0（crates.io version.license 原文）"
       },
       "jni-sys@0.3.1": {
         "checksum": "41a652e1f9b6e0275df1f15b32661cf0d4b78d4d87ddec5e0c3c20f097433258",
@@ -563,6 +629,18 @@
         "license": "MIT OR Apache-2.0",
         "origin": "第四百二十一批 .crate SHA256 == Cargo.lock checksum 绑定后读 Cargo.toml license 字段",
         "raw": "MIT/Apache-2.0（Cargo.toml license 字段原文）"
+      },
+      "jobserver@0.1.35": {
+        "checksum": "1c00acbd29eabad4a2392fa0e921c874934dbbf4194312ad20f04a0ed67a3cb3",
+        "license": "MIT OR Apache-2.0",
+        "origin": "crates.io API（version.license）＋ checksum 与 Cargo.lock 绑定（2026-12-01 取证）",
+        "raw": "MIT OR Apache-2.0（crates.io version.license 原文）"
+      },
+      "js-sys@0.3.107": {
+        "checksum": "8dc09d2154098bbf4ef54eab6b117a3c24cbbffe94046b16ee6d6d4510584d3a",
+        "license": "MIT OR Apache-2.0",
+        "origin": "crates.io API（version.license）＋ checksum 与 Cargo.lock 绑定（2026-12-01 取证）",
+        "raw": "MIT OR Apache-2.0（crates.io version.license 原文）"
       },
       "libc@0.2.190": {
         "checksum": "ce5d3ddc6d3fa000eb1536d85e147bfe31aacaba692ed6a876f95cb7c855be78",
@@ -606,6 +684,54 @@
         "origin": "第四百二十一批 .crate SHA256 == Cargo.lock checksum 绑定后读 Cargo.toml license 字段",
         "raw": "MIT OR Apache-2.0（Cargo.toml license 字段原文）"
       },
+      "pearlite-syn@0.15.0": {
+        "checksum": "ff7afb8267bb550980a04ce048a1f1592af3741fab76d1b364678696efbe2570",
+        "license": "MIT OR Apache-2.0",
+        "origin": "crates.io API（version.license）＋ checksum 与 Cargo.lock 绑定（2026-12-01 取证）",
+        "raw": "MIT OR Apache-2.0（crates.io version.license 原文）"
+      },
+      "pin-project-lite@0.2.18": {
+        "checksum": "c938015719552d665fd0553b90d96cd7ff58e83e4c061ca99e6bb78865a72752",
+        "license": "Apache-2.0 OR MIT",
+        "origin": "crates.io API（version.license）＋ checksum 与 Cargo.lock 绑定（2026-12-01 取证）",
+        "raw": "Apache-2.0 OR MIT（crates.io version.license 原文）"
+      },
+      "pkg-config@0.3.34": {
+        "checksum": "f6b464fbc74e149a392436b17d523f769e057cb6877f6a5c4618bc6f11800548",
+        "license": "MIT OR Apache-2.0",
+        "origin": "crates.io API（version.license）＋ checksum 与 Cargo.lock 绑定（2026-12-01 取证）",
+        "raw": "MIT OR Apache-2.0（crates.io version.license 原文）"
+      },
+      "proc-macro2@1.0.107": {
+        "checksum": "985e7ec9bb745e6ce6535b544d84d6cd6f7ad8bd711c398938ae983b91a766d9",
+        "license": "MIT OR Apache-2.0",
+        "origin": "crates.io API（version.license）＋ checksum 与 Cargo.lock 绑定（2026-12-01 取证）",
+        "raw": "MIT OR Apache-2.0（crates.io version.license 原文）"
+      },
+      "quote@1.0.47": {
+        "checksum": "1fbf4db142a473a8d80c26bbf18454ed458bf8d26c8219c331daecfdbd079001",
+        "license": "MIT OR Apache-2.0",
+        "origin": "crates.io API（version.license）＋ checksum 与 Cargo.lock 绑定（2026-12-01 取证）",
+        "raw": "MIT OR Apache-2.0（crates.io version.license 原文）"
+      },
+      "r-efi@6.0.0": {
+        "checksum": "f8dcc9c7d52a811697d2151c701e0d08956f92b0e24136cf4cf27b57a6a0d9bf",
+        "license": "MIT OR Apache-2.0 OR LGPL-2.1-or-later",
+        "origin": "crates.io API（version.license）＋ checksum 与 Cargo.lock 绑定（2026-12-01 取证）",
+        "raw": "MIT OR Apache-2.0 OR LGPL-2.1-or-later（crates.io version.license 原文）"
+      },
+      "rustversion@1.0.23": {
+        "checksum": "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f",
+        "license": "MIT OR Apache-2.0",
+        "origin": "crates.io API（version.license）＋ checksum 与 Cargo.lock 绑定（2026-12-01 取证）",
+        "raw": "MIT OR Apache-2.0（crates.io version.license 原文）"
+      },
+      "same-file@1.0.6": {
+        "checksum": "93fc1dc3aaa9bfed95e02e6eadabb4baf7e3078b0bd1b4d7b6b0b68378900502",
+        "license": "Unlicense/MIT",
+        "origin": "crates.io API（version.license）＋ checksum 与 Cargo.lock 绑定（2026-12-01 取证）",
+        "raw": "Unlicense/MIT（crates.io version.license 原文）"
+      },
       "sha2-asm@0.6.4": {
         "checksum": "b845214d6175804686b2bd482bcffe96651bb2d1200742b712003504a2dac1ab",
         "license": "MIT",
@@ -618,17 +744,47 @@
         "origin": "第四百二十一批 .crate SHA256 == Cargo.lock checksum 绑定后读 Cargo.toml license 字段",
         "raw": "MIT OR Apache-2.0（Cargo.toml license 字段原文）"
       },
+      "shlex@2.0.1": {
+        "checksum": "f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba",
+        "license": "MIT OR Apache-2.0",
+        "origin": "crates.io API（version.license）＋ checksum 与 Cargo.lock 绑定（2026-12-01 取证）",
+        "raw": "MIT OR Apache-2.0（crates.io version.license 原文）"
+      },
       "simd-adler32@0.3.10": {
         "checksum": "3a219298ac11a56ea9a6d2120044824d6f01aeb034955e7af7bc16858527deea",
         "license": "MIT",
         "origin": "第四百二十一批 .crate SHA256 == Cargo.lock checksum 绑定后读 Cargo.toml license 字段",
         "raw": "MIT（Cargo.toml license 字段原文）"
       },
+      "slab@0.4.12": {
+        "checksum": "0c790de23124f9ab44544d7ac05d60440adc586479ce501c1d6d7da3cd8c9cf5",
+        "license": "MIT",
+        "origin": "crates.io API（version.license）＋ checksum 与 Cargo.lock 绑定（2026-12-01 取证）",
+        "raw": "MIT（crates.io version.license 原文）"
+      },
+      "syn@2.0.119": {
+        "checksum": "872831b642d1a07999a962a351ed35b955ea2cfc8f3862091e2a240a84f17297",
+        "license": "MIT OR Apache-2.0",
+        "origin": "crates.io API（version.license）＋ checksum 与 Cargo.lock 绑定（2026-12-01 取证）",
+        "raw": "MIT OR Apache-2.0（crates.io version.license 原文）"
+      },
+      "syn@3.0.10": {
+        "checksum": "4ae9ccbea3a7b0b09443036490c8f34a8b1b760fd345e5c0dae0aac718faea79",
+        "license": "MIT OR Apache-2.0",
+        "origin": "crates.io API（version.license）＋ checksum 与 Cargo.lock 绑定（2026-12-01 取证）",
+        "raw": "MIT OR Apache-2.0（crates.io version.license 原文）"
+      },
       "tar@0.4.46": {
         "checksum": "3f6221d9a6003c78398e3b239969f352578258df48c8eb051caadae0015bc840",
         "license": "MIT OR Apache-2.0",
         "origin": "第四百二十一批 .crate SHA256 == Cargo.lock checksum 绑定后读 Cargo.toml license 字段",
         "raw": "MIT OR Apache-2.0（Cargo.toml license 字段原文）"
+      },
+      "thiserror-impl@1.0.69": {
+        "checksum": "4fee6c4efc90059e10f81e6d42c60a18f76588c3d74cb83a0b242a2b6c7504c1",
+        "license": "MIT OR Apache-2.0",
+        "origin": "crates.io API（version.license）＋ checksum 与 Cargo.lock 绑定（2026-12-01 取证）",
+        "raw": "MIT OR Apache-2.0（crates.io version.license 原文）"
       },
       "thiserror@1.0.69": {
         "checksum": "b6aaf5339b578ea85b50e080feb250a3e8ae8cfcdff9a461c9ec2904bc923f52",
@@ -641,6 +797,132 @@
         "license": "MIT OR Apache-2.0",
         "origin": "第四百二十一批 .crate SHA256 == Cargo.lock checksum 绑定后读 Cargo.toml license 字段",
         "raw": "MIT OR Apache-2.0（Cargo.toml license 字段原文）"
+      },
+      "unicode-ident@1.0.26": {
+        "checksum": "d245f478577f809a851594d02313b640fb437e0bb33866753cff937863096954",
+        "license": "(MIT OR Apache-2.0) AND Unicode-3.0",
+        "origin": "crates.io API（version.license）＋ checksum 与 Cargo.lock 绑定（2026-12-01 取证）",
+        "raw": "(MIT OR Apache-2.0) AND Unicode-3.0（crates.io version.license 原文）"
+      },
+      "uuid@1.29.3": {
+        "checksum": "3c14b15dffa2f4bd712103e857140aa04a4f2ff6e955c77d7eb8e53ee02a3b64",
+        "license": "Apache-2.0 OR MIT",
+        "origin": "crates.io API（version.license）＋ checksum 与 Cargo.lock 绑定（2026-12-01 取证）",
+        "raw": "Apache-2.0 OR MIT（crates.io version.license 原文）"
+      },
+      "version_check@0.9.5": {
+        "checksum": "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a",
+        "license": "MIT/Apache-2.0",
+        "origin": "crates.io API（version.license）＋ checksum 与 Cargo.lock 绑定（2026-12-01 取证）",
+        "raw": "MIT/Apache-2.0（crates.io version.license 原文）"
+      },
+      "walkdir@2.5.0": {
+        "checksum": "29790946404f91d9c5d06f9874efddea1dc06c5efe94541a7d6863108e3a5e4b",
+        "license": "Unlicense/MIT",
+        "origin": "crates.io API（version.license）＋ checksum 与 Cargo.lock 绑定（2026-12-01 取证）",
+        "raw": "Unlicense/MIT（crates.io version.license 原文）"
+      },
+      "wasm-bindgen-macro-support@0.2.130": {
+        "checksum": "2ca4b54280e455bd831e33a6b8e734baf432fe63fbc35c42ac14ce67a043a53a",
+        "license": "MIT OR Apache-2.0",
+        "origin": "crates.io API（version.license）＋ checksum 与 Cargo.lock 绑定（2026-12-01 取证）",
+        "raw": "MIT OR Apache-2.0（crates.io version.license 原文）"
+      },
+      "wasm-bindgen-macro@0.2.130": {
+        "checksum": "6e931a02a39abdbf66966fc35902b5ed58344750a70885bed4ebb3d8eaf28ed9",
+        "license": "MIT OR Apache-2.0",
+        "origin": "crates.io API（version.license）＋ checksum 与 Cargo.lock 绑定（2026-12-01 取证）",
+        "raw": "MIT OR Apache-2.0（crates.io version.license 原文）"
+      },
+      "wasm-bindgen-shared@0.2.130": {
+        "checksum": "3b1f9c3798725016c6ee5f2f57869ec0831e8bbc0ab0310a86e787e97f41389e",
+        "license": "MIT OR Apache-2.0",
+        "origin": "crates.io API（version.license）＋ checksum 与 Cargo.lock 绑定（2026-12-01 取证）",
+        "raw": "MIT OR Apache-2.0（crates.io version.license 原文）"
+      },
+      "wasm-bindgen@0.2.130": {
+        "checksum": "a0181c14ddd6c7b8b0b0132a5f1ea2f32be0d893cd3ea97b6e3b28886b8a3d1c",
+        "license": "MIT OR Apache-2.0",
+        "origin": "crates.io API（version.license）＋ checksum 与 Cargo.lock 绑定（2026-12-01 取证）",
+        "raw": "MIT OR Apache-2.0（crates.io version.license 原文）"
+      },
+      "winapi-util@0.1.11": {
+        "checksum": "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22",
+        "license": "Unlicense OR MIT",
+        "origin": "crates.io API（version.license）＋ checksum 与 Cargo.lock 绑定（2026-12-01 取证）",
+        "raw": "Unlicense OR MIT（crates.io version.license 原文）"
+      },
+      "windows-link@0.2.1": {
+        "checksum": "f0805222e57f7521d6a62e36fa9163bc891acd422f971defe97d64e70d0a4fe5",
+        "license": "MIT OR Apache-2.0",
+        "origin": "crates.io API（version.license）＋ checksum 与 Cargo.lock 绑定（2026-12-01 取证）",
+        "raw": "MIT OR Apache-2.0（crates.io version.license 原文）"
+      },
+      "windows-sys@0.45.0": {
+        "checksum": "75283be5efb2831d37ea142365f009c02ec203cd29a3ebecbc093d52315b66d0",
+        "license": "MIT OR Apache-2.0",
+        "origin": "crates.io API（version.license）＋ checksum 与 Cargo.lock 绑定（2026-12-01 取证）",
+        "raw": "MIT OR Apache-2.0（crates.io version.license 原文）"
+      },
+      "windows-sys@0.61.2": {
+        "checksum": "ae137229bcbd6cdf0f7b80a31df61766145077ddf49416a728b02cb3921ff3fc",
+        "license": "MIT OR Apache-2.0",
+        "origin": "crates.io API（version.license）＋ checksum 与 Cargo.lock 绑定（2026-12-01 取证）",
+        "raw": "MIT OR Apache-2.0（crates.io version.license 原文）"
+      },
+      "windows-targets@0.42.2": {
+        "checksum": "8e5180c00cd44c9b1c88adb3693291f1cd93605ded80c250a75d472756b4d071",
+        "license": "MIT OR Apache-2.0",
+        "origin": "crates.io API（version.license）＋ checksum 与 Cargo.lock 绑定（2026-12-01 取证）",
+        "raw": "MIT OR Apache-2.0（crates.io version.license 原文）"
+      },
+      "windows_aarch64_gnullvm@0.42.2": {
+        "checksum": "597a5118570b68bc08d8d59125332c54f1ba9d9adeedeef5b99b02ba2b0698f8",
+        "license": "MIT OR Apache-2.0",
+        "origin": "crates.io API（version.license）＋ checksum 与 Cargo.lock 绑定（2026-12-01 取证）",
+        "raw": "MIT OR Apache-2.0（crates.io version.license 原文）"
+      },
+      "windows_aarch64_msvc@0.42.2": {
+        "checksum": "e08e8864a60f06ef0d0ff4ba04124db8b0fb3be5776a5cd47641e942e58c4d43",
+        "license": "MIT OR Apache-2.0",
+        "origin": "crates.io API（version.license）＋ checksum 与 Cargo.lock 绑定（2026-12-01 取证）",
+        "raw": "MIT OR Apache-2.0（crates.io version.license 原文）"
+      },
+      "windows_i686_gnu@0.42.2": {
+        "checksum": "c61d927d8da41da96a81f029489353e68739737d3beca43145c8afec9a31a84f",
+        "license": "MIT OR Apache-2.0",
+        "origin": "crates.io API（version.license）＋ checksum 与 Cargo.lock 绑定（2026-12-01 取证）",
+        "raw": "MIT OR Apache-2.0（crates.io version.license 原文）"
+      },
+      "windows_i686_msvc@0.42.2": {
+        "checksum": "44d840b6ec649f480a41c8d80f9c65108b92d89345dd94027bfe06ac444d1060",
+        "license": "MIT OR Apache-2.0",
+        "origin": "crates.io API（version.license）＋ checksum 与 Cargo.lock 绑定（2026-12-01 取证）",
+        "raw": "MIT OR Apache-2.0（crates.io version.license 原文）"
+      },
+      "windows_x86_64_gnu@0.42.2": {
+        "checksum": "8de912b8b8feb55c064867cf047dda097f92d51efad5b491dfb98f6bbb70cb36",
+        "license": "MIT OR Apache-2.0",
+        "origin": "crates.io API（version.license）＋ checksum 与 Cargo.lock 绑定（2026-12-01 取证）",
+        "raw": "MIT OR Apache-2.0（crates.io version.license 原文）"
+      },
+      "windows_x86_64_gnullvm@0.42.2": {
+        "checksum": "26d41b46a36d453748aedef1486d5c7a85db22e56aff34643984ea85514e94a3",
+        "license": "MIT OR Apache-2.0",
+        "origin": "crates.io API（version.license）＋ checksum 与 Cargo.lock 绑定（2026-12-01 取证）",
+        "raw": "MIT OR Apache-2.0（crates.io version.license 原文）"
+      },
+      "windows_x86_64_msvc@0.42.2": {
+        "checksum": "9aec5da331524158c6d1a4ac0ab1541149c0b9505fde06423b02f5ef0106b9f0",
+        "license": "MIT OR Apache-2.0",
+        "origin": "crates.io API（version.license）＋ checksum 与 Cargo.lock 绑定（2026-12-01 取证）",
+        "raw": "MIT OR Apache-2.0（crates.io version.license 原文）"
+      },
+      "zlib-rs@0.6.8": {
+        "checksum": "b268e58e7c693d7c271f93ffc4ba3b380412554231c85bf61ca7af91042a4112",
+        "license": "Zlib",
+        "origin": "crates.io API（version.license）＋ checksum 与 Cargo.lock 绑定（2026-12-01 取证）",
+        "raw": "Zlib（crates.io version.license 原文）"
       },
       "zstd-safe@7.3.0": {
         "checksum": "64d80649ab6db9d9f6f9c80a40becd948eda4714a0a5ac8c4d157a32231c7882",

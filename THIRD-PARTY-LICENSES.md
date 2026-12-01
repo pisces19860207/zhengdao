@@ -270,33 +270,40 @@ BSD-3-Clause 第 1／2 条要求源码与二进制分发都复现版权声明）
 > 本机 `~/.cargo/registry/{cache,src}` 已清理、sparse index JSON 无 license 字段 ⇒
 > 登记表缺该包（或 checksum 与锁文件不符）一律「未取证」，不按 crate 名字猜许可。
 
-**表 9-A · `Cargo.lock` 第三方 package**（63 条；进 .so 33 / 不进 30 / 许可未取证 30；锁文件总 package 64）
+**表 9-A · `Cargo.lock` 第三方 package**（80 条；进 .so 33 / 不进 30 / 许可未取证 0；锁文件总 package 81）
 
 | 坐标 | 版本 | 许可 | 随包？ | 来源 | 许可取证 |
 |---|---|---|---|---|---|
 | `adler2@2.0.1` | `2.0.1` | 0BSD OR MIT OR Apache-2.0 | 是（进 .so，dep-info） | 传递（← miniz_oxide-0.9.1；Cargo.lock 依赖边） | 登记表：第四百二十一批 .crate SHA256 == Cargo.lock checksum 绑定后读 Cargo.toml license 字段 |
-| `autocfg@1.5.1` | `1.5.1` | 未取证（该包不进 .so，421 批未对非随包件取证） | 否（dep-info 未出现） | 传递（← num-traits-0.2.19；Cargo.lock 依赖边） | 无（不进分发物，无随包义务；421 批只对随包 33 条取证，本机无 .crate 元数据） |
+| `autocfg@1.5.1` | `1.5.1` | Apache-2.0 OR MIT | 否（dep-info 未出现） | 传递（← num-traits-0.2.19；Cargo.lock 依赖边） | 登记表：crates.io API（version.license）＋ checksum 与 Cargo.lock 绑定（2026-12-01 取证） |
 | `block-buffer@0.10.4` | `0.10.4` | MIT OR Apache-2.0 | 是（进 .so，dep-info） | 传递（← digest-0.10.7；Cargo.lock 依赖边） | 登记表：第四百二十一批 .crate SHA256 == Cargo.lock checksum 绑定后读 Cargo.toml license 字段 |
+| `bumpalo@3.20.4` | `3.20.4` | MIT OR Apache-2.0 | 未取证（dep-info 未覆盖该包） | 传递（← wasm-bindgen-macro-support-0.2.130；Cargo.lock 依赖边） | 登记表：crates.io API（version.license）＋ checksum 与 Cargo.lock 绑定（2026-12-01 取证） |
 | `bytes@1.12.1` | `1.12.1` | MIT | 是（进 .so，dep-info） | 传递（← combine-4.6.8；Cargo.lock 依赖边） | 登记表：第四百二十一批 .crate SHA256 == Cargo.lock checksum 绑定后读 Cargo.toml license 字段 |
-| `cc@1.6.0` | `1.6.0` | 未取证（该包不进 .so，421 批未对非随包件取证） | 否（dep-info 未出现） | 传递（← sha2-asm-0.6.4, zstd-sys-2.1.0+zstd.1.5.7；Cargo.lock 依赖边） | 无（不进分发物，无随包义务；421 批只对随包 33 条取证，本机无 .crate 元数据） |
+| `cc@1.6.0` | `1.6.0` | MIT OR Apache-2.0 | 否（dep-info 未出现） | 传递（← sha2-asm-0.6.4, zstd-sys-2.1.0+zstd.1.5.7；Cargo.lock 依赖边） | 登记表：crates.io API（version.license）＋ checksum 与 Cargo.lock 绑定（2026-12-01 取证） |
 | `cesu8@1.1.0` | `1.1.0` | Apache-2.0 OR MIT | 是（进 .so，dep-info） | 传递（← jni-0.21.1；Cargo.lock 依赖边） | 登记表：第四百二十一批 .crate SHA256 == Cargo.lock checksum 绑定后读 Cargo.toml license 字段 |
-| `cfg-if@1.0.5` | `1.0.5` | MIT OR Apache-2.0 | 是（进 .so，dep-info） | 传递（← crc32fast-1.5.2, filetime-0.2.29, getrandom-0.4.3 ＋2；Cargo.lock 依赖边） | 登记表：第四百二十一批 .crate SHA256 == Cargo.lock checksum 绑定后读 Cargo.toml license 字段 |
+| `cfg-if@1.0.5` | `1.0.5` | MIT OR Apache-2.0 | 是（进 .so，dep-info） | 传递（← crc32fast-1.5.2, filetime-0.2.29, getrandom-0.4.3 ＋4；Cargo.lock 依赖边） | 登记表：第四百二十一批 .crate SHA256 == Cargo.lock checksum 绑定后读 Cargo.toml license 字段 |
 | `combine@4.6.8` | `4.6.8` | MIT | 是（进 .so，dep-info） | 传递（← jni-0.21.1；Cargo.lock 依赖边） | 登记表：第四百二十一批 .crate SHA256 == Cargo.lock checksum 绑定后读 Cargo.toml license 字段 |
 | `cpufeatures@0.2.17` | `0.2.17` | MIT OR Apache-2.0 | 是（进 .so，dep-info） | 传递（← sha2-0.10.9；Cargo.lock 依赖边） | 登记表：第四百二十一批 .crate SHA256 == Cargo.lock checksum 绑定后读 Cargo.toml license 字段 |
 | `crc32fast@1.5.2` | `1.5.2` | MIT OR Apache-2.0 | 是（进 .so，dep-info） | 传递（← flate2-1.1.10；Cargo.lock 依赖边） | 登记表：第四百二十一批 .crate SHA256 == Cargo.lock checksum 绑定后读 Cargo.toml license 字段 |
+| `creusot-std-proc@0.15.0` | `0.15.0` | LGPL-2.1-or-later | 未取证（dep-info 未覆盖该包） | 传递（← creusot-std-0.15.0；Cargo.lock 依赖边） | 登记表：crates.io API（version.license）＋ checksum 与 Cargo.lock 绑定（2026-12-01 取证） |
+| `creusot-std@0.15.0` | `0.15.0` | LGPL-2.1-or-later | 未取证（dep-info 未覆盖该包） | 直接（rust/core/Cargo.toml） | 登记表：crates.io API（version.license）＋ checksum 与 Cargo.lock 绑定（2026-12-01 取证） |
 | `crypto-common@0.1.7` | `0.1.7` | MIT OR Apache-2.0 | 是（进 .so，dep-info） | 传递（← digest-0.10.7；Cargo.lock 依赖边） | 登记表：第四百二十一批 .crate SHA256 == Cargo.lock checksum 绑定后读 Cargo.toml license 字段 |
 | `digest@0.10.7` | `0.10.7` | MIT OR Apache-2.0 | 是（进 .so，dep-info） | 传递（← sha2-0.10.9；Cargo.lock 依赖边） | 登记表：第四百二十一批 .crate SHA256 == Cargo.lock checksum 绑定后读 Cargo.toml license 字段 |
 | `filetime@0.2.29` | `0.2.29` | MIT OR Apache-2.0 | 是（进 .so，dep-info） | 传递（← tar-0.4.46；Cargo.lock 依赖边） | 登记表：第四百二十一批 .crate SHA256 == Cargo.lock checksum 绑定后读 Cargo.toml license 字段 |
-| `find-msvc-tools@0.1.14` | `0.1.14` | 未取证（该包不进 .so，421 批未对非随包件取证） | 否（dep-info 未出现） | 传递（← cc-1.6.0；Cargo.lock 依赖边） | 无（不进分发物，无随包义务；421 批只对随包 33 条取证，本机无 .crate 元数据） |
+| `find-msvc-tools@0.1.14` | `0.1.14` | MIT OR Apache-2.0 | 否（dep-info 未出现） | 传递（← cc-1.6.0；Cargo.lock 依赖边） | 登记表：crates.io API（version.license）＋ checksum 与 Cargo.lock 绑定（2026-12-01 取证） |
 | `flate2@1.1.10` | `1.1.10` | MIT OR Apache-2.0 | 是（进 .so，dep-info） | 直接（rust/core/Cargo.toml） | 登记表：第四百二十一批 .crate SHA256 == Cargo.lock checksum 绑定后读 Cargo.toml license 字段 |
+| `futures-core@0.3.34` | `0.3.34` | MIT OR Apache-2.0 | 未取证（dep-info 未覆盖该包） | 传递（← futures-util-0.3.34；Cargo.lock 依赖边） | 登记表：crates.io API（version.license）＋ checksum 与 Cargo.lock 绑定（2026-12-01 取证） |
+| `futures-task@0.3.34` | `0.3.34` | MIT OR Apache-2.0 | 未取证（dep-info 未覆盖该包） | 传递（← futures-util-0.3.34；Cargo.lock 依赖边） | 登记表：crates.io API（version.license）＋ checksum 与 Cargo.lock 绑定（2026-12-01 取证） |
+| `futures-util@0.3.34` | `0.3.34` | MIT OR Apache-2.0 | 未取证（dep-info 未覆盖该包） | 传递（← js-sys-0.3.107；Cargo.lock 依赖边） | 登记表：crates.io API（version.license）＋ checksum 与 Cargo.lock 绑定（2026-12-01 取证） |
 | `generic-array@0.14.7` | `0.14.7` | MIT | 是（进 .so，dep-info） | 传递（← block-buffer-0.10.4, crypto-common-0.1.7；Cargo.lock 依赖边） | 登记表：第四百二十一批 .crate SHA256 == Cargo.lock checksum 绑定后读 Cargo.toml license 字段 |
-| `getrandom@0.4.3` | `0.4.3` | 未取证（该包不进 .so，421 批未对非随包件取证） | 否（dep-info 未出现） | 传递（← jobserver-0.1.35；Cargo.lock 依赖边） | 无（不进分发物，无随包义务；421 批只对随包 33 条取证，本机无 .crate 元数据） |
+| `getrandom@0.4.3` | `0.4.3` | MIT OR Apache-2.0 | 否（dep-info 未出现） | 传递（← jobserver-0.1.35, uuid-1.29.3；Cargo.lock 依赖边） | 登记表：crates.io API（version.license）＋ checksum 与 Cargo.lock 绑定（2026-12-01 取证） |
 | `hex@0.4.3` | `0.4.3` | MIT OR Apache-2.0 | 是（进 .so，dep-info） | 直接（rust/core/Cargo.toml） | 登记表：第四百二十一批 .crate SHA256 == Cargo.lock checksum 绑定后读 Cargo.toml license 字段 |
-| `jni-sys-macros@0.4.1` | `0.4.1` | 未取证（该包不进 .so，421 批未对非随包件取证） | 否（dep-info 未出现） | 传递（← jni-sys-0.4.1；Cargo.lock 依赖边） | 无（不进分发物，无随包义务；421 批只对随包 33 条取证，本机无 .crate 元数据） |
+| `jni-sys-macros@0.4.1` | `0.4.1` | MIT OR Apache-2.0 | 否（dep-info 未出现） | 传递（← jni-sys-0.4.1；Cargo.lock 依赖边） | 登记表：crates.io API（version.license）＋ checksum 与 Cargo.lock 绑定（2026-12-01 取证） |
 | `jni-sys@0.3.1` | `0.3.1` | MIT OR Apache-2.0 | 是（进 .so，dep-info） | 传递（← jni-0.21.1；Cargo.lock 依赖边） | 登记表：第四百二十一批 .crate SHA256 == Cargo.lock checksum 绑定后读 Cargo.toml license 字段 |
 | `jni-sys@0.4.1` | `0.4.1` | MIT OR Apache-2.0 | 是（进 .so，dep-info） | 传递（Cargo.lock 依赖边，引入方未取证） | 登记表：第四百二十一批 .crate SHA256 == Cargo.lock checksum 绑定后读 Cargo.toml license 字段 |
 | `jni@0.21.1` | `0.21.1` | MIT OR Apache-2.0 | 是（进 .so，dep-info） | 直接（rust/core/Cargo.toml） | 登记表：第四百二十一批 .crate SHA256 == Cargo.lock checksum 绑定后读 Cargo.toml license 字段 |
-| `jobserver@0.1.35` | `0.1.35` | 未取证（该包不进 .so，421 批未对非随包件取证） | 否（dep-info 未出现） | 传递（← cc-1.6.0；Cargo.lock 依赖边） | 无（不进分发物，无随包义务；421 批只对随包 33 条取证，本机无 .crate 元数据） |
+| `jobserver@0.1.35` | `0.1.35` | MIT OR Apache-2.0 | 否（dep-info 未出现） | 传递（← cc-1.6.0；Cargo.lock 依赖边） | 登记表：crates.io API（version.license）＋ checksum 与 Cargo.lock 绑定（2026-12-01 取证） |
+| `js-sys@0.3.107` | `0.3.107` | MIT OR Apache-2.0 | 未取证（dep-info 未覆盖该包） | 传递（← uuid-1.29.3；Cargo.lock 依赖边） | 登记表：crates.io API（version.license）＋ checksum 与 Cargo.lock 绑定（2026-12-01 取证） |
 | `libc@0.2.190` | `0.2.190` | MIT OR Apache-2.0 | 是（进 .so，dep-info） | 传递（← cc-1.6.0, cpufeatures-0.2.17, filetime-0.2.29 ＋3；Cargo.lock 依赖边） | 登记表：第四百二十一批 .crate SHA256 == Cargo.lock checksum 绑定后读 Cargo.toml license 字段 |
 | `log@0.4.34` | `0.4.34` | MIT OR Apache-2.0 | 是（进 .so，dep-info） | 传递（← jni-0.21.1；Cargo.lock 依赖边） | 登记表：第四百二十一批 .crate SHA256 == Cargo.lock checksum 绑定后读 Cargo.toml license 字段 |
 | `memchr@2.8.3` | `2.8.3` | Unlicense OR MIT | 是（进 .so，dep-info） | 传递（← combine-4.6.8；Cargo.lock 依赖边） | 登记表：第四百二十一批 .crate SHA256 == Cargo.lock checksum 绑定后读 Cargo.toml license 字段 |
@@ -304,36 +311,46 @@ BSD-3-Clause 第 1／2 条要求源码与二进制分发都复现版权声明）
 | `num-bigint@0.4.8` | `0.4.8` | MIT OR Apache-2.0 | 是（进 .so，dep-info） | 直接（rust/core/Cargo.toml） | 登记表：第四百二十一批 .crate SHA256 == Cargo.lock checksum 绑定后读 Cargo.toml license 字段 |
 | `num-integer@0.1.47` | `0.1.47` | MIT OR Apache-2.0 | 是（进 .so，dep-info） | 传递（← num-bigint-0.4.8；Cargo.lock 依赖边） | 登记表：第四百二十一批 .crate SHA256 == Cargo.lock checksum 绑定后读 Cargo.toml license 字段 |
 | `num-traits@0.2.19` | `0.2.19` | MIT OR Apache-2.0 | 是（进 .so，dep-info） | 直接（rust/core/Cargo.toml） | 登记表：第四百二十一批 .crate SHA256 == Cargo.lock checksum 绑定后读 Cargo.toml license 字段 |
-| `pkg-config@0.3.34` | `0.3.34` | 未取证（该包不进 .so，421 批未对非随包件取证） | 否（dep-info 未出现） | 传递（← zstd-sys-2.1.0+zstd.1.5.7；Cargo.lock 依赖边） | 无（不进分发物，无随包义务；421 批只对随包 33 条取证，本机无 .crate 元数据） |
-| `proc-macro2@1.0.107` | `1.0.107` | 未取证（该包不进 .so，421 批未对非随包件取证） | 否（dep-info 未出现） | 传递（← quote-1.0.47, syn-2.0.119, thiserror-impl-1.0.69；Cargo.lock 依赖边） | 无（不进分发物，无随包义务；421 批只对随包 33 条取证，本机无 .crate 元数据） |
-| `quote@1.0.47` | `1.0.47` | 未取证（该包不进 .so，421 批未对非随包件取证） | 否（dep-info 未出现） | 传递（← jni-sys-macros-0.4.1, syn-2.0.119, thiserror-impl-1.0.69；Cargo.lock 依赖边） | 无（不进分发物，无随包义务；421 批只对随包 33 条取证，本机无 .crate 元数据） |
-| `r-efi@6.0.0` | `6.0.0` | 未取证（该包不进 .so，421 批未对非随包件取证） | 否（dep-info 未出现） | 传递（← getrandom-0.4.3；Cargo.lock 依赖边） | 无（不进分发物，无随包义务；421 批只对随包 33 条取证，本机无 .crate 元数据） |
-| `same-file@1.0.6` | `1.0.6` | 未取证（该包不进 .so，421 批未对非随包件取证） | 否（dep-info 未出现） | 传递（← walkdir-2.5.0；Cargo.lock 依赖边） | 无（不进分发物，无随包义务；421 批只对随包 33 条取证，本机无 .crate 元数据） |
+| `pearlite-syn@0.15.0` | `0.15.0` | MIT OR Apache-2.0 | 未取证（dep-info 未覆盖该包） | 传递（← creusot-std-proc-0.15.0；Cargo.lock 依赖边） | 登记表：crates.io API（version.license）＋ checksum 与 Cargo.lock 绑定（2026-12-01 取证） |
+| `pin-project-lite@0.2.18` | `0.2.18` | Apache-2.0 OR MIT | 未取证（dep-info 未覆盖该包） | 传递（← futures-util-0.3.34；Cargo.lock 依赖边） | 登记表：crates.io API（version.license）＋ checksum 与 Cargo.lock 绑定（2026-12-01 取证） |
+| `pkg-config@0.3.34` | `0.3.34` | MIT OR Apache-2.0 | 否（dep-info 未出现） | 传递（← zstd-sys-2.1.0+zstd.1.5.7；Cargo.lock 依赖边） | 登记表：crates.io API（version.license）＋ checksum 与 Cargo.lock 绑定（2026-12-01 取证） |
+| `proc-macro2@1.0.107` | `1.0.107` | MIT OR Apache-2.0 | 否（dep-info 未出现） | 传递（← creusot-std-proc-0.15.0, pearlite-syn-0.15.0, quote-1.0.47 ＋4；Cargo.lock 依赖边） | 登记表：crates.io API（version.license）＋ checksum 与 Cargo.lock 绑定（2026-12-01 取证） |
+| `quote@1.0.47` | `1.0.47` | MIT OR Apache-2.0 | 否（dep-info 未出现） | 传递（← creusot-std-proc-0.15.0, jni-sys-macros-0.4.1, pearlite-syn-0.15.0 ＋5；Cargo.lock 依赖边） | 登记表：crates.io API（version.license）＋ checksum 与 Cargo.lock 绑定（2026-12-01 取证） |
+| `r-efi@6.0.0` | `6.0.0` | MIT OR Apache-2.0 OR LGPL-2.1-or-later | 否（dep-info 未出现） | 传递（← getrandom-0.4.3；Cargo.lock 依赖边） | 登记表：crates.io API（version.license）＋ checksum 与 Cargo.lock 绑定（2026-12-01 取证） |
+| `rustversion@1.0.23` | `1.0.23` | MIT OR Apache-2.0 | 未取证（dep-info 未覆盖该包） | 传递（← wasm-bindgen-0.2.130；Cargo.lock 依赖边） | 登记表：crates.io API（version.license）＋ checksum 与 Cargo.lock 绑定（2026-12-01 取证） |
+| `same-file@1.0.6` | `1.0.6` | Unlicense/MIT | 否（dep-info 未出现） | 传递（← walkdir-2.5.0；Cargo.lock 依赖边） | 登记表：crates.io API（version.license）＋ checksum 与 Cargo.lock 绑定（2026-12-01 取证） |
 | `sha2-asm@0.6.4` | `0.6.4` | MIT | 是（进 .so，dep-info） | 传递（← sha2-0.10.9；Cargo.lock 依赖边） | 登记表：第四百二十一批 .crate SHA256 == Cargo.lock checksum 绑定后读 Cargo.toml license 字段 |
 | `sha2@0.10.9` | `0.10.9` | MIT OR Apache-2.0 | 是（进 .so，dep-info） | 直接（rust/core/Cargo.toml） | 登记表：第四百二十一批 .crate SHA256 == Cargo.lock checksum 绑定后读 Cargo.toml license 字段 |
-| `shlex@2.0.1` | `2.0.1` | 未取证（该包不进 .so，421 批未对非随包件取证） | 否（dep-info 未出现） | 传递（← cc-1.6.0；Cargo.lock 依赖边） | 无（不进分发物，无随包义务；421 批只对随包 33 条取证，本机无 .crate 元数据） |
+| `shlex@2.0.1` | `2.0.1` | MIT OR Apache-2.0 | 否（dep-info 未出现） | 传递（← cc-1.6.0；Cargo.lock 依赖边） | 登记表：crates.io API（version.license）＋ checksum 与 Cargo.lock 绑定（2026-12-01 取证） |
 | `simd-adler32@0.3.10` | `0.3.10` | MIT | 是（进 .so，dep-info） | 传递（← miniz_oxide-0.9.1；Cargo.lock 依赖边） | 登记表：第四百二十一批 .crate SHA256 == Cargo.lock checksum 绑定后读 Cargo.toml license 字段 |
-| `syn@2.0.119` | `2.0.119` | 未取证（该包不进 .so，421 批未对非随包件取证） | 否（dep-info 未出现） | 传递（← jni-sys-macros-0.4.1, thiserror-impl-1.0.69；Cargo.lock 依赖边） | 无（不进分发物，无随包义务；421 批只对随包 33 条取证，本机无 .crate 元数据） |
+| `slab@0.4.12` | `0.4.12` | MIT | 未取证（dep-info 未覆盖该包） | 传递（← futures-util-0.3.34；Cargo.lock 依赖边） | 登记表：crates.io API（version.license）＋ checksum 与 Cargo.lock 绑定（2026-12-01 取证） |
+| `syn@2.0.119` | `2.0.119` | MIT OR Apache-2.0 | 否（dep-info 未出现） | 传递（← creusot-std-proc-0.15.0, jni-sys-macros-0.4.1, pearlite-syn-0.15.0 ＋1；Cargo.lock 依赖边） | 登记表：crates.io API（version.license）＋ checksum 与 Cargo.lock 绑定（2026-12-01 取证） |
+| `syn@3.0.10` | `3.0.10` | MIT OR Apache-2.0 | 未取证（dep-info 未覆盖该包） | 传递（← wasm-bindgen-macro-support-0.2.130；Cargo.lock 依赖边） | 登记表：crates.io API（version.license）＋ checksum 与 Cargo.lock 绑定（2026-12-01 取证） |
 | `tar@0.4.46` | `0.4.46` | MIT OR Apache-2.0 | 是（进 .so，dep-info） | 直接（rust/core/Cargo.toml） | 登记表：第四百二十一批 .crate SHA256 == Cargo.lock checksum 绑定后读 Cargo.toml license 字段 |
-| `thiserror-impl@1.0.69` | `1.0.69` | 未取证（该包不进 .so，421 批未对非随包件取证） | 否（dep-info 未出现） | 传递（← thiserror-1.0.69；Cargo.lock 依赖边） | 无（不进分发物，无随包义务；421 批只对随包 33 条取证，本机无 .crate 元数据） |
+| `thiserror-impl@1.0.69` | `1.0.69` | MIT OR Apache-2.0 | 否（dep-info 未出现） | 传递（← thiserror-1.0.69；Cargo.lock 依赖边） | 登记表：crates.io API（version.license）＋ checksum 与 Cargo.lock 绑定（2026-12-01 取证） |
 | `thiserror@1.0.69` | `1.0.69` | MIT OR Apache-2.0 | 是（进 .so，dep-info） | 传递（← jni-0.21.1；Cargo.lock 依赖边） | 登记表：第四百二十一批 .crate SHA256 == Cargo.lock checksum 绑定后读 Cargo.toml license 字段 |
 | `typenum@1.20.1` | `1.20.1` | MIT OR Apache-2.0 | 是（进 .so，dep-info） | 传递（← crypto-common-0.1.7, generic-array-0.14.7；Cargo.lock 依赖边） | 登记表：第四百二十一批 .crate SHA256 == Cargo.lock checksum 绑定后读 Cargo.toml license 字段 |
-| `unicode-ident@1.0.26` | `1.0.26` | 未取证（该包不进 .so，421 批未对非随包件取证） | 否（dep-info 未出现） | 传递（← proc-macro2-1.0.107, syn-2.0.119；Cargo.lock 依赖边） | 无（不进分发物，无随包义务；421 批只对随包 33 条取证，本机无 .crate 元数据） |
-| `version_check@0.9.5` | `0.9.5` | 未取证（该包不进 .so，421 批未对非随包件取证） | 否（dep-info 未出现） | 传递（← generic-array-0.14.7；Cargo.lock 依赖边） | 无（不进分发物，无随包义务；421 批只对随包 33 条取证，本机无 .crate 元数据） |
-| `walkdir@2.5.0` | `2.5.0` | 未取证（该包不进 .so，421 批未对非随包件取证） | 否（dep-info 未出现） | 传递（← jni-0.21.1；Cargo.lock 依赖边） | 无（不进分发物，无随包义务；421 批只对随包 33 条取证，本机无 .crate 元数据） |
-| `winapi-util@0.1.11` | `0.1.11` | 未取证（该包不进 .so，421 批未对非随包件取证） | 否（dep-info 未出现） | 传递（← same-file-1.0.6, walkdir-2.5.0；Cargo.lock 依赖边） | 无（不进分发物，无随包义务；421 批只对随包 33 条取证，本机无 .crate 元数据） |
-| `windows-link@0.2.1` | `0.2.1` | 未取证（该包不进 .so，421 批未对非随包件取证） | 否（dep-info 未出现） | 传递（← windows-sys-0.61.2；Cargo.lock 依赖边） | 无（不进分发物，无随包义务；421 批只对随包 33 条取证，本机无 .crate 元数据） |
-| `windows-sys@0.45.0` | `0.45.0` | 未取证（该包不进 .so，421 批未对非随包件取证） | 否（dep-info 未出现） | 传递（← jni-0.21.1；Cargo.lock 依赖边） | 无（不进分发物，无随包义务；421 批只对随包 33 条取证，本机无 .crate 元数据） |
-| `windows-sys@0.61.2` | `0.61.2` | 未取证（该包不进 .so，421 批未对非随包件取证） | 否（dep-info 未出现） | 传递（← winapi-util-0.1.11；Cargo.lock 依赖边） | 无（不进分发物，无随包义务；421 批只对随包 33 条取证，本机无 .crate 元数据） |
-| `windows-targets@0.42.2` | `0.42.2` | 未取证（该包不进 .so，421 批未对非随包件取证） | 否（dep-info 未出现） | 传递（← windows-sys-0.45.0；Cargo.lock 依赖边） | 无（不进分发物，无随包义务；421 批只对随包 33 条取证，本机无 .crate 元数据） |
-| `windows_aarch64_gnullvm@0.42.2` | `0.42.2` | 未取证（该包不进 .so，421 批未对非随包件取证） | 否（dep-info 未出现） | 传递（← windows-targets-0.42.2；Cargo.lock 依赖边） | 无（不进分发物，无随包义务；421 批只对随包 33 条取证，本机无 .crate 元数据） |
-| `windows_aarch64_msvc@0.42.2` | `0.42.2` | 未取证（该包不进 .so，421 批未对非随包件取证） | 否（dep-info 未出现） | 传递（← windows-targets-0.42.2；Cargo.lock 依赖边） | 无（不进分发物，无随包义务；421 批只对随包 33 条取证，本机无 .crate 元数据） |
-| `windows_i686_gnu@0.42.2` | `0.42.2` | 未取证（该包不进 .so，421 批未对非随包件取证） | 否（dep-info 未出现） | 传递（← windows-targets-0.42.2；Cargo.lock 依赖边） | 无（不进分发物，无随包义务；421 批只对随包 33 条取证，本机无 .crate 元数据） |
-| `windows_i686_msvc@0.42.2` | `0.42.2` | 未取证（该包不进 .so，421 批未对非随包件取证） | 否（dep-info 未出现） | 传递（← windows-targets-0.42.2；Cargo.lock 依赖边） | 无（不进分发物，无随包义务；421 批只对随包 33 条取证，本机无 .crate 元数据） |
-| `windows_x86_64_gnu@0.42.2` | `0.42.2` | 未取证（该包不进 .so，421 批未对非随包件取证） | 否（dep-info 未出现） | 传递（← windows-targets-0.42.2；Cargo.lock 依赖边） | 无（不进分发物，无随包义务；421 批只对随包 33 条取证，本机无 .crate 元数据） |
-| `windows_x86_64_gnullvm@0.42.2` | `0.42.2` | 未取证（该包不进 .so，421 批未对非随包件取证） | 否（dep-info 未出现） | 传递（← windows-targets-0.42.2；Cargo.lock 依赖边） | 无（不进分发物，无随包义务；421 批只对随包 33 条取证，本机无 .crate 元数据） |
-| `windows_x86_64_msvc@0.42.2` | `0.42.2` | 未取证（该包不进 .so，421 批未对非随包件取证） | 否（dep-info 未出现） | 传递（← windows-targets-0.42.2；Cargo.lock 依赖边） | 无（不进分发物，无随包义务；421 批只对随包 33 条取证，本机无 .crate 元数据） |
-| `zlib-rs@0.6.8` | `0.6.8` | 未取证（该包不进 .so，421 批未对非随包件取证） | 否（dep-info 未出现） | 传递（← flate2-1.1.10；Cargo.lock 依赖边） | 无（不进分发物，无随包义务；421 批只对随包 33 条取证，本机无 .crate 元数据） |
+| `unicode-ident@1.0.26` | `1.0.26` | (MIT OR Apache-2.0) AND Unicode-3.0 | 否（dep-info 未出现） | 传递（← proc-macro2-1.0.107, syn-2.0.119, syn-3.0.10 ＋1；Cargo.lock 依赖边） | 登记表：crates.io API（version.license）＋ checksum 与 Cargo.lock 绑定（2026-12-01 取证） |
+| `uuid@1.29.3` | `1.29.3` | Apache-2.0 OR MIT | 未取证（dep-info 未覆盖该包） | 传递（← creusot-std-proc-0.15.0；Cargo.lock 依赖边） | 登记表：crates.io API（version.license）＋ checksum 与 Cargo.lock 绑定（2026-12-01 取证） |
+| `version_check@0.9.5` | `0.9.5` | MIT/Apache-2.0 | 否（dep-info 未出现） | 传递（← generic-array-0.14.7；Cargo.lock 依赖边） | 登记表：crates.io API（version.license）＋ checksum 与 Cargo.lock 绑定（2026-12-01 取证） |
+| `walkdir@2.5.0` | `2.5.0` | Unlicense/MIT | 否（dep-info 未出现） | 传递（← jni-0.21.1；Cargo.lock 依赖边） | 登记表：crates.io API（version.license）＋ checksum 与 Cargo.lock 绑定（2026-12-01 取证） |
+| `wasm-bindgen-macro-support@0.2.130` | `0.2.130` | MIT OR Apache-2.0 | 未取证（dep-info 未覆盖该包） | 传递（← wasm-bindgen-macro-0.2.130；Cargo.lock 依赖边） | 登记表：crates.io API（version.license）＋ checksum 与 Cargo.lock 绑定（2026-12-01 取证） |
+| `wasm-bindgen-macro@0.2.130` | `0.2.130` | MIT OR Apache-2.0 | 未取证（dep-info 未覆盖该包） | 传递（← wasm-bindgen-0.2.130；Cargo.lock 依赖边） | 登记表：crates.io API（version.license）＋ checksum 与 Cargo.lock 绑定（2026-12-01 取证） |
+| `wasm-bindgen-shared@0.2.130` | `0.2.130` | MIT OR Apache-2.0 | 未取证（dep-info 未覆盖该包） | 传递（← wasm-bindgen-0.2.130, wasm-bindgen-macro-support-0.2.130；Cargo.lock 依赖边） | 登记表：crates.io API（version.license）＋ checksum 与 Cargo.lock 绑定（2026-12-01 取证） |
+| `wasm-bindgen@0.2.130` | `0.2.130` | MIT OR Apache-2.0 | 未取证（dep-info 未覆盖该包） | 传递（← js-sys-0.3.107, uuid-1.29.3；Cargo.lock 依赖边） | 登记表：crates.io API（version.license）＋ checksum 与 Cargo.lock 绑定（2026-12-01 取证） |
+| `winapi-util@0.1.11` | `0.1.11` | Unlicense OR MIT | 否（dep-info 未出现） | 传递（← same-file-1.0.6, walkdir-2.5.0；Cargo.lock 依赖边） | 登记表：crates.io API（version.license）＋ checksum 与 Cargo.lock 绑定（2026-12-01 取证） |
+| `windows-link@0.2.1` | `0.2.1` | MIT OR Apache-2.0 | 否（dep-info 未出现） | 传递（← windows-sys-0.61.2；Cargo.lock 依赖边） | 登记表：crates.io API（version.license）＋ checksum 与 Cargo.lock 绑定（2026-12-01 取证） |
+| `windows-sys@0.45.0` | `0.45.0` | MIT OR Apache-2.0 | 否（dep-info 未出现） | 传递（← jni-0.21.1；Cargo.lock 依赖边） | 登记表：crates.io API（version.license）＋ checksum 与 Cargo.lock 绑定（2026-12-01 取证） |
+| `windows-sys@0.61.2` | `0.61.2` | MIT OR Apache-2.0 | 否（dep-info 未出现） | 传递（← winapi-util-0.1.11；Cargo.lock 依赖边） | 登记表：crates.io API（version.license）＋ checksum 与 Cargo.lock 绑定（2026-12-01 取证） |
+| `windows-targets@0.42.2` | `0.42.2` | MIT OR Apache-2.0 | 否（dep-info 未出现） | 传递（← windows-sys-0.45.0；Cargo.lock 依赖边） | 登记表：crates.io API（version.license）＋ checksum 与 Cargo.lock 绑定（2026-12-01 取证） |
+| `windows_aarch64_gnullvm@0.42.2` | `0.42.2` | MIT OR Apache-2.0 | 否（dep-info 未出现） | 传递（← windows-targets-0.42.2；Cargo.lock 依赖边） | 登记表：crates.io API（version.license）＋ checksum 与 Cargo.lock 绑定（2026-12-01 取证） |
+| `windows_aarch64_msvc@0.42.2` | `0.42.2` | MIT OR Apache-2.0 | 否（dep-info 未出现） | 传递（← windows-targets-0.42.2；Cargo.lock 依赖边） | 登记表：crates.io API（version.license）＋ checksum 与 Cargo.lock 绑定（2026-12-01 取证） |
+| `windows_i686_gnu@0.42.2` | `0.42.2` | MIT OR Apache-2.0 | 否（dep-info 未出现） | 传递（← windows-targets-0.42.2；Cargo.lock 依赖边） | 登记表：crates.io API（version.license）＋ checksum 与 Cargo.lock 绑定（2026-12-01 取证） |
+| `windows_i686_msvc@0.42.2` | `0.42.2` | MIT OR Apache-2.0 | 否（dep-info 未出现） | 传递（← windows-targets-0.42.2；Cargo.lock 依赖边） | 登记表：crates.io API（version.license）＋ checksum 与 Cargo.lock 绑定（2026-12-01 取证） |
+| `windows_x86_64_gnu@0.42.2` | `0.42.2` | MIT OR Apache-2.0 | 否（dep-info 未出现） | 传递（← windows-targets-0.42.2；Cargo.lock 依赖边） | 登记表：crates.io API（version.license）＋ checksum 与 Cargo.lock 绑定（2026-12-01 取证） |
+| `windows_x86_64_gnullvm@0.42.2` | `0.42.2` | MIT OR Apache-2.0 | 否（dep-info 未出现） | 传递（← windows-targets-0.42.2；Cargo.lock 依赖边） | 登记表：crates.io API（version.license）＋ checksum 与 Cargo.lock 绑定（2026-12-01 取证） |
+| `windows_x86_64_msvc@0.42.2` | `0.42.2` | MIT OR Apache-2.0 | 否（dep-info 未出现） | 传递（← windows-targets-0.42.2；Cargo.lock 依赖边） | 登记表：crates.io API（version.license）＋ checksum 与 Cargo.lock 绑定（2026-12-01 取证） |
+| `zlib-rs@0.6.8` | `0.6.8` | Zlib | 否（dep-info 未出现） | 传递（← flate2-1.1.10；Cargo.lock 依赖边） | 登记表：crates.io API（version.license）＋ checksum 与 Cargo.lock 绑定（2026-12-01 取证） |
 | `zstd-safe@7.3.0` | `7.3.0` | BSD-3-Clause | 是（进 .so，dep-info） | 传递（← zstd-0.13.3；Cargo.lock 依赖边） | 登记表：第四百二十一批 .crate SHA256 == Cargo.lock checksum 绑定后读 Cargo.toml license 字段 |
 | `zstd-sys@2.1.0+zstd.1.5.7` | `2.1.0+zstd.1.5.7` | BSD-3-Clause | 是（进 .so，dep-info） | 传递（← zstd-safe-7.3.0；Cargo.lock 依赖边） | 登记表：第四百二十一批 .crate SHA256 == Cargo.lock checksum 绑定后读 Cargo.toml license 字段 |
 | `zstd@0.13.3` | `0.13.3` | MIT | 是（进 .so，dep-info） | 直接（rust/core/Cargo.toml） | 登记表：第四百二十一批 .crate SHA256 == Cargo.lock checksum 绑定后读 Cargo.toml license 字段 |
