@@ -26,15 +26,24 @@ class WireState983GateTest {
     private val viewCall = "ViewChecks.report("
     private val frameCall = "FramePointChecks.all("
 
-    /** 被接设施的原文字节指纹：哈希变 = 有人改了判定语义（Z3）；只加调用点不会动这些目录。 */
+    /**
+     * 被接设施的原文字节指纹：哈希变 = 有人改了判定语义（Z3）；只加调用点不会动这些目录。
+     *
+     * **2026-12-01 重钉（ci #2261 / emit #412）**：原值是在 Windows 工作树上算的
+     * （CRLF 字节 ＋ `\` 分隔的相对路径），而 CI 是 Linux（LF ＋ `/`）⇒
+     * 同一棵树两套指纹；983 的 feat 提交恰好没单独跑过 CI（首个带它的 CI 轮就是
+     * 4180f8dbf），所以第一次撞上就红。
+     * 口径同 862 的教训：**指纹以仓库内形态为基准**——[hashDir] 现在先把 CRLF 折成 LF、
+     * 相对路径统一用 `/`，两台机器算同一份；下方 7 个值就是仓库形态的摘要。
+     */
     private val facilityHash = mapOf(
-        "anatomy" to "9ffb426e74596209a6eeef585967155cb420cb561dab4f82a7878025117f0a0e",
-        "erect" to "3112457b9dfe7cef78e8697281211ca511a57f4762323250fc760bc6818750ca",
-        "wet" to "fd421522aeb1c3c83ff69320faccab13c89e20560af42131c4cbff5a6c60fade",
-        "thermo" to "d8b32c245c891f26b5d6550c31afb10a28c38380d404a3fc693b69d650564097",
-        "smell" to "ea03604a4becd6bf60ef6f363f7ecdd778b18ea1260657411ae59a953e0cb902",
-        "view" to "aa944b12aba40542787da3583be460588d94a3f08fce1da336a292f84b2e1903",
-        "frame" to "0c2331670c76d6ba2ab99b1c5b26cf07fb192507dd772f9196915cc6f51fffc9",
+        "anatomy" to "672a29240f3920cb6b196bd9fc720b080521ab3b7c676e1d8e7dbb5cca48c208",
+        "erect" to "11ec01b2be18a771921ccbb5a69b077a045b5378e6b19f8c92c61b29a4718c81",
+        "wet" to "a5da225ed2137babef34ab165d7a7115085726905bbc23ff158835d79d0aebb6",
+        "thermo" to "26672563fc660c760adea406e89f1bcb83374be6d7092d17630b0b136e110aae",
+        "smell" to "ec76786d65fae39971c277737cac7ce506d203cfc7de2515c66cdfb9151704d7",
+        "view" to "b742f2a033582cba76a0d5fa7579fa45bfee00ed79ac5b89fb88a2552364bc8e",
+        "frame" to "f6a03465c9b0598d55bc30b9b058ced0136742edd8432daa45dee3ff31a0c5e6",
     )
 
     private fun root(): File {
@@ -64,11 +73,15 @@ class WireState983GateTest {
         val digest = MessageDigest.getInstance("SHA-256")
         val files = dir.walkTopDown()
             .filter { it.isFile && it.extension == "kt" }
-            .sortedBy { it.relativeTo(dir).path }
+            .sortedBy { it.relativeTo(dir).path.replace(File.separatorChar, '/') }
         var n = 0
         files.forEach { f ->
-            digest.update(f.relativeTo(dir).path.toByteArray())
-            digest.update(f.readBytes())
+            // 归一：分隔符一律 `/`、行尾一律 LF（仓库形态）——否则 Windows/CRLF 与 Linux/LF
+            // 会各算出一份指纹（862 同款坑；见 facilityHash 上方注释）。
+            val rel = f.relativeTo(dir).path.replace(File.separatorChar, '/')
+            digest.update(rel.toByteArray(Charsets.UTF_8))
+            val text = f.readText(Charsets.UTF_8).replace("\r\n", "\n")
+            digest.update(text.toByteArray(Charsets.UTF_8))
             n++
         }
         assertTrue("$rel 源文件数异常：$n", n > 0)
