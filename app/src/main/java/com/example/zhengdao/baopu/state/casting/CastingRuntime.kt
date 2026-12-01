@@ -13,6 +13,9 @@
 package com.example.zhengdao.baopu.state.casting
 
 import com.example.zhengdao.baopu.calibration.CalibrationWiring
+import com.example.zhengdao.baopu.state.anatomy.ExistingAnatomyMapping
+import com.example.zhengdao.baopu.state.anatomy.RegionId
+import com.example.zhengdao.baopu.state.anatomy.Resolution
 import com.example.zhengdao.baopu.state.bodyparts.TorsoChecks
 import com.example.zhengdao.baopu.state.bodyparts.TorsoPerson
 import com.example.zhengdao.baopu.state.bodyparts.TorsoRuntime
@@ -44,6 +47,13 @@ internal object CastingRuntime {
     /** 判据⑤ 的计数落点：写后校验被调了几场，只有场边界动它。 */
     private val writtenScenes = AtomicInteger(0)
 
+    // 983 接线①：853 抽取校验的写后口只**读一次** 918 解剖目录；
+    // 只读回执，不改 SceneReport、不改 receipts、不改 writtenScenes（判据 Z3）。
+    private val anatomyChecks = AtomicInteger(0)
+
+    @Volatile
+    private var anatomyReadback: String = ""
+
     /**
      * 一次装配：把 852 的缝挂进 738 尾部（纯追加，不动三行与 L1/L2 预算）。
      * [cards] 缺省＝不绑卡源 ⇒ [sceneNotes] 恒空 ⇒ 主链输出与"没有本单"逐字节一致。
@@ -61,6 +71,8 @@ internal object CastingRuntime {
         traceSink = null
         receipts.clear()
         writtenScenes.set(0)
+        anatomyChecks.set(0)
+        anatomyReadback = ""
     }
 
     /** 测试复位：与 detach 同效（装配缝回到出厂未接）。 */
@@ -93,6 +105,13 @@ internal object CastingRuntime {
     ): SceneReport {
         val report = SceneCheck.check(cards, observed, sceneTraces)
         val torso = TorsoChecks.scene(persons)
+        // 983 唯一生产调用点①：抽取校验场边界读一次解剖目录；结果只进只读回执。
+        val anatomy = ExistingAnatomyMapping.zoneIdsForRegion(RegionId("genital"))
+        anatomyChecks.incrementAndGet()
+        anatomyReadback = when (anatomy) {
+            is Resolution.Present -> "present/${anatomy.value.joinToString(",") { it.value }}"
+            is Resolution.Absent -> "absent/${anatomy.subject}/${anatomy.reason.name}"
+        }
         writtenScenes.incrementAndGet()
         trace("写后 场=$sceneId 结论=${report.overall.label} 明细=${report.line().replace("\n", " ／ ")}")
         TorsoRuntime.record(sceneId, torso)
@@ -108,6 +127,11 @@ internal object CastingRuntime {
 
     /** 内存回执（最近的在前一条都不丢，只截尾 [TRACE_KEEP] 条）。 */
     fun receiptLines(): List<String> = receipts.toList()
+
+    /** 983 接线①的只读回执：解剖目录被抽取校验读了几场、最后一次读到什么。 */
+    fun anatomyCheckCount(): Int = anatomyChecks.get()
+
+    fun anatomyReadbackLine(): String = anatomyReadback
 
     private fun trace(body: String) {
         val line = "$TRACE_TAG $body"

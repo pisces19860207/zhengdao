@@ -19,6 +19,20 @@ import com.example.zhengdao.baopu.state.environment.EnvironmentState
 import com.example.zhengdao.baopu.state.environment.HumiditySolver
 import com.example.zhengdao.baopu.state.environment.SolarSolver
 import com.example.zhengdao.baopu.state.environment.WindTable
+import com.example.zhengdao.baopu.state.erect.AnglePair
+import com.example.zhengdao.baopu.state.erect.CoronaState
+import com.example.zhengdao.baopu.state.erect.ErectAngle
+import com.example.zhengdao.baopu.state.erect.ErectChecks
+import com.example.zhengdao.baopu.state.erect.ErectPerson
+import com.example.zhengdao.baopu.state.erect.ErectProfile
+import com.example.zhengdao.baopu.state.erect.ErectSheet
+import com.example.zhengdao.baopu.state.erect.FullnessTier
+import com.example.zhengdao.baopu.state.erect.GrowthTier
+import com.example.zhengdao.baopu.state.erect.GrowthType
+import com.example.zhengdao.baopu.state.erect.HardnessState
+import com.example.zhengdao.baopu.state.erect.HardnessTier
+import com.example.zhengdao.baopu.state.erect.PrepuceState
+import com.example.zhengdao.baopu.state.erect.SizeState
 import com.example.zhengdao.baopu.state.fluid.ChangeDriver
 import com.example.zhengdao.baopu.state.fluid.DrynessGrade
 import com.example.zhengdao.baopu.state.fluid.FluidBody
@@ -42,6 +56,16 @@ import com.example.zhengdao.baopu.state.physiology.LightPhysiology
 import com.example.zhengdao.baopu.state.physiology.PhysioDriver
 import com.example.zhengdao.baopu.state.physiology.SweatLevel
 import com.example.zhengdao.baopu.state.stimulus.RhythmReading
+import com.example.zhengdao.baopu.state.wet.DripRecord
+import com.example.zhengdao.baopu.state.wet.DripSource
+import com.example.zhengdao.baopu.state.wet.SkinWet
+import com.example.zhengdao.baopu.state.wet.SteamFog
+import com.example.zhengdao.baopu.state.wet.TowelState
+import com.example.zhengdao.baopu.state.wet.WaistTier
+import com.example.zhengdao.baopu.state.wet.WarmLevel
+import com.example.zhengdao.baopu.state.wet.WetClaim
+import com.example.zhengdao.baopu.state.wet.WetRenderer
+import com.example.zhengdao.baopu.state.wet.WetRule
 
 /** 场景常量：全部写死，调用两次必得逐字节相同的 JSON。 */
 internal object SnapshotExample {
@@ -57,6 +81,42 @@ internal object SnapshotExample {
 
     /** 只读示例出口：tick + 场景输入 ⇒ 完整快照 JSON。 */
     fun json(): String = SnapshotJson.render(SnapshotAssembler.assemble(input()))
+
+    /**
+     * 983 接线②的唯一生产调用点：需要生理读数的快照走这里取输入。
+     * 谁调＝快照取数侧；何时调＝每次要导出带 erect/wet 读数的快照（tick 由调用方给）；
+     * 缺省＝[input] 不带这两格 ⇒ Absent（理由在 SnapshotSpec），不默认造档、不判定。
+     * 判据本体（erect/wet 包）一字未改，这里只调用既有出口并抄成文本。
+     */
+    fun physiologyInput(): SnapshotInput {
+        val base = input()
+        val erectSheet = ErectSheet.of(
+            SizeState(GrowthType.INCREASE, GrowthTier.CLEAR),
+            AnglePair(ErectAngle.FLAT, ErectAngle.SLIGHT_UP),
+            HardnessState(HardnessTier.EHS3, FullnessTier.FLACCID),
+            PrepuceState("完全覆盖", "完全露出"),
+            CoronaState(ErectProfile.CORONA),
+        )
+        val erectLine = ErectChecks.sceneLine(ErectPerson("示例角色", erectSheet)).replace("\n", " ／ ")
+        val wetVerdict = WetRule.judge(
+            WetClaim(
+                skinWet = SkinWet.DRIPPING,
+                drips = listOf(
+                    DripRecord(DripSource.HAIR_TIP, DripSource.JAW),
+                    DripRecord(DripSource.CHEST_BELLY, DripSource.LEG),
+                ),
+                towel = TowelState.WAIST,
+                waistTier = WaistTier.LOOSE,
+                steamFog = SteamFog.DENSE,
+                warm = WarmLevel.CLEAR,
+                note = "刚出浴室，发梢挂水，围腰松了些",
+                steamNote = "雾气重，眼前看不清",
+            ),
+        )
+        val wetLine = wetVerdict.reading?.let { WetRenderer.line(it) }
+            ?: "红/${wetVerdict.issues.joinToString(",") { it.code }}"
+        return base.copy(body = base.body.copy(erectScene = erectLine, wetScene = wetLine))
+    }
 
     /** 场景输入（示例用）：所有值都是既有包类型或整数量。 */
     fun input(): SnapshotInput {

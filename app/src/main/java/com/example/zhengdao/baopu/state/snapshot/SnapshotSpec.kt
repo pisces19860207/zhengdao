@@ -64,6 +64,11 @@ internal object SnapshotSpec {
             "stimulus/Rhythm.kt:11", "节律读数未给"),
         FieldSpec("body.anchor.id", SEC_BODY, "747", "AnchorProfile.id",
             "anchor/AnchorProfile.kt:24", "人物锚定档案未给"),
+        // 983 接线②：只登记既有判据出口；装配层不判定、不推算新档。
+        FieldSpec("body.erect.scene", SEC_BODY, "810", "ErectChecks.sceneLine",
+            "erect/ErectChecks.kt:186", "810 勃起判据读数未给"),
+        FieldSpec("body.wet.scene", SEC_BODY, "897", "WetRule.judge/WetRenderer.line",
+            "wet/WetRule.kt:24", "897 浴后判据读数未给"),
 
         // ── 时间 ───────────────────────────────────────────────────
         FieldSpec("time.tick", SEC_TIME, "834", "SnapshotInput.tick（场景时钟，非墙钟）",

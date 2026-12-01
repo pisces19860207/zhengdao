@@ -35,6 +35,9 @@ internal data class BodyInput(
     val pain: PainGrade? = null,
     val rhythm: RhythmReading? = null,
     val anchor: AnchorProfile? = null,
+    // 983 接线②：erect/wet 判据只由调用方喂**已算好的读数文本**；缺省 null ⇒ Absent（理由进规格表）。
+    val erectScene: String? = null,
+    val wetScene: String? = null,
 )
 
 /** 空间输入：姿态 655、可达 655、方位 790、容纳 741、腔隙 686、容量 795。 */

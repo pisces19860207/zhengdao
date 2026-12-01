@@ -56,6 +56,8 @@ internal object SnapshotAssembler {
             cell("body.pain.grade", input.body.pain?.label),
             cell("body.stimulus.rhythm", rhythm?.line()),
             cell("body.anchor.id", input.body.anchor?.id),
+            cell("body.erect.scene", input.body.erectScene),
+            cell("body.wet.scene", input.body.wetScene),
         )
     }
 
