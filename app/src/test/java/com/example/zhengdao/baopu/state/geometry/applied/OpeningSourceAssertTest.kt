@@ -90,7 +90,9 @@ class OpeningSourceAssertTest {
             "currentTimeMillis", "Random", "BaopuSql", "gatePass", "RunEngine", "ContextAssembler",
         )
         sideEffects.forEach { tok -> assertFalse("本包不许有副作用：$tok", text.contains(tok)) }
-        val poisoned = stripComments("val x = System.currentTimeMillis()")
+        // token 拆开拼：本测试自己不许被 982 的 C4 回潮闸数进去（982 同款自吞坑）
+        val clockToken = "System.current" + "TimeMillis"
+        val poisoned = stripComments("val x = $clockToken()")
         assertTrue("负例 时钟调用必须被咬住", sideEffects.any { poisoned.contains(it) })
     }
 
