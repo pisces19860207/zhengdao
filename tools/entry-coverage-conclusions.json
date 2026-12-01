@@ -131,10 +131,6 @@
       "verdict": "wired",
       "note": "谁接：**后续装配单**（同上 821 边界）；本件＝六条动态轴的速率/走势档与五组联动的一体查询表。"
     },
-    "ViewChecks": {
-      "verdict": "wired",
-      "note": "谁接：**861／859 装配单**（860 派工单边界为「视点与相机判定层·只做判据不做渲染」，6 生产件全新增、零改既有、零装配）；本件＝一镜的唯一判定入口（装订＋四件输出＋遮挡对账＋取景对账），859 的 3D→2D 投影与 861 的遮挡装配都从这里取结论。**注：本包未全 internal，零消费方靠结论表而非编译期挡住。**"
-    },
     "TopoChecks": {
       "verdict": "wired",
       "note": "谁接：**后续装配单**（866 派工单边界为「体表地形判定层」，5 生产件全新增、零改既有、零装配）；本件＝四件齐＋体脂联动＋完全对称提示＋不对称原因＋厚度正交五条判据的唯一出口（`all()`／`sceneLine()`）。**注：本包未全 internal（TopoCatalog/TopoGuard/Topography/TopoPerson 等由本件同包引用而计入生产可达），真正的零消费方靠本结论表而非编译期挡住。**"
@@ -162,14 +158,6 @@
     "OccupationGate": {
       "verdict": "wired",
       "note": "谁接：**后续装配单**（882 派工单边界为「职业池分类×驱动面」，17 生产件全新增、零改既有、零装配）；本件＝十三道判据 C1–C13 的唯一出口，70 行工种表与五档年代可用集都只经它被读出来——**在装配单落地之前，四面方向（体型／皮肤手／衣物磨损／汗量味型）不进任何提示词**。\n  口径钉两条，防后来人误解这个 B：① 交接面 `Handoff` 的三条禁区值（883 个体意愿档／条件档本身／派生档）按设计就该被本件引用、却永不被生产表引用——「表里 0 次」才是绿，装配单不许把它接成职业→卫生；② 年代与驻勤这两条只交**可用集与时段**（`ERA_VENUE_883`／`DUTY_WINDOW_883`），883 的 `washCondition` 档位本身仍归 883 定。\n  **注：本包未全 internal，零消费方靠结论表而非编译期挡住。**"
-    },
-    "ErectChecks": {
-      "verdict": "wired",
-      "note": "谁接：**后续装配单**（810 派工单边界为「勃起动态两态判定层」，6 生产件全新增、零改既有、零装配）；本件＝六件齐＋硬度尺寸独立＋禁数值＋包皮位取804六档＋pending 占位五条判据的唯一出口（`all()`／`sceneLine()`）。**注：本包未全 internal（ErectSheet/ErectGrades/ErectReading 等由本件同包引用而计入生产可达），真正的零消费方靠本结论表而非编译期挡住。**"
-    },
-    "FramePointChecks": {
-      "verdict": "wired",
-      "note": "谁接：**后续装配单（869 外观卡骨点引用位／866 体表地形／814 下体形状的读数面）**；865 边界为「只交骨点，不做骨段关节（归 900）、不改 660/815/869」，5 生产件全新增、零改既有、零装配。本件＝点数三项齐／815 体脂推导（高体脂分明即红）／参照锚／禁数值／660 截面正交／区名与 775 子区对齐六条判据的唯一出口（`all()`／`sceneLine()`）。**注：本包未全 internal（FrameCatalog/FrameGuard/BoneFrame/FramePerson 等由本件同包引用而计入生产可达），真正的零消费方靠本结论表而非编译期挡住。**"
     },
     "PresenceChecks": {
       "verdict": "wired",
@@ -260,6 +248,21 @@
       "wired_at": "state/persona/PersonaEnhancement.kt:12 `PersonaChecks.check(enhancement.base).items.toMutableList()` ← PersonaEnhancementChecks.check（930 ④聚合入口，同包 internal）；全仓生产侧仅此一处（git grep \"PersonaChecks\\.\" app/src/main core/src/main policy/src/main = 1 行）",
       "fact": "计数实测：顶层公开面 1210 不变（930 五个新层全 internal、AxisValue 嵌套，零新增公开面）／接线中 1170→1171。诚实边界：接线的是 930 自己的判定聚合入口，而 PersonaEnhancementChecks 仍是 internal 且尚无 UI／装配消费者，所以这条 = \"总检被同包聚合层调用\"，不等于 819 判定层已进产品入口。",
       "note": "原 B 区 note 照留：谁接：**后续装配单**（819 派工单边界为「性格与语声判定层」，4 生产件全新增、零改既有、零装配）；本件＝三层性格（底层 3–5 条带触发／稳定七轴／表层五维由 670 只读状态现推）＋语声十维＋台词互换≥2 处的总检。**注：本包未全 internal（PersonaModel 29 个顶层 public），零消费方靠结论表而非编译期挡住。**"
+    },
+    "ViewChecks": {
+      "left_ledger_at": "983（2026-12-01 零装配收口；scan 判定已有生产引用，不再进 B）",
+      "wired_at": "state/persona/PersonaEnhancement.kt:36 → ViewChecks.report(...)（930 聚合总检；缺省 optical* 为 null ⇒ 条目零新增）",
+      "fact": "真接线，生产可达；判据本体一字未动，缺省路径零新增。"
+    },
+    "ErectChecks": {
+      "left_ledger_at": "983（2026-12-01 零装配收口；scan 判定已有生产引用，不再进 B）",
+      "wired_at": "state/snapshot/SnapshotExample.kt:100 → ErectChecks.sceneLine(...)（erect/wet 进快照；SnapshotAssembler.kt:59 抄格；缺省 null ⇒ Absent）",
+      "fact": "真接线，生产可达；判据本体一字未动，缺省路径零新增。"
+    },
+    "FramePointChecks": {
+      "left_ledger_at": "983（2026-12-01 零装配收口；scan 判定已有生产引用，不再进 B）",
+      "wired_at": "state/persona/PersonaEnhancement.kt:54 → FramePointChecks.all(...)（同上聚合总检；只译红/提示进 CheckReport）",
+      "fact": "真接线，生产可达；判据本体一字未动，缺省路径零新增。"
     }
   }
 }
