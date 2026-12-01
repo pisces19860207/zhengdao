@@ -33,9 +33,33 @@ class WireState983GateTest {
      * （CRLF 字节 ＋ `\` 分隔的相对路径），而 CI 是 Linux（LF ＋ `/`）⇒
      * 同一棵树两套指纹；983 的 feat 提交恰好没单独跑过 CI（首个带它的 CI 轮就是
      * 4180f8dbf），所以第一次撞上就红。
-     * 口径同 862 的教训：**指纹以仓库内形态为基准**——[hashDir] 现在先把 CRLF 折成 LF、
+     * 口径同 862 的教训：**指纹以仓库内形态为基准**——[hashFiles] 现在先把 CRLF 折成 LF、
      * 相对路径统一用 `/`，两台机器算同一份；下方 7 个值就是仓库形态的摘要。
      */
+/**
+ * 每个设施在**本单钉指纹那一刻**的文件名单（相对设施目录）。
+ *
+ * 为什么要名单、不只按目录 walk（2026-12-01 教训，868 撞红）：
+ * 本闸的意图是「**被接设施的判定语义不许被改**」，但原实现是对整目录 walk 算
+ * SHA-256 —— 于是**后续哪一单往这些包里新增文件，也会被判成「语义被改」**。
+ * 868（下体动态）就因此撞红：它新增 6 个 `Dynamics*.kt` 到 `state/erect/`，
+ * 一个既有文件都没动。
+ *
+ * 改成显式名单后：**新增文件不再算改动**（名单里没有它）；**改既有文件仍必红**
+ * （名单里有它、内容进哈希）；**删/改名也必红**（文件不见了）。
+ * 已核：按这份名单复算，7 个设施的哈希与下方 `facilityHash` 的钉值**逐一相同**
+ * ⇒ 本次只是把范围缩到「当时那批文件」，**一个期望值都没改**。
+ */
+private val facilityFiles = mapOf(
+        "anatomy" to listOf("AnatomyCore.kt", "AnatomyMapping.kt", "AnatomyRegion.kt", "ConstraintEngine.kt", "ExistingAnatomyMapping.kt", "FrameResolver.kt", "RegionCatalog.kt", "RegionSpec.kt", "ShapeAdapter.kt", "Subzone.kt", "TopologyGraph.kt", "TorsoRegionExample.kt", "Validation.kt", "Zone.kt"),
+        "erect" to listOf("ErectChecks.kt", "ErectGrades.kt", "ErectGuard.kt", "ErectReading.kt", "ErectSheet.kt", "ErectSource.kt", "ReflexChecks.kt", "ReflexEvent.kt", "ReflexGrades.kt", "ReflexGuard.kt", "ReflexSheet.kt", "ReflexSource.kt"),
+        "wet" to listOf("WetChecks.kt", "WetClock.kt", "WetGrades.kt", "WetRenderer.kt", "WetRule.kt", "WetSolver.kt"),
+        "thermo" to listOf("Thermo.kt", "ThermoChecks.kt", "ThermoClock.kt", "ThermoEval.kt", "ThermoGrades.kt", "ThermoModel.kt", "ThermoRenderer.kt", "ThermoRules.kt"),
+        "smell" to listOf("Odor.kt", "OdorChecks.kt", "OdorGrades.kt", "OdorModel.kt", "OdorRefs.kt", "OdorRenderer.kt", "OdorRules.kt", "OdorWords.kt"),
+        "view" to listOf("Frustum.kt", "Projection.kt", "SceneNodeRef.kt", "ViewChecks.kt", "ViewGrades.kt", "Viewpoint.kt"),
+        "frame" to listOf("FrameCatalog.kt", "FrameChecks.kt", "FrameGrades.kt", "FrameGuard.kt", "FrameReading.kt"),
+)
+
     private val facilityHash = mapOf(
         "anatomy" to "672a29240f3920cb6b196bd9fc720b080521ab3b7c676e1d8e7dbb5cca48c208",
         "erect" to "11ec01b2be18a771921ccbb5a69b077a045b5378e6b19f8c92c61b29a4718c81",
@@ -67,33 +91,28 @@ class WireState983GateTest {
         return candidate
     }
 
-    private fun hashDir(rel: String): String {
-        val dir = path(rel)
-        assertTrue("设施目录不存在：$rel", dir.isDirectory)
+    private fun hashFiles(dirRel: String, files: List<String>): String {
+        val dir = path(dirRel)
+        assertTrue("设施目录不存在：$dirRel", dir.isDirectory)
+        assertTrue("$dirRel 的文件名单为空（名单配错会恒绿）", files.isNotEmpty())
         val digest = MessageDigest.getInstance("SHA-256")
-        val files = dir.walkTopDown()
-            .filter { it.isFile && it.extension == "kt" }
-            .sortedBy { it.relativeTo(dir).path.replace(File.separatorChar, '/') }
-        var n = 0
-        files.forEach { f ->
-            // 归一：分隔符一律 `/`、行尾一律 LF（仓库形态）——否则 Windows/CRLF 与 Linux/LF
-            // 会各算出一份指纹（862 同款坑；见 facilityHash 上方注释）。
-            val rel = f.relativeTo(dir).path.replace(File.separatorChar, '/')
-            digest.update(rel.toByteArray(Charsets.UTF_8))
+        files.sorted().forEach { name ->
+            val f = File(dir, name)
+            // 删了/改名了也必须红：名单里点名的文件不见了＝设施被动过
+            assertTrue("$dirRel/$name 不见了（被删或改名）——设施被动过", f.isFile)
+            digest.update(name.toByteArray(Charsets.UTF_8))
             val text = f.readText(Charsets.UTF_8).replace("\r\n", "\n")
             digest.update(text.toByteArray(Charsets.UTF_8))
-            n++
         }
-        assertTrue("$rel 源文件数异常：$n", n > 0)
         return digest.digest().joinToString("") { "%02x".format(it) }
     }
 
     private fun realSources(): Map<String, String> =
         listOf(s1, s2, s2Spec, s2Asm, s3, evid).associateWith { src(it).readText() }
 
-    private fun realHashes(): Map<String, String> = facilityHash.keys.associateWith {
-        hashDir("app/src/main/java/com/example/zhengdao/baopu/state/$it")
-    }
+private fun realHashes(): Map<String, String> = facilityHash.keys.associateWith {
+    hashFiles("app/src/main/java/com/example/zhengdao/baopu/state/$it", facilityFiles.getValue(it))
+}
 
     /** 三处各查「生产调用点 + 可观察证据 + 设施语义未动」；缺调用点同时报 Z5（不许沉默不接）。 */
     private fun audit(sources: Map<String, String>, hashes: Map<String, String>): List<Err> {
