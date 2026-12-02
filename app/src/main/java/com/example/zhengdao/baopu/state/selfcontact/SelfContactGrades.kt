@@ -21,6 +21,22 @@ internal object SelfContactGrades {
             "两端饱和是档位本身的性质，不是定义错。表自检因此只要求「不许降」（力↑不降、面积↓不降），" +
             "并额外钉死中/重力两行的面积三步严格上升——判据②要在档位允许的地方真的长牙"
 
+    /**
+     * 九格非零格逐格写死（查表而非 when，避免 10 分支触发 CyclomaticComplexMethod）。
+     * 力或面积为 NONE 一律无压；其余组合在表里查不到即无压 —— 与改前的 when 逐格等价。
+     */
+    private val GRID: Map<Pair<ForceTier, AreaTier>, PressureTier> = mapOf(
+        (ForceTier.LIGHT to AreaTier.POINT) to PressureTier.LIGHT,
+        (ForceTier.MEDIUM to AreaTier.POINT) to PressureTier.MEDIUM,
+        (ForceTier.MEDIUM to AreaTier.SURFACE) to PressureTier.LIGHT,
+        (ForceTier.HEAVY to AreaTier.POINT) to PressureTier.HEAVY,
+        (ForceTier.HEAVY to AreaTier.SURFACE) to PressureTier.MEDIUM,
+        (ForceTier.HEAVY to AreaTier.LARGE) to PressureTier.LIGHT,
+    )
+
+    private fun cellOf(force: ForceTier, area: AreaTier): PressureTier =
+        GRID[force to area] ?: PressureTier.NONE
+
     /** 力档×面积档 → 压强档。面积 NONE 一律无压；力 NONE 一律无压。 */
     val CELLS: Map<Pair<ForceTier, AreaTier>, PressureTier> = buildMap {
         for (f in ForceTier.entries) {
@@ -28,19 +44,6 @@ internal object SelfContactGrades {
         }
     }
 
-    private fun cellOf(force: ForceTier, area: AreaTier): PressureTier = when {
-        force == ForceTier.NONE || area == AreaTier.NONE -> PressureTier.NONE
-        force == ForceTier.LIGHT && area == AreaTier.POINT -> PressureTier.LIGHT
-        force == ForceTier.LIGHT && area == AreaTier.SURFACE -> PressureTier.NONE
-        force == ForceTier.LIGHT && area == AreaTier.LARGE -> PressureTier.NONE
-        force == ForceTier.MEDIUM && area == AreaTier.POINT -> PressureTier.MEDIUM
-        force == ForceTier.MEDIUM && area == AreaTier.SURFACE -> PressureTier.LIGHT
-        force == ForceTier.MEDIUM && area == AreaTier.LARGE -> PressureTier.NONE
-        force == ForceTier.HEAVY && area == AreaTier.POINT -> PressureTier.HEAVY
-        force == ForceTier.HEAVY && area == AreaTier.SURFACE -> PressureTier.MEDIUM
-        force == ForceTier.HEAVY && area == AreaTier.LARGE -> PressureTier.LIGHT
-        else -> PressureTier.NONE
-    }
 
     init {
         require(check(CELLS).isEmpty()) { "压强表自检不过：${check(CELLS)}" }
