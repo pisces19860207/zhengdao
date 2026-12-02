@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>抱朴 UI · v3 token 预览（1018 定稿）</title>
+<style>
+  :root{
+    /* ── §9.3 A 五色板（青/朱砂/金 系，v3 图实采） ── */
+    --colorQing:#0A6570;        /* 青·主 */
+    --colorQingZhong:#316F7C;   /* 青·中 */
+    --colorQingLiang:#16A0B0;   /* 青·亮 */
+    --colorQingShen:#1261B1;    /* 青·深 */
+    --colorZhusha:#C31D15;      /* 朱砂 */
+    --colorZhuQian:#F7E0DA;     /* 朱浅（推导：朱砂12%落宣纸） */
+    --colorJin:#AD7B45;         /* 金 */
+    --colorJinHuang:#EA974E;    /* 金·琥珀 */
+    --colorXuanzhi:#F5F3F4;     /* 宣纸·移动 */
+    --colorXuanzhiPc:#F2F5FA;   /* 宣纸·桌面 */
+    --colorMo:#0E152B;          /* 墨 */
+    /* ── B 状态四色 ── */
+    --stateSuccess:#16AF65; --stateWarning:#EA974E; --stateError:#D12A23; --stateInfo:#3E6E98;
+    /* ── C 中性 ── */
+    --ink2:#4B5780; --lineGray:#5E92A3; --hairline:#DCE4EC;
+    /* ── F 圆角（在仓 Radius.kt 八档） ── */
+    --rSwatch:4px; --rBadge:6px; --rChip:8px; --rPill:10px; --rButton:12px; --rDialog:14px; --rCard:16px; --rSheet:24px;
+    /* ── G 阴影 ── */
+    --shadowCard:0 2px 8px rgba(14,21,43,.08);
+    --shadowFloat:0 4px 16px rgba(14,21,43,.12);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    background:var(--colorXuanzhiPc); color:var(--colorMo);
+    font-family:"Source Han Serif SC","Noto Serif SC","Songti SC",serif;
+    font-size:16px; line-height:1.55; padding:32px 24px 64px;
+  }
+  .wrap{max-width:1080px;margin:0 auto}
+  h1{font-size:36px;font-weight:700;letter-spacing:.04em}
+  h1 .seal{display:inline-block;background:var(--colorZhusha);color:#fff;font-size:14px;border-radius:var(--rBadge);padding:2px 8px;margin-left:12px;vertical-align:middle}
+  .sub{color:var(--ink2);font-size:14px;margin-top:6px}
+  h2{font-size:24px;font-weight:600;margin:48px 0 4px;padding-left:12px;border-left:4px solid var(--colorQing)}
+  h2 small{font-size:12px;color:var(--lineGray);font-weight:400;margin-left:10px}
+  .note{font-size:12px;color:var(--ink2);margin-bottom:16px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:16px}
+  .cell{background:#fff;border-radius:var(--rCard);box-shadow:var(--shadowCard);overflow:hidden}
+  .swatch{height:88px;display:flex;align-items:flex-end;padding:8px;color:#fff;font-size:12px;font-family:ui-monospace,Consolas,monospace}
+  .cell .meta{padding:10px 12px}
+  .cell .name{font-size:14px;font-weight:600}
+  .cell .val{font-family:ui-monospace,Consolas,monospace;font-size:12px;color:var(--ink2)}
+  .cell .src{font-size:11px;color:var(--lineGray);margin-top:4px}
+  .bar{height:20px;border-radius:var(--rChip)}
+  /* 字号阶 */
+  .type-row{display:flex;align-items:baseline;gap:16px;padding:10px 0;border-bottom:1px solid var(--hairline)}
+  .type-row .tag{width:190px;flex:none;font-family:ui-monospace,Consolas,monospace;font-size:12px;color:var(--ink2)}
+  /* 间距阶 */
+  .space-row{display:flex;align-items:center;gap:12px;padding:6px 0}
+  .space-row .tag{width:150px;flex:none;font-family:ui-monospace,Consolas,monospace;font-size:12px;color:var(--ink2)}
+  .space-box{background:var(--colorQing);opacity:.85;height:16px;border-radius:2px}
+  /* 圆角阶 */
+  .radius-row{display:flex;align-items:center;gap:12px;padding:6px 0}
+  .radius-row .tag{width:190px;flex:none;font-family:ui-monospace,Consolas,monospace;font-size:12px;color:var(--ink2)}
+  .radius-box{width:56px;height:56px;background:var(--colorQingZhong)}
+  /* 阴影阶 */
+  .shadow-demo{width:180px;height:88px;background:#fff;display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--ink2);border-radius:var(--rCard)}
+  /* 组件样例 */
+  .demo{background:#fff;border-radius:var(--rCard);box-shadow:var(--shadowCard);padding:16px;margin-bottom:16px}
+  .demo h3{font-size:14px;color:var(--ink2);font-weight:600;margin-bottom:12px}
+  .kpi{display:flex;gap:12px;flex-wrap:wrap}
+  .kpi .card{flex:1;min-width:140px;border:1px solid var(--hairline);border-radius:var(--rCard);padding:12px}
+  .kpi .num{font-size:24px;font-weight:700}
+  .kpi .lbl{font-size:12px;color:var(--ink2)}
+  .kpi .delta{font-size:12px;font-family:ui-monospace,Consolas,monospace}
+  .up{color:var(--stateSuccess)} .down{color:var(--stateError)} .warn{color:var(--stateWarning)}
+  .alert{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:var(--rPill);margin-bottom:8px;font-size:14px}
+  .alert .dot{flex:none;width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-size:12px;font-weight:700}
+  .alert .t{font-size:11px;color:var(--lineGray)}
+  .alert.err{background:var(--colorZhuQian)} .alert.warn{background:#FDF0E1} .alert.info{background:#E8EFF7}
+  .tl{list-style:none;border-left:2px solid var(--hairline);padding-left:16px}
+  .tl li{position:relative;padding:4px 0;font-size:14px}
+  .tl li::before{content:"";position:absolute;left:-21px;top:11px;width:8px;height:8px;border-radius:50%;background:var(--colorQing)}
+  .tl li .t{font-size:11px;color:var(--lineGray);margin-right:8px;font-family:ui-monospace,Consolas,monospace}
+  .quick{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+  .quick .q{border:1px solid var(--hairline);border-radius:var(--rPill);padding:12px 8px;text-align:center;font-size:12px;color:var(--ink2)}
+  .quick .q i{display:block;font-style:normal;font-size:18px;color:var(--colorQing);margin-bottom:4px}
+  /* 跑马灯样例（朱胶囊·434 定稿形态＋v3 色值） */
+  .ticker{height:44px;display:flex;align-items:center;border:1.5px solid var(--colorZhusha);background:var(--colorZhuQian);border-radius:var(--rPill);padding:0 6px;gap:6px;overflow:hidden}
+  .ticker .badge{flex:none;width:60px;height:28px;border-radius:var(--rBadge);background:var(--colorZhusha);color:#fff;font-size:11px;display:flex;align-items:center;justify-content:center}
+  .ticker .track{flex:1;overflow:hidden;white-space:nowrap}
+  .ticker .track span{display:inline-block;font-size:13px;color:var(--colorMo);animation:ticker 9s linear infinite}
+  .ticker:hover .track span{animation-play-state:paused}
+  @keyframes ticker{0%{transform:translateX(100%)}100%{transform:translateX(-100%)}}
+  @media (prefers-reduced-motion: reduce){.ticker .track span{animation:none;transform:none}}
+  .topbar{display:flex;align-items:center;gap:8px;background:var(--colorXuanzhi);border-bottom:1px solid var(--hairline);border-radius:var(--rCard);padding:4px}
+  .topbar .icon{width:48px;height:44px;display:flex;align-items:center;justify-content:center;font-size:18px;color:var(--colorMo)}
+  .model-pill{display:flex;align-items:center;gap:8px;height:44px;border:1.5px solid var(--colorQing);border-radius:var(--rPill);padding:0 8px;font-size:13px;flex:1}
+  .model-pill .tile{width:28px;height:28px;border-radius:var(--rBadge);background:linear-gradient(135deg,var(--colorQing),var(--colorQingLiang));color:#fff;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700}
+  .model-pill + .ticker{flex:1}
+  footer{margin-top:56px;padding-top:16px;border-top:1px solid var(--hairline);font-size:12px;color:var(--lineGray)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>抱朴 UI · v3 token 预览<span class="seal">抱朴</span></h1>
+  <p class="sub">1018 批定稿 · 纯视觉验收页（不写 Compose、不进 Gradle） · 每格标 token 名＋值＋出处 · 值系对 v3 原图像素级实采，施工单对图复核</p>
+
+  <h2>A 五色板<small>青／朱砂／金 系（拍板④）</small></h2>
+  <p class="note">出处格式：图·块。HEX 为 4-bit 量化聚类均值实采；「推导」= 由实采值按标注公式导出。</p>
+  <div class="grid">
+    <div class="cell"><div class="swatch" style="background:var(--colorQing)">#0A6570</div><div class="meta"><div class="name">colorQing 青·主</div><div class="val">#0A6570</div><div class="src">v3-01 发送钮·底栏选中·区块头渐变深端</div></div></div>
+    <div class="cell"><div class="swatch" style="background:var(--colorQingZhong)">#316F7C</div><div class="meta"><div class="name">colorQingZhong 青·中</div><div class="val">#316F7C</div><div class="src">v3-01 头渐变中段；v3-02 侧栏选中</div></div></div>
+    <div class="cell"><div class="swatch" style="background:var(--colorQingLiang)">#16A0B0</div><div class="meta"><div class="name">colorQingLiang 青·亮</div><div class="val">#16A0B0</div><div class="src">v3-04 健康度环·资源三环</div></div></div>
+    <div class="cell"><div class="swatch" style="background:var(--colorQingShen)">#1261B1</div><div class="meta"><div class="name">colorQingShen 青·深</div><div class="val">#1261B1</div><div class="src">v3-05 侧栏选中·负载曲线主线</div></div></div>
+    <div class="cell"><div class="swatch" style="background:var(--colorZhusha)">#C31D15</div><div class="meta"><div class="name">colorZhusha 朱砂</div><div class="val">#C31D15</div><div class="src">v3-04 需要关注·v3-05 告警红·v3-01 印章</div></div></div>
+    <div class="cell"><div class="swatch" style="background:var(--colorZhuQian);color:var(--colorZhusha)">#F7E0DA</div><div class="meta"><div class="name">colorZhuQian 朱浅</div><div class="val">#F7E0DA（推导：朱砂12%落宣纸）</div><div class="src">v3-01 授权卡底·v3-02 告警条底</div></div></div>
+    <div class="cell"><div class="swatch" style="background:var(--colorJin)">#AD7B45</div><div class="meta"><div class="name">colorJin 金</div><div class="val">#AD7B45</div><div class="src">v3-01 印边·楼阁脊线；v3-02 金晕同族</div></div></div>
+    <div class="cell"><div class="swatch" style="background:var(--colorJinHuang)">#EA974E</div><div class="meta"><div class="name">colorJinHuang 金·琥珀</div><div class="val">#EA974E</div><div class="src">v3-03 已暂停 KPI·系统事件橙点</div></div></div>
+    <div class="cell"><div class="swatch" style="background:var(--colorXuanzhi);color:var(--ink2)">#F5F3F4</div><div class="meta"><div class="name">colorXuanzhi 宣纸·移动</div><div class="val">#F5F3F4</div><div class="src">v3-01 全幅纸底（n=128,751 簇）</div></div></div>
+    <div class="cell"><div class="swatch" style="background:var(--colorXuanzhiPc);color:var(--ink2)">#F2F5FA</div><div class="meta"><div class="name">colorXuanzhiPc 宣纸·桌面</div><div class="val">#F2F5FA</div><div class="src">v3-02~05 桌面纸底（n≈14 万）</div></div></div>
+    <div class="cell"><div class="swatch" style="background:var(--colorMo)">#0E152B</div><div class="meta"><div class="name">colorMo 墨</div><div class="val">#0E152B</div><div class="src">v3-02~05 正文/标题暗簇</div></div></div>
+  </div>
+
+  <h2>B 状态四色<small>＋ C 中性三档</small></h2>
+  <div class="grid">
+    <div class="cell"><div class="swatch" style="background:var(--stateSuccess)">#16AF65</div><div class="meta"><div class="name">stateSuccess 成功</div><div class="val">#16AF65</div><div class="src">v3-04 资源环·v3-03 今日完成</div></div></div>
+    <div class="cell"><div class="swatch" style="background:var(--stateWarning)">#EA974E</div><div class="meta"><div class="name">stateWarning 警告</div><div class="val">#EA974E</div><div class="src">v3-03 已暂停·v3-02 橙告警</div></div></div>
+    <div class="cell"><div class="swatch" style="background:var(--stateError)">#D12A23</div><div class="meta"><div class="name">stateError 错误</div><div class="val">#D12A23</div><div class="src">v3-03 异常 KPI·v3-05 告警红点</div></div></div>
+    <div class="cell"><div class="swatch" style="background:var(--stateInfo)">#3E6E98</div><div class="meta"><div class="name">stateInfo 信息</div><div class="val">#3E6E98</div><div class="src">v3-02 蓝告警·v3-03 提示 chip</div></div></div>
+    <div class="cell"><div class="swatch" style="background:var(--ink2)">#4B5780</div><div class="meta"><div class="name">ink2 次墨</div><div class="val">#4B5780</div><div class="src">v3-05 次要文本簇</div></div></div>
+    <div class="cell"><div class="swatch" style="background:var(--lineGray)">#5E92A3</div><div class="meta"><div class="name">lineGray 线灰</div><div class="val">#5E92A3</div><div class="src">v3-02 图标灰簇</div></div></div>
+    <div class="cell"><div class="swatch" style="background:var(--hairline);color:var(--ink2)">#DCE4EC</div><div class="meta"><div class="name">hairline 发丝线</div><div class="val">#DCE4EC</div><div class="src">v3-01 区块分隔浅簇</div></div></div>
+  </div>
+
+  <h2>D 字号阶<small>五档定版（v2-03 字号块 · v3 图对位）</small></h2>
+  <div class="demo">
+    <div class="type-row"><span class="tag">page 页面题 · 36sp Bold</span><span style="font-size:36px;font-weight:700">抱朴·决策中心</span></div>
+    <div class="type-row"><span class="tag">section 区块题 · 24sp Medium</span><span style="font-size:24px;font-weight:500">系统总览</span></div>
+    <div class="type-row"><span class="tag">body 正文 · 16sp</span><span style="font-size:16px">正在调用工具：网络搜索</span></div>
+    <div class="type-row"><span class="tag">card 卡题 · 14sp</span><span style="font-size:14px">运行中 Agent</span></div>
+    <div class="type-row"><span class="tag">aux 辅读 · 12sp</span><span style="font-size:12px">2026-10-31 14:28:17 · 原因：API 调用超时</span></div>
+  </div>
+  <p class="note">顶栏跑马灯 13sp／类目标 11sp 照 434 定稿不动（§9.8）；与在仓 Type.kt 阶梯（34/22/17/15/13/10sp）的对齐归施工单。</p>
+
+  <h2>E 间距阶<small>4/8/12/16/24dp（v2-03 间距块 · v3-02 实测对位）</small></h2>
+  <div class="demo">
+    <div class="space-row"><span class="tag">space-1 · 4dp</span><span class="space-box" style="width:4px"></span></div>
+    <div class="space-row"><span class="tag">space-2 · 8dp（顶栏段间）</span><span class="space-box" style="width:8px"></span></div>
+    <div class="space-row"><span class="tag">space-3 · 12dp（KPI 列距）</span><span class="space-box" style="width:12px"></span></div>
+    <div class="space-row"><span class="tag">space-4 · 16dp（卡距/卡内衬）</span><span class="space-box" style="width:16px"></span></div>
+    <div class="space-row"><span class="tag">space-5 · 24dp</span><span class="space-box" style="width:24px"></span></div>
+  </div>
+
+  <h2>F 圆角阶<small>沿在仓 Radius.kt 八档（门禁 check-radius-tokens.py）</small></h2>
+  <div class="demo">
+    <div class="radius-row"><span class="tag">rSwatch 4dp</span><span class="radius-box" style="border-radius:4px"></span></div>
+    <div class="radius-row"><span class="tag">rBadge 6dp（类目标）</span><span class="radius-box" style="border-radius:6px"></span></div>
+    <div class="radius-row"><span class="tag">rChip 8dp</span><span class="radius-box" style="border-radius:8px"></span></div>
+    <div class="radius-row"><span class="tag">rPill 10dp（跑马灯容器）</span><span class="radius-box" style="border-radius:10px"></span></div>
+    <div class="radius-row"><span class="tag">rButton 12dp</span><span class="radius-box" style="border-radius:12px"></span></div>
+    <div class="radius-row"><span class="tag">rDialog 14dp</span><span class="radius-box" style="border-radius:14px"></span></div>
+    <div class="radius-row"><span class="tag">rCard 16dp（仪表盘卡）</span><span class="radius-box" style="border-radius:16px"></span></div>
+    <div class="radius-row"><span class="tag">rSheet 24dp</span><span class="radius-box" style="border-radius:24px"></span></div>
+  </div>
+
+  <h2>G 阴影阶<small>新档（v3 图实采；实现手法归施工单）</small></h2>
+  <div class="demo" style="background:var(--colorXuanzhiPc);display:flex;gap:24px;flex-wrap:wrap">
+    <div class="shadow-demo" style="box-shadow:var(--shadowCard)">shadowCard<br>0/8dp/墨8%</div>
+    <div class="shadow-demo" style="box-shadow:var(--shadowFloat)">shadowFloat<br>4/16dp/墨12%</div>
+    <div class="shadow-demo" style="box-shadow:none;border-bottom:1px solid var(--hairline)">shadowHair<br>无影·1dp 发丝线</div>
+  </div>
+
+  <h2>组件静态样例<small>七件归 tab 见登记表 §9.6；此处五件</small></h2>
+
+  <div class="demo"><h3>KPI 卡（玄览·总览区｜v3-03）</h3>
+    <div class="kpi">
+      <div class="card"><div class="lbl">总任务数</div><div class="num">128 <span class="delta up">↑12%</span></div></div>
+      <div class="card"><div class="lbl">运行中</div><div class="num">24 <span class="delta up">↑8%</span></div></div>
+      <div class="card"><div class="lbl">已暂停</div><div class="num">6 <span class="delta warn">↓14%</span></div></div>
+      <div class="card"><div class="lbl">异常</div><div class="num">2 <span class="delta down">↑50%</span></div></div>
+    </div>
+  </div>
+
+  <div class="demo"><h3>环形（玄览｜v3-02 系统健康度 95%）</h3>
+    <svg width="120" height="120" viewBox="0 0 120 120" role="img" aria-label="系统健康度 95%">
+      <circle cx="60" cy="60" r="48" fill="none" stroke="var(--hairline)" stroke-width="12"/>
+      <circle cx="60" cy="60" r="48" fill="none" stroke="var(--stateSuccess)" stroke-width="12"
+        stroke-dasharray="301.6" stroke-dashoffset="15.1" stroke-linecap="round" transform="rotate(-90 60 60)"/>
+      <text x="60" y="58" text-anchor="middle" font-size="24" font-weight="700" fill="var(--colorMo)">95%</text>
+      <text x="60" y="78" text-anchor="middle" font-size="11" fill="var(--ink2)">系统健康度</text>
+    </svg>
+  </div>
+
+  <div class="demo"><h3>告警条（玄览·告警与通知｜v3-02 三条；「去处理」→律令）</h3>
+    <div class="alert err"><span class="dot" style="background:var(--stateError)">!</span><span>史官 任务执行异常<br><span class="t">2026-10-31 14:28:17 · 原因：API 调用超时</span></span></div>
+    <div class="alert warn"><span class="dot" style="background:var(--stateWarning)">⏸</span><span>有 2 个任务等待授权<br><span class="t">请前往律令处理</span></span></div>
+    <div class="alert info"><span class="dot" style="background:var(--stateInfo)">i</span><span>系统自动清理完成<br><span class="t">清理了 874MB 临时文件</span></span></div>
+  </div>
+
+  <div class="demo"><h3>时间线（玄览·任务执行流｜v3-05；审计留痕同组件归律令）</h3>
+    <ul class="tl">
+      <li><span class="t">14:32:18</span>指挥官：分配任务 #20251108093245 → 史官</li>
+      <li><span class="t">14:32:19</span>史官：开始解析文档（耗时约 18s）</li>
+      <li><span class="t">14:32:37</span>史官：解析完成，准备归档</li>
+      <li><span class="t">14:32:43</span>任务执行成功 🎉</li>
+    </ul>
+  </div>
+
+  <div class="demo"><h3>快捷格（抱朴·输入区｜v3-01「文件/截图/任务/计划」）</h3>
+    <div class="quick">
+      <div class="q"><i>🗎</i>文件</div>
+      <div class="q"><i>✂</i>截图</div>
+      <div class="q"><i>◷</i>任务</div>
+      <div class="q"><i>▤</i>计划</div>
+    </div>
+  </div>
+
+  <h2>抱朴顶栏新稿<small>§9.8 视觉层——四件层级不动·跑马灯保留</small></h2>
+  <p class="note">前（434 定稿）→ 后（v3 新稿）只换色值：☰｜模型区（青描边·青渐变徽标）｜跑马灯（朱浅底·朱砂描边·实心朱砂类目标）｜🛡（→律令）＋发丝线。层级零变化。</p>
+  <div class="topbar">
+    <span class="icon">☰</span>
+    <div class="model-pill"><span class="tile">D</span><span>V4 flash · 深度</span></div>
+    <div class="ticker" title="悬停＝模拟「展开持续暂停」">
+      <span class="badge">这次学到</span>
+      <span class="track"><span>人物关系网新增 3 条边——金吾卫巡查记录已并入画像，可指到具体权重项</span></span>
+    </div>
+    <span class="icon">🛡</span>
+  </div>
+
+  <footer>
+    1018·UI 视觉方案定稿配套预览页 ｜ 纯视觉验收，不进构建、不进 Gradle ｜ token 值出处与判据自检见 <b>docs/UI批-设计源与边界.md §九</b> ｜
+    实采口径：v3 五张原图（OneDrive\Pictures，sha256 前 12：3bb6e83ba0ce / 0b86bc973bc5 / 6ec2974a9de7 / 3042ad1f75a5 / bdd65a3a28bf）像素级量化聚类均值，施工单对原图复核后落 `Color.kt`。
+  </footer>
+</div>
+</body>
+</html>
