@@ -304,6 +304,9 @@ internal object ToolGroupTable {
         "novel_annotations" to ToolGroup.LIBRARY,
         "novel_timeline_append" to ToolGroup.LIBRARY,
         "novel_annotation_reply" to ToolGroup.LIBRARY,
+        // 1076：正文写入口（唯一一件能落正文的）——同归 LIBRARY；写类 ⇒ DEFAULT_DISABLED 默认关
+        // （与 609 的两件写同一房型：默认关，设置里显式开才可用）。
+        "novel_chapter_write" to ToolGroup.LIBRARY,
         // 649 批一：内容创作资料包检索（组默认关，靠设置开关＋本轮 L1 命中挂载）
         "pack_search" to ToolGroup.PACK,
         // 988：精确计算（纯函数 R0）。归 DATA 组（默认不可见），但进 UNLOCK_FREE_SILENT
@@ -1596,7 +1599,9 @@ internal object BaopuToolCatalog {
         "organize",
         "organize_preview",
         // 小说工程三件（第一百五十五批 · W1/W2）：建项目 CONFIRM；看项目/续写简报 FREE 只读。
-        // 正文写作仍走 write_file/edit_file，本组只是项目层骨架与简报
+        // **1076 起正文不再走 write_file/edit_file**：正文只有一个入口 novel_chapter_write
+        // （它写前过 579 门禁，见 NovelChapterGate）；通用写工具撞上 正文/ 一律拒并记账
+        // （NovelPaths.writeBlocked）。本组仍只是项目层骨架与简报。
         "novel_create",
         "novel_project",
         "novel_continue",
@@ -1750,6 +1755,8 @@ internal object BaopuToolCatalog {
     val DEFAULT_DISABLED: Set<String> = setOf(
         "novel_timeline_append",
         "novel_annotation_reply",
+        // 1076：正文写入口默认关（写类口径同 609 两件；门禁在工具内部，关着更不会误触）
+        "novel_chapter_write",
     )
 
     /** 一张表（顺序即 tools 数组顺序——稳定，缓存友好；读类在前，写类在后）。 */
@@ -1832,6 +1839,9 @@ internal object BaopuToolCatalog {
         Entry("novel_annotations") { NovelAnnotationsTool.spec(it) },
         Entry("novel_timeline_append") { NovelTimelineAppendTool.spec(it) },
         Entry("novel_annotation_reply") { NovelAnnotationReplyTool.spec(it) },
+        // 1076：正文写入口（1064 器 5 的落地件）——写前过 579 门禁、落真源再投影镜像；
+        // 通用 write_file/edit_file 从此写不进 正文/（NovelPaths.writeBlocked 拒并记账）。
+        Entry("novel_chapter_write") { NovelChapterWriteTool.spec(it) },
         // 610：通读两件（读章用既有 book_outline/read_file 的 machinery——同一套行号口径；
         // 预检 FREE 先报预算，开跑 CONFIRM 再闸一遍：超额不启动、断点续跑）。
         Entry("novel_readthrough") { NovelReadthroughTool.planSpec(it) },

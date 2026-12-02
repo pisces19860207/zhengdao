@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Batch 1076: the single entry point for writing chapter body text (novel_chapter_write).
+     Separate file (same pattern as 158/182/198) so the shared strings.xml stays untouched. -->
+<resources>
+<string name="baopu_tool_novel_chapter_write">Write a chapter</string>
+<string name="baopu_tool_novel_chapter_write_desc">Write one chapter (the only entry point). The gate runs first: 作品/&lt;book&gt;/章纲/NNN.md must exist with all seven fields non-empty, otherwise it is refused ("no outline, no pen"). The result is projected to the read-only mirror 小说/&lt;book&gt;/正文/NNN.md. Never overwrites an existing chapter.</string>
+</resources>

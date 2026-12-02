@@ -139,6 +139,9 @@ internal object WriteFileTool {
         if (rel.isBlank()) return WritePreflight.Stop(ToolOutcome.Failed("缺少必填参数「$ARG_PATH」"))
         // 第三十七批 A 段：人设与技能索引只能走提案/设置页，工具不许直接写（动手之前就拒）
         PersonaGuard.blocked(rel)?.let { return WritePreflight.Stop(ToolOutcome.Rejected(it)) }
+        // 1076：小说正文／镜像也不许通用写工具直写（正文只走 novel_chapter_write，它写前过 579 门禁；
+        // 镜像只读）。与上一行同口径：**在动手之前**拒，拒 ⇒ Rejected ⇒ 工具失败审计自动记一笔。
+        NovelPaths.writeBlocked(root, rel)?.let { return WritePreflight.Stop(ToolOutcome.Rejected(it)) }
         if (content.isEmpty()) {
             return WritePreflight.Stop(
                 ToolOutcome.Failed("参数「$ARG_CONTENT」为空（没有要写的内容；不想写就别调 write_file）"),

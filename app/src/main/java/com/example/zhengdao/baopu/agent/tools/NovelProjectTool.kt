@@ -3,11 +3,13 @@
 // 第一百五十五批 · W1/W2 小说工程 v1（写小说 ＋ 续写）。派工单四条硬纪律逐条落地：
 // 1. **不另造章节解析**：单文件书的目录仍是 `book_outline`（ChapterSplitter 内核）；
 //    工程化项目的「章」就是 `正文/` 目录里一个文件一个章，按文件名排序，无需解析；
-// 2. **写作仍走 write_file/edit_file**：本文件只有 novel_create 真写盘（只建骨架：
-//    `book.json` ＋ `正文/` 目录，CONFIRM 每次一张卡）；novel_project / novel_continue
+// 2. **正文只走 `novel_chapter_write`（1076 收口）**：本文件只有 `novel_create` 真写盘（只建骨架：
+//    `book.json` ＋ `正文/` 目录，CONFIRM 每次一张卡）；`novel_project` / `novel_continue`
 //    都是 FREE 只读，**没有任何写盘能力**（连目录都不建——建项目只走 novel_create）；
-// 3. **不覆盖已有正文**：续写简报只给「append 追加 / 新开一章」两条路，
-//    覆盖是 write_file 的显式参数（overwrite=true 且先备份），本工具不提供也不建议；
+//    1076 之前正文靠通用 `write_file` 写，那条路现在会被 `NovelPaths.writeBlocked` 拒掉
+//    （否则 579 的「无章纲不动笔」在写正文时根本没被调用）；
+// 3. **不覆盖已有正文**：续写简报只给「新开一章」一条路（1076 起 `正文/` 连 append 都禁——
+//    旧章一个字不动，续写一律新开章），本工具不提供也不建议覆盖；
 // 4. **长文不硬塞**：续写简报只带项目元数据＋最后一章的**末段**（有界截断），
 //    整本书从不进上下文；上下文预算归 ContextAssembler/压缩管线管。
 package com.example.zhengdao.baopu.agent
@@ -228,9 +230,9 @@ internal object NovelCreateTool {
     fun spec(workspaceRoot: () -> File): ToolSpec = ToolSpec(
         name = "novel_create",
         description = "新建小说项目（小说/<书名>/）：书名、全书大纲、每章目标字数、" +
-            "主要人物（每行「名字：简介」）、前情摘要。建好项目后，章节正文用 write_file " +
-            "写到 正文/ 目录（一章一个文件，如 正文/第001章-标题.md），后续用 novel_project " +
-            "看目录与字数、novel_continue 拿续写简报。每次新建都要用户点确认卡。" +
+            "主要人物（每行「名字：简介」）、前情摘要。建好项目后，章节正文用 " +
+            "**novel_chapter_write**（写前要过门禁：正文/ 不许再用 write_file 直写，会被拒）。" +
+            "后续用 novel_project 看目录与字数、novel_continue 拿续写简报。每次新建都要用户点确认卡。" +
             "**title 必填**（书名，会做成目录名），参数示例：" +
             "{\"title\":\"我的书\",\"outline\":\"三卷：…\",\"chapter_target_words\":3000}。",
         inputSchema = jsonObjectOf(
@@ -261,7 +263,7 @@ internal object NovelCreateTool {
 
     /**
      * 建项目（目录已存在 ⇒ 拒绝不覆盖；书名非法 ⇒ 可读拒绝）。
-     * 只写 `book.json` ＋ 建 `正文/` 目录，**不写任何正文**——正文走 write_file。
+     * 只写 `book.json` ＋ 建 `正文/` 目录，**不写任何正文**——正文走 novel_chapter_write。
      */
     fun create(root: File, args: JSONObject): ToolOutcome {
         val title = args.optString(ARG_TITLE).trim()
@@ -294,8 +296,10 @@ internal object NovelCreateTool {
             "小说项目已建：$NOVEL_ROOT_DIR/$title\n" +
                 "－ 元数据：$NOVEL_META_FILE（大纲/每章目标字数/人物/设定都在里面，可随时用 edit_file 改）\n" +
                 "－ 正文目录：$NOVEL_BODY_DIR/（空的，还没有章节）\n" +
-                "下一步：用 write_file 写第一章到 $NOVEL_BODY_DIR/第001章-<标题>.md" +
-                "（一次最多 200 行，长了分次写；写完可用 novel_project 看目录与字数）。",
+                "下一步：先写这一章的章纲（${NovelPaths.sourceLabel()}/章纲/001.md，" +
+                "七字段齐），再用 novel_chapter_write 写第一章" +
+                "（正文只许这一个入口；write_file 写 $NOVEL_BODY_DIR/ 会被拒）。" +
+                "写完可用 novel_project 看目录与字数。",
         )
     }
 
@@ -367,7 +371,7 @@ internal object NovelProjectTool {
                 if (meta.recap.isNotEmpty()) append("前情：${meta.recap}\n")
                 if (meta.notes.isNotEmpty()) append("设定：${meta.notes}\n")
                 if (chapters.isEmpty()) {
-                    append("正文：还没有章节（写第一章用 write_file 到 $NOVEL_BODY_DIR/）")
+                    append("正文：还没有章节（写第一章用 novel_chapter_write；write_file 写 $NOVEL_BODY_DIR/ 会被拒）")
                 } else {
                     append("正文（${chapters.size} 章，共 $total 字）：\n")
                     append("文件\t字数\t对比目标\n")
@@ -396,7 +400,7 @@ internal object NovelContinueTool {
         name = "novel_continue",
         description = "拿一份续写简报：接哪一章哪一段（最后一章的文件与末段原文）、" +
             "主要人物与设定、一致性提示。**path 可省略**：只有一个项目时自动用它。" +
-            "**不覆盖已有正文**）或 write_file 新开下一章；本工具只读不改。",
+            "**不覆盖已有正文**：续写一律新开一章（用 novel_chapter_write）；本工具只读不改。",
         inputSchema = jsonObjectOf(
             "type" to "object",
             "properties" to jsonObjectOf(
@@ -434,7 +438,8 @@ internal object NovelContinueTool {
         if (chapters.isEmpty()) {
             return ToolOutcome.Failed(
                 "这个项目还没有正文：$NOVEL_ROOT_DIR/${meta.title}/$NOVEL_BODY_DIR/ 是空的。" +
-                    "先写第一章（write_file 到 $NOVEL_BODY_DIR/第001章-<标题>.md），谈续写要有前文可接。",
+                    "先写第一章（第001章 的章纲 ${NovelPaths.sourceLabel()}/章纲/001.md，七字段齐），" +
+                    "再用 novel_chapter_write 落正文——谈续写要有前文可接。",
             )
         }
         val last = chapters.last()
@@ -459,10 +464,11 @@ internal object NovelContinueTool {
                 if (meta.recap.isNotEmpty()) append("前情：${meta.recap}\n")
                 if (meta.notes.isNotEmpty()) append("设定：${meta.notes}\n")
                 append("末段（原文照抄，接这里往下写）：\n$tail\n")
-                append("动笔两条路（都不覆盖已有正文）：\n" +
-                    "－ 续在本章：edit_file path=\"$NOVEL_BODY_DIR/${last.fileName}\" op=append\n" +
-                    "－ 新开一章：write_file path=\"$NOVEL_BODY_DIR/第NNN章-<标题>.md\"" +
-                    "（NNN 接现有章号往后排；用 novel_project 确认章数）")
+                append("动笔怎么接（1076 起正文只有一条路）：\n" +
+                    "－ 新开一章：先给这一章补章纲（${NovelPaths.sourceLabel()}/章纲/NNN.md，七字段齐），" +
+                    "再调 novel_chapter_write 一次写完。\n" +
+                    "－ **不再支持「续在本章」**：$NOVEL_BODY_DIR/ 现在禁改（write_file/edit_file 都会被拒），" +
+                    "旧章一个字不动，续写一律新开一章。")
             }.trimEnd(),
         )
     }

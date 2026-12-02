@@ -433,6 +433,9 @@ internal data class RiskTable(
                 "novel_annotations" to ToolRule(RiskClass.R0),
                 "novel_timeline_append" to ToolRule(RiskClass.R1, alwaysAsk = true, writePathKeys = setOf("path")),
                 "novel_annotation_reply" to ToolRule(RiskClass.R1, alwaysAsk = true, writePathKeys = setOf("path")),
+                // 1076：正文写入口——写的是真源正文（创作物），R1＋必问（同 609 两件写；
+                // 它没有 path 形参：路径由 书名＋章号拼出，档位不靠 path 键判）。
+                "novel_chapter_write" to ToolRule(RiskClass.R1, alwaysAsk = true),
                 "run_subtasks" to ToolRule(RiskClass.R2),
                 // 614（549 遗留的配套三行之一）：外部 A2A 委派进档。
                 // **alwaysAsk 不是可选项**：未分类时走的是 fail-closed「必问」硬线（AskTierRules

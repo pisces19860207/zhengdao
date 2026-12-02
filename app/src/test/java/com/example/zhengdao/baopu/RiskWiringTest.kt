@@ -408,9 +408,10 @@ class RiskWiringTest {
                 // 654 进表两件（learn_draft_submit R1 / learn_trace_summary R0）＝ 120 行（无新风险维度，版本不动）
                 // 648 进表一件（exam_peer_agent R2+alwaysAsk：出题也是外发，必问）＝ 121 行（无新风险维度，版本不动）
                 // 988 进表一件（calc R0 纯函数）＝ 122 行
+                // 1076 进表一件（novel_chapter_write R1＋必问：写真源正文）＝ 123 行（无新风险维度，版本不动）
         assertEquals(
-            "表行数变了：先对账再改（988 基线 121 + calc 1 ⇒ 122）",
-            122,
+            "表行数变了：先对账再改（988 基线 121 + calc 1 + 1076 正文写入口 1 ⇒ 123）",
+            123,
             RiskTable.DEFAULT.tools.size,
         )
         assertEquals("豁免集合变了", setOf("bash"), RiskTable.DEFAULT.exempt)

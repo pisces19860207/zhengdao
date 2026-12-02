@@ -1,0 +1,160 @@
+// 独立开发声明：本文件为本项目原创，不含对第三方源码的拷贝。
+//
+// 依据：派工单第一千零七十六批（正文写入口收口）③「路径映射只留一处」。
+//
+// 为什么要有这个文件（1064 交付里如实登记的待确认项）
+//   1063 把大纲／章纲的真源定在 `作品/`（`docs/大纲落点.md` §一），而仓里已有的九个
+//   novel_* 工具全按 `小说/<书名>/` 取文件（`NovelProjectTool.kt:22`）。两套根并存
+//   ⇒ 同一份事实有两个可写处，必然漂。本文件是**唯一一张映射表**：真源在 `作品/`，
+//   `小说/<书名>/` 是对应的**只读镜像**；除了这张表，任何地方都不许再写一遍路径规则
+//   （源码门禁 `NovelChapterWriteTest.映射表只有一处` 会扫字面量抓「第二个根」）。
+//
+// 映射一律是「同书名、同资产、换根」：
+//   `作品/<书名>/<资产>`（真源，可写） ⇄ `小说/<书名>/<资产>`（镜像，只读投影）
+//   资产闭集见 [Asset]：大纲.md ／ 章纲/NNN.md ／ 正文/NNN.md。
+//   `book.json`、`角色/`、`关系/`、`时间线/`、`批注/` 只在 `小说/` 一份，**不是镜像**
+//   （它们不从 `作品/` 派生，所以谈不上「两处并存」）。
+//
+// 写口只有两个：
+//   1. 正文 → 只许 `novel_chapter_write`（它写前过 579 门禁，见 `NovelChapterGate`）；
+//   2. 章纲／大纲 → 人写或后续 `novel_outline_patch`（1077）；通用 `write_file` 可以写
+//      真源那一侧，但写**镜像**那一侧一律拒（镜像只读）。
+//   ⇒ 通用写工具碰不到任何一条能绕开门禁的路：写正文（真源或镜像）都被 [writeBlocked] 挡下。
+package com.example.zhengdao.baopu.agent
+
+import com.example.zhengdao.baopu.FilePaths
+import com.example.zhengdao.baopu.PersonaGuard
+import java.io.File
+
+internal object NovelPaths {
+
+    /** 真源根目录名（1063 · A 方案）。字面量只许出现在本文件（源码门禁会抓）。 */
+    const val SOURCE_ROOT = "作品"
+
+    /** 镜像根目录名（= 155 批的 `小说/`）。 */
+    const val MIRROR_ROOT = NOVEL_ROOT_DIR
+
+    /** 有真源的三类资产（闭集：加一类就在这张表里加一行，别在别处再写一遍路径）。 */
+    enum class Asset(val dirName: String, val fileOnly: Boolean) {
+        /** 卷-章索引：`大纲.md`。 */
+        OUTLINE("大纲.md", true),
+
+        /** 一章一文件的章纲目录：`章纲/007.md`。 */
+        CHAPTER_OUTLINE("章纲", false),
+
+        /** 一章一个文件的正文目录：`正文/007.md`。 */
+        BODY(NOVEL_BODY_DIR, false),
+    }
+
+    /** 通用写工具撞上「正文」时的固定话术（一字不差，判据按前缀比对）。 */
+    const val BODY_REJECT_PREFIX = "小说正文只能走 novel_chapter_write（写前过 579 门禁），工具不许直写："
+
+    /** 通用写工具撞上「镜像」时的固定话术（镜像只读：写真源再投影）。 */
+    const val MIRROR_REJECT_PREFIX = "小说/<书名>/ 是 作品/<书名>/ 的只读镜像（要改写真源再投影），工具不许写镜像："
+
+    /** 章号 → 文件名（三位数字，`7` ⇒ `007.md`；不依赖 Locale 的数字形）。 */
+    fun chapterName(chapterNo: Int): String = chapterNo.toString().padStart(3, '0') + ".md"
+
+    /**
+     * 给人看的根标签（话术／工具描述里一律用它，别在别处再写一遍「作品/」字面量——
+     * 源码门禁 `NovelChapterWriteTest.映射表只有一处` 会把第二处抓出来）。
+     */
+    fun sourceLabel(): String = "$SOURCE_ROOT/<书名>"
+
+    /** 镜像侧的同款标签。 */
+    fun mirrorLabel(): String = "$MIRROR_ROOT/<书名>"
+
+    /** 真源目录：`作品/<书名>/`。 */
+    fun sourceDir(root: File, book: String): File = File(File(root, SOURCE_ROOT), book)
+
+    /** 镜像目录：`小说/<书名>/`。 */
+    fun mirrorDir(root: File, book: String): File = File(File(root, MIRROR_ROOT), book)
+
+    /** 真源文件（目录型资产要带章号；文件型资产不收章号）。 */
+    fun sourceFile(root: File, book: String, asset: Asset, chapterNo: Int? = null): File =
+        assetFile(sourceDir(root, book), asset, chapterNo)
+
+    /** 镜像文件（与真源同形）。 */
+    fun mirrorFile(root: File, book: String, asset: Asset, chapterNo: Int? = null): File =
+        assetFile(mirrorDir(root, book), asset, chapterNo)
+
+    /** 展示用相对路径（回执／拒绝话术里给人看的那个）。 */
+    fun rel(book: String, asset: Asset, chapterNo: Int? = null, mirror: Boolean): String {
+        val head = (if (mirror) MIRROR_ROOT else SOURCE_ROOT) + "/" + book + "/"
+        return head + when {
+            asset.fileOnly -> asset.dirName
+            chapterNo == null -> asset.dirName + "/"
+            else -> asset.dirName + "/" + chapterName(chapterNo)
+        }
+    }
+
+    private fun assetFile(dir: File, asset: Asset, chapterNo: Int?): File = when {
+        asset.fileOnly -> File(dir, asset.dirName)
+        chapterNo == null -> File(dir, asset.dirName)
+        else -> File(File(dir, asset.dirName), chapterName(chapterNo))
+    }
+
+    /**
+     * 真源 → 镜像的**投影**（唯一实现：只在真源落盘成功之后调一次）。
+     *
+     * 为什么是复制而不是「让镜像读真源」：`小说/<书名>/正文/` 是既有小说工具
+     * （`novel_project` / `novel_continue`）唯一认的位置，它们不认 `作品/`；映射表若只写在
+     * 本文件却让读者各自去猜，等于把「一处映射」变成「一处映射＋三处解释」。
+     * 所以：写一次真源，投影一次镜像，读者照旧读镜像。
+     *
+     * 投影失败**不吞**：返回 false，调用方在回执里说清楚（正文已落真源、镜像没落）。
+     */
+    fun project(source: File, mirror: File): Boolean = runCatching {
+        mirror.parentFile?.mkdirs()
+        val tmp = File(mirror.parentFile, mirror.name + ".novel-tmp")
+        source.copyTo(tmp, overwrite = true)
+        if (!tmp.renameTo(mirror)) {
+            tmp.copyTo(mirror, overwrite = true)
+            tmp.delete()
+        }
+        true
+    }.getOrDefault(false)
+
+    /**
+     * 通用写工具（`write_file` / `edit_file`）的**拒写判定**（纯函数、零 IO，JVM 直测）。
+     *
+     * 三种命中：
+     * 1. `小说/<书名>/正文/<章>.md` 与 `作品/<书名>/正文/<章>.md` ⇒ [BODY_REJECT_PREFIX]（正文只许专用入口，
+     *    真源那一侧同样拒 —— 不然「绕过门禁写真源」就是一条比镜像更近的后门）；
+     * 2. `小说/<书名>/大纲.md`、`小说/<书名>/章纲/<章>.md` ⇒ [MIRROR_REJECT_PREFIX]（镜像只读）；
+     * 3. 其余（`book.json`、`角色/`、`关系/`、`时间线/`、`批注/`、`作品/<书名>/章纲/<章>.md`）放行。
+     *
+     * 判据口径与 [PersonaGuard] 一致：先归一成段序列再**逐段精确比对**，不用字符串前缀
+     * （`小说2/`、`./作品/`、`a/../`、反斜杠、绝对路径这些变体都要判得一样）。
+     */
+    fun writeBlocked(root: File, relPath: String): String? {
+        val raw = relPath.trim()
+        if (raw.isEmpty()) return null
+        val segs = PersonaGuard.normalize(raw) ?: return null
+        if (segs.isEmpty()) return null
+        val rootAt = segs.indexOfFirst { it == MIRROR_ROOT || it == SOURCE_ROOT }
+        if (rootAt < 0) return null
+        val isSource = segs[rootAt] == SOURCE_ROOT
+        val after = segs.subList(rootAt + 1, segs.size)
+        val asset = assetAt(after) ?: return null
+        // 话术里给**工作区相对路径**：管线的 path 已被解析成绝对路径，直接印出去会顶满
+        // 工具失败审计的 160 字上限（`ERROR_EVIDENCE_CHARS`），把「哪个路径」截掉一半。
+        val shown = FilePaths.display(root, if (File(raw).isAbsolute) File(raw) else File(root, raw))
+        return when {
+            // 正文两头都拒：真源侧是「绕过门禁」，镜像侧是「写镜像」。
+            asset.second == Asset.BODY -> BODY_REJECT_PREFIX + shown
+            isSource -> null
+            else -> MIRROR_REJECT_PREFIX + shown
+        }
+    }
+
+    /** 在 `<书名>/…` 或省略书名的 `…` 里认出资产段；返回（位置，资产）。 */
+    private fun assetAt(after: List<String>): Pair<Int, Asset>? {
+        if (after.isEmpty()) return null
+        for (i in 0..minOf(1, after.lastIndex)) {
+            val asset = Asset.entries.firstOrNull { it.dirName == after[i] } ?: continue
+            return i to asset
+        }
+        return null
+    }
+}

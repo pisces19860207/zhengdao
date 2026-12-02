@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 第一千零七十六批：正文写入口（novel_chapter_write）。单独成文件（房型照 158/182/198），
+     对公共 strings.xml 零字节改动；既有 9 个 novel 串留在公共文件里，本批只搬新的一件。 -->
+<resources>
+<string name="baopu_tool_novel_chapter_write">写一章正文</string>
+<string name="baopu_tool_novel_chapter_write_desc">写一章正文（唯一入口）。写前先过门禁：真源 作品/&lt;书名&gt;/章纲/NNN.md 要存在且七字段齐，否则拒写「无章纲不动笔」；写完投影到只读镜像 小说/&lt;书名&gt;/正文/NNN.md。不覆盖旧章。</string>
+</resources>

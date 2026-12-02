@@ -138,7 +138,7 @@ class NovelProjectToolTest {
     // ── W2 续写（接上下文/不覆盖/一致性提示）────────────────────────────
 
     @Test
-    fun `续写简报_接哪章哪段_给append与新章两条路`() {
+    fun `续写简报_接哪章哪段_只给新开一章一条路`() {
         val root = tmp()
         create(root, "title" to "续写书", "chapter_target_words" to 500)
         writeChapter(root, "续写书", "第001章-开端.md", "第一章\n\n他在山门扫了十年地。\n今天师父叫他进去。")
@@ -147,8 +147,11 @@ class NovelProjectToolTest {
         val text = (r as ToolOutcome.Ok).text
         assertTrue("接哪一章", text.contains("第001章-开端.md"))
         assertTrue("接哪一段（末段原文）", text.contains("今天师父叫他进去"))
-        assertTrue("追加路径", text.contains("op=append"))
-        assertTrue("新章路径", text.contains("write_file"))
+        // 1076 改的是**建议**，不是判据：正文只有一个入口（写前过门禁），
+        // 「续在本章 append」那条路连同 write_file 一起被拒了，简报不许再教。
+        assertTrue("新章路径必须给专用入口", text.contains("novel_chapter_write"))
+        assertFalse("不许再教 op=append（1076 起正文连 append 都禁）", text.contains("op=append"))
+        assertTrue("要说清「续在本章」不再支持", text.contains("不再支持"))
         assertFalse("绝不建议覆盖参数", text.contains("overwrite"))
     }
 

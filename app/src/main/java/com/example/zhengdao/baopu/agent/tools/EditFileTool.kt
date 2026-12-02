@@ -181,6 +181,9 @@ internal object EditFileTool {
         if (rel.isBlank()) return null to ToolOutcome.Failed("缺少必填参数「$ARG_PATH」")
         // 第三十七批 A 段：同上（edit_file 改的也是那两个文件）
         PersonaGuard.blocked(rel)?.let { return null to ToolOutcome.Rejected(it) }
+        // 1076：小说正文／镜像同样不许 edit_file 改（正文只走 novel_chapter_write；
+        // 镜像只读）。同 PersonaGuard 口径：动手之前拒，Rejected ⇒ 工具失败审计记一笔。
+        NovelPaths.writeBlocked(root, rel)?.let { return null to ToolOutcome.Rejected(it) }
         if (op !in OPS) {
             return null to ToolOutcome.Failed("参数「$ARG_OP」只能是 ${OPS.joinToString("／")}，收到的是「$op」")
         }

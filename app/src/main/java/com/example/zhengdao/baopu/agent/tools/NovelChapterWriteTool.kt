@@ -1,0 +1,147 @@
+// 独立开发声明：本文件为本项目原创，不含对第三方源码的拷贝。
+//
+// 依据：派工单第一千零七十六批 ①（专用写入口）＋ 1064 设计 §二·器 5（`novel_chapter_write`）。
+//
+// 这个文件解的是 1064 如实登记的**红线①**：
+//   `ToolRegistry.kt:1599` 当时自己写着「正文写作仍走 write_file/edit_file」
+//   ⇒ 模型直接 `write_file` 把正文塞进 `正文/`，579 的「无章纲不动笔」与八查**一次都没被调用**。
+//   现在正文只有这一个入口：它**第一件做的事**是过门禁（`NovelChapterGate.canWrite`），
+//   门禁不过 ⇒ 拒写并记账（走 `ToolOutcome.Rejected` ⇒ `工具失败审计.jsonl`，与 609 同一通道）。
+//
+// 顺序（变异 V1 专抓）
+//   门禁 → 读 body → 查目标是否存在 → 写真源 → 投影镜像。
+//   把门禁挪到「写完之后」表面上仍有调用点，实际等于没门禁 —— 所以门禁必须是第一行代码，
+//   而不是「写失败时顺带报一句」。
+package com.example.zhengdao.baopu.agent
+
+import org.json.JSONObject
+import java.io.File
+
+internal object NovelChapterWriteTool {
+
+    const val ARG_BOOK = "book"
+    const val ARG_NO = "no"
+    const val ARG_BODY = "body"
+
+    fun spec(workspaceRoot: () -> File): ToolSpec = ToolSpec(
+        name = "novel_chapter_write",
+        description = "写小说的一章正文（**这是唯一能写正文的入口**，正文别再走 write_file）。" +
+            "写前先过 579 门禁：真源 ${NovelPaths.sourceLabel()}/章纲/NNN.md 必须存在且七字段" +
+            "（地点/在场/道具/时间锚/目标/冲突/结果）都非空，否则拒写并说明缺哪块 —— 无章纲不动笔。" +
+            "一次只写一章一个文件，目标已存在则拒（不覆盖、不续写旧章，续写请开新章）。" +
+            "落盘走真源 ${NovelPaths.sourceLabel()}/正文/NNN.md，随后投影到只读镜像 " +
+            "${NovelPaths.mirrorLabel()}/正文/NNN.md。" +
+            "写前只核章纲；八查里的一致性/AI 味/空间/比例/声线要读正文，属写后段，本工具不跑。" +
+            "**no 必填**（章号，1–999，落成三位文件名如 007.md）；book 省略＝唯一项目。" +
+            "每次写入都要用户点确认卡。",
+        inputSchema = jsonObjectOf(
+            "type" to "object",
+            "properties" to jsonObjectOf(
+                ARG_BOOK to jsonObjectOf(
+                    "type" to "string",
+                    "description" to "书名（小说/<书名>/ 的目录名）；省略＝工作区里只有一个项目时用它",
+                ),
+                ARG_NO to jsonObjectOf(
+                    "type" to "integer",
+                    "description" to "章号（1–999；写成三位文件名，如 7 ⇒ 正文/007.md）",
+                ),
+                ARG_BODY to jsonObjectOf(
+                    "type" to "string",
+                    "description" to "这一章的正文（整章一次给；不追加到旧章）",
+                ),
+            ),
+            "required" to jsonArrayOf(ARG_NO, ARG_BODY),
+            "additionalProperties" to false,
+        ),
+        permission = ToolPermission.CONFIRM,
+        timeoutMs = ToolTimeout.FILE_MS,
+    ) { args -> write(workspaceRoot(), args) }
+
+    /**
+     * 写一章（纯函数：root/args 已定、无 Android 依赖，JVM 直测）。
+     *
+     * 五种结局：
+     * - 门禁不过：[Rejected]（拒并记账；**一个字节都不写**，真源与镜像都不建目录）；
+     * - 正文为空：[Failed]（可重试——模型改完再调）；
+     * - 目标已存在：[Rejected]（exists——不覆盖旧章，续写另开章）；
+     * - 写真源失败：[Failed]（IO 错误，镜像不投影，如实说）；
+     * - 成功：[Ok]（回执带字数、门禁结论、写前三查的**实际状态**）。
+     */
+    fun write(root: File, args: JSONObject): ToolOutcome {
+        val chapterNo = args.optInt(ARG_NO, -1)
+        val book = args.optString(ARG_BOOK).trim()
+        // 先定位项目（只读）：门禁要知道「哪本书」，路径一律由书名拼出，不收任意路径参数。
+        val picked = NovelProjectStore.pick(root, if (book.isEmpty()) "" else "$NOVEL_ROOT_DIR/$book")
+        val dir = picked.dir ?: return ToolOutcome.Failed(picked.error ?: "项目目录无效")
+        val title = dir.name
+
+        // ① 门禁第一：读 body 之前、建目录之前、落盘之前。
+        when (val verdict = NovelChapterGate.canWrite(root, title, chapterNo)) {
+            is NovelChapterGate.Verdict.Block -> return ToolOutcome.Rejected(verdict.reason)
+            is NovelChapterGate.Verdict.Pass -> Unit
+        }
+
+        val body = args.optString(ARG_BODY)
+        if (body.isBlank()) {
+            return ToolOutcome.Failed("参数「$ARG_BODY」为空（没有正文可写；不想写就别调本工具）")
+        }
+        val source = NovelPaths.sourceFile(root, title, NovelPaths.Asset.BODY, chapterNo)
+        val mirror = NovelPaths.mirrorFile(root, title, NovelPaths.Asset.BODY, chapterNo)
+        if (source.isFile || mirror.isFile) {
+            return ToolOutcome.Rejected(
+                "exists: 第 ${NovelPaths.chapterName(chapterNo)} 已经有正文，本工具不覆盖" +
+                    "（续写请新开一章：换 no 再调）",
+            )
+        }
+        if (!atomicWrite(source, body)) {
+            return ToolOutcome.Failed("写正文失败（IO 错误）：${NovelPaths.rel(title, NovelPaths.Asset.BODY, chapterNo, false)}")
+        }
+        // 投影：真源落盘成功之后才复制到镜像（镜像读者是既有的 novel_project / novel_continue）。
+        val projected = NovelPaths.project(source, mirror)
+        // 章纲也镜像一次：这一章刚被门禁读过，让镜像与真源在这一章上保持一致。
+        val outline = NovelPaths.sourceFile(root, title, NovelPaths.Asset.CHAPTER_OUTLINE, chapterNo)
+        if (outline.isFile) {
+            NovelPaths.project(
+                outline,
+                NovelPaths.mirrorFile(root, title, NovelPaths.Asset.CHAPTER_OUTLINE, chapterNo),
+            )
+        }
+        return ToolOutcome.Ok(receipt(title, chapterNo, body, projected))
+    }
+
+    /** 回执：字数、落点、门禁结论、三条写前查的**实际状态**（没跑就写没跑）。 */
+    private fun receipt(book: String, chapterNo: Int, body: String, projected: Boolean): String {
+        val words = NovelProjectStore.wordCount(body)
+        val checks = NovelChapterGate.preflight().joinToString("｜") { "${it.name}=${it.state}" }
+        val projectNote = if (projected) {
+            "镜像已同步：${NovelPaths.rel(book, NovelPaths.Asset.BODY, chapterNo, mirror = true)}"
+        } else {
+            "镜像**未**同步（投影失败：真源已落盘、镜像还是旧的；重调本工具会被 exists 拦，请手工复制或用导出）"
+        }
+        return buildString {
+            append("已写入第 $chapterNo 章（${NovelPaths.chapterName(chapterNo)}）：")
+            append(NovelPaths.rel(book, NovelPaths.Asset.BODY, chapterNo, mirror = false)).append('\n')
+            append("字数：$words（非空白字符，与 novel_project 同口径）\n")
+            append("门禁：canWrite=PASS（七字段齐）｜").append(checks).append('\n')
+            append(projectNote).append('\n')
+            append("八查里的一致性／AI 味／空间／比例／声线要读正文，属写后段：本工具没跑，也不声称跑过。")
+        }
+    }
+
+    /** 原子写（先 .tmp 再 rename；半截正文比不写更坏——口径同 `write_file`）。 */
+    private fun atomicWrite(target: File, text: String): Boolean {
+        target.parentFile?.mkdirs()
+        val tmp = File(target.parentFile, target.name + ".novel-tmp")
+        return runCatching {
+            tmp.writeText(text, Charsets.UTF_8)
+            if (!tmp.renameTo(target)) {
+                tmp.copyTo(target, overwrite = true)
+                tmp.delete()
+            }
+            true
+        }.getOrElse {
+            runCatching { tmp.delete() }
+            false
+        }
+    }
+}

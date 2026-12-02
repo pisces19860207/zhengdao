@@ -210,6 +210,14 @@ class L6BoundaryGateTest {
             // delete 只删自己那件 tmp。不写任何记忆树/账本（账走 FileOpLog）。
             "agent/tools/OfficeSink.kt" to setOf("mkdirs", "writeBytes", "delete"),
             "agent/tools/NovelTimelineTool.kt" to setOf("mkdirs"),
+            // 1076：正文写入口的落盘手法。**路径不是模型指的**——真源文件由 书名＋章号 经
+            // NovelPaths 唯一映射表拼出（SOURCE_ROOT/书名/正文/NNN.md），工具参数里没有路径可填；
+            // mkdirs 只建 `作品/<书名>/正文/` 这一层，writeText 写 `<章>.novel-tmp` 再 rename
+            // （原子，半截正文比不写更坏），delete 只删自己那件 tmp。
+            "agent/tools/NovelChapterWriteTool.kt" to setOf("mkdirs", "writeText", "delete"),
+            // 1076：真源→镜像的投影。mkdirs 只建镜像那一层目录；delete 只删自己写坏的 tmp；
+            // 拷贝一律「真源 → 镜像」，从不反向（镜像只读），也不删任何正文。
+            "agent/tools/NovelPaths.kt" to setOf("mkdirs", "delete"),
         )
     }
 
