@@ -97,6 +97,23 @@ internal object TaskGrantBoard {
     fun currentOffer(): GrantOffer? = offer
 
     /**
+     * 契约入效后只**挂候选**（1058）：卡面拿得到 facts，但这一格还没成交——
+     * `openedGrantId` 仍是空串，执行路径问 208 时照样走"未授权 ⇒ 逐次问"。
+     *
+     * 与 [beginOpen] 的分界就是有没有用户那一下点「开工」：本方法一个账都不记，
+     * 也不碰 `TaskGrantRuntime`（装不装归开单口）。新候选顶掉旧候选时，旧的开单事实
+     * 一起归零——一份契约一张单，不拿上一张的批准替这一张背书。
+     */
+    fun noteCandidate(candidate: GrantOffer) {
+        offer = candidate
+        openedGrantId = ""
+        binding = null
+        revokeNote = ""
+        lastReading = null
+        pending = null
+    }
+
+    /**
      * 开单成交（点「开工」/debug 探针同一个口）。
      *
      * 只做三件事：记下"这张单绑的是哪一份三元组"、把 opId 账本清场、把候选单收走

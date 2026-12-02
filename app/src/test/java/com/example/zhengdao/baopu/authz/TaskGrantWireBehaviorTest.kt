@@ -106,7 +106,7 @@ class TaskGrantWireBehaviorTest {
         val now = TaskGrantWire.monoMs()
         val offer = TaskGrantWire.buildOffer(contract(touches, goal), ws, 7L, epoch, now, System.currentTimeMillis())
             .first ?: throw AssertionError("这一轮没生成候选单，开不了")
-        val r = TaskGrantWire.openGrant(offer, defaultGrantSelection(offer.facts), ws, epoch, now, System.currentTimeMillis())
+        val r = TaskGrantWire.openGrant(offer, AuthzFixtures.fullSelection(offer.facts), ws, epoch, now, System.currentTimeMillis())
         assertTrue("开单没成：${r.reason}", r.installed)
         return TaskGrantBoard.currentOffer()!!
     }
@@ -480,7 +480,7 @@ class TaskGrantWireBehaviorTest {
         touch("notes/a.md")
         val now = TaskGrantWire.monoMs()
         val offer = TaskGrantWire.buildOffer(contract(listOf("notes")), ws, 7L, epoch, now, 0L).first!!
-        val r = TaskGrantWire.openGrant(offer, defaultGrantSelection(offer.facts), ws, epoch, now, 0L)
+        val r = TaskGrantWire.openGrant(offer, AuthzFixtures.fullSelection(offer.facts), ws, epoch, now, 0L)
         assertFalse("没装配落点 ⇒ 不开单", r.installed)
         assertTrue(r.reason.contains(WireRefusal.LEDGER_NOT_ASSEMBLED.cn))
         assertNull(TaskGrantRuntime.active(now))

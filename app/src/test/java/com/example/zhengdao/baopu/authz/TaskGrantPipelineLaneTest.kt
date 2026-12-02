@@ -171,7 +171,7 @@ class TaskGrantPipelineLaneTest {
         )
         val offer = TaskGrantWire.buildOffer(contract, ws, 7L, epoch, now, System.currentTimeMillis()).first
             ?: throw AssertionError("这一轮没生成候选单：${contract.touches}")
-        val r = TaskGrantWire.openGrant(offer, defaultGrantSelection(offer.facts), ws, epoch, now, System.currentTimeMillis())
+        val r = TaskGrantWire.openGrant(offer, AuthzFixtures.fullSelection(offer.facts), ws, epoch, now, System.currentTimeMillis())
         assertTrue("开单没成：${r.reason}", r.installed)
         return TaskGrantRuntime.current()!!.grant
     }

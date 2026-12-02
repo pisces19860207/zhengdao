@@ -125,9 +125,17 @@ internal data class GrantSelection(
 
 }
 
-/** 卡上默认：全勾（默认值＝「我都看过了，这一单照批准的范围做」）。 */
+/**
+ * 卡上默认：**一个都不勾**（1058 授权闭环修复）。
+ *
+ * 批准契约只谈"这次做什么、碰哪些对象"，不等于"这一单免问"。默认全勾会在用户没点
+ * 「开工」时就替她落一条 `DecisionActor.USER` 批准行并装上免问授权——那正是 1058
+ * 要修的洞。空集合是合法勾选（见 [GrantSelection.empty]）：照旧逐次问，等她真点。
+ *
+ * 参数保留是为了让调用方仍按"这一份 facts 的卡"取默认值；默认形状对所有 facts 一致。
+ */
 internal fun defaultGrantSelection(facts: TaskGrantFacts): GrantSelection =
-    GrantSelection(facts.objects.map { it.handle }, facts.actions)
+    GrantSelection(emptyList(), emptyList())
 
 /** 勾/取消一个对象（纯函数：返回新的一份，不改入参）。 */
 internal fun toggleGrantObject(selection: GrantSelection, handle: String): GrantSelection =

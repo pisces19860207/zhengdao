@@ -88,11 +88,13 @@ import com.example.zhengdao.baopu.Provider
 import com.example.zhengdao.baopu.ProviderPrefs
 import com.example.zhengdao.baopu.Providers
 import com.example.zhengdao.baopu.TasteProfile
+import com.example.zhengdao.baopu.authz.TaskGrantBoard
 import com.example.zhengdao.baopu.TopBarSlot
 import com.example.zhengdao.baopu.TopicFlowPhase
 import com.example.zhengdao.baopu.TopicSuggest
 import com.example.zhengdao.baopu.UsageCopy
 import com.example.zhengdao.baopu.agent.RunState
+import com.example.zhengdao.baopu.agent.startTaskGrant
 import com.example.zhengdao.baopu.cards.CardLedger
 import com.example.zhengdao.baopu.cards.CitationVerdict
 import com.example.zhengdao.baopu.cards.OutputCards
@@ -1131,9 +1133,21 @@ internal fun BaopuScreen(
                 // 计划已从消息正文撤出（BaopuMessageList 不再内联计划卡），本会话所有
                 // 计划按轮集中在这里；无计划 ⇒ 组件自己什么都不画（零占位）。
                 // 不遮输入框由物理位置保证（本 Box 只到输入框上方）；不做自动展开。
+                // 1058 修法 A：开工卡复原。契约入效只在板上挂**候选**（未授权），
+                // 卡面拿它的 facts 画勾选段；只有人点「开工」才走 startTaskGrant 成交。
+                // 已开过的单不再接第二次点击——不给同一件事落两条 USER 批准行。
+                val grantCandidate = TaskGrantBoard.currentOffer()
                 BaopuPlanArea(
                     messages = controller.messages,
                     running = controller.busy,
+                    grant = grantCandidate?.facts,
+                    onStart = { selection ->
+                        if (TaskGrantBoard.openedGrantId().isEmpty()) {
+                            TaskGrantBoard.currentOffer()?.let { offer ->
+                                startTaskGrant(offer, selection, BaopuRuntime.workspaceRoot(context))
+                            }
+                        }
+                    },
                 )
                 // 「⬇ 回到最新」浮标（主单 §2.4.1）：不在底部才出现，有新内容带
                 // 小圆点；点一下回底并清标记。文案复用旧键 taiji_back_to_latest

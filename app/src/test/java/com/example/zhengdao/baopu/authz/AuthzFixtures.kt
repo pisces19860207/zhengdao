@@ -53,6 +53,13 @@ internal object AuthzFixtures {
         presentedPayloadHash = "presented-hash-249",
     )
 
+    /**
+     * 「全部勾上」的**测试专用**选择：1058 起卡面默认一个都不勾，凡是夹具想开一张真单，
+     * 必须显式说全勾——不许再借 `defaultGrantSelection` 这个名字混过去。
+     */
+    fun fullSelection(facts: TaskGrantFacts): GrantSelection =
+        GrantSelection(facts.objects.map { it.handle }, facts.actions)
+
     /** 真装一次（走的与生产同一条路：快照合法 → 进程代号 → 没到期）。 */
     fun state(
         grant: TaskGrant = grant(),

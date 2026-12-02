@@ -54,6 +54,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.zhengdao.R
 import com.example.zhengdao.baopu.PlanRules
+import com.example.zhengdao.baopu.authz.GrantSelection
+import com.example.zhengdao.baopu.authz.TaskGrantFacts
 import com.example.zhengdao.core.TimeFormats
 import com.example.zhengdao.ui.theme.isZhengdaoDark
 import com.example.zhengdao.ui.theme.rPill
@@ -273,6 +275,9 @@ internal fun BaopuPlanArea(
     messages: List<BaopuUiMessage>,
     running: Boolean,
     modifier: Modifier = Modifier,
+    // 1058 修法 A：开工卡复原。两者都给齐才画授权段；缺省 null ⇒ 老卡面逐字不变。
+    grant: TaskGrantFacts? = null,
+    onStart: ((GrantSelection) -> Unit)? = null,
 ) {
     val plans = remember(messages, running) { planAreaPlans(messages, running) }
     val capsule = remember(messages, running) { planCapsuleState(messages, running) }
@@ -348,6 +353,8 @@ internal fun BaopuPlanArea(
                                 onToggle = {
                                     userChoice = userChoice + (summary.roundKey to !planSummaryExpanded(summary, running, userChoice))
                                 },
+                                grant = grant,
+                                onStart = onStart,
                             )
                         }
                         if (slice.hiddenCount > 0) {
@@ -415,6 +422,8 @@ private fun PlanSummaryBlock(
     nowMs: Long,
     accent: Color,
     onToggle: () -> Unit,
+    grant: TaskGrantFacts? = null,
+    onStart: ((GrantSelection) -> Unit)? = null,
 ) {
     val title = planGroupTitle(summary)
     val titleText = when (title.kind) {
@@ -472,6 +481,9 @@ private fun PlanSummaryBlock(
                 rowMinHeightDp = PLAN_ROW_MIN_DP,
                 highlightIndex = summary.currentStepIndex?.minus(1),
                 accentColor = accent,
+                // 1058 修法 A：把面板里这张卡接回开工卡——默认不勾，点「开工」才 openGrant。
+                grant = grant,
+                onStart = onStart,
             )
         }
         if (summary.stale) {

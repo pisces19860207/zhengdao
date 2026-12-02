@@ -8,9 +8,12 @@ package com.example.zhengdao.baopu.agent
 import com.example.zhengdao.baopu.PlanRules
 import com.example.zhengdao.baopu.PlanRules.PlanItem
 import com.example.zhengdao.baopu.PlanStore
+import com.example.zhengdao.baopu.authz.GrantOffer
+import com.example.zhengdao.baopu.authz.GrantSelection
+import com.example.zhengdao.baopu.authz.OpenResult
 import com.example.zhengdao.baopu.authz.ProcessEpoch
+import com.example.zhengdao.baopu.authz.TaskGrantBoard
 import com.example.zhengdao.baopu.authz.TaskGrantWire
-import com.example.zhengdao.baopu.authz.defaultGrantSelection
 import java.io.File
 import com.example.zhengdao.baopu.plan.GoalBoard
 import com.example.zhengdao.baopu.plan.GoalRules
@@ -284,9 +287,12 @@ internal class PlanController(
                 val armed = PreReadWiring.armByLongTask(applied.items.size, crossSession())
                 if (armed) log("抱朴预读：本任务要求回执（自动：${applied.items.size} 步${if (crossSession()) "，跨会话" else ""}）")
             }
-            // 977 #4：契约入效 ⇒ 开一张任务级授权单（buildOffer/openGrant 此前零消费）。
-            // 谁提＝她批准的那份契约、谁批＝USER、落哪个账＝208 的 TOOL_GRANT 行（openGrant 内部记）。
-            // 列不出对象清单／额度越界 ⇒ buildOffer 返 null，照旧逐次问（不硬凑一张盖不住范围的单）。
+            // 977 #4：契约入效 ⇒ 算出一张**候选**授权单挂板（buildOffer 此前零消费）。
+            // 1058 修正：这里**只挂候选、不成交**——批准契约不等于全量授权。原先这一格直接
+            // openGrant(defaultGrantSelection(全勾))，等于用户没点过「开工」就替她落了一条
+            // DecisionActor.USER 的 TOOL_GRANT 行并装上免问授权。现在开单口只由开工卡的
+            // 「开工」按钮触发（startTaskGrant，见文件末），这一格只把卡面 facts 备好。
+            // 列不出对象清单／额度越界 ⇒ buildOffer 返 null，板上没候选 ⇒ 照旧逐次问。
             runCatching {
                 val root = File(workspaceRoot())
                 val offer = TaskGrantWire.buildOffer(
@@ -294,12 +300,10 @@ internal class PlanController(
                     TaskGrantWire.monoMs(), System.currentTimeMillis(),
                 ).first
                 if (offer != null) {
-                    TaskGrantWire.openGrant(
-                        offer, defaultGrantSelection(offer.facts), root, ProcessEpoch.current,
-                        TaskGrantWire.monoMs(), System.currentTimeMillis(), log,
-                    )
+                    TaskGrantBoard.noteCandidate(offer)
+                    log("抱朴授权：契约入效只挂候选（未授权，逐次问；等开工卡点「开工」）")
                 }
-            }.onFailure { log("抱朴授权：契约入效开单失败 ${it.javaClass.simpleName}: ${it.message}") }
+            }.onFailure { log("抱朴授权：契约入效挂候选失败 ${it.javaClass.simpleName}: ${it.message}") }
         } else if (inForce) {
             PlanContractBoard.notePlan(applied.items)
         } else if (freshContract) {
@@ -1198,3 +1202,23 @@ internal object PlanPledgeSeed {
         }
     }
 }
+
+/**
+ * 开工卡上点「开工」才走这里（1058 修法 A）：**唯一**的生产开单口。
+ *
+ * 为什么放在本文件而不是 UI 文件：977 的接线结论是「`openGrant` 只有一个生产调用点，
+ * 且这个点在 agent 侧」——把触发从契约入效挪到用户点击，不改那一条结论，只改谁叫它。
+ * [TaskGrantWire.openGrant] 内部照旧以 `DecisionActor.USER` 落 TOOL_GRANT 行；因此这条
+ * 调用必须也只能由用户动作到达（当前唯一调用方：开工卡「开工」按钮）。
+ *
+ * 空勾选会被引擎侧原样挡回（"一个都没勾＝照旧逐次问"），不会落账、不会装授权。
+ */
+internal fun startTaskGrant(
+    offer: GrantOffer,
+    selection: GrantSelection,
+    root: File,
+    log: (String) -> Unit = { },
+): OpenResult = TaskGrantWire.openGrant(
+    offer, selection, root, ProcessEpoch.current,
+    TaskGrantWire.monoMs(), System.currentTimeMillis(), log,
+)
