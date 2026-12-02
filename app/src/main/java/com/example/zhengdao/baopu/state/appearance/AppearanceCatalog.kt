@@ -139,10 +139,15 @@ internal object AppearanceCatalog {
     /** 报告/测试用的逐行清单（确定性：同表逐字一致）。 */
     fun table(): List<String> = ALL.map { spec ->
         val who = spec.suppliers.joinToString("+") { it.name }
-        val how = when (val r = spec.rule) {
-            is CompareRule.Number -> "数值容差 ${AppearanceValue.fmt(r.tolerance)}"
-            is CompareRule.Word -> "档名逐字"
-            is CompareRule.Different -> "口径不同（不选边）"
+        // 单源行没有"互校"这回事：表里如实写"单源"，不把规则里的容差摆出来冒充尺子。
+        val how = if (spec.suppliers.size == 1) {
+            "单源（不互校）"
+        } else {
+            when (val r = spec.rule) {
+                is CompareRule.Number -> "数值容差 ${AppearanceValue.fmt(r.tolerance)}"
+                is CompareRule.Word -> "档名逐字"
+                is CompareRule.Different -> "口径不同（不选边）"
+            }
         }
         "${spec.id}\t${spec.cn}\t$who\t$how"
     }
