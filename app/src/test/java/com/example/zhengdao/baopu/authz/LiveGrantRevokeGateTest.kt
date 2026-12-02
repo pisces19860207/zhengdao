@@ -68,9 +68,14 @@ class LiveGrantRevokeGateTest {
         assertTrue("栏里没有撤按钮的回调", section.contains("onRevoke = {"))
         assertTrue("栏的数据没从控制器取", section.contains("controller.liveGrantRows()"))
 
-        val dialog = code(region(raw, "confirmRevoke?.let { row ->", "// 回滚二次确认"))
-        assertTrue("二次确认那颗钮没接控制器", dialog.contains("controller.onRevokeLiveGrant(row.id)"))
+        // 确认框的本体（1081 起抽成独立 composable，detekt 墙）；它与调用点分开钉：
+        // 本体负责"长得像高危"，调用点负责"按下去到控制器"。
+        val dialog = code(region(raw, "private fun RevokeGrantConfirmDialog(", "private fun LiveGrantSection("))
         assertTrue("确认框不是高危样式（标题没用 error 色）", dialog.contains("color = MaterialTheme.colorScheme.error"))
+        assertTrue("确认钮没接回调（onConfirm）", dialog.contains("onClick = onConfirm"))
+
+        val call = code(region(raw, "confirmRevoke?.let { row ->", "// 回滚二次确认"))
+        assertTrue("二次确认那颗钮没接控制器", call.contains("controller.onRevokeLiveGrant(row.id)"))
     }
 
     @Test

@@ -2515,11 +2515,11 @@ internal class BaopuChatController(
                     ),
                     variant = DecisionVariant.AUTHORIZATION,
                     title = appCtx.getString(
-                        R.string.baopu_live_grant_scope,
+                        R.string.baopu_authz_live_scope,
                         toolLabelOf(g.tool),
                         (g.scope ?: com.example.zhengdao.baopu.ConfirmScope.ONLY_ONCE).label,
                     ),
-                    subtitle = appCtx.getString(R.string.baopu_live_grant_used, g.useCount),
+                    subtitle = appCtx.getString(R.string.baopu_authz_live_used, g.useCount),
                     undoable = true,
                 )
             }
@@ -2534,12 +2534,12 @@ internal class BaopuChatController(
                     ),
                     variant = DecisionVariant.AUTHORIZATION,
                     title = appCtx.getString(
-                        R.string.baopu_live_grant_lease,
+                        R.string.baopu_authz_live_lease,
                         l.cls,
                         appCtx.getString(leaseScopeLabel(l.scope.kind)),
                     ),
                     subtitle = appCtx.getString(
-                        R.string.baopu_live_grant_lease_left,
+                        R.string.baopu_authz_live_lease_left,
                         l.remaining(),
                         leftMin,
                     ),
@@ -2552,7 +2552,7 @@ internal class BaopuChatController(
                 variant = DecisionVariant.AUTHORIZATION,
                 title = t.title,
                 subtitle = t.subtitle,
-                badge = appCtx.getString(R.string.baopu_live_grant_revoked_badge, hhmm(t.atMs)),
+                badge = appCtx.getString(R.string.baopu_authz_live_revoked_badge, hhmm(t.atMs)),
                 undoable = false,
             )
         }
@@ -2562,13 +2562,13 @@ internal class BaopuChatController(
     /** 撤过的那一行「点开才看」的那段（时间＋原因；没撤过 ⇒ null）。 */
     fun liveGrantRevokeDetail(id: String): String? {
         val t = revokedGrantRows.value[id] ?: return null
-        return appCtx.getString(R.string.baopu_live_grant_revoked_detail, hhmm(t.atMs), t.reason)
+        return appCtx.getString(R.string.baopu_authz_live_revoked_detail, hhmm(t.atMs), t.reason)
     }
 
     private fun leaseScopeLabel(kind: com.example.zhengdao.baopu.authz.LeaseScope.Kind): Int = when (kind) {
-        com.example.zhengdao.baopu.authz.LeaseScope.Kind.DIR -> R.string.baopu_live_grant_scope_dir
-        com.example.zhengdao.baopu.authz.LeaseScope.Kind.HOST -> R.string.baopu_live_grant_scope_host
-        com.example.zhengdao.baopu.authz.LeaseScope.Kind.WORKSPACE -> R.string.baopu_live_grant_scope_any
+        com.example.zhengdao.baopu.authz.LeaseScope.Kind.DIR -> R.string.baopu_authz_live_scope_dir
+        com.example.zhengdao.baopu.authz.LeaseScope.Kind.HOST -> R.string.baopu_authz_live_scope_host
+        com.example.zhengdao.baopu.authz.LeaseScope.Kind.WORKSPACE -> R.string.baopu_authz_live_scope_any
     }
 
     /**
@@ -2583,7 +2583,7 @@ internal class BaopuChatController(
         val row = runCatching { liveGrantRows().firstOrNull { it.id == id } }.getOrNull()
         val title = row?.title.orEmpty()
         val subtitle = row?.subtitle.orEmpty()
-        val reason = appCtx.getString(R.string.baopu_live_grant_revoke_reason, title.ifBlank { target.ref })
+        val reason = appCtx.getString(R.string.baopu_authz_live_revoke_reason, title.ifBlank { target.ref })
         scope.launch {
             val outcome = withContext(Dispatchers.IO) {
                 com.example.zhengdao.baopu.authz.LiveGrantRevoke.revoke(
@@ -2608,18 +2608,18 @@ internal class BaopuChatController(
                         )
                     val (text, level) = when {
                         !outcome.accounted ->
-                            appCtx.getString(R.string.baopu_live_grant_revoked_no_ledger, title) to BaopuNoteLevel.Error
+                            appCtx.getString(R.string.baopu_authz_live_revoked_no_ledger, title) to BaopuNoteLevel.Error
                         outcome.stopped ->
-                            appCtx.getString(R.string.baopu_live_grant_revoked_stopped, title) to BaopuNoteLevel.Info
-                        else -> appCtx.getString(R.string.baopu_live_grant_revoked, title) to BaopuNoteLevel.Info
+                            appCtx.getString(R.string.baopu_authz_live_revoked_stopped, title) to BaopuNoteLevel.Info
+                        else -> appCtx.getString(R.string.baopu_authz_live_revoked, title) to BaopuNoteLevel.Info
                     }
                     decisionNote = BaopuNote(text, level)
                 }
                 com.example.zhengdao.baopu.authz.LiveRevokeOutcome.Nothing ->
-                    decisionNote = BaopuNote(appCtx.getString(R.string.baopu_live_grant_gone), BaopuNoteLevel.Error)
+                    decisionNote = BaopuNote(appCtx.getString(R.string.baopu_authz_live_gone), BaopuNoteLevel.Error)
                 is com.example.zhengdao.baopu.authz.LiveRevokeOutcome.Failed ->
                     decisionNote = BaopuNote(
-                        appCtx.getString(R.string.baopu_live_grant_failed, outcome.note),
+                        appCtx.getString(R.string.baopu_authz_live_failed, outcome.note),
                         BaopuNoteLevel.Error,
                     )
             }

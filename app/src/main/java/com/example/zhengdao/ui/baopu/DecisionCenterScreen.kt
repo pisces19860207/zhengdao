@@ -729,18 +729,11 @@ private fun HistoryTab(
                     )
                 }
             }
-            controller.decisionNote?.let { note ->
-                Text(
-                    text = note.text,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = if (note.level == BaopuNoteLevel.Error) {
-                        MaterialTheme.colorScheme.error
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
-                )
-            }
+            // 第一千零八十一批：这一句的回执抽成一行（行为逐字不变）。
+            // 抽出去是为了 [HistoryTab] 的圈复杂度：撤对话框那一格必须在这里，
+            // 而这一页已经贴着 detekt 硬墙（15）——把老的空安全判断挪进独立 composable，
+            // 页签里少一格分支，撤对话框那格才放得下。
+            DecisionNoteLine(controller.decisionNote)
             LazyColumn(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 4.dp)) {
                 // 第二百三十九批 §2.4：巡按栏顶在记录页最上面——一行结论（≤40 字）＋点开明细，
                 // 同审计栏交互。它必须在一台「一条记录都没有」的机器上也点得到：那一颗「巡一遍」
@@ -770,7 +763,7 @@ private fun HistoryTab(
                         expanded = grantExpanded,
                         openId = openGrantId,
                         onToggle = { grantExpanded = !grantExpanded },
-                        onToggleDetail = { id -> openGrantId = if (openGrantId == id) null else id },
+                        onToggleDetail = { id -> openGrantId = toggledOpenId(openGrantId, id) },
                         onRevoke = { confirmRevoke = it },
                     )
                 }
@@ -832,34 +825,12 @@ private fun HistoryTab(
     // 与回滚那条的区别是有意的：回滚撤的是"已经发生的事"，撤销收回的是"还能继续发生的通行证"，
     // 后者按下去就断在别人正在跑的动作上，所以样式必须看起来不一样。
     confirmRevoke?.let { row ->
-        AlertDialog(
-            onDismissRequest = { confirmRevoke = null },
-            title = {
-                Text(
-                    text = stringResource(R.string.baopu_live_grant_revoke_confirm_title),
-                    color = MaterialTheme.colorScheme.error,
-                )
-            },
-            text = { Text(stringResource(R.string.baopu_live_grant_revoke_confirm_body, row.title)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        controller.onRevokeLiveGrant(row.id)
-                        confirmRevoke = null
-                    },
-                    modifier = Modifier.heightIn(min = 48.dp),
-                ) {
-                    Text(
-                        text = stringResource(R.string.baopu_live_grant_revoke_do),
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = { confirmRevoke = null },
-                    modifier = Modifier.heightIn(min = 48.dp),
-                ) { Text(stringResource(R.string.baopu_live_grant_revoke_cancel)) }
+        RevokeGrantConfirmDialog(
+            row = row,
+            onDismiss = { confirmRevoke = null },
+            onConfirm = {
+                controller.onRevokeLiveGrant(row.id)
+                confirmRevoke = null
             },
         )
     }
@@ -887,6 +858,76 @@ private fun HistoryTab(
             },
         )
     }
+}
+
+/**
+ * 记录页顶部那句回执（第一千零八十一批从 [HistoryTab] 原样搬出）。
+ *
+ * 行为逐字不变：有回执就一行小字，错的红、其余灰。搬出来只为把页签的圈复杂度压回墙内。
+ */
+@Composable
+private fun DecisionNoteLine(note: BaopuNote?) {
+    val n = note ?: return
+    Text(
+        text = n.text,
+        style = MaterialTheme.typography.labelSmall,
+        color = if (n.level == BaopuNoteLevel.Error) {
+            MaterialTheme.colorScheme.error
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        },
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
+    )
+}
+
+/**
+ * 撤过的行"点一下展开／再点一下收起"的那一格（第一千零八十一批）。
+ *
+ * 抽成顶层函数不是为了复用，是为了 [HistoryTab] 的圈复杂度不过墙（detekt 硬墙阈值 15，
+ * 那一页已经贴着上限）：判断留在这一行，页签里就只剩一个赋值。
+ */
+private fun toggledOpenId(current: String?, id: String): String? = if (current == id) null else id
+
+/**
+ * 撤销授权的二次确认（第一千零八十一批；**高危样式**）。
+ *
+ * 为什么单独成一个 composable：detekt 硬墙（圈复杂度 15）——它挂在 [HistoryTab] 里时，
+ * 只多一格分支就把那张已经贴着上限的页签顶过墙。抽出来行为逐字不变，只是把"框长什么样"
+ * 与"这一页有哪些状态"分开。
+ *
+ * 样式与"回滚"那条**故意不同**：回滚撤的是已经发生的事，撤销收回的是**还能继续发生的
+ * 通行证**——按下去会断在正在跑的动作上，所以标题、确认钮都走 error 色，钮文案也写明
+ * 「撤销并停止」。
+ */
+@Composable
+private fun RevokeGrantConfirmDialog(
+    row: DecisionCenterRow,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                text = stringResource(R.string.baopu_authz_live_revoke_confirm_title),
+                color = MaterialTheme.colorScheme.error,
+            )
+        },
+        text = { Text(stringResource(R.string.baopu_authz_live_revoke_confirm_body, row.title)) },
+        confirmButton = {
+            TextButton(onClick = onConfirm, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text(
+                    text = stringResource(R.string.baopu_authz_live_revoke_do),
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text(stringResource(R.string.baopu_authz_live_revoke_cancel))
+            }
+        },
+    )
 }
 
 /**
@@ -919,7 +960,7 @@ private fun LiveGrantSection(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = stringResource(R.string.baopu_live_grant_section, rows.size),
+                text = stringResource(R.string.baopu_authz_live_section, rows.size),
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Medium,
             )
@@ -935,7 +976,7 @@ private fun LiveGrantSection(
         if (!expanded) return@Column
         if (rows.isEmpty()) {
             Text(
-                text = stringResource(R.string.baopu_live_grant_empty),
+                text = stringResource(R.string.baopu_authz_live_empty),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(start = 4.dp, bottom = 6.dp),
@@ -968,7 +1009,7 @@ private fun LiveGrantSection(
                         TextButton(
                             onClick = { onRevoke(row) },
                             modifier = Modifier.heightIn(min = 48.dp),
-                        ) { Text(stringResource(R.string.baopu_live_grant_revoke)) }
+                        ) { Text(stringResource(R.string.baopu_authz_live_revoke)) }
                     }
                 }
                 if (openId == row.id) {

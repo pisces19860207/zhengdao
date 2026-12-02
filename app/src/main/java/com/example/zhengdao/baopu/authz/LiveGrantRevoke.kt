@@ -130,7 +130,7 @@ internal object LiveGrantRevoke {
         target: LiveGrantTarget,
         revokeGrants: (sessionId: Long, key: String?) -> Int,
         stop: RunStopPort? = null,
-        nowMs: Long = System.currentTimeMillis(),
+        nowMs: Long,
         root: File? = null,
         reason: String = "",
         actor: DecisionActor = DecisionActor.USER,

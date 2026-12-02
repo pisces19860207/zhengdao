@@ -45,6 +45,13 @@ class LeaseEntryGuardTest {
         // 再发起（外发即租约）；账本落点在使用侧带上（LeaseLedger.rememberRoot，467 同一条纪律）。
         // 判定层依旧零改动：这里只是 grant→probe→settle 的装配，没有第二条授租约的路。
         "com/example/zhengdao/baopu/peer/McpPeerProbeWiring.kt",
+        // 1081：撤销授权/租约的**唯一**调用点（记录页那颗钮 → ConfirmFlow.revokeGrants /
+        // LeaseStore.revoke）。它只**收**不**授**：grant 仍只有 ConfirmFlow.resumeWithApproval
+        // 那一处；进名册是「扩面＝改名册」的显式申报（同 584/548/707 的做法），不是静默长。
+        "com/example/zhengdao/baopu/authz/LiveGrantRevoke.kt",
+        // 1081：记录页「生效中的授权」栏的行来源（只读 LeaseStore.active）＋那颗钮的转发。
+        // 它不 grant、不 hit、不判范围——租约判定一个字没碰。
+        "com/example/zhengdao/ui/baopu/BaopuChatController.kt",
     )
 
     /** 只认本批的**标识符**：仓里"租约"一词另有旧含义（派工单的文件租约），不能按中文扫。 */
