@@ -40,4 +40,28 @@
     <string name="baopu_authz_revoke_done">Revoked: nothing is auto-allowed for this grant</string>
     <string name="baopu_authz_revoke_refused">Revocation blocked: %1$s</string>
     <string name="baopu_authz_revoke_no_ledger">Revoked, but this revocation did not reach the decision record (ledger not assembled)</string>
+
+    <!-- Batch 1081: the "live authorizations" section of the history tab — where the revoke button actually calls the revoke chain. -->
+    <string name="baopu_live_grant_section">Live authorizations · %1$d</string>
+    <string name="baopu_live_grant_empty">No live authorizations: every step is asked first</string>
+    <string name="baopu_live_grant_scope">%1$s · %2$s</string>
+    <string name="baopu_live_grant_lease">%1$s · %2$s</string>
+    <string name="baopu_live_grant_scope_dir">folder</string>
+    <string name="baopu_live_grant_scope_host">site</string>
+    <string name="baopu_live_grant_scope_any">anywhere</string>
+    <string name="baopu_live_grant_used">auto-allowed %1$d times</string>
+    <string name="baopu_live_grant_lease_left">%1$d uses left · expires in %2$d min</string>
+    <string name="baopu_live_grant_revoke">Revoke</string>
+    <string name="baopu_live_grant_revoke_confirm_title">Revoke this authorization?</string>
+    <string name="baopu_live_grant_revoke_confirm_body">Once "%1$s" is revoked nothing is auto-allowed, the run in progress stops immediately, and queued turns are cleared. This cannot be undone.</string>
+    <string name="baopu_live_grant_revoke_do">Revoke and stop</string>
+    <string name="baopu_live_grant_revoke_cancel">Keep it</string>
+    <string name="baopu_live_grant_revoke_reason">You revoked "%1$s" from the history tab</string>
+    <string name="baopu_live_grant_revoked">Revoked "%1$s"</string>
+    <string name="baopu_live_grant_revoked_stopped">Revoked "%1$s"; that run was stopped</string>
+    <string name="baopu_live_grant_revoked_no_ledger">Revoked "%1$s", but this revocation did not reach the decision record (ledger not assembled)</string>
+    <string name="baopu_live_grant_gone">This authorization is already gone (expired, or the session was cleared) — nothing was revoked</string>
+    <string name="baopu_live_grant_failed">Revocation failed: %1$s</string>
+    <string name="baopu_live_grant_revoked_badge">Revoked · %1$s</string>
+    <string name="baopu_live_grant_revoked_detail">Revoked at %1$s · reason: %2$s</string>
 </resources>

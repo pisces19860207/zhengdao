@@ -2079,6 +2079,18 @@ internal class RunEngine(
         confirmFlow.resumeWithApproval(callId, approved, note)
     }
 
+    /**
+     * 撤销授权/租约（第一千零八十一批：记录页那颗钮的唯一挂钩）。
+     *
+     * 只做**转发**：判定与落账全在 [com.example.zhengdao.baopu.authz.LiveGrantRevoke]，
+     * 撤销链本身（`ConfirmFlow.revokeGrants`：171 的范围授权 ＋ 467 的全撤租约）一个字没动。
+     * 之前这个口在引擎上是空的 ⇒ 界面拿不到撤销链 ⇒ 假按钮（1078 §五 G-8）。
+     *
+     * @param key 空＝全撤（连租约一起，467 的口径）；非空＝只撤这一条范围授权
+     */
+    fun revokeGrants(sessionId: Long, key: String? = null): Int =
+        confirmFlow.revokeGrants(sessionId, key)
+
     /** 确认等待期间App进后台：前台计时暂停（累计到现在的段落，回前台再续）。 */
     fun noteConfirmBackground() {
         synchronized(confirmTimingLock) {

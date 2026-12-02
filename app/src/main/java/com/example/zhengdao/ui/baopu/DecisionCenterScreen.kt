@@ -628,6 +628,12 @@ private fun HistoryTab(
     var patrolTick by remember { mutableIntStateOf(0) }
     var patrolGateWhy by remember { mutableStateOf<String?>(null) }
     var patrolFailWhy by remember { mutableStateOf<String?>(null) }
+    // 第一千零八十一批：授权栏的三格界面态——栏**默认收起**（她定的「默认收起，点开才看」），
+    // 撤过的行再点一下才看原因；状态提到 Tab 层，理由同上面那几个 expanded（行在 LazyColumn 里，
+    // 状态留在 item 内会随滚出可视区销毁）。
+    var grantExpanded by remember { mutableStateOf(false) }
+    var openGrantId by remember { mutableStateOf<String?>(null) }
+    var confirmRevoke by remember { mutableStateOf<DecisionCenterRow?>(null) }
     val patrolCtx = LocalContext.current
     // P4-4 纪律：UI 作用域必须装 CoroutineCrashHandler
     val patrolScope = rememberCoroutineScope { CoroutineCrashHandler }
@@ -755,6 +761,19 @@ private fun HistoryTab(
                         guardNote = guardNote,
                     )
                 }
+                // 第一千零八十一批：生效中的授权（撤销钮的真实落点——1078 §五 G-8 那颗假按钮）。
+                // 它排在记录之前：授权是"现在还有效"的东西，比历史更该先看见。
+                item(key = "live-grants") {
+                    LiveGrantSection(
+                        rows = controller.liveGrantRows(),
+                        detailOf = { id -> controller.liveGrantRevokeDetail(id) },
+                        expanded = grantExpanded,
+                        openId = openGrantId,
+                        onToggle = { grantExpanded = !grantExpanded },
+                        onToggleDetail = { id -> openGrantId = if (openGrantId == id) null else id },
+                        onRevoke = { confirmRevoke = it },
+                    )
+                }
                 // 记录与审计都空时，空态那句改在这里给——不再整页盖住上面那一栏。
                 if (records.isEmpty() && auditCount == 0) {
                     item(key = "history-empty") {
@@ -808,6 +827,43 @@ private fun HistoryTab(
         }
     }
 
+    // 第一千零八十一批：撤销授权的二次确认（**高危样式**——标题与那颗钮都走 error 色，
+    // 正文把三件事说死：不再免问／正在跑的那一趟立刻停／排队的一起清；反悔不了）。
+    // 与回滚那条的区别是有意的：回滚撤的是"已经发生的事"，撤销收回的是"还能继续发生的通行证"，
+    // 后者按下去就断在别人正在跑的动作上，所以样式必须看起来不一样。
+    confirmRevoke?.let { row ->
+        AlertDialog(
+            onDismissRequest = { confirmRevoke = null },
+            title = {
+                Text(
+                    text = stringResource(R.string.baopu_live_grant_revoke_confirm_title),
+                    color = MaterialTheme.colorScheme.error,
+                )
+            },
+            text = { Text(stringResource(R.string.baopu_live_grant_revoke_confirm_body, row.title)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        controller.onRevokeLiveGrant(row.id)
+                        confirmRevoke = null
+                    },
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.baopu_live_grant_revoke_do),
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { confirmRevoke = null },
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) { Text(stringResource(R.string.baopu_live_grant_revoke_cancel)) }
+            },
+        )
+    }
+
     // 回滚二次确认（§2：只多问一次）
     confirmRollback?.let { rec ->
         AlertDialog(
@@ -830,6 +886,103 @@ private fun HistoryTab(
                 ) { Text(stringResource(R.string.decision_authorize_cancel)) }
             },
         )
+    }
+}
+
+/**
+ * 记录页的「生效中的授权」栏（第一千零八十一批）。
+ *
+ * 三条交互都在这一段里：
+ * 1. **默认收起**：没展开时只留一行「生效中的授权 · N 条」，一行都不渲染；
+ * 2. 展开后每行一颗「撤销」——它只负责把行交给二次确认（[onRevoke]），**不自己动手**；
+ * 3. 撤过的那行（`undoable=false`、带「已撤销 · 时间」徽标）**再点一下**才看原因（[detailOf]）。
+ *
+ * 为什么钮不在这里直接调撤销：这一层在 Compose 里，判定/落账/叫停都在
+ * `authz/LiveGrantRevoke`（控制器转发）——界面只做「点了谁」这一件事。
+ */
+@Composable
+private fun LiveGrantSection(
+    rows: List<DecisionCenterRow>,
+    detailOf: (String) -> String?,
+    expanded: Boolean,
+    openId: String?,
+    onToggle: () -> Unit,
+    onToggleDetail: (String) -> Unit,
+    onRevoke: (DecisionCenterRow) -> Unit,
+) {
+    Column(Modifier.fillMaxWidth()) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .clickable { onToggle() },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(R.string.baopu_live_grant_section, rows.size),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Medium,
+            )
+            Spacer(Modifier.weight(1f))
+            Text(
+                text = stringResource(
+                    if (expanded) R.string.common_collapse else R.string.common_expand_arrow,
+                ),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        if (!expanded) return@Column
+        if (rows.isEmpty()) {
+            Text(
+                text = stringResource(R.string.baopu_live_grant_empty),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 4.dp, bottom = 6.dp),
+            )
+            return@Column
+        }
+        rows.forEach { row ->
+            Column(Modifier.fillMaxWidth().padding(bottom = 2.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(
+                        Modifier
+                            .weight(1f)
+                            .clickable(enabled = !row.undoable) { onToggleDetail(row.id) },
+                    ) {
+                        Text(
+                            text = row.title,
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.Medium,
+                        )
+                        val line = listOfNotNull(row.badge, row.subtitle.ifBlank { null }).joinToString(" · ")
+                        if (line.isNotBlank()) {
+                            Text(
+                                text = line,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                    if (row.undoable) {
+                        TextButton(
+                            onClick = { onRevoke(row) },
+                            modifier = Modifier.heightIn(min = 48.dp),
+                        ) { Text(stringResource(R.string.baopu_live_grant_revoke)) }
+                    }
+                }
+                if (openId == row.id) {
+                    detailOf(row.id)?.let { detail ->
+                        Text(
+                            text = detail,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(start = 4.dp, bottom = 4.dp),
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 

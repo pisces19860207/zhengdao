@@ -2463,6 +2463,170 @@ internal class BaopuChatController(
         undoneGrants.value = undoneGrants.value + name
     }
 
+    // ── 第一千零八十一批 · 记录页「生效中的授权」栏（撤销钮的真实调用点）──────────
+    //
+    // 1078 §五 G-8 的对账：`ConfirmFlow.kt:456` 的 `revokeGrants` 全仓只有定义处、
+    // 记录页的 `undoable` 只有位没有钮 ⇒ 假按钮。本栏就是那颗钮的落点：
+    // 行 ← 171 的范围授权 ＋ 467 的租约；钮 ← [LiveGrantRevoke]（撤 → 立即停 → 落账）。
+    //
+    // 纪律：控制器只**转发**（撤销链、叫停、落账都在 `authz/LiveGrantRevoke`）；这里只管
+    // ①现读两侧账本拼行 ②把撤销那一刻的结论说成一句人话 ③留 tombstone（撤完那行不消失，
+    // 变成「已撤销 · 时间」，点开才看原因）。
+
+    /** 撤销过的那一行（行 id → 那一行的样子 ＋ 时刻 ＋ 原因）。只在进程内：授权本身也只住内存。 */
+    private data class RevokedGrantRow(
+        val title: String,
+        val subtitle: String,
+        val atMs: Long,
+        val reason: String,
+    )
+
+    private val revokedGrantRows = mutableStateOf<Map<String, RevokedGrantRow>>(emptyMap())
+
+    /** 工具名 → 人话（目录里有就用目录那张表的标签；没有就原样给工具名，不编）。 */
+    private fun toolLabelOf(tool: String): String =
+        BaopuToolLabels.LABEL[tool]?.let { appCtx.getString(it) } ?: tool
+
+    private fun hhmm(ms: Long): String = java.time.Instant.ofEpochMilli(ms)
+        .atZone(java.time.ZoneId.systemDefault())
+        .toLocalTime()
+        .format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))
+
+    /**
+     * 生效中的授权/租约（记录页那一栏的行；默认收起在界面侧）。
+     *
+     * 两条来源各自现读（都是内存权威，不读盘）：
+     * - 范围授权：`ConfirmGrants.activeGrants`（工具＋全部参数精确匹配，171）；
+     * - 租约：`LeaseStore.active`（类目＋范围，467）。
+     * 撤过的行从 tombstone 补回来（`undoable=false`）——一按就消失的界面看不出撤的是哪一条。
+     */
+    fun liveGrantRows(): List<DecisionCenterRow> {
+        val sid = sessionId ?: -1L
+        if (sid < 0) return emptyList()
+        val now = clock.nowMillis()
+        val out = mutableListOf<DecisionCenterRow>()
+        runCatching { com.example.zhengdao.baopu.ConfirmGrants.activeGrants(sid) }
+            .getOrDefault(emptyList())
+            .forEach { g ->
+                out += DecisionCenterRow(
+                    id = com.example.zhengdao.baopu.authz.LiveGrantRevoke.rowIdOf(
+                        com.example.zhengdao.baopu.authz.LiveGrantKind.SCOPE,
+                        g.key,
+                    ),
+                    variant = DecisionVariant.AUTHORIZATION,
+                    title = appCtx.getString(
+                        R.string.baopu_live_grant_scope,
+                        toolLabelOf(g.tool),
+                        (g.scope ?: com.example.zhengdao.baopu.ConfirmScope.ONLY_ONCE).label,
+                    ),
+                    subtitle = appCtx.getString(R.string.baopu_live_grant_used, g.useCount),
+                    undoable = true,
+                )
+            }
+        runCatching { com.example.zhengdao.baopu.authz.LeaseStore.active(sid) }
+            .getOrDefault(emptyList())
+            .forEach { l ->
+                val leftMin = ((l.grantedAtMs + l.ttlMs - now) / 60_000L).coerceAtLeast(0L)
+                out += DecisionCenterRow(
+                    id = com.example.zhengdao.baopu.authz.LiveGrantRevoke.rowIdOf(
+                        com.example.zhengdao.baopu.authz.LiveGrantKind.LEASE,
+                        l.id,
+                    ),
+                    variant = DecisionVariant.AUTHORIZATION,
+                    title = appCtx.getString(
+                        R.string.baopu_live_grant_lease,
+                        l.cls,
+                        appCtx.getString(leaseScopeLabel(l.scope.kind)),
+                    ),
+                    subtitle = appCtx.getString(
+                        R.string.baopu_live_grant_lease_left,
+                        l.remaining(),
+                        leftMin,
+                    ),
+                    undoable = true,
+                )
+            }
+        revokedGrantRows.value.forEach { (id, t) ->
+            out += DecisionCenterRow(
+                id = id,
+                variant = DecisionVariant.AUTHORIZATION,
+                title = t.title,
+                subtitle = t.subtitle,
+                badge = appCtx.getString(R.string.baopu_live_grant_revoked_badge, hhmm(t.atMs)),
+                undoable = false,
+            )
+        }
+        return out
+    }
+
+    /** 撤过的那一行「点开才看」的那段（时间＋原因；没撤过 ⇒ null）。 */
+    fun liveGrantRevokeDetail(id: String): String? {
+        val t = revokedGrantRows.value[id] ?: return null
+        return appCtx.getString(R.string.baopu_live_grant_revoked_detail, hhmm(t.atMs), t.reason)
+    }
+
+    private fun leaseScopeLabel(kind: com.example.zhengdao.baopu.authz.LeaseScope.Kind): Int = when (kind) {
+        com.example.zhengdao.baopu.authz.LeaseScope.Kind.DIR -> R.string.baopu_live_grant_scope_dir
+        com.example.zhengdao.baopu.authz.LeaseScope.Kind.HOST -> R.string.baopu_live_grant_scope_host
+        com.example.zhengdao.baopu.authz.LeaseScope.Kind.WORKSPACE -> R.string.baopu_live_grant_scope_any
+    }
+
+    /**
+     * 撤销一行（记录页那颗钮；二次确认在界面，这里只执行）。
+     *
+     * 三件事的顺序由 [com.example.zhengdao.baopu.authz.LiveGrantRevoke.revoke] 定：
+     * 先真撤 → 撤成了**现在就停**那一趟 → 再落账。停是既有停止闸（[stop]），不另造语义。
+     */
+    fun onRevokeLiveGrant(id: String) {
+        val sid = sessionId ?: -1L
+        val target = com.example.zhengdao.baopu.authz.LiveGrantRevoke.targetOfRowId(id, sid) ?: return
+        val row = runCatching { liveGrantRows().firstOrNull { it.id == id } }.getOrNull()
+        val title = row?.title.orEmpty()
+        val subtitle = row?.subtitle.orEmpty()
+        val reason = appCtx.getString(R.string.baopu_live_grant_revoke_reason, title.ifBlank { target.ref })
+        scope.launch {
+            val outcome = withContext(Dispatchers.IO) {
+                com.example.zhengdao.baopu.authz.LiveGrantRevoke.revoke(
+                    target = target.copy(label = title.ifBlank { target.ref }),
+                    revokeGrants = { s, k -> engine.revokeGrants(s, k) },
+                    stop = com.example.zhengdao.baopu.authz.RunStopPort { s ->
+                        // 撤销那一刻正在跑 ⇒ 现在就叫停（主线程跑既有停止闸；读 busy 是只读）。
+                        // 撤的是别的会话的授权就不许停这一趟（一人做事一人当）。
+                        val wasBusy = busy && s == sid
+                        if (wasBusy) scope.launch { stop() }
+                        wasBusy
+                    },
+                    nowMs = clock.nowMillis(),
+                    root = decisionLedgerRoot(),
+                    reason = reason,
+                )
+            }
+            when (outcome) {
+                is com.example.zhengdao.baopu.authz.LiveRevokeOutcome.Revoked -> {
+                    revokedGrantRows.value = revokedGrantRows.value + (
+                        id to RevokedGrantRow(title, subtitle, clock.nowMillis(), reason)
+                        )
+                    val (text, level) = when {
+                        !outcome.accounted ->
+                            appCtx.getString(R.string.baopu_live_grant_revoked_no_ledger, title) to BaopuNoteLevel.Error
+                        outcome.stopped ->
+                            appCtx.getString(R.string.baopu_live_grant_revoked_stopped, title) to BaopuNoteLevel.Info
+                        else -> appCtx.getString(R.string.baopu_live_grant_revoked, title) to BaopuNoteLevel.Info
+                    }
+                    decisionNote = BaopuNote(text, level)
+                }
+                com.example.zhengdao.baopu.authz.LiveRevokeOutcome.Nothing ->
+                    decisionNote = BaopuNote(appCtx.getString(R.string.baopu_live_grant_gone), BaopuNoteLevel.Error)
+                is com.example.zhengdao.baopu.authz.LiveRevokeOutcome.Failed ->
+                    decisionNote = BaopuNote(
+                        appCtx.getString(R.string.baopu_live_grant_failed, outcome.note),
+                        BaopuNoteLevel.Error,
+                    )
+            }
+            decisionRecordVersion += 1
+        }
+    }
+
     // ── 第二百零八批 · 决策记录页（统一记录流：查／筛／回滚／抽检）────────────────────
     //
     // 纪律：本段只**转发**——读账本用 `DecisionLedger.read`，分组/筛选/分页在
