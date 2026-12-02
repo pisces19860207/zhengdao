@@ -150,8 +150,12 @@ internal object HairChecks {
 
     // ── A1–A4 反惯性 ──────────────────────────────────────────────────────
 
-    private fun inertia(claim: HairClaim): List<HairFinding> {
-        val out = ArrayList<HairFinding>(5)
+    private fun inertia(claim: HairClaim): List<HairFinding> =
+        a1Claims(claim) + a2Vague(claim) + a3TidyOnly(claim) + a4Odor(claim)
+
+    /** A1 三条宣称各自要有对应声明。 */
+    private fun a1Claims(claim: HairClaim): List<HairFinding> {
+        val out = ArrayList<HairFinding>(3)
         HairGuard.trimHit(claim.note)?.let { hit ->
             if (claim.edge.value != EdgeGrade.TIDY) {
                 out += deny(A1_CLAIM, HairGuard.A1_REJECT + "：写了「" + hit + "」却没声明边界＝整齐")
@@ -167,22 +171,29 @@ internal object HairChecks {
                 out += deny(A1_CLAIM, HairGuard.A1_REJECT + "：写了「" + hit + "」却没有体味档与维护说明")
             }
         }
-        HairGuard.vagueHit(claim.note)?.let { hit ->
-            val sites = claim.sites.value
-            if (sites == null || sites.none { it in HairCatalog.NON_TYPICAL_SITES }) {
-                out += deny(A2_VAGUE, HairGuard.A2_REJECT + "（只写了「" + hit + "」）")
-            }
-        }
-        HairGuard.tidyOnlyHit(claim.note)?.let { hit ->
-            if (HairGuard.directionHit(claim.note) == null || HairGuard.unevenHit(claim.note) == null) {
-                out += deny(A3_TIDY_ONLY, HairGuard.A3_REJECT + "（只有「" + hit + "」）")
-            }
-        }
-        if (claim.odor.isAbsent || HairGuard.noOdorHit(claim.note) != null) {
-            out += deny(A4_ODOR, HairGuard.A4_REJECT)
-        }
         return out
     }
+
+    /** A2 含糊方位。 */
+    private fun a2Vague(claim: HairClaim): List<HairFinding> {
+        val hit = HairGuard.vagueHit(claim.note) ?: return emptyList()
+        val sites = claim.sites.value
+        if (sites != null && sites.any { it in HairCatalog.NON_TYPICAL_SITES }) return emptyList()
+        return listOf(deny(A2_VAGUE, HairGuard.A2_REJECT + "（只写了「" + hit + "」）"))
+    }
+
+    /** A3 笼统形态。 */
+    private fun a3TidyOnly(claim: HairClaim): List<HairFinding> {
+        val hit = HairGuard.tidyOnlyHit(claim.note) ?: return emptyList()
+        if (HairGuard.directionHit(claim.note) != null && HairGuard.unevenHit(claim.note) != null) return emptyList()
+        return listOf(deny(A3_TIDY_ONLY, HairGuard.A3_REJECT + "（只有「" + hit + "」）"))
+    }
+
+    /** A4 体味缺档或默认无味。 */
+    private fun a4Odor(claim: HairClaim): List<HairFinding> =
+        if (claim.odor.isAbsent || HairGuard.noOdorHit(claim.note) != null) {
+            listOf(deny(A4_ODOR, HairGuard.A4_REJECT))
+        } else emptyList()
 
     // ── C1–C5 矛盾组合 ────────────────────────────────────────────────────
 
