@@ -44,8 +44,12 @@ internal data class SeasonTimeClaim(
         }
     }
 
+    /**
+     * 逐格出行。序由目录钉死（季→昼→项），档只认**本份断言**收到的 offsets——
+     * 目录基准是造夹具用的底稿，不是这条线的读源：读目录等于把角色提交的三十二格扔掉（1105 病根）。
+     */
     fun line(): String = HairCatalog.ALL_KEYS.joinToString("｜") { key ->
-        key.season.label + key.day.label + key.item.label + "=" + HairCatalog.offsetOf(key).label
+        key.season.label + key.day.label + key.item.label + "=" + offsets.getValue(key).label
     }
 }
 
