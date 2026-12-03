@@ -47,18 +47,26 @@ internal object HairRuntime {
     private val lastVerdicts = LinkedHashMap<String, Verdict>()
 
     /**
+     * 1103（处置甲）：738 尾部只留一条出口 `bodyLineProviders`，体毛改成注册成其中一个贡献者。
+     * **必须是稳定实例** —— [CalibrationWiring.removeBodyLine] 按同一性（`!==`）摘除，
+     * 每次现造一个 lambda 就摘不掉，detach 后体毛会永远留在链上。
+     */
+    private val hairLine: () -> List<String> = { notes() }
+
+    /**
      * 一次装配：挂断言源缝，并把它接到 738 尾部（纯追加，不动 722 三行与 L1/L2 预算）。
      * [claims] 缺省＝未绑源 ⇒ 738 那条 provider 返回空表 ⇒ 主链输出与"没有本单"逐字节一致。
      */
     fun install(claims: (() -> List<Pair<String, HairClaim>>)? = null, trace: ((String) -> Unit)? = null) {
         claimSource = claims
         traceSink = trace
-        CalibrationWiring.hairProvider = { notes() }
+        // 1103（多贡献者表）：体毛不再占私有字段，改成注册成这条追加段的一个贡献者。
+        CalibrationWiring.addBodyLine(hairLine)
     }
 
     /** 回滚位：与没有本单逐字节一致（判据② 的另一半）。 */
     fun detach() {
-        CalibrationWiring.hairProvider = null
+        CalibrationWiring.removeBodyLine(hairLine)
         claimSource = null
         traceSink = null
         receipts.clear()

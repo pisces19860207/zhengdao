@@ -80,12 +80,26 @@ internal object CalibrationWiring {
     var ratioProvider: (() -> List<String>)? = null
 
     /**
-     * 一千一百零六批 · 体毛块装配缝（`[体毛] …`，一天一人一行，只有声明过的轴才出行）。
-     * 纯追加在本轮 notes 尾部（比例块之后、外观卡之前——`[外观]` 的末段位置是 852 判据三钉死的）。
-     * null／未装配／作者没声明 ⇒ 空表 ⇒ 与没有本单逐字节一致。只进本轮上下文，不落库、不进闸。
+     * 1103 装配缝：身体读数的追加段（`[下体形状]` 一类，**多贡献者、按注册序**）。
+     *
+     * 为什么要一张表而不是再加一根缝：1106（体毛）与本单共用这条装配线（开工令「先落者定入口」），
+     * 一个一个加 `xxxProvider` 会让 738 的尾部按单据编号排队；这里只留**一条出口**，
+     * 贡献者各自注册，谁先落谁先出。
+     *
+     * 缺省空表 ⇒ 与没有这两单逐字节一致。只进本轮上下文，不落库、不进闸、不改判定。
      */
     @Volatile
-    var hairProvider: (() -> List<String>)? = null
+    var bodyLineProviders: List<() -> List<String>> = emptyList()
+
+    /** 注册一个贡献者（同一性去重：同一个对象重复注册只出一份）。 */
+    fun addBodyLine(provider: () -> List<String>) {
+        if (bodyLineProviders.none { it === provider }) bodyLineProviders = bodyLineProviders + provider
+    }
+
+    /** 摘掉一个贡献者（按同一性；不在表里就是空操作）。 */
+    fun removeBodyLine(provider: () -> List<String>) {
+        bodyLineProviders = bodyLineProviders.filter { it !== provider }
+    }
 
     @Volatile
     var compoundProvider: (() -> List<CompoundRegistration>)? = null
@@ -119,10 +133,12 @@ internal object CalibrationWiring {
         // 而 `[外观]` 段在未绑卡源时恒空，所以生产上比例块照样落在最末，两种情形都对。
         val ratio = runCatching { ratioProvider?.invoke() }.getOrDefault(emptyList()).orEmpty()
         notes += ratio
-        // 1106 体毛块：同样纯追加在比例块之后、外观卡之前。1010 的档名行只给档（912：一行无数字），
-        // 判据结论不进这里——它留在 HairRuntime 的只读回执里（983 解剖回执同形）。
-        val hair = runCatching { hairProvider?.invoke() }.getOrDefault(emptyList()).orEmpty()
-        notes += hair
+        // 1103 身体读数追加段（`[下体形状]`；1106 并入同一张表）：接在比例块之后、
+        // 外观卡之前——理由与比例块同一条：852 判据三把 `[外观]` 钉在末段，这里不许顶掉它。
+        // 贡献者抛错只当这一条没有（runCatching 逐条包），不把异常带进主链。
+        notes += bodyLineProviders.flatMap { part ->
+            runCatching { part() }.getOrDefault(emptyList()).orEmpty()
+        }
         // 852 外观卡：再纯追加在教材块之后，仍是本轮 notes 最末一段。
         // 回执按前缀计数（只认 738 自己的 `[校准·` 条目），`[外观]` 行不进 entryCount／categories，
         // 所以 722 三行与敏感层预算的读数与本单之前逐字相同（判据④）。
@@ -162,7 +178,7 @@ internal object CalibrationWiring {
         castingProvider = null
         torsoProvider = null
         ratioProvider = null
-        hairProvider = null
+        bodyLineProviders = emptyList()
         compoundProvider = null
         CompoundWiring.detach()
     }

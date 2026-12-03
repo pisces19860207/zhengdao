@@ -38,13 +38,25 @@ class HairCallSiteTest {
     @Test
     fun `R2_738尾部真的留了体毛块这道缝`() {
         val src = text(wiring)
-        assertTrue("738 必须有 hairProvider 缝", src.contains("var hairProvider"))
-        assertTrue("notes() 里必须真的取它一次", src.contains("hairProvider?.invoke()"))
-        assertTrue("复位要把这道缝也清掉", src.contains("hairProvider = null"))
+        // 1103 与本单共用同一条装配线，按 1103 的「处置甲」并成**一张多贡献者表**：
+        // 一个一个加 `xxxProvider` 会让 738 尾部按单据编号排队，所以这里断的是表契约。
+        assertTrue("738 必须有 bodyLineProviders 这张追加段表", src.contains("var bodyLineProviders"))
+        assertTrue("要有注册口", src.contains("fun addBodyLine("))
+        assertTrue("要有摘除口（同一性去重，否则 detach 摘不掉）", src.contains("fun removeBodyLine("))
         assertTrue(
-            "体毛块追加在外观卡之前（外观卡的末段位置是 852 判据三钉死的）",
-            src.indexOf("notes += hair") in 1 until src.indexOf("notes += casting"),
+            "notes() 里必须真的取这张表一次",
+            src.contains("notes += bodyLineProviders.flatMap"),
         )
+        assertTrue("复位要把这张表也清掉", src.contains("bodyLineProviders = emptyList()"))
+        assertTrue(
+            "追加段排在 `[外观]` 卡之前（外观卡的末段位置是 852 判据三钉死的）",
+            src.indexOf("notes += bodyLineProviders") in 1 until src.indexOf("notes += casting"),
+        )
+        // 体毛这一条必须是**注册**进去的、且用稳定实例（否则摘不掉）
+        val hair = text(hairDir + "HairRuntime.kt")
+        assertTrue("体毛要注册进这张表", hair.contains("addBodyLine(hairLine)"))
+        assertTrue("detach 要摘得掉", hair.contains("removeBodyLine(hairLine)"))
+        assertTrue("注册用的必须是稳定实例", hair.contains("private val hairLine:"))
     }
 
     @Test

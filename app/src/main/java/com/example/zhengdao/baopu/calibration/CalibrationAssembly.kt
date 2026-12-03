@@ -15,6 +15,7 @@ import android.content.Context
 import com.example.zhengdao.baopu.BaopuRuntime
 import com.example.zhengdao.baopu.body.AnatomyZone
 import com.example.zhengdao.baopu.body.AnatomyZones
+import com.example.zhengdao.baopu.state.bodyparts.GenitalShapeRuntime
 import com.example.zhengdao.baopu.state.bodyparts.ProportionCatalog
 import com.example.zhengdao.baopu.state.bodyparts.ProportionRuntime
 import com.example.zhengdao.baopu.state.form.BodyState
@@ -97,6 +98,13 @@ internal object CalibrationAssembly {
                 )
             }
         })
+        // 1103：867 的下体形状结论进写作上下文——挂在 738 尾部同一片追加段（比例块之后、外观卡之前）。
+        // 块源今天**没有真源**，所以这里如实不绑（与 852 `CastingRuntime.install()` 无参同一种写法）。
+        // 为什么不是"顺手编一个块"：① 660 的 身体.json 只吃身高／体重／体脂／肌肉／肩峰／皮肤，
+        // 没有下体七档；② 852 的卡源在生产上未绑；③ 920／810／939 有档位却没有"连续量→档"的
+        // 换算表（747 明确：阈值不许猜）。而 867 的块七字段全必填、不许默认身子。
+        // ⇒ 本层宁可一声不出，也不替人认领一具身子。真源落地时只改这一个实参（同 852 先例）。
+        GenitalShapeRuntime.install()
         // ② PhysiologyProvider 的缝在 CalibrationPhysiology.sceneProvider：658 已合入本基线，
         //    但它的入参（六类逐场档位）在本单允许的数据源 660/665/719/711 里都没有 ⇒ 保持未绑，
         //    状态行按事实留"未接入＋前置单"。真源单落地时只改这一行，装配层其余不动。
@@ -127,6 +135,7 @@ internal object CalibrationAssembly {
         ledgerProvider = null
         CalibrationPhysiology.sceneProvider = null
         ProportionRuntime.resetForTest()
+        GenitalShapeRuntime.resetForTest()
         CalibrationGovernance.resetForTest()
         CalibrationWiring.resetForTest()
     }
