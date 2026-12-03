@@ -4214,11 +4214,35 @@ internal class BaopuChatController(
         engine.resume(sid, -1)
     }
 
+    /**
+     * 会话结束/切换/删除的授权收口（1104；977 只收了 run 级，会话级原来能活到进程退出）。
+     *
+     * 走 171/467/1007/1081 已定的「全撤」口（范围授权＋租约），不另造清法；
+     * 重复调用不报错、不重复落账——真撤返回 0 时 `SessionGrantRevoke` 直接收手。
+     * 账是留痕不是闸门：写盘失败只出声，不拦会话切换/删除。
+     */
+    private fun revokeSessionGrants(sid: Long?) {
+        if (sid == null || sid <= 0L) return
+        runCatching {
+            com.example.zhengdao.baopu.authz.SessionGrantRevoke.revoke(
+                sessionId = sid,
+                revokeGrants = { s, k -> engine.revokeGrants(s, k) },
+                nowMs = clock.nowMillis(),
+                root = decisionLedgerRoot(),
+            )
+        }.onFailure {
+            com.example.zhengdao.core.RunLog.log(
+                "抱朴授权：会话收尾清授权失败 ${it.javaClass.simpleName}: ${it.message}",
+            )
+        }
+    }
+
     /** 新会话：释放旧视图状态（库里的会话不删——账本只增）。 */
     fun newSession() {
         // 第十九批 §2.4：点「新会话」＝旧会话**封卷**——先写 closed_at，提炼成功才写
         // refined_at；没跑成留给下次启动自检补算（同一会话只补一次，见 selfCheckUnclosedSessions）。
         closeCurrentSession()
+        revokeSessionGrants(sessionId) // 1104：旧会话的 THIS_SESSION 授权/租约不许跟到新会话
         sessionId = null
         interruptedStep = -1
         messages = emptyList()
@@ -4305,6 +4329,7 @@ internal class BaopuChatController(
     fun openSession(sid: Long) {
         if (busy) return
         if (sessionId == sid) return
+        revokeSessionGrants(sessionId) // 1104：切走就把旧会话的会话级授权收回（换会话不继承）
         sessionId = sid
         interruptedStep = -1
         messages = emptyList()
@@ -4438,6 +4463,7 @@ internal class BaopuChatController(
      * **不许**自动跳到别的会话——用户没选，别替他选（P4）。
      */
     private fun clearSessionView() {
+        revokeSessionGrants(sessionId) // 1104：删掉当前会话 ⇒ 它的会话级授权一起收
         sessionId = null
         interruptedStep = -1
         messages = emptyList()
@@ -4477,8 +4503,11 @@ internal class BaopuChatController(
                 d.execSQL(stmt.sql, stmt.args)
             }.get()
         }.isSuccess
-        if (ok && sessionId == sid) {
-            clearSessionView()
+        if (ok) {
+            revokeSessionGrants(sid) // 1104：删的不是当前会话也要收它那张（P5 只约束视图，不约束授权）
+            if (sessionId == sid) {
+                clearSessionView() // 同一 sid 会被收两次——幂等，不重复落账（见 R3）
+            }
         }
         return ok
     }
@@ -4492,13 +4521,17 @@ internal class BaopuChatController(
     }.isSuccess
 
     /** 从回收站彻底删除（复用既有的五条删除语句）；返回是否成功。 */
-    fun purgeSession(sid: Long): Boolean = runCatching {
-        db.write { d ->
-            com.example.zhengdao.baopu.BaopuSql.deleteSessionStatements(sid).forEach { stmt ->
-                d.execSQL(stmt.sql, stmt.args)
-            }
-        }.get()
-    }.isSuccess
+    fun purgeSession(sid: Long): Boolean {
+        val ok = runCatching {
+            db.write { d ->
+                com.example.zhengdao.baopu.BaopuSql.deleteSessionStatements(sid).forEach { stmt ->
+                    d.execSQL(stmt.sql, stmt.args)
+                }
+            }.get()
+        }.isSuccess
+        if (ok) revokeSessionGrants(sid) // 1104：彻底删除的会话不留会话级授权
+        return ok
+    }
 
     /** 记忆候选：确认（落盘 CONFIRMED）。 */
     fun confirmMemory(id: String) {

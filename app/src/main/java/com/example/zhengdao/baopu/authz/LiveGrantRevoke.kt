@@ -49,6 +49,7 @@
 package com.example.zhengdao.baopu.authz
 
 import com.example.zhengdao.baopu.DecisionActor
+import com.example.zhengdao.baopu.DecisionAppend
 import com.example.zhengdao.baopu.DecisionDraft
 import com.example.zhengdao.baopu.DecisionKind
 import com.example.zhengdao.baopu.DecisionLedger
@@ -294,5 +295,78 @@ internal object LiveGrantRevoke {
             ),
         )
         return row != null
+    }
+}
+
+// ── 第一千一百零四批（2026-12-03）· 会话级收口 ──────────────────────────────
+//
+// 977 只在 `RunEngine.settle()` 收了 THIS_RUN/THIS_SKILL（第 4071 行），`ConfirmFlow.endSession`
+// 虽有定义（第 447 行）却全仓零调用 ⇒ THIS_SESSION 授权（和 467 的租约）能一直活到进程退出。
+// 这一刀只补**会话结束那一个时刻**的收口，run 收尾那一行一个字不动。
+//
+// 为什么复用 `revokeGrants(sessionId, null)` 而不是另造第二套清法：
+//   · 这一口是 171/467/1007/1081 已定死的「全撤」语义（范围授权＋租约一起撤），
+//     本批只**多一个调用点**，不碰撤销链本体；
+//   · 单张撤销仍走上面的 [LiveGrantRevoke.revoke]（1081 那颗钮的 actor 是 USER），
+//     会话收口是系统自动做的，账上 actor 记 AUTO——两种「谁收」不许混成一格。
+
+/** 一次会话收口的事实（只报撤了几张、账落没落；不猜 UI 话术）。 */
+internal data class SessionRevokeOutcome(
+    /** 真撤掉的张数（范围授权＋租约各算一张；0＝本来就没有，也用于幂等重入）。 */
+    val count: Int,
+    /** 208 上有没有这一笔（没落上要说得出来，不许静默吞）。 */
+    val accounted: Boolean,
+)
+
+/**
+ * 会话结束/切换/删除时的授权收口（1104）。
+ *
+ * 顺序与 1081 一样是法条：先真撤 → 撤成了才落账。第二次进来时真撤返回 0，
+ * 于是**不报错、也不写第二行**——幂等不是靠一句「已处理」的标记，
+ * 而是靠账本事实本身（没有可撤的就没有可记的）。
+ */
+internal object SessionGrantRevoke {
+
+    /** 账上看得出这是「会话收口」而不是人按的那颗撤销钮（1081 用 `grant_revoke:`）。 */
+    const val EVIDENCE_PREFIX = "session_revoke:"
+
+    /** 事件键：同一会话同一时刻只有一行（账本 `recordOnce` 按 evidence 逐字查重）。 */
+    fun eventKeyOf(sessionId: Long, nowMs: Long): String = "$EVIDENCE_PREFIX$sessionId:$nowMs"
+
+    fun revoke(
+        sessionId: Long,
+        /** 生产传 `ConfirmFlow::revokeGrants`（经 `RunEngine.revokeGrants` 转发）。 */
+        revokeGrants: (sessionId: Long, key: String?) -> Int,
+        nowMs: Long,
+        /** 208 的落点目录（与 1081 同一处；null ⇒ 撤成但不落账，调用方要说出来）。 */
+        root: File?,
+    ): SessionRevokeOutcome {
+        if (sessionId <= 0L) return SessionRevokeOutcome(0, false)
+        val count = runCatching { revokeGrants(sessionId, null) }.getOrDefault(0)
+        // 幂等靶心：重入时根本没得撤，既不抛错也不补第二条账。
+        if (count <= 0) return SessionRevokeOutcome(0, false)
+        val dir = root ?: return SessionRevokeOutcome(count, false)
+        val key = eventKeyOf(sessionId, nowMs)
+        val append = DecisionLedger.recordOnce(
+            dir,
+            key,
+            DecisionDraft(
+                kind = DecisionKind.TOOL_GRANT,
+                // 谁收：会话收尾的自动动作，不是人按撤销钮（那一路记 USER，见 1081）。
+                actor = DecisionActor.AUTO,
+                reason = "会话结束自动收回会话级授权：$count 张",
+                evidence = key,
+                before = "生效中 $count 张（范围授权/租约）",
+                after = "已收回（照旧逐次问）",
+                atMs = nowMs,
+                sessionId = sessionId,
+                // 收回没有反方向；决策中心那颗通用撤销钮不许把它当可回滚行。
+                reversible = false,
+            ),
+        )
+        return SessionRevokeOutcome(
+            count = count,
+            accounted = append == DecisionAppend.APPENDED || append == DecisionAppend.DUPLICATE,
+        )
     }
 }
