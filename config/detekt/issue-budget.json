@@ -1,7 +1,7 @@
 {
-  "total": 189,
+  "total": 188,
   "rules": {
-    "CyclomaticComplexMethod": 189
+    "CyclomaticComplexMethod": 188
   },
   "issues": [
     "CyclomaticComplexMethod|AllowanceLadder.kt|verdictOf#1",
@@ -16,7 +16,6 @@
     "CyclomaticComplexMethod|BaopuArtifactViewer.kt|BaopuArtifactTopBar#1",
     "CyclomaticComplexMethod|BaopuCardStrings.kt|baopuCardString#1",
     "CyclomaticComplexMethod|BaopuChannelSheet.kt|BaopuChannelSheet#1",
-    "CyclomaticComplexMethod|BaopuChatController.kt|decisionHistoryRows#1",
     "CyclomaticComplexMethod|BaopuChatController.kt|onEngineEvent#1",
     "CyclomaticComplexMethod|BaopuChatController.kt|refresh#1",
     "CyclomaticComplexMethod|BaopuChatController.kt|runSkillRowAction#1",

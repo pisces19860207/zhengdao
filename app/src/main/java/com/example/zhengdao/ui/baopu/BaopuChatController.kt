@@ -2146,9 +2146,8 @@ internal class BaopuChatController(
             }
 
             SuggestionDecision.DEFER -> {
-                // 只写审计＋记录页「搁置中」；候选仍是 PENDING（下一轮收尾再判）
+                // 只写审计；候选仍是 PENDING（下一轮收尾再判）
                 evolutionSuggestions = evolutionSuggestions.filter { it.candidateId != candidateId }
-                rememberDecisionAction("defer", s.target)
                 scope.launch { auditSuggestionAction(s, "defer") }
             }
 
@@ -2238,7 +2237,6 @@ internal class BaopuChatController(
                         )
                     }
                 }
-                rememberDecisionAction("adopt", s.target)
                 auditSuggestionAction(s, "adopt")
             }
             evolutionSuggestions = evolutionSuggestions.filter { it.candidateId != s.candidateId }
@@ -2301,167 +2299,6 @@ internal class BaopuChatController(
         }
     }
 
-    // ── 决策中心·记录页（撤销仅可回退操作；验收 #9/#24） ──────────────────────
-
-    /** 本进程里发生过的建议/效果处置（记录页「搁置中/先留着/稍后处理/已回滚」行）。 */
-    private val decisionActionLog = mutableStateOf(listOf<DecisionActionEntry>())
-
-    private data class DecisionActionEntry(val action: String, val name: String, val atMs: Long)
-
-    /** 记一条进程内处置（出卡即离槽的那些：defer/keep/later/rollback/adopt）。 */
-    private fun rememberDecisionAction(action: String, name: String) {
-        decisionActionLog.value = decisionActionLog.value + DecisionActionEntry(
-            action = action,
-            name = name,
-            atMs = clock.nowMillis(),
-        )
-    }
-
-    /** 本进程里撤销过的授权（「已撤销」行；跨进程不保留——账本在 [ToolGroupAudit]）。 */
-    private val undoneGrants = mutableStateOf(listOf<String>())
-
-    /**
-     * 记录页数据（四来源，全部只读现算）：
-     * ① 会话授权（`toolUnlocks`，可撤销＝还回「已锁」）；
-     * ② 长期授权（`prefs.approvedGroups`，可撤销＝还回「已锁」，不是「关掉」）；
-     * ③ 技能决策行（`skill_event` 的 decision 行：已应用/已拒绝建议）；
-     * ④ 进程内处置（搁置/先留着/稍后处理/已回滚/已采纳）。
-     */
-    fun decisionHistoryRows(): List<DecisionCenterRow> {
-        val out = mutableListOf<DecisionCenterRow>()
-        val prefs = com.example.zhengdao.baopu.BaopuRuntime.toolPrefs(appCtx)
-        val sessionIdNow = sessionId ?: -1L
-        val sessionGroups = runCatching {
-            com.example.zhengdao.baopu.BaopuRuntime.toolUnlocks(appCtx).unlocked(sessionIdNow)
-        }.getOrDefault(emptySet())
-        val approved = prefs.approvedGroups()
-        approved.forEach { g ->
-            out += DecisionCenterRow(
-                id = "undo:always:${g.key}",
-                variant = DecisionVariant.AUTHORIZATION,
-                title = appCtx.getString(R.string.decision_history_grant_always, appCtx.getString(baopuGroupTitle(g))),
-                undoable = true,
-            )
-        }
-        (sessionGroups - approved).forEach { g ->
-            out += DecisionCenterRow(
-                id = "undo:session:${g.key}",
-                variant = DecisionVariant.AUTHORIZATION,
-                title = appCtx.getString(R.string.decision_history_grant_session, appCtx.getString(baopuGroupTitle(g))),
-                undoable = true,
-            )
-        }
-        undoneGrants.value.forEachIndexed { i, name ->
-            out += DecisionCenterRow(
-                // 行键必须唯一：同一个组先撤销、再授权、又撤销 ⇒ 两条「已撤销」
-                // （LazyColumn 同键会崩）⇒ 带序号
-                id = "undone:$i:$name",
-                variant = DecisionVariant.AUTHORIZATION,
-                title = appCtx.getString(R.string.decision_history_undone_row, name),
-            )
-        }
-        // ③ 技能决策行（DB；含学习卡与建议卡的采纳/拒绝留痕）
-        runCatching {
-            db.read { d ->
-                d.rawQuery(
-                    "SELECT name, ok, at FROM skill_event WHERE kind = 'decision' ORDER BY id DESC LIMIT 20",
-                    emptyArray(),
-                ).use { c ->
-                    var i = 0
-                    while (c.moveToNext()) {
-                        val name = c.getString(0).orEmpty()
-                        val ok = c.getInt(1) != 0
-                        val at = c.getLong(2)
-                        out += DecisionCenterRow(
-                            // 同毫秒同名的两行也要能区分 ⇒ 带序号
-                            id = "decision:$i:$at:$name",
-                            variant = DecisionVariant.SUGGESTION,
-                            title = appCtx.getString(
-                                if (ok) R.string.decision_history_applied else R.string.decision_history_rejected,
-                                name,
-                            ),
-                        )
-                        i++
-                    }
-                }
-            }
-        }
-        // ④ 进程内处置
-        decisionActionLog.value.forEachIndexed { i, e ->
-            val res = when (e.action) {
-                "defer" -> R.string.decision_history_deferred
-                "keep" -> R.string.decision_history_kept
-                "later" -> R.string.decision_history_later
-                "rollback" -> R.string.decision_history_rolled_back
-                "adopt" -> R.string.decision_history_applied
-                else -> null
-            } ?: return@forEachIndexed
-            out += DecisionCenterRow(
-                id = "action:$i:${e.atMs}:${e.action}",
-                variant = if (e.action == "keep" || e.action == "later" || e.action == "rollback") {
-                    DecisionVariant.POST_ADOPTION
-                } else {
-                    DecisionVariant.SUGGESTION
-                },
-                title = appCtx.getString(res, e.name),
-            )
-        }
-        // ⑤ 技能转正/回退记录（第二百零七批 §1.5：两条转正路——手动/满3次——都留痕；
-        //    审计旁挂账本 promote/promote_undo 行；最新一条是转正 ⇒ 可一键回退）
-        runCatching {
-            val ws = workspaceRoot
-            val pfNow = com.example.zhengdao.baopu.BaopuRuntime.personaFiles(appCtx)
-            val gRoot = java.io.File(pfNow.globalFile().parentFile ?: ws, "")
-            val lines = com.example.zhengdao.baopu.SkillPromote.recentLines(ws, gRoot)
-            val latest = com.example.zhengdao.baopu.SkillPromote.latestPerName(lines)
-            lines.forEachIndexed { i, l ->
-                val revertible = latest[l.name] === l &&
-                    l.action == com.example.zhengdao.baopu.SkillPromote.ACTION_PROMOTE
-                out += DecisionCenterRow(
-                    id = "skillpromote:$i:${l.ts}:${l.name}",
-                    variant = DecisionVariant.SUGGESTION,
-                    title = if (l.action == com.example.zhengdao.baopu.SkillPromote.ACTION_REVERT) {
-                        appCtx.getString(R.string.decision_history_skill_reverted, l.name)
-                    } else {
-                        appCtx.getString(R.string.decision_history_skill_promoted, l.name, l.reason)
-                    },
-                    undoable = revertible,
-                )
-            }
-        }
-        return out
-    }
-
-    /**
-     * 撤销一条授权（记录页；**仅可回退操作**——不制造新待处理）。
-     *
-     * 会话授权 ⇒ 还回「已锁」（本会话不再可用，模型下次要再申请）；
-     * 长期授权 ⇒ 还回「已锁」（不是「关掉」——关掉是设置页那个用户开关，
-     * 连卡都不弹；撤销只是收回「同意」这件事本身）。
-     */
-    fun undoDecisionGrant(id: String) {
-        // 第二百零七批：技能转正的回退入口（记录页「撤销」）——行键尾段带技能名。
-        if (id.startsWith("skillpromote:")) {
-            undoSkillPromote(id.substringAfterLast(':'))
-            return
-        }
-        val key = when {
-            id.startsWith("undo:session:") -> id.removePrefix("undo:session:")
-            id.startsWith("undo:always:") -> id.removePrefix("undo:always:")
-            else -> return
-        }
-        val group = com.example.zhengdao.baopu.agent.ToolGroup.fromKey(key) ?: return
-        val prefs = com.example.zhengdao.baopu.BaopuRuntime.toolPrefs(appCtx)
-        val scope = if (id.startsWith("undo:always:")) "长期" else "本次会话"
-        if (id.startsWith("undo:always:")) {
-            prefs.setGroupApproved(group, false)
-            prefs.setGroupDisabled(group, false)
-        }
-        com.example.zhengdao.baopu.BaopuRuntime.toolUnlocks(appCtx).relockAll(listOf(group))
-        com.example.zhengdao.baopu.agent.ToolGroupAudit.undo(group, scope)
-        val name = appCtx.getString(baopuGroupTitle(group))
-        undoneGrants.value = undoneGrants.value + name
-    }
 
     // ── 第一千零八十一批 · 记录页「生效中的授权」栏（撤销钮的真实调用点）──────────
     //
@@ -2926,18 +2763,6 @@ internal class BaopuChatController(
         )
     }
 
-    /**
-     * 决策中心「撤销」一条技能转正（第二百零七批 §1.5 的回退路）：正式 → 草稿——
-     * 头改回 `status=draft`、索引行复原「草稿·未验证」标，正文一个字不删；
-     * 账本再留一条 `promote_undo`（判据：回退后再留一条回退记录）。
-     * 回的是**当前那份**正文——记录行只是入口，不回滚正文内容。
-     */
-    private fun undoSkillPromote(name: String) {
-        scope.launch {
-            val (ok, msg) = withContext(Dispatchers.IO) { revertSkillPromoteNow(name) }
-            skillNote = BaopuNote(msg, if (ok) BaopuNoteLevel.Info else BaopuNoteLevel.Error)
-        }
-    }
 
     /** 回退的干活体（IO 线程跑）；返回「成没成 ＋ 给用户的一句话」，失败也要有声（不静默）。 */
     private fun revertSkillPromoteNow(name: String): Pair<Boolean, String> {
@@ -6130,8 +5955,6 @@ internal class BaopuChatController(
             // 失败（Rejected）⇒ 把卡放回去，别逼人再等一轮收尾
             if (result is com.example.zhengdao.baopu.PostAdoptionRollbackResult.Rejected) {
                 postAdoptionQueue = postAdoptionQueue + notice
-            } else {
-                rememberDecisionAction("rollback", notice.skillName)
             }
             skillNote = when {
                 result is com.example.zhengdao.baopu.PostAdoptionRollbackResult.Done ->
@@ -6149,7 +5972,6 @@ internal class BaopuChatController(
     fun keepPostAdoption(eventId: String) {
         val notice = postAdoptionQueue.firstOrNull { it.eventId == eventId } ?: return
         postAdoptionQueue = postAdoptionQueue.filter { it.eventId != eventId }
-        rememberDecisionAction("keep", notice.skillName)
         scope.launch {
             withContext(Dispatchers.IO) {
                 postAdoptionPort().recordUserAction(
@@ -6168,7 +5990,6 @@ internal class BaopuChatController(
     fun laterPostAdoption(eventId: String) {
         val notice = postAdoptionQueue.firstOrNull { it.eventId == eventId } ?: return
         postAdoptionQueue = postAdoptionQueue.filter { it.eventId != eventId }
-        rememberDecisionAction("later", notice.skillName)
         scope.launch {
             withContext(Dispatchers.IO) {
                 postAdoptionPort().recordUserAction(
