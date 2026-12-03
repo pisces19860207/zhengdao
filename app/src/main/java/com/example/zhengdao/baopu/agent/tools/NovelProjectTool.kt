@@ -381,6 +381,13 @@ internal object NovelProjectTool {
                             .append(if (diff >= 0) "+$diff" else "$diff").append('\n')
                     }
                 }
+                // 1091③：旧命名正文（第001章-*.md 等非规范形）只读兼容，照常出现在上面的章节表里；
+                // 迁移清单**只列出、不执行**——改名/搬动由人拍板（顺手迁移＝1091 的 V3 变异，判据红）。
+                val legacy = NovelPaths.legacyBodyList(root, dir.name)
+                if (legacy.isNotEmpty()) {
+                    append("\n旧命名正文 ${legacy.size} 个（只读兼容；迁移清单只列出、不执行）：\n")
+                    legacy.forEach { append("－ $it\n") }
+                }
             }.trimEnd(),
         )
     }

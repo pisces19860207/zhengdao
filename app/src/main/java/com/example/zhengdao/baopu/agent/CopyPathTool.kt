@@ -145,6 +145,10 @@ internal object CopyPathTool {
         // 人设区照 move_path 口径：源/目标任一命中即拒（复制进人设区更是改）
         PersonaGuard.blocked(from)?.let { return Guard.Bad(ToolOutcome.Rejected(it)) }
         PersonaGuard.blocked(to)?.let { return Guard.Bad(ToolOutcome.Rejected(it)) }
+        // 1091：只拦「复制**进**正文」（目标命中＝绕过 novel_chapter_write 门禁的写入）；
+        // 复制**出**正文（源命中、目标不命中）是导出备份，源原地不动，不拦（V2 变异专抓）。
+        // Rejected ⇒ 管线自动记一笔工具失败审计（与 1076 的写侧封口同一记账通道）。
+        NovelPaths.copyBlocked(root, to)?.let { return Guard.Bad(ToolOutcome.Rejected(it)) }
         val src = PathCopyCore.resolve(root, from)
         val dst = PathCopyCore.resolve(root, to)
         fileAccessCheck(src, FilePaths.display(root, src))?.let { return Guard.Bad(ToolOutcome.Rejected(it)) }

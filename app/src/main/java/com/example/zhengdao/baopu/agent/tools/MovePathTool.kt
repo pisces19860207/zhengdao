@@ -212,6 +212,11 @@ internal object MovePathTool {
         if (toRel.isBlank()) return ToolOutcome.Failed("缺少必填参数「$ARG_TO」")
         PersonaGuard.blocked(fromRel)?.let { return ToolOutcome.Rejected(it) }
         PersonaGuard.blocked(toRel)?.let { return ToolOutcome.Rejected(it) }
+        // 1091：正文不许搬——源或目标任一命中 小说|作品/<书名>/正文/ 都拒
+        // （搬走＝按文件名排序的章节序被毁，搬进＝绕过 novel_chapter_write 门禁的写入）。
+        // Rejected ⇒ 管线自动记一笔工具失败审计（与 1076 的写侧封口同一记账通道）。
+        NovelPaths.moveBlocked(root, fromRel)?.let { return ToolOutcome.Rejected(it) }
+        NovelPaths.moveBlocked(root, toRel)?.let { return ToolOutcome.Rejected(it) }
         // 第二百八十七批：工作区不是权限边界——源与目标都可以是全盘任意位置（系统/凭据目录除外）。
         // 「搬」要用户点头（permission=CONFIRM）；备份区禁区（下面）与「不自动删源」口径一字不动。
         fileAccessCheck(src, FilePaths.display(root, src))?.let { return ToolOutcome.Rejected(it) }

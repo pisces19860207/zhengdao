@@ -24,6 +24,7 @@ package com.example.zhengdao.baopu.agent
 
 import com.example.zhengdao.baopu.FilePaths
 import com.example.zhengdao.baopu.PersonaGuard
+import com.example.zhengdao.core.scan.ScanTolerance
 import java.io.File
 
 internal object NovelPaths {
@@ -128,24 +129,70 @@ internal object NovelPaths {
      * （`小说2/`、`./作品/`、`a/../`、反斜杠、绝对路径这些变体都要判得一样）。
      */
     fun writeBlocked(root: File, relPath: String): String? {
+        val hit = locate(root, relPath) ?: return null
+        return when {
+            // 正文两头都拒：真源侧是「绕过门禁」，镜像侧是「写镜像」。
+            hit.asset == Asset.BODY -> BODY_REJECT_PREFIX + hit.shown
+            hit.isSource -> null
+            else -> MIRROR_REJECT_PREFIX + hit.shown
+        }
+    }
+
+    // ── 1091：move_path / delete_path / copy_path 的正文封口 ──────────────────
+    //  1076 只拦了 write_file/edit_file ⇒ 删、改名、复制仍能绕过 579 门禁动正文。
+    //  三件判定与写侧共用同一张映射表（[locate]），不另写第二套路径规则；
+    //  话术与写侧分开（删除最危险，拒时指设置页/显式确认）。判定返回非 null ⇒ 工具回
+    //  ToolOutcome.Rejected ⇒ 管线自动记一笔工具失败审计（与 1076 同一记账通道）。
+
+    /** move_path 撞正文的话术：源或目标任一命中都算（搬走＝章节序被毁，搬进＝绕门禁写）。 */
+    const val BODY_MOVE_PREFIX =
+        "小说正文不许搬动或改名（搬走＝按文件名排序的章节序被毁，搬进＝绕过 novel_chapter_write 门禁的写入）："
+
+    /** delete_path 撞正文的话术：删除最危险 ⇒ 拒时指设置页/显式确认（派工单口径原句）。 */
+    const val BODY_DELETE_PREFIX = "正文删除请走设置页/显式确认，工具不删小说正文："
+
+    /** copy_path 复制**进**正文的话术；复制**出**正文（导出备份）不拦——见 [copyBlocked]。 */
+    const val BODY_COPY_IN_PREFIX = "不许把文件复制进小说正文（复制进正文＝绕过 novel_chapter_write 门禁的写入）："
+
+    /** move_path 的拒写判定：from 与 to **任一**命中正文 ⇒ 拒（批量入口逐项调单件，自动覆盖）。 */
+    fun moveBlocked(root: File, relPath: String): String? =
+        locate(root, relPath)?.takeIf { it.asset == Asset.BODY }?.let { BODY_MOVE_PREFIX + it.shown }
+
+    /** delete_path 的拒写判定：命中正文 ⇒ 拒（正文删除不许走工具）。 */
+    fun deleteBlocked(root: File, relPath: String): String? =
+        locate(root, relPath)?.takeIf { it.asset == Asset.BODY }?.let { BODY_DELETE_PREFIX + it.shown }
+
+    /**
+     * copy_path 的拒写判定：**只看目标这一条路径**——目标命中正文 ⇒ 拒。
+     *
+     * 为什么源不参与判定：复制出正文（把 `正文/001.md` 复制到 `导出/`）是导出备份，
+     * 源原地不动、正文一个字节没变，拦它等于把「备份自己的书」堵死（V2 变异专抓）。
+     * 「复制整本书目录」同理放行——目标不在正文下，落点在正文之外。
+     */
+    fun copyBlocked(root: File, relPath: String): String? =
+        locate(root, relPath)?.takeIf { it.asset == Asset.BODY }?.let { BODY_COPY_IN_PREFIX + it.shown }
+
+    /** [locate] 的结论：是否真源侧、给人看的工作区相对路径、认出的资产。 */
+    private data class Hit(val isSource: Boolean, val shown: String, val asset: Asset)
+
+    /**
+     * 归一一条路径在映射表上的落点；不在 `小说/`、`作品/` 下，或认不出资产段 ⇒ null。
+     * 与 [PersonaGuard] 同口径：先归一成段序列再**逐段精确比对**（`./`、`a/../`、反斜杠、
+     * 绝对路径这些变体判得一样）。
+     */
+    private fun locate(root: File, relPath: String): Hit? {
         val raw = relPath.trim()
         if (raw.isEmpty()) return null
         val segs = PersonaGuard.normalize(raw) ?: return null
         if (segs.isEmpty()) return null
         val rootAt = segs.indexOfFirst { it == MIRROR_ROOT || it == SOURCE_ROOT }
         if (rootAt < 0) return null
-        val isSource = segs[rootAt] == SOURCE_ROOT
         val after = segs.subList(rootAt + 1, segs.size)
         val asset = assetAt(after) ?: return null
         // 话术里给**工作区相对路径**：管线的 path 已被解析成绝对路径，直接印出去会顶满
         // 工具失败审计的 160 字上限（`ERROR_EVIDENCE_CHARS`），把「哪个路径」截掉一半。
         val shown = FilePaths.display(root, if (File(raw).isAbsolute) File(raw) else File(root, raw))
-        return when {
-            // 正文两头都拒：真源侧是「绕过门禁」，镜像侧是「写镜像」。
-            asset.second == Asset.BODY -> BODY_REJECT_PREFIX + shown
-            isSource -> null
-            else -> MIRROR_REJECT_PREFIX + shown
-        }
+        return Hit(segs[rootAt] == SOURCE_ROOT, shown, asset.second)
     }
 
     /** 在 `<书名>/…` 或省略书名的 `…` 里认出资产段；返回（位置，资产）。 */
@@ -156,5 +203,31 @@ internal object NovelPaths {
             return i to asset
         }
         return null
+    }
+
+    /** 正文文件名的规范形：三位章号 ＋ `.md`（唯一生成处是 [chapterName]）。 */
+    private val CANONICAL_BODY_NAME = Regex("""^\d{3}\.md$""")
+
+    /**
+     * 1091③：旧命名正文的**只读迁移清单**（`第001章-标题.md` 等非规范形）。
+     *
+     * 硬规矩：**只扫描、只列出，不执行**——改名/搬动由人拍板；模型「顺手迁移」就是
+     * V3 变异，判据红（调用方 `novel_project` 的判据会核对清单里的文件调用后原样还在）。
+     * 扫描范围：真源 `作品/<书名>/正文/` 与镜像 `小说/<书名>/正文/`（都不存在 ⇒ 空清单）；
+     * 顺序稳定（真源在前、按文件名排序）；隐藏与临时文件不进清单。
+     */
+    fun legacyBodyList(root: File, book: String): List<String> {
+        val out = mutableListOf<String>()
+        for (dir in listOf(sourceDir(root, book), mirrorDir(root, book))) {
+            val body = File(dir, Asset.BODY.dirName)
+            if (!body.isDirectory) continue
+            // 765：列举换单条目容错——坏名/属性失败条目跳过，清单照出（不因一个坏文件全挂）。
+            ScanTolerance.listTolerant(body).entries
+                .filter { f -> f.isFile && !f.name.startsWith(".") && !f.name.endsWith(".tmp") }
+                .filter { f -> !CANONICAL_BODY_NAME.matches(f.name) }
+                .mapNotNull { f -> FilePaths.display(root, f) }
+                .forEach { out += it }
+        }
+        return out
     }
 }

@@ -215,6 +215,9 @@ internal object DeletePathTool {
         }
         // 第三十七批 A 段：删掉人设＝让人设静默消失，同样不许（回收站那套逻辑原样保留）
         PersonaGuard.blocked(rel)?.let { return ToolOutcome.Rejected(it) }
+        // 1091：正文删除一律拒（删除最危险：回收站也救不了「章节序」这种语义）——
+        // 拒时话术指设置页/显式确认；Rejected ⇒ 管线自动记一笔工具失败审计（与 1076 同通道）。
+        NovelPaths.deleteBlocked(root, rel)?.let { return ToolOutcome.Rejected(it) }
         val target = resolve(root, rel)
         // 第二百八十七批：工作区不是权限边界——全盘的文件都能删（系统/凭据目录除外）；
         // 「删」这件事本身仍要用户点头（permission=CONFIRM，卡上写清删什么、能不能回）。
