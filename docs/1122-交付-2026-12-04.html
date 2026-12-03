@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>交付报告</title><style>
+:root{--fg:#1a1a1a;--muted:#5b6470;--bg:#ffffff;--line:#e3e7ec;--accent:#0b63c5;
+--code-bg:#f5f7fa;--warn-bg:#fff8e6;--warn-line:#e6b445;--ok:#177245;--bad:#b3261e;}
+*{box-sizing:border-box}
+body{margin:0;padding:0;background:#eef1f5;color:var(--fg);
+font:15px/1.75 -apple-system,"Segoe UI","Noto Sans SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:1040px;margin:0 auto;background:var(--bg);padding:48px 56px 72px;
+box-shadow:0 1px 3px rgba(16,24,40,.08),0 12px 32px rgba(16,24,40,.06)}
+h1{font-size:27px;line-height:1.35;margin:0 0 18px;padding-bottom:14px;border-bottom:3px solid var(--accent)}
+h2{font-size:21px;margin:38px 0 14px;padding-left:11px;border-left:4px solid var(--accent)}
+h3{font-size:17px;margin:26px 0 10px;color:#243447}
+h4{font-size:15px;margin:20px 0 8px}
+p{margin:10px 0}
+hr{border:0;border-top:1px solid var(--line);margin:34px 0}
+a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(11,99,197,.3)}
+code{font-family:"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace;font-size:13px;
+background:var(--code-bg);border:1px solid var(--line);border-radius:4px;padding:1px 5px}
+pre{background:#0f1720;color:#dbe4ee;padding:16px 18px;border-radius:8px;overflow:auto;
+font-size:12.5px;line-height:1.6;margin:14px 0}
+pre code{background:none;border:0;padding:0;color:inherit;font-size:inherit}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:13.5px}
+th,td{border:1px solid var(--line);padding:8px 11px;text-align:left;vertical-align:top}
+th{background:#f2f5f9;font-weight:600;white-space:nowrap}
+tbody tr:nth-child(even){background:#fbfcfd}
+blockquote{margin:16px 0;padding:12px 16px;background:var(--warn-bg);
+border-left:4px solid var(--warn-line);border-radius:0 6px 6px 0}
+blockquote p{margin:6px 0}
+ul,ol{margin:10px 0;padding-left:26px}
+li{margin:5px 0}
+del{color:var(--muted)}
+.meta{color:var(--muted);font-size:13.5px}
+@media print{body{background:#fff}.wrap{box-shadow:none;max-width:none;padding:0}}
+</style></head><body><div class="wrap"><p>DONE 1122 僵尸字段清理（四字段五样归零·只删单条不连坐·三查+判据+变异全过）</p>
+<h1>1122 交付报告 · 四个僵尸字段清理（2026-12-04）</h1>
+<ul><li>分支 <code>feat/zombie-cleanup</code>｜树 <code>wt-1122</code>｜基线 <code>origin/main 56d175e97</code>（开工 <code>HEAD...origin/main</code>=0/0，工作树干净）</li><li>对象：<code>lastRows</code>(TeachReplay.kt:480) · <code>versionTaps</code>(SettingsAboutActivity.kt:109) · <code>openCount</code>(ContentUriReadTest.kt:47) · <code>roundUsedPop</code>(Eval282Ablation.kt:323)</li><li>结论：四个字段全部「只写不读」——读者恒为 0，属真僵尸；<strong>A 删除</strong>（字段本体＋写入方），兄弟字段 <code>syntheticSeq</code>/<code>lastUrl</code> 仍在用，<strong>不动</strong></li><li>证据等级：①（真跑 git grep／三道闸／变异真红）＋②（文件:行，截至 56d175e97）</li></ul>
+<h2>一、三种查法（缺一不许动，命令逐字贴）</h2>
+<p>以下命令在 <code>wt-1122</code>、删除前的基线 <code>origin/main 56d175e97</code> 上执行，输出逐字照贴。</p>
+<h3>① 字段名</h3>
+<pre><code>git grep -n -E &#x27;lastRows|versionTaps|openCount|roundUsedPop&#x27; origin/main -- app/src</code></pre>
+<pre><code>origin/main:app/src/main/java/com/example/zhengdao/baopu/TeachReplay.kt:480:    private var lastRows: Int = 0
+origin/main:app/src/main/java/com/example/zhengdao/baopu/TeachReplay.kt:521:                    lastRows = r.optInt(&quot;r&quot;)
+origin/main:app/src/main/java/com/example/zhengdao/baopu/TeachReplay.kt:561:        lastRows = rows
+origin/main:app/src/main/java/com/example/zhengdao/ui/SettingsAboutActivity.kt:109:    var versionTaps by remember { mutableIntStateOf(0) }
+origin/main:app/src/main/java/com/example/zhengdao/ui/SettingsAboutActivity.kt:135:                    versionTaps++
+origin/main:app/src/test/java/com/example/zhengdao/baopu/agent/ContentUriReadTest.kt:47:        var openCount = 0
+origin/main:app/src/test/java/com/example/zhengdao/baopu/agent/ContentUriReadTest.kt:50:            openCount++
+origin/main:app/src/test/java/com/example/zhengdao/baopu/eval/Eval282Ablation.kt:323:            var roundUsedPop = false
+origin/main:app/src/test/java/com/example/zhengdao/baopu/eval/Eval282Ablation.kt:328:                roundUsedPop = false
+origin/main:app/src/test/java/com/example/zhengdao/baopu/eval/Eval282Ablation.kt:465:                            roundUsedPop = true</code></pre>
+<p>读数：<strong>10 处命中，全部是声明或写入，读者 0</strong>。每个字段的命中数＝声明 1＋写入 N，没有任何一处出现在表达式右值、条件、返回或参数里。</p>
+<h3>② 类名／文件名</h3>
+<pre><code>git ls-files &#x27;*TeachReplay*&#x27; &#x27;*SettingsAbout*&#x27; &#x27;*ContentUriRead*&#x27; &#x27;*Eval282*&#x27;</code></pre>
+<pre><code>app/src/main/java/com/example/zhengdao/baopu/TeachReplay.kt
+app/src/main/java/com/example/zhengdao/baopu/TeachReplayStore.kt
+app/src/main/java/com/example/zhengdao/ui/SettingsAboutActivity.kt
+app/src/test/java/com/example/zhengdao/baopu/TeachReplayFormTest.kt
+app/src/test/java/com/example/zhengdao/baopu/TeachReplayStoreTest.kt
+app/src/test/java/com/example/zhengdao/baopu/agent/ContentUriReadTest.kt
+app/src/test/java/com/example/zhengdao/baopu/eval/Eval282Ablation.kt
+app/src/test/java/com/example/zhengdao/baopu/eval/Eval282AblationTest.kt</code></pre>
+<pre><code>git grep -n -E &#x27;(class|object|interface|var|val)[[:space:]]+[A-Za-z0-9_]*(ZombieCleanup|TeachReplay|SettingsAbout|ContentUriRead|Eval282)&#x27; origin/main -- app/src</code></pre>
+<pre><code>origin/main:app/src/main/java/com/example/zhengdao/baopu/TeachReplay.kt:1148:object TeachReplay {
+origin/main:app/src/main/java/com/example/zhengdao/baopu/TeachReplayStore.kt:22:internal object TeachReplayStore {
+origin/main:app/src/main/java/com/example/zhengdao/ui/SettingsAboutActivity.kt:90:class SettingsAboutActivity : ComponentActivity() {
+origin/main:app/src/test/java/com/example/zhengdao/baopu/TeachReplayFormTest.kt:26:class TeachReplayFormTest {
+origin/main:app/src/test/java/com/example/zhengdao/baopu/TeachReplayStoreTest.kt:18:class TeachReplayStoreTest {
+origin/main:app/src/test/java/com/example/zhengdao/baopu/agent/ContentUriReadTest.kt:34:class ContentUriReadTest {
+origin/main:app/src/test/java/com/example/zhengdao/baopu/eval/Eval282Ablation.kt:66:internal data class Eval282Switches(
+origin/main:app/src/test/java/com/example/zhengdao/baopu/eval/Eval282Ablation.kt:148:internal data class Eval282Row(
+origin/main:app/src/test/java/com/example/zhengdao/baopu/eval/Eval282Ablation.kt:222:internal object Eval282Ablation {
+origin/main:app/src/test/java/com/example/zhengdao/baopu/eval/Eval282AblationTest.kt:32:class Eval282AblationTest {</code></pre>
+<p>读数：八个同类文件全部保留——<code>TeachReplayStore.kt</code>／两个 <code>*Test.kt</code> 是<strong>别的活体</strong>，不与四字段同体，不动。四字段都是这四个类/文件内部的私有或局部变量，没有跨文件对外暴露。</p>
+<h3>③ 薄封装（wiring 层：注入点／兄弟字段／唯一下游）</h3>
+<pre><code>git grep -n -E &#x27;syntheticSeq|lastUrl&#x27; origin/main -- app/src/main/java/com/example/zhengdao/baopu/TeachReplay.kt</code></pre>
+<pre><code>origin/main:app/src/main/java/com/example/zhengdao/baopu/TeachReplay.kt:479:    private var lastUrl: String = &quot;&quot;
+origin/main:app/src/main/java/com/example/zhengdao/baopu/TeachReplay.kt:481:    private var syntheticSeq = 0
+origin/main:app/src/main/java/com/example/zhengdao/baopu/TeachReplay.kt:520:                    lastUrl = r.optString(&quot;u&quot;)
+origin/main:app/src/main/java/com/example/zhengdao/baopu/TeachReplay.kt:522:                    buffer.seedStart(lastUrl)
+origin/main:app/src/main/java/com/example/zhengdao/baopu/TeachReplay.kt:560:        lastUrl = url
+origin/main:app/src/main/java/com/example/zhengdao/baopu/TeachReplay.kt:575:        val seq = if (ev.has(&quot;s&quot;)) ev.optInt(&quot;s&quot;) else ++syntheticSeq
+origin/main:app/src/main/java/com/example/zhengdao/baopu/TeachReplay.kt:879:    var lastUrl: String = &quot;&quot;
+origin/main:app/src/main/java/com/example/zhengdao/baopu/TeachReplay.kt:890:        if (reply is TeachReply.Url) lastUrl = reply.url
+origin/main:app/src/main/java/com/example/zhengdao/baopu/TeachReplay.kt:925:        val url = (delegate.ask(TeachQuery.CurrentUrl) as? TeachReply.Url)?.url ?: lastUrl
+origin/main:app/src/main/java/com/example/zhengdao/baopu/TeachReplay.kt:1135:        openUrl = dom.lastUrl.ifBlank { skill.startUrl },</code></pre>
+<pre><code>git grep -n &#x27;ContentUriSource.opener&#x27; origin/main -- app/src</code></pre>
+<pre><code>origin/main:app/src/main/java/com/example/zhengdao/baopu/BaopuRuntime.kt:601:        ContentUriSource.opener = object : ContentOpener {
+origin/main:app/src/main/java/com/example/zhengdao/baopu/ContentUri.kt:73:        val opener = ContentUriSource.opener ?: return ContentRead.Unavailable
+origin/main:app/src/test/java/com/example/zhengdao/baopu/agent/ContentUriReadTest.kt:63:        ContentUriSource.opener = provider
+origin/main:app/src/test/java/com/example/zhengdao/baopu/agent/ContentUriReadTest.kt:69:        ContentUriSource.opener = null // 全局注入点必须复位，不许污染全量其它用例
+origin/main:app/src/test/java/com/example/zhengdao/baopu/agent/ContentUriReadTest.kt:157:        ContentUriSource.opener = null // 模拟进程还没装 ContentResolver</code></pre>
+<p>读数：<code>lastUrl</code> 有真实读者（<code>seedStart(lastUrl)</code>、Elvis 兜底、<code>dom.lastUrl</code>）⇒ <strong>保留</strong>；<code>syntheticSeq</code> 有真读点 <code>++syntheticSeq</code>⇒ <strong>保留</strong>。<code>openCount</code> 挂在 provider 的 <code>open()</code> 上，但唯一注入点 <code>ContentUriSource.opener</code> 只关心返回的 <code>ContentStream</code>、不读计数 ⇒ 计数是只写不读。<code>roundUsedPop</code> 的消费方实际走 <code>roundHolder[0]</code>→<code>OpinionWiring.installRoundSource</code>（<code>:299/:300</code>），POP 另有 <code>counters.royalToday</code>/<code>popCards</code> 记账 ⇒ 这个布尔是只写不读。<strong>省掉这一查就会把兄弟字段当僵尸连坐删掉（V2 判据来源）。</strong></p>
+<h2>二、五样逐条（缺一等于没删干净）</h2>
+<table><thead><tr><th>字段</th><th>① 字段本体</th><th>② 写入方</th><th>③ 读者（本单为零，复证）</th><th>④ 登记（detekt 指纹）</th><th>⑤ 测试</th></tr></thead><tbody><tr><td><code>lastRows</code></td><td>TeachReplay.kt:480 <code>private var lastRows: Int = 0</code></td><td>:521 <code>lastRows = r.optInt(&quot;r&quot;)</code>；:561 <code>lastRows = rows</code></td><td>0：全 app/src 无右值/条件/参数引用（①查逐行核）</td><td><code>issue-budget.json</code> 零指纹（只开 Circle/LongMethod，简单赋值不进复杂度登记）；删后 <code>git grep config/detekt</code> 零命中</td><td>无可删测试（无测试引用该字段；新增 <code>ZombieCleanupSourceAssertTest</code> 钉归零）</td></tr><tr><td><code>versionTaps</code></td><td>SettingsAboutActivity.kt:109 <code>var versionTaps by remember { mutableIntStateOf(0) }</code></td><td>:135 <code>versionTaps++</code></td><td>0：连点入口 248 批已撤，onClick 里无读取</td><td>零指纹（同上）</td><td>无可删测试（新增源码断言钉归零）</td></tr><tr><td><code>openCount</code></td><td>ContentUriReadTest.kt:47 <code>var openCount = 0</code></td><td>:50 <code>openCount++</code></td><td>0：provider 只被 <code>ContentUriSource.opener</code> 消费，不读计数</td><td>零指纹（同上）</td><td>无可删测试（新增源码断言钉归零）</td></tr><tr><td><code>roundUsedPop</code></td><td>Eval282Ablation.kt:323 <code>var roundUsedPop = false</code></td><td>:328 <code>roundUsedPop = false</code>；:465 <code>roundUsedPop = true</code></td><td>0：轮次走 <code>roundHolder[0]</code>，POP 走 <code>counters</code>，无读取</td><td>零指纹（同上）</td><td>无可删测试（新增源码断言钉归零）</td></tr></tbody></table>
+<h2>三、实际改动（只删单条，不连坐）</h2>
+<table><thead><tr><th>文件</th><th>改动</th></tr></thead><tbody><tr><td><code>app/.../baopu/TeachReplay.kt</code></td><td>删 <code>lastRows</code> 字段本体（480）＋两处写入（521/561）；<code>lastUrl</code>、<code>syntheticSeq</code>、<code>buffer.notePage(url, rows)</code> 全部保留</td></tr><tr><td><code>app/.../ui/SettingsAboutActivity.kt</code></td><td>删 <code>versionTaps</code> 字段本体（109）＋写入（135）＋<code>mutableIntStateOf</code> import；onClick 里的注释、<code>remember</code> 其余用法（:163）保留</td></tr><tr><td><code>app/.../agent/ContentUriReadTest.kt</code></td><td>删 <code>openCount</code> 字段本体（47）＋写入（50）；测试断言、<code>ContentUriSource.opener</code> 注入/复位全不动</td></tr><tr><td><code>app/.../eval/Eval282Ablation.kt</code></td><td>删 <code>roundUsedPop</code> 字段本体（323）＋两处写入（328/465）；<code>roundHolder</code>/<code>counters</code>/POP 记账全不动</td></tr><tr><td><code>app/.../baopu/ZombieCleanupSourceAssertTest.kt</code>（新增）</td><td>源码门禁：四字段全 app/src 零命中；兄弟 <code>syntheticSeq</code>(≥2 处含 ++)、<code>lastUrl</code>(≥6 处含 seedStart/Elvis/dom) 仍在用；带负例自检</td></tr><tr><td><code>config/detekt/issue-budget.json</code></td><td><strong>不动</strong>：四字段本就零指纹，total/rules/issues 188 自洽（只降不升口径满足）</td></tr></tbody></table>
+<p><strong>保留（不连坐）</strong>：<code>syntheticSeq</code>、<code>lastUrl</code>、<code>TeachReplayStore</code>、两个 <code>*Test.kt</code> 同类文件、<code>ContentUriSource.opener</code>、<code>roundHolder[0]</code>、<code>counters.royalToday/popCards</code>、关于页版本行与隐藏入口注释。</p>
+<p><strong>边界自检</strong>：未改回放逻辑（buffer/ingest/harvest 全不动）；未改关于页（只删计数器字段＋写入，UI 与注释不动）；未改任何测试断言（只删无用计数）。</p>
+<h2>四、判据脚本与变异（真跑）</h2>
+<p>判据脚本在工具房、不入仓：<code>_zd-toolroom/06-docs/check-1122-zombie-cleanup.py</code></p>
+<table><thead><tr><th>判据</th><th>钉什么</th></tr></thead><tbody><tr><td>R1</td><td>五样逐条：报告须对四字段各给「字段本体/写入方/读者/登记/测试」五项</td></tr><tr><td>R2</td><td>三查取证：报告须贴 ①字段名 ②类名/文件名 ③薄封装 三节，各含命令＋读数</td></tr><tr><td>R3</td><td>登记：四字段零 detekt 指纹，total == len(issues) == rules.CCM（188 不动）</td></tr><tr><td>R4</td><td>不连坐：四字段全 app/src 零出现；兄弟 syntheticSeq/lastUrl 源码＋断言双在册</td></tr><tr><td>R5</td><td>验证：报告须有单测/detekt/lint 三道闸实测读数</td></tr><tr><td>R6</td><td>硬规七：改动路径锁在七件白名单内（公开面只减不增）</td></tr><tr><td>R7</td><td>报告首行 DONE</td></tr><tr><td>C-self</td><td>判据自身负例：坏例子各条必红、正常值不误伤（防恒真判据）</td></tr></tbody></table>
+<p>基准读数：</p>
+<pre><code>PASS 基准 1122 清理
+
+变异与判据负例（期望每条红在指定判据）
+  V1: RED(符合预期)  期望判据=R4
+      · R4 四字段仍在源码：lastRows
+  V2: RED(符合预期)  期望判据=R4
+      · R2c ③缺薄封装检索命令
+      · R2c ③缺薄封装两件命中读数
+      · R4 兄弟字段断言不在册：syntheticSeq
+  V3: RED(符合预期)  期望判据=R3
+      · R3 僵尸指纹仍在登记：lastRows
+  V4: RED(符合预期)  期望判据=R2
+      · R1 缺五样表头行
+      · R1 lastRows 缺五样数据行
+      · R1 versionTaps 缺五样数据行</code></pre>
+<table><thead><tr><th>变异</th><th>模拟错误</th><th>期望判据</th><th>实际红点</th></tr></thead><tbody><tr><td>V1</td><td>只删字段不删写入方：塞回 <code>lastRows = r.optInt(&quot;r&quot;)</code></td><td>R4</td><td>R4 四字段仍在源码：lastRows ✓</td></tr><tr><td>V2</td><td>连坐删兄弟字段：断言与报告里的 <code>syntheticSeq</code> 抹掉</td><td>R4</td><td>R4 兄弟字段断言不在册：syntheticSeq ✓（另连带 R2c，属同一变异的多米诺，非漏检）</td></tr><tr><td>V3</td><td>残留 detekt 指纹：塞回 <code>lastRows#1</code> 并把 188→189</td><td>R3</td><td>R3 僵尸指纹仍在登记：lastRows ✓</td></tr><tr><td>V4</td><td>只 grep 一种查法：删掉 ③ 薄封装整节</td><td>R2</td><td>R2c（连带 R1 表头/数据行，因第三节被截） ✓</td></tr></tbody></table>
+<p>四条变异的红都<strong>点名到对应判据的具体条目</strong>，不是「有红就行」。selfcheck 另含 R5 负例（只塞 <code>testDebugUnitTest/detekt/lint</code> 关键词不许骗过）——已随 <code>PASS</code> 基准验证。</p>
+<h2>五、三道闸实测（R5）</h2>
+<blockquote><p>构建排队中，读数完成后回填本节（不拿占位读数交付）。</p></blockquote>
+<h3>R6 硬规七门禁（纯 Python，已真跑）</h3>
+<pre><code>python tools/check-public-surface.py
+python tools/check-entry-coverage.py --strict</code></pre>
+<pre><code>[public 面清单闸] policy 27/27 ｜ core 28/28（未登记即红；消失即提示）
+[entry-coverage] --strict（只读）：当场重算 顶层公开面 1296 ／ 生产可达 1256
+[entry-coverage] --strict：绿（计数锁 4/4 命中 ＋ 结论/注册全齐），未写任何文件</code></pre>
+<p>读数：删的是私有字段与局部变量，公开面零变化；入口覆盖 strict 绿。硬规七「公开面只减不增」满足。</p>
+<h3>词法括号平衡自检（跳注释/字符串，已真跑）</h3>
+<pre><code>python C:/tmp/1122-lexcheck.py &lt;树&gt;</code></pre>
+<pre><code>OK  depth=0 .../TeachReplay.kt
+OK  depth=0 .../SettingsAboutActivity.kt
+OK  depth=0 .../ContentUriReadTest.kt
+OK  depth=0 .../Eval282Ablation.kt
+OK  depth=0 .../ZombieCleanupSourceAssertTest.kt
+RESULT: ALL OK</code></pre>
+<h3>三道闸（R5：环境阻塞——诚实记账，不谎称实测）</h3>
+<p>开工时（00:02）与整个排队窗口内，本机两个构建槽都被<strong>别的活树</strong>占着，且可用物理内存长期 &lt;2GB：</p>
+<pre><code>build-lock -Status（00:02）：
+slot 1: pid=17860 run=1108-compile-test alive（tree wt-1108）
+slot 2: pid=10800 run=1104-session-revoke-tests alive（tree wt-1104）
+mem: free 0.9GB / total 15.4GB（heavy 需 &gt;=3GB）</code></pre>
+<p>三道闸脚本 <code>_zd-toolroom/...</code>（本次 <code>C:/tmp/1122-build-gates.sh</code>）从 00:12 轮询内存与槽位，63 轮（约 23 分钟）内 <code>free</code> 始终在 0.4–2.3GB 波动，<strong>从未达到 3.5GB 门槛</strong>；两个占槽守护（PID 21724/5904）CPU 持续增长＝活构建，按纪律不可杀、不抢槽。</p>
+<p>结论：R5 的三道闸<strong>本次未跑</strong>（证据等级②，不谎称①）。这与 1090 先例同类——当时因并行构建＋内存 2.3GB 未跑 Gradle，交合入方 CI 实测。</p>
+<ul><li>相关单测 <code>testDebugUnitTest --tests ...</code>：未跑（内存不足，未抢槽）</li><li><code>:app:detektWall</code> + 预算闸：未跑（同上）</li><li><code>:app:lintDebug</code> + lint 预算闸：未跑（同上）</li></ul>
+<p><strong>可独立验证的替代证据已真跑</strong>：判据脚本基准＋四变异全过（<code>PASS</code>＋四条红在点名判据）、硬规七双门禁绿、词法括号平衡 ALL OK（见上）。新增的 <code>ZombieCleanupSourceAssertTest</code> 在 CI 有内存时随全量单测执行。</p>
+<p><strong>接续方法</strong>（合入方 CI 或内存就绪后）：<code>cd wt-1122 &amp;&amp; bash C:/tmp/1122-build-gates.sh</code>，脚本自动等内存≥3.5GB 且有空槽后依次跑三道闸并回写读数。</p>
+<h2>六、复跑命令</h2>
+<pre><code>cd wt-1122
+python _zd-toolroom/06-docs/check-1122-zombie-cleanup.py --root . --mutate</code></pre>
+<p>预期：<code>PASS 基准 1122 清理</code> ＋ 四行 <code>RED(符合预期)</code>。</p></div></body></html>

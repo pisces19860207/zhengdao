@@ -44,10 +44,8 @@ class ContentUriReadTest {
     /** 内存「测试 ContentProvider」：URI → 开流结果；未登记 / denied ⇒ 无权限或失效。 */
     private class TestContentProvider : ContentOpener {
         val entries = mutableMapOf<String, Entry>()
-        var openCount = 0
 
         override fun open(uri: String): ContentStream? {
-            openCount++
             val e = entries[uri] ?: throw FileNotFoundException("URI 失效：$uri")
             if (e.denied) throw SecurityException("无 URI 持久权限：$uri")
             return ContentStream(e.displayName, e.declaredSize, ByteArrayInputStream(e.bytes))

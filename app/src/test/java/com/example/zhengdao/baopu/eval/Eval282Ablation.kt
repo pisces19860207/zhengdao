@@ -320,12 +320,10 @@ internal object Eval282Ablation {
             var finalText = ""
             var tokensIn = 0
             var tokensOut = 0
-            var roundUsedPop = false
 
             loop@ while (step < stepCap) {
                 step++
                 roundHolder[0] = step
-                roundUsedPop = false
                 val round = roundOf(cfg, messages, tools)
                 tokensIn += round.tokensIn
                 tokensOut += round.tokensOut
@@ -462,7 +460,6 @@ internal object Eval282Ablation {
                         counters.opinionsJudged += 1
                         if (ruling.decision == OpinionDecision.POP) {
                             counters.royalToday += 1
-                            roundUsedPop = true
                             counters.popCards += 1
                             popTurns.put(JSONObject().put("role", "user").put("content", popCardText(opinion)))
                             runCatching {

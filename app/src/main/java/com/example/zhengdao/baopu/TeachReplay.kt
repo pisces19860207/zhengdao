@@ -477,7 +477,6 @@ internal class TeachRecorder(
     internal val rawCount: Int get() = buffer.size
 
     private var lastUrl: String = ""
-    private var lastRows: Int = 0
     private var syntheticSeq = 0
 
     /** 注入＋收割一体的脚本（幂等：没有队列就装监听；装完把这批事件带走）。 */
@@ -518,7 +517,6 @@ return JSON.stringify({u:location.href,r:rows,e:q.slice(0,50)})})()
                         buttons = jsonArr(r.optJSONArray("b")),
                     )
                     lastUrl = r.optString("u")
-                    lastRows = r.optInt("r")
                     buffer.seedStart(lastUrl)
                 }
             }
@@ -558,7 +556,6 @@ return JSON.stringify({u:location.href,r:rows,e:q.slice(0,50)})})()
             ingest(ev.toString(), url)
         }
         lastUrl = url
-        lastRows = rows
         return true
     }
 
