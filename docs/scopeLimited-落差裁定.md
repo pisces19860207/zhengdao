@@ -1,4 +1,4 @@
-DONE · 000000000 · docs(1050): scopeLimited 落差裁定——三选一选 A（实现缺失·缺口清单·不改代码·三候选逐字举证）
+DONE · c98670ee1 · docs(1050): scopeLimited 落差裁定——三选一选 A（实现缺失·缺口清单·不改代码·三候选逐字举证）
 
 # 1050 · scopeLimited 规格—实现落差裁定（2026-12-03 · WorkBuddy）
 
