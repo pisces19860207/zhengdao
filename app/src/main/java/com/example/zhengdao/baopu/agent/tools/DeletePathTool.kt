@@ -179,6 +179,25 @@ internal object DeletePathTool {
      * @param permanent true = 真删；false = 进回收站
      * @param stamp 回收站文件名的前缀（注入以便 JVM 直测确定性）
      */
+    /**
+     * 相册删除分流（一百九十九批那套原话术原样搬过来）。拆成独立函数不为别的——
+     * run 的圈复杂度贴着 detektWall 的墙（190>189 实测），在这里多一个 if 就是给墙添一条。
+     */
+    private fun deleteAlbum(albumRel: String, albumDelete: ((relPath: String) -> MediaDelete)?): ToolOutcome {
+        val del = albumDelete
+            ?: return ToolOutcome.Failed("相册删除通道没接上（App 内部装配缺失）：$albumRel")
+        return when (val r = del(albumRel)) {
+            is MediaDelete.Done ->
+                ToolOutcome.Ok("已删掉相册里的 ${r.entry.relPath}（相册里同步消失，不留缩略图）")
+
+            is MediaDelete.Ask -> ToolOutcome.Rejected(
+                "没有删：${r.reason}。相册里不是本 App 生成的照片，请自己到系统相册里处理。",
+            )
+
+            is MediaDelete.Failed -> ToolOutcome.Failed("没删掉：${r.reason}")
+        }
+    }
+
     fun run(
         path: String,
         permanent: Boolean = false,
@@ -199,20 +218,7 @@ internal object DeletePathTool {
         // 第一百九十九批：相册条目先分流——它是「只删自己写的」那条线，判据在
         // MediaOwnership.deleteVerdict（账上没这条/不是本包 ⇒ 一律拒绝，宁可多问）
         val albumRel = MediaOwnership.albumRelPathOf(rel)?.takeIf { MediaOwnership.isAlbumPath(it) }
-        if (albumRel != null) {
-            val del = albumDelete
-                ?: return ToolOutcome.Failed("相册删除通道没接上（App 内部装配缺失）：$albumRel")
-            return when (val r = del(albumRel)) {
-                is MediaDelete.Done ->
-                    ToolOutcome.Ok("已删掉相册里的 ${r.entry.relPath}（相册里同步消失，不留缩略图）")
-
-                is MediaDelete.Ask -> ToolOutcome.Rejected(
-                    "没有删：${r.reason}。相册里不是本 App 生成的照片，请自己到系统相册里处理。",
-                )
-
-                is MediaDelete.Failed -> ToolOutcome.Failed("没删掉：${r.reason}")
-            }
-        }
+        if (albumRel != null) return deleteAlbum(albumRel, albumDelete)
         // 第三十七批 A 段：删掉人设＝让人设静默消失，同样不许（回收站那套逻辑原样保留）
         PersonaGuard.blocked(rel)?.let { return ToolOutcome.Rejected(it) }
         // 1091：正文删除一律拒（删除最危险：回收站也救不了「章节序」这种语义）——

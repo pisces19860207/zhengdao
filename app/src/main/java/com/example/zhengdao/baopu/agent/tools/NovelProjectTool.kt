@@ -383,13 +383,21 @@ internal object NovelProjectTool {
                 }
                 // 1091③：旧命名正文（第001章-*.md 等非规范形）只读兼容，照常出现在上面的章节表里；
                 // 迁移清单**只列出、不执行**——改名/搬动由人拍板（顺手迁移＝1091 的 V3 变异，判据红）。
-                val legacy = NovelPaths.legacyBodyList(root, dir.name)
-                if (legacy.isNotEmpty()) {
-                    append("\n旧命名正文 ${legacy.size} 个（只读兼容；迁移清单只列出、不执行）：\n")
-                    legacy.forEach { append("－ $it\n") }
-                }
+                appendLegacyBody(root, dir.name)
             }.trimEnd(),
         )
+    }
+
+    /**
+     * 1091③：迁移清单追加（只列出、不执行）。单独拆函数不为别的——overview 的圈复杂度
+     * 贴着 detektWall 的墙（190>189 实测），在这里多一个 if 就是给墙添一条。
+     */
+    private fun StringBuilder.appendLegacyBody(root: File, book: String) {
+        val legacy = NovelPaths.legacyBodyList(root, book)
+        if (legacy.isNotEmpty()) {
+            append("\n旧命名正文 ${legacy.size} 个（只读兼容；迁移清单只列出、不执行）：\n")
+            legacy.forEach { append("－ $it\n") }
+        }
     }
 }
 
