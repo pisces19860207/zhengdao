@@ -1218,15 +1218,7 @@
         <item quantity="other">%1$d items waiting</item>
     </plurals>
     <string name="decision_center_hint">Only you decide</string>
-    <string name="decision_history_grant_session">Allowed “%1$s” for this session</string>
-    <string name="decision_history_grant_always">Allowed “%1$s” for good</string>
-    <string name="decision_history_undone_row">Undone the grant for “%1$s”</string>
-    <string name="decision_history_applied">Applied suggestion: %1$s</string>
     <string name="decision_history_rejected">Declined suggestion: %1$s</string>
-    <string name="decision_history_deferred">Parked: %1$s</string>
-    <string name="decision_history_kept">Kept: %1$s</string>
-    <string name="decision_history_later">Later: %1$s</string>
-    <string name="decision_history_rolled_back">Rolled back: %1$s</string>
     <!-- 第四十批：继续说完 / 重试 / 编辑上一条 -->
     <string name="baopu_tail_continue">Continue</string>
     <string name="baopu_tail_retry">Retry</string>
@@ -1726,8 +1718,6 @@
     <!-- Batch 490: seed skill version migration (upgrade note + "edited skill, not overwritten" hint) -->
     <string name="seed_skill_upgraded_note">Built-in skills upgraded: %1$d (previous versions archived for rollback)</string>
     <string name="seed_skill_new_version">Built-in version v%1$d→v%2$d is available. View the diff?</string>
-    <string name="decision_history_skill_promoted">Skill promoted: %1$s (%2$s)</string>
-    <string name="decision_history_skill_reverted">Reverted to draft: %1$s</string>
     <string name="skill_promote_reverted">Reverted to draft: %1$s</string>
     <string name="skill_promote_revert_missing">No such skill: %1$s</string>
     <string name="skill_promote_revert_not_active">"%1$s" is not an active skill; nothing to revert</string>

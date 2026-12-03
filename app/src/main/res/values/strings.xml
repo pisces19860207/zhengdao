@@ -1180,15 +1180,7 @@
         <item quantity="other">有 %1$d 件待处理</item>
     </plurals>
     <string name="decision_center_hint">唯君可决</string>
-    <string name="decision_history_grant_session">本会话已允许「%1$s」</string>
-    <string name="decision_history_grant_always">已长期允许「%1$s」</string>
-    <string name="decision_history_undone_row">已撤销「%1$s」的允许</string>
-    <string name="decision_history_applied">已应用建议：%1$s</string>
     <string name="decision_history_rejected">已拒绝建议：%1$s</string>
-    <string name="decision_history_deferred">搁置中：%1$s</string>
-    <string name="decision_history_kept">先留着：%1$s</string>
-    <string name="decision_history_later">稍后处理：%1$s</string>
-    <string name="decision_history_rolled_back">已回滚：%1$s</string>
     <!-- 第四十批：继续说完 / 重试 / 编辑上一条 -->
     <string name="baopu_tail_continue">继续说完</string>
     <string name="baopu_tail_retry">重试</string>
@@ -1683,8 +1675,6 @@
     <!-- 第四百九十批 · 种子技能版本迁移（升级便签＋「改过的不覆盖」提示） -->
     <string name="seed_skill_upgraded_note">内置技能有 %1$d 条升到了新版，旧版已归档可回滚</string>
     <string name="seed_skill_new_version">内置有新版 v%1$d→v%2$d，看差异吗</string>
-    <string name="decision_history_skill_promoted">技能转正：%1$s（%2$s）</string>
-    <string name="decision_history_skill_reverted">已回退为草稿：%1$s</string>
     <string name="skill_promote_reverted">已回退为草稿：%1$s</string>
     <string name="skill_promote_revert_missing">没有这条技能：%1$s</string>
     <string name="skill_promote_revert_not_active">「%1$s」不是正式技能，没有可回退的</string>
