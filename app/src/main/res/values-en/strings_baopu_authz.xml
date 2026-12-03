@@ -49,8 +49,8 @@
     <string name="baopu_authz_live_scope_dir">folder</string>
     <string name="baopu_authz_live_scope_host">site</string>
     <string name="baopu_authz_live_scope_any">anywhere</string>
-    <string name="baopu_authz_live_used">auto-allowed %1$d times</string>
-    <string name="baopu_authz_live_lease_left">%1$d uses left · expires in %2$d min</string>
+    <string name="baopu_authz_live_used">auto-allowed: %1$d</string>
+    <string name="baopu_authz_live_lease_left">left: %1$d · expires-in(min): %2$d</string>
     <string name="baopu_authz_live_revoke">Revoke</string>
     <string name="baopu_authz_live_revoke_confirm_title">Revoke this authorization?</string>
     <string name="baopu_authz_live_revoke_confirm_body">Once "%1$s" is revoked nothing is auto-allowed, the run in progress stops immediately, and queued turns are cleared. This cannot be undone.</string>
