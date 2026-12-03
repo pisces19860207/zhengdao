@@ -95,30 +95,10 @@ internal object NovelChapterWriteTool {
         val source = NovelPaths.sourceFile(root, title, NovelPaths.Asset.BODY, chapterNo)
         val mirror = NovelPaths.mirrorFile(root, title, NovelPaths.Asset.BODY, chapterNo)
         // 1094 ①：独占先于检查。createNewFile 由 OS 当裁判，抢不到立即拒 —— 绝不「查完再写」。
-        val claim = NovelPaths.claimFile(source)
-        claim.parentFile?.mkdirs()
-        if (claim.parentFile?.isDirectory != true) {
-            return ToolOutcome.Failed("建不了正文目录（IO 错误）：${claim.parentFile?.path}")
-        }
-        val claimed = try {
-            claim.createNewFile()
-        } catch (t: Throwable) {
-            return ToolOutcome.Failed("建不了独占占位（IO 错误）：${claim.name}")
-        }
-        if (!claimed) {
-            return ToolOutcome.Rejected(
-                "concurrent: 第 ${NovelPaths.chapterName(chapterNo)} 正被另一路写入（独占占位已被占）；" +
-                    "本路一个字节都不碰，等它结束再调",
-            )
-        }
+        // 1094b：抢独占＋查旧章整段抽成 claimSource（`write` 的分支太多，撞 detekt 圈复杂度硬墙）。
+        val claim = claimSource(source, mirror, chapterNo)
+        claim.outcome?.let { return it }
         try {
-            // 查 exists 只在抢到独占之后做：此时不会再有第二路插进来，它只用来区分「旧章」。
-            if (source.isFile || mirror.isFile) {
-                return ToolOutcome.Rejected(
-                    "exists: 第 ${NovelPaths.chapterName(chapterNo)} 已经有正文，本工具不覆盖" +
-                        "（续写请新开一章：换 no 再调）",
-                )
-            }
             when (atomicWrite(source, body)) {
                 Created.OK -> Unit
                 // 目标本体也没抢到（极端竞态）：第二条锁，仍不覆盖。
@@ -130,19 +110,78 @@ internal object NovelChapterWriteTool {
                 )
             }
             // 投影：真源落盘成功之后才复制到镜像（镜像读者是既有的 novel_project / novel_continue）。
-            val projected = NovelPaths.project(source, mirror)
-            // 章纲也镜像一次：这一章刚被门禁读过，让镜像与真源在这一章上保持一致。
-            val outline = NovelPaths.sourceFile(root, title, NovelPaths.Asset.CHAPTER_OUTLINE, chapterNo)
-            if (outline.isFile) {
-                NovelPaths.project(
-                    outline,
-                    NovelPaths.mirrorFile(root, title, NovelPaths.Asset.CHAPTER_OUTLINE, chapterNo),
-                )
-            }
+            // 1094b：投影两件（正文镜像＋该章章纲镜像）抽成 projectAll，write 只留一行调用 —— 守 detekt 15 的墙。
+            val projected = projectAll(root, title, chapterNo, source, mirror)
             return ToolOutcome.Ok(receipt(title, chapterNo, body, projected))
         } finally {
-            runCatching { claim.delete() }
+            claim.release()
         }
+    }
+
+    /**
+     * 1094b：抢独占占位 + 查旧章。
+     *
+     * 三种结局都在这里分完：建不了目录／建不了占位 ⇒ [ToolOutcome.Failed]；抢不到独占 ⇒
+     * [ToolOutcome.Rejected]（concurrent，一个字节不碰）；抢到了但旧章在 ⇒ [ToolOutcome.Rejected]
+     * （exists，**并把占位释放掉**）。只有「抢到且无旧章」才返回 `outcome = null` 和一个 release。
+     *
+     * 为什么显式删占位而不是靠外面的 finally：exists 这条早退本来在 write 的 try 里、由 finally
+     * 删；搬出来以后如果忘了删，残留的 `.novel-claim` 会让这一章**再也写不进去**（进程崩溃残留
+     * 同类问题已在报告里如实记过）。所以这里逐条路径都清理干净。
+     */
+    private fun claimSource(source: File, mirror: File, chapterNo: Int): Claim {
+        val claim = NovelPaths.claimFile(source)
+        claim.parentFile?.mkdirs()
+        if (claim.parentFile?.isDirectory != true) {
+            return Claim(ToolOutcome.Failed("建不了正文目录（IO 错误）：${claim.parentFile?.path}"))
+        }
+        val claimed = try {
+            claim.createNewFile()
+        } catch (t: Throwable) {
+            return Claim(ToolOutcome.Failed("建不了独占占位（IO 错误）：${claim.name}"))
+        }
+        if (!claimed) {
+            return Claim(
+                ToolOutcome.Rejected(
+                    "concurrent: 第 ${NovelPaths.chapterName(chapterNo)} 正被另一路写入（独占占位已被占）；" +
+                        "本路一个字节都不碰，等它结束再调",
+                ),
+            )
+        }
+        // 查 exists 只在抢到独占之后做：此时不会再有第二路插进来，它只用来区分「旧章」。
+        if (source.isFile || mirror.isFile) {
+            runCatching { claim.delete() }
+            return Claim(
+                ToolOutcome.Rejected(
+                    "exists: 第 ${NovelPaths.chapterName(chapterNo)} 已经有正文，本工具不覆盖" +
+                        "（续写请新开一章：换 no 再调）",
+                ),
+            )
+        }
+        return Claim(null) { runCatching { claim.delete() } }
+    }
+
+    /** 抢独占的结局：`outcome != null` ⇒ 直接回给调用方；`null` ⇒ 已持占位，用完调 [release]。 */
+    private class Claim(val outcome: ToolOutcome?, val release: () -> Unit = {})
+
+    /**
+     * 1094b：把「正文镜像 + 该章章纲镜像」两件投影收在一处。
+     *
+     * 为什么抽出来：`write` 的判定分支本来就多（六种结局），再带这两件投影就顶到 detekt 的
+     * 圈复杂度硬墙（15）。抽出来只搬代码、不改语义——调用点仍在 `try { … } finally { claim.delete() }`
+     * 之内，所以独占占位依旧持有到投影结束；返回值仍是「正文镜像是否投影成功」。
+     */
+    private fun projectAll(root: File, title: String, chapterNo: Int, source: File, mirror: File): Boolean {
+        val projected = NovelPaths.project(source, mirror)
+        // 章纲也镜像一次：这一章刚被门禁读过，让镜像与真源在这一章上保持一致。
+        val outline = NovelPaths.sourceFile(root, title, NovelPaths.Asset.CHAPTER_OUTLINE, chapterNo)
+        if (outline.isFile) {
+            NovelPaths.project(
+                outline,
+                NovelPaths.mirrorFile(root, title, NovelPaths.Asset.CHAPTER_OUTLINE, chapterNo),
+            )
+        }
+        return projected
     }
 
     /** 回执：字数、落点、门禁结论、三条写前查的**实际状态**（没跑就写没跑）。 */
