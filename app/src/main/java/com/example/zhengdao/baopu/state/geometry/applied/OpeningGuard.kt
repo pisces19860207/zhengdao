@@ -26,13 +26,18 @@ internal data class OpeningFinding(
 /** 三态结论 + 穿帮 + 可见范围的唯一出口。 */
 internal object OpeningGuard {
 
-    /** 一行机读快照：结论一行、每个站位一行可见范围，供两跑逐字比对。 */
+    /** 一行机读快照：结论一行（限缩时带出范围＋原因）、每个站位一行可见范围，供两跑逐字比对。 */
     fun line(
         verdict: OpeningVerdict,
         tells: List<Tell>,
         visibilities: List<OpeningVisibility>,
     ): String = buildString {
         append(verdict.line())
+        if (verdict.scopeNarrowed) {
+            append("|限缩=覆盖").append(verdict.scopeCovered.joinToString("、"))
+            append("／未判").append(verdict.scopeDropped.joinToString("、"))
+            append("|原因=").append(verdict.scopeLimitedReason)
+        }
         append("|穿帮=").append(if (tells.isEmpty()) "无" else tells.joinToString("、") { it.code.label })
         visibilities.forEach { append('\n').append(it.line()) }
     }

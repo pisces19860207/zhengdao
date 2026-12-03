@@ -159,25 +159,54 @@ object BearingReach {
 
     // ── 七项结论装配 ───────────────────────────────────────────────────────
 
-    private fun verdictOf(zoneId: String, subzone: String?, bearing: Bearing6, tier: DistanceTier, c: Cand): BearingVerdict = BearingVerdict(
-        zoneId = zoneId,
-        zoneInstance = c.instance,
-        subzoneRequested = subzone != null,
-        bearing = bearing,
-        distance = tier,
-        state = c.state,
-        jointTiers = tiersOf(c),
-        path = pathOf(c),
-        granularity = BearingGranularity.ZONE,
-        granularityReason = granularityReason(subzone),
-        baseline = BearingBaseline.FIXTURE,
-        baselineReason = "660 默认站姿代理体（肘腕陷骨盆属夹具）；真形体归 699，接入后重跑本判定并切 real",
-        notThisOrder = NotThisOrder.entries.toList(),
-        usedArm = c.side,
-        samplesTried = c.attempt.samplesTried,
-        bestGapMm = gapMm(c),
-        evidenceNote = evidenceOf(c),
-    )
+    private fun verdictOf(zoneId: String, subzone: String?, bearing: Bearing6, tier: DistanceTier, c: Cand): BearingVerdict {
+        val scope = scopeNoteOf(zoneId, subzone)
+        return BearingVerdict(
+            zoneId = zoneId,
+            zoneInstance = c.instance,
+            subzoneRequested = subzone != null,
+            bearing = bearing,
+            distance = tier,
+            state = c.state,
+            jointTiers = tiersOf(c),
+            path = pathOf(c),
+            granularity = BearingGranularity.ZONE,
+            granularityReason = granularityReason(subzone),
+            baseline = BearingBaseline.FIXTURE,
+            baselineReason = "660 默认站姿代理体（肘腕陷骨盆属夹具）；真形体归 699，接入后重跑本判定并切 real",
+            notThisOrder = NotThisOrder.entries.toList(),
+            usedArm = c.side,
+            samplesTried = c.attempt.samplesTried,
+            bestGapMm = gapMm(c),
+            evidenceNote = evidenceOf(c),
+            scopeCovered = scope.covered,
+            scopeDropped = scope.dropped,
+            scopeLimitedReason = scope.reason,
+        )
+    }
+
+    /** C7 判定结果：覆盖的域／没判的域／为什么没判。三格要么全空（没缩），要么全填（缩了）。 */
+    private class ScopeNote(val covered: List<String>, val dropped: List<String>, val reason: String)
+
+    /**
+     * C7 判定：拿「请求的粒度」比「实判的粒度」。
+     *
+     * 改前行为：请求子区时结论只写 granularity=ZONE＋一句 granularityReason，读者看不出
+     * 「子区级这一整层没判」；改后行为：请求了子区 ⇒ 覆盖域＝区级一格，掉掉的域＝该区全部子区
+     * （一个子区级结论都没出），并把原因落进结论、由 [BearingVerdict.scopeLimitedLine] 带出。
+     * 没请求子区 ⇒ 区级就是这一轴的全量，不算限缩（三格留空）。
+     */
+    private fun scopeNoteOf(zoneId: String, subzone: String?): ScopeNote {
+        if (subzone == null) return ScopeNote(emptyList(), emptyList(), "")
+        val subzones = SubzoneSource.of(zoneId)
+        if (subzones.isEmpty()) return ScopeNote(emptyList(), emptyList(), "")
+        return ScopeNote(
+            covered = listOf("$zoneId（区级）"),
+            dropped = subzones,
+            reason = "请求子区「$subzone」，但几何只判到区级：该区子区级（共 ${subzones.size} 个）一个都没判" +
+                "（C7 限缩显式标注，与 granularityReason 并列）",
+        )
+    }
 
     private fun granularityReason(subzone: String?): String = if (subzone == null) {
         "未给子区：判到区级（判据④标原因；子区枚举唯一来源 ${SubzoneSource.SOURCE}）"

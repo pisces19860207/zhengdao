@@ -86,6 +86,12 @@ data class BearingPath(
 /**
  * 七项结论（工单 §输出）。本类及其所在文件零浮点声明（310 尺四：判据结论类型不许带浮点）；
  * 量化证据以整数毫米落 [bestGapMm]。unreachable 必带非空 blockedBy（判据③）。
+ *
+ * C7（第一千零九十七批）·范围限缩四问，结论对象自己答得出来：
+ * ① 覆盖哪些目标域＝[scopeCovered]；② 是否缩小了范围＝[scopeNarrowed]；
+ * ③ 缩小后停在哪＝[scopeCovered]，掉了哪些＝[scopeDropped]；④ 为什么缩＝[scopeLimitedReason]。
+ * 与 [granularityReason]／[baselineReason] 并列：那两条说「判到多细／用哪个底盘」，这两格说
+ * 「这次只覆盖了哪一块」——并列不顶替，谁也不替谁说。
  */
 data class BearingVerdict(
     val zoneId: String,
@@ -107,7 +113,26 @@ data class BearingVerdict(
     val evidenceNote: String,
     val assumption: String = BEARING_ASSUMPTION,
     val note: String = GeometryNotes.NOT_MEASUREMENT,
-)
+    val scopeCovered: List<String> = emptyList(),
+    val scopeDropped: List<String> = emptyList(),
+    val scopeLimitedReason: String = "",
+) {
+    /** ② 是否缩小了范围：掉过域就算缩；没掉就是全量判完。 */
+    val scopeNarrowed: Boolean get() = scopeDropped.isNotEmpty()
+
+    init {
+        require(scopeDropped.none { it in scopeCovered }) { "限缩掉的域不许同时算覆盖：$scopeDropped" }
+        require(scopeNarrowed == scopeLimitedReason.isNotBlank()) { "限缩必须给原因；没限缩不许写原因（C7）" }
+    }
+
+    /**
+     * C7 出口：没限缩返回空串（输出层一个字不加），限缩时带出覆盖域＋掉的域＋原因。
+     * 单列一个函数是因为本包结论本来就没有整行快照（[BearingOutcome] 只做二选一封装）。
+     */
+    fun scopeLimitedLine(): String = if (!scopeNarrowed) "" else
+        "限缩=覆盖${scopeCovered.joinToString("、")}／未判${scopeDropped.joinToString("、")}" +
+            "|原因=$scopeLimitedReason"
+}
 
 /** 三轴缺一（或子区源缺位）时的诚实回执：缺什么列什么，不许默认补全（判据②⑤）。 */
 data class BearingIncomplete(

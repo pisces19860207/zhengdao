@@ -65,22 +65,44 @@ enum class CapacityVerdict(val label: String) {
     UNKNOWN("未知"),
 }
 
-/** 结论：三态 + 缺失要素 + 已排除清单（判矛盾时非空）+ 一句说明理由。 */
+/**
+ * 结论：三态 + 缺失要素 + 已排除清单（判矛盾时非空）+ 一句说明理由。
+ *
+ * C7（第一千零九十七批）·范围限缩四问，结论对象自己答得出来：
+ * ① 本次判定覆盖哪些目标域＝[scopeCovered]；② 是否缩小了范围＝[scopeNarrowed]；
+ * ③ 缩小后停在哪＝[scopeCovered]，掉了哪些＝[scopeDropped]；④ 为什么缩＝[scopeLimitedReason]。
+ * 没缩时三格留空、[line] 一个字都不加——全量域清单归 C5（1052），不在本单。
+ */
 data class CapacityResult(
     val verdict: CapacityVerdict,
     val missing: List<CapacityFactor>,
     val excludedAlternatives: List<String>,
     val reason: String,
+    val scopeCovered: List<String> = emptyList(),
+    val scopeDropped: List<String> = emptyList(),
+    val scopeLimitedReason: String = "",
 ) {
+    /** ② 是否缩小了范围：掉过域就算缩；没掉就是全量判完。 */
+    val scopeNarrowed: Boolean get() = scopeDropped.isNotEmpty()
+
     init {
         require(excludedAlternatives == excludedAlternatives.distinct()) { "排除清单不许重复" }
         require(verdict != CapacityVerdict.CONTRADICTION || excludedAlternatives.isNotEmpty()) {
             "判矛盾必须给非空的已排除替代安排清单"
         }
         require(missing == CapacityFactor.entries.filter { it in missing }) { "missing 须按四要素固定次序且去重" }
+        require(scopeDropped.none { it in scopeCovered }) { "限缩掉的域不许同时算覆盖：$scopeDropped" }
+        require(scopeNarrowed == scopeLimitedReason.isNotBlank()) { "限缩必须给原因；没限缩不许写原因（C7）" }
     }
 
-    /** 一行机读快照，用于同输入同结论的逐字比对。 */
-    fun line(): String = "${verdict.label}|缺=${missing.joinToString("、") { it.label }}|" +
-        "排除=${excludedAlternatives.joinToString("、")}| $reason"
+    /** 一行机读快照，用于同输入同结论的逐字比对；限缩时把范围与原因一并带出（C7 出口）。 */
+    fun line(): String = buildString {
+        append(verdict.label).append("|缺=").append(missing.joinToString("、") { it.label })
+        append("|排除=").append(excludedAlternatives.joinToString("、")).append("| ").append(reason)
+        if (scopeNarrowed) {
+            append("|限缩=覆盖").append(scopeCovered.joinToString("、"))
+            append("／未判").append(scopeDropped.joinToString("、"))
+            append("|原因=").append(scopeLimitedReason)
+        }
+    }
 }

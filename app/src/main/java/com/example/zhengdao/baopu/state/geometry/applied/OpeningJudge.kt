@@ -29,6 +29,7 @@ internal object OpeningJudge {
         val height = params.centerHeight
         val diameter = params.innerDiameter
         val wall = params.wallThickness
+        val scope = scopeNoteOf(stance)
 
         // 缺参 fail closed：不给结论，不拿默认档凑数。
         if (height == null || diameter == null || wall == null) {
@@ -40,6 +41,9 @@ internal object OpeningJudge {
                 missing = params.missing,
                 effectiveDiameter = null,
                 note = GeometryNotes.NOT_MEASUREMENT,
+                scopeCovered = scope.covered,
+                scopeDropped = scope.dropped,
+                scopeLimitedReason = scope.reason,
             )
         }
 
@@ -68,10 +72,33 @@ internal object OpeningJudge {
             missing = emptyList(),
             effectiveDiameter = eff,
             note = GeometryNotes.NOT_MEASUREMENT,
+            scopeCovered = scope.covered,
+            scopeDropped = scope.dropped,
+            scopeLimitedReason = scope.reason,
         )
     }
 
     /** 四档站位总表：同一组孔参数，四档结论逐档给出（R3）。 */
     fun survey(params: OpeningParams): List<OpeningVerdict> =
         StanceTable.stances().map { judge(params, it) }
+
+    /** C7 判定结果：覆盖的站位／没判的站位／为什么没判。 */
+    private class ScopeNote(val covered: List<String>, val dropped: List<String>, val reason: String)
+
+    /**
+     * C7 判定：一次判定只吃一档站位，站位全量是四档 ⇒ 覆盖域＝这一档，未判＝其余三档。
+     *
+     * 改前行为：单档判定在输出里跟「四档全判过」长得一模一样，属默默限缩；
+     * 改后行为：每次判定都把「只判了哪一档、哪三档没判、为什么」落进结论，[OpeningGuard.line] 带出。
+     * 四档全量走 [survey]——那是四份结论各标各的覆盖域，不是一份结论假装覆盖四档。
+     */
+    private fun scopeNoteOf(stance: Stance): ScopeNote {
+        val dropped = StanceTable.stances().filter { it != stance }
+        return ScopeNote(
+            covered = listOf(stance.label),
+            dropped = dropped.map { it.label },
+            reason = "单档判定：只判了「${stance.label}」一档，未判${dropped.joinToString("、") { it.label }}" +
+                "（C7 限缩显式标注；四档全量走 survey）",
+        )
+    }
 }

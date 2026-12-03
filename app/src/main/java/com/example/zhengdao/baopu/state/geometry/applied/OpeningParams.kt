@@ -48,6 +48,10 @@ internal enum class BlockReason(val label: String) {
  *
  * 构造即自证三态自洽：能过不带阻断、不能必给阻断、条件不足必列缺参且不给阻断。
  * 给了结论就必须算出过有效内径——壁厚不许在结论里「收了不用」。
+ *
+ * C7（第一千零九十七批）·范围限缩四问，结论对象自己答得出来：
+ * ① 覆盖哪些目标域＝[scopeCovered]；② 是否缩小了范围＝[scopeNarrowed]；
+ * ③ 缩小后停在哪＝[scopeCovered]，掉了哪些＝[scopeDropped]；④ 为什么缩＝[scopeLimitedReason]。
  */
 internal data class OpeningVerdict(
     val state: OpeningState,
@@ -57,7 +61,13 @@ internal data class OpeningVerdict(
     val missing: List<String>,
     val effectiveDiameter: Int?,
     val note: String = GeometryNotes.NOT_MEASUREMENT,
+    val scopeCovered: List<String> = emptyList(),
+    val scopeDropped: List<String> = emptyList(),
+    val scopeLimitedReason: String = "",
 ) {
+    /** ② 是否缩小了范围：掉过域就算缩；没掉就是全量判完。 */
+    val scopeNarrowed: Boolean get() = scopeDropped.isNotEmpty()
+
     init {
         require(blockers == blockers.distinct().sortedBy { it.ordinal }) { "阻断条件须去重且按固定次序" }
         require(state != OpeningState.PASS || blockers.isEmpty()) { "能过不许带阻断条件" }
@@ -69,6 +79,8 @@ internal data class OpeningVerdict(
         require(state == OpeningState.ABSENT || effectiveDiameter != null) {
             "给了结论就必须算过有效内径（壁厚参与），不许静默忽略"
         }
+        require(scopeDropped.none { it in scopeCovered }) { "限缩掉的域不许同时算覆盖：$scopeDropped" }
+        require(scopeNarrowed == scopeLimitedReason.isNotBlank()) { "限缩必须给原因；没限缩不许写原因（C7）" }
     }
 
     /** 一行的机读快照（只含档名、三态与文案，用于两跑逐字比对）。 */
