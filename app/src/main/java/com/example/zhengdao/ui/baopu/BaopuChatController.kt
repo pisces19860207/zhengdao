@@ -2409,6 +2409,31 @@ internal class BaopuChatController(
     }
 
     /**
+     * 等引擎落到终态（第一千一百零七批：**「已停止」的可观测依据**）。
+     *
+     * 依据是引擎已有的权威信号：[RunEngine.state]——`settle()` 里那行
+     * `_state.value = state`（`RunEngine.kt:4059`）是终态唯一的写点，且它在
+     * `persistStep(...).get()` **之后**才切；所以「离开在跑集合」＝这一趟真的收工了，
+     * 而不是 1081 那个「请求已发出」。本方法**只读状态**，不碰循环、不造新语义。
+     *
+     * ⚠️ 阻塞轮询：只在 IO 线程被调（调用方在 `withContext(Dispatchers.IO)` 的
+     * `revoke(...)` 里），绝不放到主线程——3 秒的主线程 sleep 就是 ANR。
+     *
+     * @return true＝窗口内看到终态；false＝等满了还在跑（或等满那一刻刚好收工，算 true）
+     */
+    private fun awaitEngineSettled(timeoutMs: Long): Boolean {
+        val deadline = System.nanoTime() + timeoutMs.coerceAtLeast(0L) * 1_000_000L
+        while (true) {
+            if (!engineRunningNow()) return true
+            if (System.nanoTime() >= deadline) return !engineRunningNow()
+            Thread.sleep(SETTLE_POLL_MS)
+        }
+    }
+
+    /** 引擎此刻在跑吗（只读；单一定义，[busy] 也走它——两份集合会漂移）。 */
+    private fun engineRunningNow(): Boolean = engineState.value in ENGINE_RUNNING_STATES
+
+    /**
      * 撤销一行（记录页那颗钮；二次确认在界面，这里只执行）。
      *
      * 三件事的顺序由 [com.example.zhengdao.baopu.authz.LiveGrantRevoke.revoke] 定：
@@ -2433,6 +2458,8 @@ internal class BaopuChatController(
                         if (wasBusy) scope.launch { stop() }
                         wasBusy
                     },
+                    // 第一千一百零七批：`stop()` 只发起，**不保证线程已退**——等回执再说「已停止」。
+                    awaitStop = com.example.zhengdao.baopu.authz.StopAwaitPort { ms -> awaitEngineSettled(ms) },
                     nowMs = clock.nowMillis(),
                     root = decisionLedgerRoot(),
                     reason = reason,
@@ -2444,10 +2471,23 @@ internal class BaopuChatController(
                         id to RevokedGrantRow(title, subtitle, clock.nowMillis(), reason)
                         )
                     val (text, level) = when {
+                        // 第一千一百零七批：三种停法说三句话，不许把「已请求」说成「已停止」。
+                        // 超时排在**最前**：既然可能还在跑，这条比「账没落上」更该先被人看见
+                        //（安全信息优先于记账信息；R3 的判据就钉在这里）。
+                        outcome.stop is com.example.zhengdao.baopu.authz.StopReceipt.Stopping &&
+                            (outcome.stop as com.example.zhengdao.baopu.authz.StopReceipt.Stopping).timedOut ->
+                            appCtx.getString(
+                                R.string.baopu_authz_live_revoked_stop_timeout,
+                                title,
+                                (com.example.zhengdao.baopu.authz.LiveGrantRevoke.STOP_CONFIRM_TIMEOUT_MS / 1000L).toInt(),
+                            ) to BaopuNoteLevel.Error
                         !outcome.accounted ->
                             appCtx.getString(R.string.baopu_authz_live_revoked_no_ledger, title) to BaopuNoteLevel.Error
-                        outcome.stopped ->
+                        outcome.stop is com.example.zhengdao.baopu.authz.StopReceipt.Stopped ->
                             appCtx.getString(R.string.baopu_authz_live_revoked_stopped, title) to BaopuNoteLevel.Info
+                        // 请求已发、没有回执口（只会在没装配等待口的场景出现）：说「等待确认」。
+                        outcome.stop is com.example.zhengdao.baopu.authz.StopReceipt.Stopping ->
+                            appCtx.getString(R.string.baopu_authz_live_revoked_stopping, title) to BaopuNoteLevel.Info
                         else -> appCtx.getString(R.string.baopu_authz_live_revoked, title) to BaopuNoteLevel.Info
                     }
                     decisionNote = BaopuNote(text, level)
@@ -3402,11 +3442,27 @@ internal class BaopuChatController(
         return skillBodyGuard.execute(scene, target, input)
     }
 
-    /** 会话中（可停止）。 */
-    val busy: Boolean
-        get() = engineState.value in setOf(
+    /**
+     * 「在跑」的集合（第一千一百零七批抽出来：等终态要反复读，每次新建 Set 是白扔的分配）。
+     *
+     * 终态（`IDLE`／`ABORTED`／`DONE`）**不在**这里——[awaitEngineSettled] 等的就是
+     * 它离开这个集合。集合少一个终态，等待就会永远等不到（判据 G7 咬这一条）。
+     *
+     * ⚠️ 放 companion 而不是实例属性：[busy] 是 public getter，[init] 块在本文件第 339 行，
+     * 可能早于实例属性初始化就被问到「在不在跑」；实例 `val` 那时还是 null ⇒ 隐藏 NPE。
+     * companion 在类加载期就绪，与实例构造顺序无关。
+     */
+    private companion object {
+        val ENGINE_RUNNING_STATES = setOf(
             RunState.THINKING, RunState.ACTING, RunState.COMPRESSING, RunState.AWAIT_CONFIRM,
         )
+
+        /** 等终态的轮询间隔（毫秒）：60ms 一次，3 秒窗口最多 50 次读——够快，也不烧 CPU。 */
+        const val SETTLE_POLL_MS = 60L
+    }
+
+    /** 会话中（可停止）。 */
+    val busy: Boolean get() = engineRunningNow()
 
     /**
      * 本会话还没开跑的排队条数（第一百一十七批：输入栏上方那一行）。

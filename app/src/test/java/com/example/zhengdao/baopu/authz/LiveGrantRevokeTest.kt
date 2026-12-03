@@ -67,12 +67,27 @@ class LiveGrantRevokeTest {
     }
 
     /** 假的「现在就停」口：只数调用（生产实现＝引擎那条停止闸）。 */
-    private class CountingStop : RunStopPort {
+    private class CountingStop(private val running: Boolean = true) : RunStopPort {
         val sessions = mutableListOf<Long>()
-        var running = true
         override fun stopNow(sessionId: Long): Boolean {
             sessions += sessionId
             return running
+        }
+    }
+
+    /**
+     * 假的**回执**口（第一千一百零七批）：`settled` 控制「窗口内有没有看到终态」。
+     *
+     * 这个假口就是 V1／V2 的靶心所在：真实现读的是引擎 `state`；这里把它压成一个布尔，
+     * 于是「等到没等到」这件事在 JVM 里可判。
+     */
+    private class FakeAwait(private val settled: Boolean) : StopAwaitPort {
+        var calls = 0
+        var lastTimeoutMs = -1L
+        override fun awaitStopped(timeoutMs: Long): Boolean {
+            calls += 1
+            lastTimeoutMs = timeoutMs
+            return settled
         }
     }
 
@@ -146,17 +161,20 @@ class LiveGrantRevokeTest {
         val flow = realFlow(root)
         val key = grantScope()
         val stop = CountingStop()
+        val await = FakeAwait(settled = true)
 
         val out = LiveGrantRevoke.revoke(
             target = LiveGrantTarget(LiveGrantKind.SCOPE, 1L, key),
             revokeGrants = flow::revokeGrants,
             stop = stop,
+            awaitStop = await,
             nowMs = 11_000L,
             root = root,
         ) as LiveRevokeOutcome.Revoked
 
         assertEquals("叫停收到了被撤的那个会话", listOf(1L), stop.sessions)
-        assertTrue("结论里写明「那一趟已停」", out.stopped)
+        assertEquals("确认到终态才叫「已停止」（第一千一百零七批）", StopReceipt.Stopped, out.stop)
+        assertEquals("等的是默认 3 秒窗口", LiveGrantRevoke.STOP_CONFIRM_TIMEOUT_MS, await.lastTimeoutMs)
     }
 
     @Test
@@ -164,17 +182,139 @@ class LiveGrantRevokeTest {
         val root = tmp("r2b")
         val flow = realFlow(root)
         val stop = CountingStop()
+        val await = FakeAwait(settled = true)
 
         val out = LiveGrantRevoke.revoke(
             target = LiveGrantTarget(LiveGrantKind.SCOPE, 9L, "不存在的 key"),
             revokeGrants = flow::revokeGrants,
             stop = stop,
+            awaitStop = await,
             nowMs = 12_000L,
             root = root,
         )
 
         assertTrue("没得撤 ⇒ Nothing", out is LiveRevokeOutcome.Nothing)
         assertTrue("一次都不许叫停", stop.sessions.isEmpty())
+        assertEquals("没撤成连回执口都不该碰", 0, await.calls)
+    }
+
+    // ── R1（1107）：**「已停止」必须等来终态**，不许一发起就说停 ────────────
+
+    @Test
+    fun `R1 有活且等到终态才是已停止`() {
+        val root = tmp("r1-stop")
+        val flow = realFlow(root)
+        val key = grantScope()
+
+        val out = LiveGrantRevoke.revoke(
+            target = LiveGrantTarget(LiveGrantKind.SCOPE, 1L, key),
+            revokeGrants = flow::revokeGrants,
+            stop = CountingStop(running = true),
+            awaitStop = FakeAwait(settled = true),
+            nowMs = 13_000L,
+            root = root,
+        ) as LiveRevokeOutcome.Revoked
+
+        assertEquals("等到终态 ⇒ Stopped", StopReceipt.Stopped, out.stop)
+    }
+
+    @Test
+    fun `R1b 有活但没等到终态只能是Stopping_超时要标出来`() {
+        val root = tmp("r1b-stop")
+        val flow = realFlow(root)
+        val key = grantScope()
+
+        val out = LiveGrantRevoke.revoke(
+            target = LiveGrantTarget(LiveGrantKind.SCOPE, 1L, key),
+            revokeGrants = flow::revokeGrants,
+            stop = CountingStop(running = true),
+            awaitStop = FakeAwait(settled = false),
+            nowMs = 14_000L,
+            root = root,
+        ) as LiveRevokeOutcome.Revoked
+
+        // V1（一发起就报「已停止」）在这一条上必红：那时候 out.stop 会是 Stopped。
+        assertEquals(
+            "没等到终态 ⇒ Stopping(timedOut=true)（V1 靶心）",
+            StopReceipt.Stopping(timedOut = true),
+            out.stop,
+        )
+    }
+
+    @Test
+    fun `R1c 本来没活就是NotRunning_不是停掉了什么`() {
+        val root = tmp("r1c-stop")
+        val flow = realFlow(root)
+        val key = grantScope()
+        val await = FakeAwait(settled = true)
+
+        val out = LiveGrantRevoke.revoke(
+            target = LiveGrantTarget(LiveGrantKind.SCOPE, 1L, key),
+            revokeGrants = flow::revokeGrants,
+            stop = CountingStop(running = false),
+            awaitStop = await,
+            nowMs = 15_000L,
+            root = root,
+        ) as LiveRevokeOutcome.Revoked
+
+        assertEquals("没活在跑 ⇒ NotRunning", StopReceipt.NotRunning, out.stop)
+        assertEquals("没活就不该去等回执", 0, await.calls)
+    }
+
+    @Test
+    fun `R1d 没给回执口_只能说请求已发不是已停止`() {
+        val root = tmp("r1d-stop")
+        val flow = realFlow(root)
+        val key = grantScope()
+
+        val out = LiveGrantRevoke.revoke(
+            target = LiveGrantTarget(LiveGrantKind.SCOPE, 1L, key),
+            revokeGrants = flow::revokeGrants,
+            stop = CountingStop(running = true),
+            // 不给 awaitStop：旧行为（1081）就是这一支 ⇒ 必须老实说「请求已发」。
+            nowMs = 16_000L,
+            root = root,
+        ) as LiveRevokeOutcome.Revoked
+
+        assertEquals(
+            "没有回执口 ⇒ Stopping(timedOut=false)，绝不许是 Stopped",
+            StopReceipt.Stopping(timedOut = false),
+            out.stop,
+        )
+    }
+
+    // ── R4（1107）：顺序是法条——停口被叫到时授权必须已经撤掉 ──────────────
+
+    @Test
+    fun `R4b 先撤再停_停口被叫到那一刻授权已经不在`() {
+        val root = tmp("r4b-order")
+        val flow = realFlow(root)
+        val key = grantScope()
+        assertTrue("前置：撤之前这个 key 被覆盖", ConfirmGrants.covers(1L, key, "browser_click"))
+
+        var coversWhenStopCalled: Boolean? = null
+        var coversWhenAwaitCalled: Boolean? = null
+        val stop = RunStopPort { _ ->
+            coversWhenStopCalled = ConfirmGrants.covers(1L, key, "browser_click")
+            true
+        }
+        val await = StopAwaitPort { _ ->
+            coversWhenAwaitCalled = ConfirmGrants.covers(1L, key, "browser_click")
+            true
+        }
+
+        LiveGrantRevoke.revoke(
+            target = LiveGrantTarget(LiveGrantKind.SCOPE, 1L, key),
+            revokeGrants = flow::revokeGrants,
+            stop = stop,
+            awaitStop = await,
+            nowMs = 17_000L,
+            root = root,
+        )
+
+        // V3（停止先于撤销）在这一条上必红：那时候两个读数都会是 true。
+        assertEquals("停口被叫到时授权必须已经撤掉（V3 靶心）", false, coversWhenStopCalled)
+        assertEquals("等回执时也必须是撤完之后（V3 靶心②）", false, coversWhenAwaitCalled)
     }
 
     // ── R3：落账四格（谁撤／何时／撤哪张／原因；V3 靶心）──────────────────

@@ -26,6 +26,26 @@
 // 不渲染），208 那张「点名的十类」`REQUIRED` 也不该为这一格开口子；276 的「撤销本单」同样
 // 复用了既有 kind 而不是自造一个 `tool_grant_revoke`。所以这里只借 `TOOL_GRANT` 这一格，
 // 用 `evidence` 前缀 `grant_revoke:` 把「授予」与「收回」分得开（抽检按前缀筛得出）。
+//
+// ## 第一千一百零七批（2026-12-03）· **「已停止」要有依据**
+// 1081 留下一个洞：`stop` 是 `scope.launch { engine.stop() }` —— **异步调度**。而
+// `RunEngine.stop()` 只做四件事（置位 `stopRequested`／砍流 `activeCall.cancel()`／
+// 废确认 `confirmFlow.abandon()`／清队 `clearQueue`），**它返回时执行线程还在跑**：
+// 真正的收尾要等步循环跑到下一个检查点、由 `settle()` 落终态。所以 1081 的
+// `stopped = stopNow(...)` 只代表「**请求已发出**」，UI 那句「那一趟已经叫停」说早了。
+//
+// 这一批只做三件事，一件都不越界：
+// 1. **给可观测依据**：引擎已有权威信号 `RunEngine.state`，终态由 `settle()` 里
+//    `_state.value = state` 写下（`RunEngine.kt:4059`）。新口 [StopAwaitPort] 就是
+//    「等到它离开在跑集合」，**不新造执行语义、不碰循环本体**；
+// 2. **返回值二分**：[StopReceipt] 把「已请求」（[StopReceipt.Stopping]）与
+//    「已确认终止」（[StopReceipt.Stopped]）分开，另有一格「本来就没跑」
+//    （[StopReceipt.NotRunning]）——撤空闲会话不是「停掉了什么」；
+// 3. **超时如实说**：窗口 3 秒（[STOP_CONFIRM_TIMEOUT_MS]）还没到终态 ⇒
+//    `Stopping(timedOut = true)`，界面必须说「停止中／没等到确认」，不许说「已停止」。
+//
+// **顺序不变（R4）**：仍是 撤 → 停 → 落账。等待回执是「停」这一步内部的事，
+// 它发生在撤销**之后**（[revoke] 里那个位置就是法条）。
 package com.example.zhengdao.baopu.authz
 
 import com.example.zhengdao.baopu.DecisionActor
@@ -68,8 +88,60 @@ internal data class LiveGrantTarget(
  * 反过来依赖就是双向耦合；且判据（撤成没成、停没停）要能在 JVM 里直测。
  */
 internal fun interface RunStopPort {
-    /** @return true＝那一刻**确实有一趟在跑**并被叫停（false＝本来就空闲，不算停过） */
+    /**
+     * 发起叫停。
+     *
+     * ⚠️ 第一千一百零七批的要点：true **只表示「那一刻有一趟在跑、请求已经发出」**，
+     * 不表示执行线程已经终止——`RunEngine.stop()` 只置位/砍流/废确认/清队，真正的
+     * 收尾要等步循环跑到下一个检查点、由 `settle()` 落终态。想拿到「真的停了」，
+     * 必须再经 [StopAwaitPort] 等回执（[StopReceipt] 就是这件事的两种结果）。
+     *
+     * @return true＝那一刻**确实有一趟在跑**且已发起叫停（false＝本来就空闲，不算停过）
+     */
     fun stopNow(sessionId: Long): Boolean
+}
+
+/**
+ * 「等到执行真的终止」的口（第一千一百零七批）。
+ *
+ * 为什么另开一个口而不是塞进 [RunStopPort]：一个是**动作**（发起），一个是**观察**（等终态）。
+ * 合成一个口会让「只撤不停」的测试场景必须造一个假的等待器；分开之后，
+ * 缺省不传＝只发请求（旧行为逐字保留），传了就多一道回执。
+ *
+ * 生产实现看的是引擎已有的权威信号（`RunEngine.state`，`settle()` 里那行
+ * `_state.value = state`），**不新造任何执行语义**。
+ */
+internal fun interface StopAwaitPort {
+    /**
+     * @param timeoutMs 最多等多久
+     * @return true＝窗口内看到引擎落到终态（ABORTED／DONE／IDLE，即不再「在跑」）
+     */
+    fun awaitStopped(timeoutMs: Long): Boolean
+}
+
+/**
+ * 停的**回执**（第一千一百零七批：派工单 ②「返回值语义二分」）。
+ *
+ * 三种形态各有各的话，界面不许把它们说成同一句：
+ * - [NotRunning]：撤的是空闲会话，没有要停的东西（不是「停了」）；
+ * - [Stopped]：**有可观测依据**的终止（引擎已在终态）；
+ * - [Stopping]：请求已发出、**没拿到确认**（这才是 1081 那个洞的形状）。
+ */
+internal sealed interface StopReceipt {
+
+    /** 本来就没活（`stopNow` 回 false）：没有要停的东西。 */
+    data object NotRunning : StopReceipt
+
+    /** 已确认终止：窗口内看到引擎落到终态。 */
+    data object Stopped : StopReceipt
+
+    /**
+     * 请求已发、没拿到确认。
+     *
+     * @param timedOut true＝等满了窗口还没到终态（可能卡在不可中断的工具调用里）；
+     *   false＝调用方没给回执口，只能说「请求已发出」（测试/无引擎场景）
+     */
+    data class Stopping(val timedOut: Boolean) : StopReceipt
 }
 
 /** 一次撤销的结论（界面按这三态选话，不按文字猜）。 */
@@ -79,10 +151,10 @@ internal sealed interface LiveRevokeOutcome {
      * 撤成了。
      *
      * @param count 真撤掉几张（租约／授权各算一张）
-     * @param stopped 撤销那一刻有执行在跑、已叫停（false＝本来就空闲）
+     * @param stop 停的**回执**（第一千一百零七批：区分「已请求」与「已确认终止」）
      * @param accounted 这一笔落进 208 了没（没落上要**说出来**）
      */
-    data class Revoked(val count: Int, val stopped: Boolean, val accounted: Boolean) : LiveRevokeOutcome
+    data class Revoked(val count: Int, val stop: StopReceipt, val accounted: Boolean) : LiveRevokeOutcome
 
     /** 没有可撤的（已过期／已撤过／会话已清）——R5：界面必须明说，不许静默。 */
     data object Nothing : LiveRevokeOutcome
@@ -97,6 +169,8 @@ internal sealed interface LiveRevokeOutcome {
  * @param revokeGrants 生产传 `ConfirmFlow::revokeGrants`（`RunEngine.revokeGrants` 转发）；
  *   测试可传真的那一个实例的方法引用，**不 mock 撤销链**
  * @param stop 叫停口（null ⇒ 只撤不停，仅测试/无引擎场景用）
+ * @param awaitStop 回执口（第一千一百零七批；null ⇒ 只报到「请求已发出」，报不出「已停止」）
+ * @param stopTimeoutMs 等回执的窗口（缺省 [STOP_CONFIRM_TIMEOUT_MS]）
  * @param root 208 的落点目录（null ⇒ 撤成但不落账，界面会说「没落上」）
  * @param reason 账行上那句原因（界面给的是「你在决策中心撤了这条授权」这类人话）
  */
@@ -110,6 +184,16 @@ internal object LiveGrantRevoke {
 
     /** 租约账上 `why` 那一格（`LeaseLedger` 的既有词表：`user`＝人撤）。 */
     const val WHY_USER = "user"
+
+    /**
+     * 等「真的停了」的窗口（第一千一百零七批；默认值钉在这里，不散在界面里）。
+     *
+     * 为什么是 3 秒：引擎的停止检查点在**步边界与工具批之间**，且流式 Call 已被
+     * `activeCall.cancel()` 砍掉（`RunEngine.stop` 的 P2-5）。一次正常收尾是毫秒级；
+     * 3 秒还没到终态，几乎只可能是卡在一次不可中断的工具调用里——这时候
+     * 如实说「没等到确认」比假装停了有用。宁可报「停止中」，不许谎报「已停止」。
+     */
+    const val STOP_CONFIRM_TIMEOUT_MS: Long = 3_000L
 
     /** 行 id（界面 ↔ 控制器只传这一格；ref 里的 `:`／`|` 不影响解析——只按第一个分隔切）。 */
     fun rowIdOf(kind: LiveGrantKind, ref: String): String = ROW_ID_PREFIX + kind.wire + ":" + ref
@@ -130,6 +214,8 @@ internal object LiveGrantRevoke {
         target: LiveGrantTarget,
         revokeGrants: (sessionId: Long, key: String?) -> Int,
         stop: RunStopPort? = null,
+        awaitStop: StopAwaitPort? = null,
+        stopTimeoutMs: Long = STOP_CONFIRM_TIMEOUT_MS,
         nowMs: Long,
         root: File? = null,
         reason: String = "",
@@ -148,10 +234,36 @@ internal object LiveGrantRevoke {
         if (count <= 0) return LiveRevokeOutcome.Nothing
 
         // 撤成了 ⇒ **现在**叫停（这一趟的通行证已经收回，没有理由让它跑完）。
-        val stopped = stop?.stopNow(target.sessionId) ?: false
+        // ⚠️ 顺序是法条（R4）：**先撤再停**。停口在这里被调用时，上面那一步已经落定——
+        // 判据 R4b 就是靠「停口被叫到的那一刻，授权已经不在覆盖里」来咬 V3 的。
+        val receipt = stopAndConfirm(target.sessionId, stop, awaitStop, stopTimeoutMs)
 
         val accounted = account(target, nowMs, root, reason, actor)
-        return LiveRevokeOutcome.Revoked(count = count, stopped = stopped, accounted = accounted)
+        return LiveRevokeOutcome.Revoked(count = count, stop = receipt, accounted = accounted)
+    }
+
+    /**
+     * 叫停 + 等回执（第一千一百零七批的核心）。
+     *
+     * 三步各自有明确的话，不许合并：
+     * 1. 没活（`stopNow` 回 false）⇒ [StopReceipt.NotRunning]，不是「停了」；
+     * 2. 有活 ⇒ 请求已发，**再**等窗口（有口就等，没口就只能报到请求已发）；
+     * 3. 等到终态 ⇒ [StopReceipt.Stopped]；等满没到 ⇒ [StopReceipt.Stopping]。
+     */
+    private fun stopAndConfirm(
+        sessionId: Long,
+        stop: RunStopPort?,
+        awaitStop: StopAwaitPort?,
+        timeoutMs: Long,
+    ): StopReceipt {
+        val requested = stop?.stopNow(sessionId) ?: false
+        if (!requested) return StopReceipt.NotRunning
+        if (awaitStop == null) return StopReceipt.Stopping(timedOut = false)
+        return if (awaitStop.awaitStopped(timeoutMs)) {
+            StopReceipt.Stopped
+        } else {
+            StopReceipt.Stopping(timedOut = true)
+        }
     }
 
     /** 撤销本身进 208（四格：谁撤／何时／撤哪张／原因）。@return 落上了没 */

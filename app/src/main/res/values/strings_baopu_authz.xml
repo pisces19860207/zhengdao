@@ -54,12 +54,14 @@
     <string name="baopu_authz_live_lease_left">剩 %1$d 次 · %2$d 分钟后到期</string>
     <string name="baopu_authz_live_revoke">撤销</string>
     <string name="baopu_authz_live_revoke_confirm_title">撤销这条授权？</string>
-    <string name="baopu_authz_live_revoke_confirm_body">「%1$s」撤掉之后，这一单不再免问；正在跑的执行会立刻停，排队还没开跑的一起清掉。这一步不能反悔。</string>
+    <string name="baopu_authz_live_revoke_confirm_body">「%1$s」撤掉之后，这一单不再免问；正在跑的执行会立刻被叫停（它会在下一个检查点收尾——正卡在一次工具操作里的话，要等那一步做完），排队还没开跑的一起清掉。这一步不能反悔。</string>
     <string name="baopu_authz_live_revoke_do">撤销并停止</string>
     <string name="baopu_authz_live_revoke_cancel">先不撤</string>
     <string name="baopu_authz_live_revoke_reason">你在记录页撤销了「%1$s」</string>
     <string name="baopu_authz_live_revoked">已撤销「%1$s」</string>
-    <string name="baopu_authz_live_revoked_stopped">已撤销「%1$s」，那一趟已经叫停</string>
+    <string name="baopu_authz_live_revoked_stopped">已撤销「%1$s」，那一趟已经停止</string>
+    <string name="baopu_authz_live_revoked_stopping">已撤销「%1$s」；已请求停止，等待确认</string>
+    <string name="baopu_authz_live_revoked_stop_timeout">已撤销「%1$s」；停止请求已发出，但 %2$d 秒内没等到确认——可能卡在一次不可中断的工具调用里，留意它是否还在跑</string>
     <string name="baopu_authz_live_revoked_no_ledger">已撤销「%1$s」，但这一笔没落进决策记录（账本没装配）</string>
     <string name="baopu_authz_live_gone">这条授权已经不在了（可能已过期，或会话已经清空）——没有撤到任何东西</string>
     <string name="baopu_authz_live_failed">撤销失败：%1$s</string>
