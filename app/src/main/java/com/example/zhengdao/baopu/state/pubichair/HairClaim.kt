@@ -2,9 +2,12 @@
 // 可参考的官方资料清单见仓库根目录 PROVENANCE.md。
 //
 // 第一千零一十批 · 断言与结论的形状：
-// · 六个字段各自「有档」或「缺席（未声明／表外）」，缺字段本身就造得出，交给判据咬（S1/S10/S11）；
-// · S1 三件齐＝体毛（分布＋边界＋位点＋体味）＋季节时段＋刺激部位，缺一件即红；
+// · 七个字段各自「有档」或「缺席（未声明／表外）」，缺字段本身就造得出，交给判据咬（S1/S10/S11）；
+// · S1 三件齐＝体毛（分布＋形状＋边界＋位点＋体味）＋季节时段＋刺激部位，缺一件即红；
 // · 三态词表沿用 805 的 [Verdict]（过／须核／红），本包不另立同义词。
+//
+// 第一千一百二十批：体毛件里多一条**形状轴**（[HairShape]），与分布（密度）两轴正交：
+// 密＋倒三角、稀＋自然都装得下；缺席照样逐字写 absent(...)，不拿「自然」顶上。
 package com.example.zhengdao.baopu.state.pubichair
 
 import com.example.zhengdao.baopu.state.bodyparts.Verdict
@@ -72,6 +75,7 @@ internal data class TriggerClaim(
  */
 internal data class HairClaim private constructor(
     val density: Decl<DensityGrade>,
+    val shape: Decl<HairShape>,
     val edge: Decl<EdgeGrade>,
     val sites: Decl<Set<HairSite>>,
     val odor: Decl<OdorGrade>,
@@ -84,6 +88,7 @@ internal data class HairClaim private constructor(
 
     fun declLabels(): String = listOf(
         "分布=" + density.word { it.label },
+        "形状=" + shape.word { it.label },
         "边界=" + edge.word { it.label },
         "体味=" + odor.word { it.label },
     ).joinToString("｜")
@@ -92,6 +97,7 @@ internal data class HairClaim private constructor(
         /** 唯一构造口：null 的字段转成 absent(未声明)，表外声明原样传进来。 */
         fun of(
             density: Decl<DensityGrade>? = null,
+            shape: Decl<HairShape>? = null,
             edge: Decl<EdgeGrade>? = null,
             sites: Decl<Set<HairSite>>? = null,
             odor: Decl<OdorGrade>? = null,
@@ -101,6 +107,7 @@ internal data class HairClaim private constructor(
             hygieneNote: String? = null,
         ): HairClaim = HairClaim(
             density = density ?: Decl.undeclared(),
+            shape = shape ?: Decl.undeclared(),
             edge = edge ?: Decl.undeclared(),
             sites = sites ?: Decl.undeclared(),
             odor = odor ?: Decl.undeclared(),

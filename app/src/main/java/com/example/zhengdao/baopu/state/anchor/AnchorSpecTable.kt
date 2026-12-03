@@ -135,7 +135,9 @@ private val GENITAL_GRADES = listOf(
         note = "无毛是真实的个体差异，单侧不对称也有案例"),
     grade("g.scrotumTemp", DimKind.GENITAL, "阴囊·温度", "④·细分", "偏凉／体温", note = "常态比体温低一点，这是对的"),
     grade("g.pubicHairSpread", DimKind.GENITAL, "阴毛·分布", "④·细分＋阴毛表", "浓密／适中／稀疏／无／倒三角",
-        note = "并表：两表各一套分布档，取并集（○ 待核：§九 未拍板两套是否共用）"),
+        note = "并表：两表各一套分布档，取并集（○ 待核：§九 未拍板两套是否共用）；" +
+            "1120 口径引用（本行取值与档数一个字未改，只改读法）：四个密度词经 1010 别名表归一" +
+            "（浓密→密·适中→中·稀疏→稀·无→无），倒三角属形状轴（HairShape），不进密度轴"),
     grade("g.pubicHairForm", DimKind.GENITAL, "阴毛·形态", "④·细分＋阴毛表", "卷曲／直／粗硬／柔软",
         note = "并表；跟发质不一定一致；「直」是毛流档（判据⑥ 口径）"),
     grade("g.pubicHairBorder", DimKind.GENITAL, "阴毛·边界", "④·细分＋阴毛表",

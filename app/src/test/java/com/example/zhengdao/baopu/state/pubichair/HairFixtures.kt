@@ -32,6 +32,7 @@ internal object HairFixtures {
 
     fun claim(
         density: Decl<DensityGrade> = Decl.of(DensityGrade.MEDIUM),
+        shape: Decl<HairShape> = Decl.of(HairShape.NATURAL),
         edge: Decl<EdgeGrade> = Decl.of(EdgeGrade.NATURAL),
         sites: Decl<Set<HairSite>> = Decl.of(HairSite.entries.toSet()),
         odor: Decl<OdorGrade> = Decl.of(OdorGrade.LIGHT),
@@ -41,6 +42,7 @@ internal object HairFixtures {
         hygieneNote: String? = GREEN_HYGIENE,
     ): HairClaim = HairClaim.of(
         density = density,
+        shape = shape,
         edge = edge,
         sites = sites,
         odor = odor,
@@ -52,6 +54,18 @@ internal object HairFixtures {
 
     /** F0：全绿。review() 一条都不出。 */
     val full: HairClaim = claim()
+
+    /** 1120 组合一：密＋倒三角。密度与形状同时给，仍须全绿（两轴正交）。 */
+    val denseTriangle: HairClaim = claim(
+        density = Decl.of(DensityGrade.DENSE),
+        shape = Decl.of(HairShape.INVERTED_TRIANGLE),
+    )
+
+    /** 1120 组合二：稀＋自然。 */
+    val sparseNatural: HairClaim = claim(
+        density = Decl.of(DensityGrade.SPARSE),
+        shape = Decl.of(HairShape.NATURAL),
+    )
 
     /** CX1：无毛＋留茬。 */
     val cx1: HairClaim = claim(

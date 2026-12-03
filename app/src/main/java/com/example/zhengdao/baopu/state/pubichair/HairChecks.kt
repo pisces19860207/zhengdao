@@ -59,7 +59,7 @@ internal object HairChecks {
 
     private fun completeness(claim: HairClaim): HairFinding? {
         val groups = listOf(
-            "体毛" to listOf(claim.density, claim.edge, claim.sites, claim.odor),
+            "体毛" to listOf(claim.density, claim.shape, claim.edge, claim.sites, claim.odor),
             "季节时段" to listOf(claim.seasonTime),
             "刺激部位" to listOf(claim.trigger),
         )
@@ -67,7 +67,7 @@ internal object HairChecks {
         if (missing.isEmpty()) return null
         return deny(
             S1_COMPLETE,
-            "S1 三件齐：体毛（分布／边界／位点／体味）＋季节时段＋刺激部位，缺 " +
+            "S1 三件齐：体毛（分布／形状／边界／位点／体味）＋季节时段＋刺激部位，缺 " +
                 missing.joinToString("、") + "——不许拿默认档凑",
         )
     }
@@ -132,6 +132,7 @@ internal object HairChecks {
     private fun absences(claim: HairClaim): List<HairFinding> {
         val all = listOf(
             "分布形态" to claim.density,
+            "形状轮廓" to claim.shape,
             "边界形状" to claim.edge,
             "分布位点" to claim.sites,
             "体味" to claim.odor,

@@ -1,11 +1,13 @@
 // 独立开发声明：本文件为本项目原创，不含对第三方源码的拷贝。
 // 可参考的官方资料清单见仓库根目录 PROVENANCE.md。
 //
-// 第一千零一十批 · 源码门禁：只读本单 6 个生产源码＋1106 的输出缝 1 件，六道闸各有负例自检。
+// 第一千零一十批 · 源码门禁：只读本单 6 个生产源码 ＋ 1106 的输出缝 1 件 ＋ 1120 的形状轴 1 件，合计 8 件；六道闸各有负例自检。
 // · 硬规七：顶层声明一律 internal（公开面零变化，不必登记）；
 // · 边界：跨包引用只有四条白名单（Verdict／SensZone／VeinCatalog 三条＋1106 的 738 输出缝）——1009 的 sens 表只引用不改；
 // · 零 IO／零时钟／零随机／零 android.*；
 // · 计数锁：加一个文件／枚举／数据类／对象不改这里就红。
+//
+// 1120 追加：HairShapeAxis.kt（形状轴＋别名表）进名册；枚举 10→12（HairShape／HairAxis），对象 4→5。
 package com.example.zhengdao.baopu.state.pubichair
 
 import com.example.zhengdao.SrcRoots
@@ -22,6 +24,8 @@ class HairSourceAssertTest {
         "HairClaim.kt", "HairChecks.kt", "HairSheet.kt",
         // 1106 接线件：输出缝（挂 738 尾部）。只扩不松——加一件必须同时改下面的计数锁。
         "HairRuntime.kt",
+        // 1120：形状轴＋别名表。同样只扩不松。
+        "HairShapeAxis.kt",
     ).map { dir + it }
 
     private fun source(rel: String): String = SrcRoots.find(rel).readText()
@@ -91,12 +95,12 @@ class HairSourceAssertTest {
     }
 
     @Test
-    fun 计数锁_七文件十枚举八数据类五对象() {
+    fun 计数锁_八文件十二枚举八数据类六对象() {
         val text = code()
-        assertEquals("七个生产文件（1010 六件＋1106 输出缝一件）", 7, files.size)
-        assertEquals("十个枚举", 10, countIn(text, "enum class"))
+        assertEquals("八个生产文件（1010 六件＋1106 输出缝＋1120 形状轴）", 8, files.size)
+        assertEquals("十二个枚举（1010 十＋HairShape／HairAxis）", 12, countIn(text, "enum class"))
         assertEquals("八个数据类（三表项＋五断言件）", 8, countIn(text, "data class"))
-        assertEquals("五个对象（目录／文字闸／判据／出口／1106 输出缝）", 5, countIn(text, "object Hair"))
+        assertEquals("六个对象（目录／文字闸／判据／出口＋1106 输出缝＋1120 别名表）", 6, countIn(text, "object Hair"))
     }
 
     @Test
@@ -104,6 +108,8 @@ class HairSourceAssertTest {
         val text = code()
         assertTrue("4＋4 的计数锁必须写在生产侧", text.contains("DensityGrade.COUNT == 4 && EdgeGrade.COUNT == 4"))
         assertTrue("闭集外词表必须在文字闸里", text.contains("OFF_TABLE_TOKENS"))
+        assertTrue("形状轴五档锁必须写在生产侧", text.contains("HairShape.entries.size == HairShape.COUNT"))
+        assertTrue("「倒三角」只属形状轴的类加载锁必须在", text.contains("HairAxisAlias.densityOf"))
     }
 
     // ── 闸有牙：负例注入自检 ────────────────────────────────────────────

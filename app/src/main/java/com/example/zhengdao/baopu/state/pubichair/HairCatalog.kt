@@ -6,6 +6,9 @@
 // 一律类加载时起不来——判据不该等到夹具跑起来才发现尺子坏了。
 //
 // 1009 的 sens 表**只读不写**：本包经 VeinCatalog.ceilingOf 取上限，不复制第二张表（S4）。
+//
+// 1120：密度轴（无／稀／中／密，1010 闭集）＋形状轴（倒三角／自然／菱形／刮净／其他）两轴正交。
+// 类加载时锁三件事：密度仍四档、形状五档、两轴档名不重叠且「倒三角」落形状轴。
 package com.example.zhengdao.baopu.state.pubichair
 
 import com.example.zhengdao.baopu.state.vein.VeinCatalog
@@ -130,6 +133,20 @@ internal object HairCatalog {
         }
         require(HairSite.entries.size == HairSite.COUNT) { SITE_TABLE_REJECT }
         require(DensityGrade.COUNT == 4 && EdgeGrade.COUNT == 4) { "形态档只许 4＋4，不许再细分" }
+        // 1120：密度轴原样四档，形状轴另立五档；两轴**不许共用一个档名**——共用即两轴可互相顶替。
+        require(DensityGrade.entries.size == DensityGrade.COUNT) { "密度轴只许 无／稀／中／密 四档" }
+        require(HairShape.entries.size == HairShape.COUNT && HairAxis.entries.size == HairAxis.COUNT) {
+            "形状轴只许五档（倒三角／自然／菱形／刮净／其他），轴只许密度与形状两条"
+        }
+        require(HairShape.entries.none { shape -> DensityGrade.entries.any { it.label == shape.label } }) {
+            HairAxisAlias.SHAPE_AXIS_REJECT
+        }
+        require(HairAxisAlias.axisOf(HairShape.INVERTED_TRIANGLE.label) == HairAxis.SHAPE) {
+            HairAxisAlias.SHAPE_NOT_DENSITY
+        }
+        require(HairAxisAlias.densityOf(HairShape.INVERTED_TRIANGLE.label) == null) {
+            HairAxisAlias.SHAPE_NOT_DENSITY
+        }
         require(ALL_KEYS.size == Season.COUNT * DayPart.COUNT * PhysioItem.COUNT) { OFFSET_TABLE_REJECT }
         require(BASE_OFFSETS.keys.toSet() == ALL_KEYS.toSet()) { OFFSET_TABLE_REJECT }
         PhysioItem.entries.forEach { item ->
