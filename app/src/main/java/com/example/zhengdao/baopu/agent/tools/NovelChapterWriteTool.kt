@@ -17,6 +17,10 @@
 //   现在先 `createNewFile()` 抢 claim（OS 当裁判），抢不到 ⇒ Rejected(concurrent)，
 //   一个字节都不碰；查 exists 只在抢到之后做，用来区分「旧章」与「并发」。
 //   落目标本体同样 `createNewFile()`（仅当不存在才创建），tmp 名由 NovelPaths.uniqueTmp 给三件套。
+//
+// 1092 写后段（与上面相反的方向）：真源落盘 **且** 镜像投影成功之后才跑一遍体检；
+//   只报不改、默认不阻塞（gateMode=on 且结论 RED 才判失败，且**不回滚**文件）；
+//   查不了的项目固定 ABSENT，绝不当作通过。
 package com.example.zhengdao.baopu.agent
 
 import org.json.JSONObject
@@ -28,6 +32,9 @@ internal object NovelChapterWriteTool {
     const val ARG_NO = "no"
     const val ARG_BODY = "body"
 
+    /** 写后段开关：缺省 false（体检不拦人）；true 且写后段 RED 时才把回执判成失败。 */
+    const val ARG_GATE_MODE = "gateMode"
+
     fun spec(workspaceRoot: () -> File): ToolSpec = ToolSpec(
         name = "novel_chapter_write",
         description = "写小说的一章正文（**这是唯一能写正文的入口**，正文别再走 write_file）。" +
@@ -37,7 +44,9 @@ internal object NovelChapterWriteTool {
             "同一章两路并发只有一路写成，另一路回 concurrent（独占创建，不许互相覆盖）。" +
             "落盘走真源 ${NovelPaths.sourceLabel()}/正文/NNN.md，随后投影到只读镜像 " +
             "${NovelPaths.mirrorLabel()}/正文/NNN.md。" +
-            "写前只核章纲；八查里的一致性/AI 味/空间/比例/声线要读正文，属写后段，本工具不跑。" +
+            "写前只核章纲；写完（真源＋镜像都成功）之后跑写后段体检：章内人称／章纲对齐／" +
+            "与上一章衔接／字数区间／禁词（只 1057 三类）／标点，只报不改。" +
+            "默认不阻塞（体检）；gateMode=true 时写后段 RED 会把回执判成失败（文件不回滚）。" +
             "**no 必填**（章号，1–999，落成三位文件名如 007.md）；book 省略＝唯一项目。" +
             "每次写入都要用户点确认卡。",
         inputSchema = jsonObjectOf(
@@ -54,6 +63,10 @@ internal object NovelChapterWriteTool {
                 ARG_BODY to jsonObjectOf(
                     "type" to "string",
                     "description" to "这一章的正文（整章一次给；不追加到旧章）",
+                ),
+                ARG_GATE_MODE to jsonObjectOf(
+                    "type" to "boolean",
+                    "description" to "写后段是否拦截：缺省 false（体检只报不改）；true 时写后段 RED 判成失败",
                 ),
             ),
             "required" to jsonArrayOf(ARG_NO, ARG_BODY),
@@ -72,7 +85,8 @@ internal object NovelChapterWriteTool {
      * - 抢不到独占：[Rejected]（concurrent——另一路在写同一章，本路不覆盖、不排队）；
      * - 目标已存在：[Rejected]（exists——不覆盖旧章，续写另开章）；
      * - 写真源失败：[Failed]（IO 错误，镜像不投影，如实说）；
-     * - 成功：[Ok]（回执带字数、门禁结论、写前三查的**实际状态**）。
+     * - 成功：[Ok]（回执带字数、门禁结论、写后段体检的**实际状态**）。
+     * - 写后段 RED 且 `gateMode=true`：[Failed]（正文已落盘、不回滚；拦的是成功信号）
      */
     fun write(root: File, args: JSONObject): ToolOutcome {
         val chapterNo = args.optInt(ARG_NO, -1)
@@ -112,10 +126,50 @@ internal object NovelChapterWriteTool {
             // 投影：真源落盘成功之后才复制到镜像（镜像读者是既有的 novel_project / novel_continue）。
             // 1094b：投影两件（正文镜像＋该章章纲镜像）抽成 projectAll，write 只留一行调用 —— 守 detekt 15 的墙。
             val projected = projectAll(root, title, chapterNo, source, mirror)
-            return ToolOutcome.Ok(receipt(title, chapterNo, body, projected))
+            // 1092：写后段（只报不改、默认不阻塞）收进 finish，`write` 不多一个分支。
+            return finish(
+                root, title, chapterNo, body, projected,
+                gateMode = args.optBoolean(ARG_GATE_MODE, false),
+            )
         } finally {
             claim.release()
         }
+    }
+
+    /**
+     * 1092：写后段收尾——跑体检、按 gateMode 决定回报，最后拼回执。
+     *
+     * 为什么单独成函数：`write` 的判定分支本来就顶到 detekt 圈复杂度硬墙（1094 已为此拆过
+     * `claimSource`／`projectAll`），再把这几行塞回去就又红。抽出来**只搬代码**。
+     *
+     * 语义（沿用 1092 的原文）：
+     * - 体检**只报不改**：有 HIT 也不动正文一个字节；
+     * - `gateMode` 缺省 false ⇒ 永不阻塞；显式 true **且** 结论 RED 才判失败；
+     * - 即便 gateMode 判失败，**文件也不回滚** —— 写后段在写之后，要「不写」只能删文件，
+     *   那就违反「只报不改」；
+     * - 镜像没投影成功时 `mirrorProjected=false`，报告里给一行 ABSENT，不拿内存里的 body
+     *   冒充「两处都写好了」。
+     */
+    private fun finish(
+        root: File,
+        title: String,
+        chapterNo: Int,
+        body: String,
+        projected: Boolean,
+        gateMode: Boolean,
+    ): ToolOutcome {
+        val report = NovelPostWriteCheck.run(root, title, chapterNo, body, mirrorProjected = projected)
+        if (gateMode && report.verdict == NovelPostWriteCheck.VERDICT_RED) {
+            // gateMode 拦的是「别把它当写完了」这个成功信号，不是磁盘：写后段在写之后，
+            // 要说「不写」只能删文件，那就违反「只报不改」。
+            return ToolOutcome.Failed(
+                "gateMode=on：写后段未通过（结论 RED）。正文已落盘、未回滚——写后段只报不改；" +
+                    "要改请人工处理或换章号重写。\n" + NovelPostWriteCheck.render(report),
+            )
+        }
+        return ToolOutcome.Ok(
+            receipt(title, chapterNo, body, projected) + "\n" + NovelPostWriteCheck.render(report),
+        )
     }
 
     /**
@@ -200,7 +254,7 @@ internal object NovelChapterWriteTool {
             append("字数：$words（非空白字符，与 novel_project 同口径）\n")
             append("门禁：canWrite=PASS（七字段齐）｜").append(checks).append('\n')
             append(projectNote).append('\n')
-            append("八查里的一致性／AI 味／空间／比例／声线要读正文，属写后段：本工具没跑，也不声称跑过。")
+            append("写后段在真源＋镜像都写成功后跑（只读、只报不改）；未核项逐条列在下面，ABSENT 不算通过。")
         }
     }
 
