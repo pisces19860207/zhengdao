@@ -550,6 +550,19 @@ internal object BaopuRuntime {
             },
             portraits = { PortraitAppearanceTool.readIndex(workspaceRoot(appCtx)) },
         )
+        // 一千一百零六批 · 体毛进生产链：1010 的档名行挂进 738 尾部（`[外观]` 之前的同族块位）。
+        // 声明源只有一处——852 卡里作者**已经写过**的阴毛词（`g.pubicHairSpread`）；卡源未绑 ⇒ 空表。
+        // 认档只认逐字档名，表外写法由 S11 报 absent(表外)：747 §九 "两套档名是否共用 ○ 待核"，不猜。
+        com.example.zhengdao.baopu.state.pubichair.HairRuntime.install(
+            claims = {
+                com.example.zhengdao.baopu.state.casting.CastingRuntime.currentCards().mapNotNull { card ->
+                    com.example.zhengdao.baopu.state.pubichair.HairRuntime.claimFrom(
+                        card.roleId,
+                        card.of(com.example.zhengdao.baopu.state.pubichair.HairRuntime.SPREAD_FIELD),
+                    )
+                }
+            },
+        )
         // 八百七十批：躯干写后校验并入 852 唯一写后口；人源未绑，可见位由调用方提供（pending:687）。
         com.example.zhengdao.baopu.state.bodyparts.TorsoRuntime.install()
         com.example.zhengdao.baopu.state.cavity.CompoundWiring.install(

@@ -79,6 +79,14 @@ internal object CalibrationWiring {
     @Volatile
     var ratioProvider: (() -> List<String>)? = null
 
+    /**
+     * 一千一百零六批 · 体毛块装配缝（`[体毛] …`，一天一人一行，只有声明过的轴才出行）。
+     * 纯追加在本轮 notes 尾部（比例块之后、外观卡之前——`[外观]` 的末段位置是 852 判据三钉死的）。
+     * null／未装配／作者没声明 ⇒ 空表 ⇒ 与没有本单逐字节一致。只进本轮上下文，不落库、不进闸。
+     */
+    @Volatile
+    var hairProvider: (() -> List<String>)? = null
+
     @Volatile
     var compoundProvider: (() -> List<CompoundRegistration>)? = null
 
@@ -111,6 +119,10 @@ internal object CalibrationWiring {
         // 而 `[外观]` 段在未绑卡源时恒空，所以生产上比例块照样落在最末，两种情形都对。
         val ratio = runCatching { ratioProvider?.invoke() }.getOrDefault(emptyList()).orEmpty()
         notes += ratio
+        // 1106 体毛块：同样纯追加在比例块之后、外观卡之前。1010 的档名行只给档（912：一行无数字），
+        // 判据结论不进这里——它留在 HairRuntime 的只读回执里（983 解剖回执同形）。
+        val hair = runCatching { hairProvider?.invoke() }.getOrDefault(emptyList()).orEmpty()
+        notes += hair
         // 852 外观卡：再纯追加在教材块之后，仍是本轮 notes 最末一段。
         // 回执按前缀计数（只认 738 自己的 `[校准·` 条目），`[外观]` 行不进 entryCount／categories，
         // 所以 722 三行与敏感层预算的读数与本单之前逐字相同（判据④）。
@@ -150,6 +162,7 @@ internal object CalibrationWiring {
         castingProvider = null
         torsoProvider = null
         ratioProvider = null
+        hairProvider = null
         compoundProvider = null
         CompoundWiring.detach()
     }

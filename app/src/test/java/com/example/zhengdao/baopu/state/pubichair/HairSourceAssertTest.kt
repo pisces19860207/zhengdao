@@ -1,9 +1,9 @@
 // 独立开发声明：本文件为本项目原创，不含对第三方源码的拷贝。
 // 可参考的官方资料清单见仓库根目录 PROVENANCE.md。
 //
-// 第一千零一十批 · 源码门禁：只读本单 6 个生产源码，六道闸各有负例自检。
+// 第一千零一十批 · 源码门禁：只读本单 6 个生产源码＋1106 的输出缝 1 件，六道闸各有负例自检。
 // · 硬规七：顶层声明一律 internal（公开面零变化，不必登记）；
-// · 边界：跨包引用只有三条白名单（Verdict／SensZone／VeinCatalog）——1009 的 sens 表只引用不改；
+// · 边界：跨包引用只有四条白名单（Verdict／SensZone／VeinCatalog 三条＋1106 的 738 输出缝）——1009 的 sens 表只引用不改；
 // · 零 IO／零时钟／零随机／零 android.*；
 // · 计数锁：加一个文件／枚举／数据类／对象不改这里就红。
 package com.example.zhengdao.baopu.state.pubichair
@@ -20,6 +20,8 @@ class HairSourceAssertTest {
     private val files = listOf(
         "HairGrades.kt", "HairCatalog.kt", "HairGuard.kt",
         "HairClaim.kt", "HairChecks.kt", "HairSheet.kt",
+        // 1106 接线件：输出缝（挂 738 尾部）。只扩不松——加一件必须同时改下面的计数锁。
+        "HairRuntime.kt",
     ).map { dir + it }
 
     private fun source(rel: String): String = SrcRoots.find(rel).readText()
@@ -38,6 +40,8 @@ class HairSourceAssertTest {
         "com.example.zhengdao.baopu.state.bodyparts.Verdict",
         "com.example.zhengdao.baopu.state.vein.SensZone",
         "com.example.zhengdao.baopu.state.vein.VeinCatalog",
+        // 1106：体毛块挂 738 尾部（`[外观]` 同族块位）——只有这一条对外依赖，不许再多。
+        "com.example.zhengdao.baopu.calibration.CalibrationWiring",
     )
 
     private fun topLevelDecls(text: String): List<String> = text.lines()
@@ -57,13 +61,13 @@ class HairSourceAssertTest {
     }
 
     @Test
-    fun 边界_跨包引用只有三条白名单() {
+    fun 边界_跨包引用只有四条白名单() {
         val imports = files.flatMap { source(it).lines() }
             .map { it.trim() }
             .filter { it.startsWith("import com.example.") }
             .map { it.removePrefix("import ") }
             .toSet()
-        assertEquals("白名单就是这三条：多一条＝新依赖，少一条＝白名单过期", allowedImports, imports)
+        assertEquals("白名单就是这四条：多一条＝新依赖，少一条＝白名单过期", allowedImports, imports)
     }
 
     @Test
@@ -87,12 +91,12 @@ class HairSourceAssertTest {
     }
 
     @Test
-    fun 计数锁_六文件十枚举八数据类四对象() {
+    fun 计数锁_七文件十枚举八数据类五对象() {
         val text = code()
-        assertEquals("六个生产文件", 6, files.size)
+        assertEquals("七个生产文件（1010 六件＋1106 输出缝一件）", 7, files.size)
         assertEquals("十个枚举", 10, countIn(text, "enum class"))
         assertEquals("八个数据类（三表项＋五断言件）", 8, countIn(text, "data class"))
-        assertEquals("四个对象（目录／文字闸／判据／出口）", 4, countIn(text, "object Hair"))
+        assertEquals("五个对象（目录／文字闸／判据／出口／1106 输出缝）", 5, countIn(text, "object Hair"))
     }
 
     @Test
