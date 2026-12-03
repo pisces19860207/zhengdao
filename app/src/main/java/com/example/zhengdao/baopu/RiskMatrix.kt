@@ -439,6 +439,8 @@ internal data class RiskTable(
                 // 1094：单章补投影——写的是只读镜像（真源一个字节不动），仍是写盘 ⇒ R1＋必问；
                 // 没有 path 形参：路径由 书名＋章号 经 NovelPaths 唯一映射表拼出。
                 "novel_chapter_reproject" to ToolRule(RiskClass.R1, alwaysAsk = true),
+                // 1108：claim 残留清理会删文件（虽只是点号占位）⇒ R1＋必问；无 path 形参，路径由书名/章号拼出。
+                "novel_claim_gc" to ToolRule(RiskClass.R1, alwaysAsk = true),
                 "run_subtasks" to ToolRule(RiskClass.R2),
                 // 614（549 遗留的配套三行之一）：外部 A2A 委派进档。
                 // **alwaysAsk 不是可选项**：未分类时走的是 fail-closed「必问」硬线（AskTierRules

@@ -111,6 +111,8 @@ class ToolRegistrySwitchTest {
                 "novel_chapter_write",
                 // 1094：单章补投影（表序即注册序，紧接写入口；写类 ⇒ 默认关）
                 "novel_chapter_reproject",
+                // 1108：claim 残留清理（表序即注册序，默认关）
+                "novel_claim_gc",
                 // 610：通读两件（LIBRARY 组，默认不可见但默认启用；表序即注册序）
                 "novel_readthrough", "novel_readthrough_run",
                 "browser_open", "browser_snapshot", "browser_evidence", "browser_click",

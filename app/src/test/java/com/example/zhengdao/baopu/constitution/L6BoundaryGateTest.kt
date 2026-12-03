@@ -217,11 +217,13 @@ class L6BoundaryGateTest {
             "agent/tools/NovelChapterWriteTool.kt" to setOf("mkdirs", "writeText", "delete"),
             // 1076：真源→镜像的投影。mkdirs 只建镜像那一层目录；delete 只删自己写坏的 tmp；
             // 拷贝一律「真源 → 镜像」，从不反向（镜像只读），也不删任何正文。
-            "agent/tools/NovelPaths.kt" to setOf("mkdirs", "delete"),
+            "agent/tools/NovelPaths.kt" to setOf("mkdirs", "writeText", "delete"),
             // 1094：单章补投影的落盘手法。claim 占位与正文同目录（点号开头，novel_project 不列），
             // createNewFile 由 OS 独占裁判；mkdirs 只建该章正文目录；delete 只删自己那把占位；
             // 投影本体走 NovelPaths.project（真源→镜像单向），本文件不写 tmp、不碰真源。
             "agent/tools/NovelChapterReprojectTool.kt" to setOf("mkdirs", "delete"),
+            // 1108：claim 占位写 owner ＋ 显式 gc 只删「确认过期」的点号占位；
+            // 本文件共用这张白名单（delete 已有据），正文与章纲永不删。
         )
     }
 

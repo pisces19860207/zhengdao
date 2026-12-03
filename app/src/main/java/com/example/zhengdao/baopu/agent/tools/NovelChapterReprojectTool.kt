@@ -83,9 +83,11 @@ internal object NovelChapterReprojectTool {
         }
         if (!claimed) {
             return ToolOutcome.Rejected(
-                "concurrent: 第 ${NovelPaths.chapterName(chapterNo)} 正被另一路写入/补投影；本路一个字节都不碰",
+                "concurrent: 第 ${NovelPaths.chapterName(chapterNo)} 正被另一路写入/补投影；本路一个字节都不碰。" +
+                    NovelPaths.CLAIM_GC_HINT,
             )
         }
+        runCatching { NovelPaths.writeClaimOwner(claim) }
         try {
             // 单向闸：真源不存在就停在这里。镜像是投影，不许反过来当真源。
             if (!source.isFile) {

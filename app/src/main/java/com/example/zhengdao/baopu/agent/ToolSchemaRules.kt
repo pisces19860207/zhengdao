@@ -114,6 +114,9 @@ internal object ToolSchemaRules {
         "kb_index" to "path 缺省＝投递、rebuild 缺省＝增量：两个参数都有默认值，建索引本身不需要必填（KbTools.indexSpec，第一百二十八批；157 收口后投递在工作区根）",
         "novel_project" to "path 可省略：只有一个小说项目时自动用它，多个才要求显式指定（2026-10-23 真机 Gemini 漏传必填 path 后连续熔断）",
         "novel_continue" to "path 可省略：同 novel_project 的唯一项目自动回退（2026-10-23 同一口径）",
+        // 第一千一百零八批：claim 残留清理的三个参数都有缺省（全作品／全章／10 分钟）。
+        "novel_claim_gc" to "book 省略＝扫全部作品、no 省略＝全部章、max_age_ms 默认 600000ms（10 分钟）；" +
+            "清理范围由执行体按这三个可选参数收窄（NovelChapterWriteTool.claimGcSpec，1108 批）",
         "list_dir" to "path 可省略＝列工作区根（2026-10-23：模型说 list the workspace root 时经常不传 path，Gemini 连拒两次就熔断）",
         "index_browse" to "path 可省略＝浏览工作区根、limit 有默认：索引浏览的两个参数都有缺省（IndexTools.browseSpec，492）",
         "ask_user" to "两套形状二选一（第二百零三批）：问一个用 question+options，问一组用 questions——必填在哪套里由执行体点名报错（AskUserTool.executeLegacy/executeGroup）",

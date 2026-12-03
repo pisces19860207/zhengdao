@@ -6,5 +6,7 @@
 <string name="baopu_tool_novel_chapter_write_desc">写一章正文（唯一入口）。写前先过门禁：真源 作品/&lt;书名&gt;/章纲/NNN.md 要存在且七字段齐，否则拒写「无章纲不动笔」；写完投影到只读镜像 小说/&lt;书名&gt;/正文/NNN.md。不覆盖旧章。</string>
 <!-- 第一千零九十四批：单章补投影（novel_chapter_reproject）。同文件追加，公共 strings.xml 仍零字节改动。 -->
 <string name="baopu_tool_novel_chapter_reproject">补投影一章</string>
+<string name="baopu_tool_novel_claim_gc">清理写入占位残留</string>
+<string name="baopu_tool_novel_claim_gc_desc">清理确认过期的 .novel-claim 占位：owner 进程已退出、或读不出 owner 且超过阈值（默认 10 分钟）才删；owner 还活着一律保留。只在显式调用时清理，不自动删；重复调用零改动，不碰正文。</string>
 <string name="baopu_tool_novel_chapter_reproject_desc">幂等补一章的镜像：只把真源正文（及该章章纲）压到只读镜像，镜像缺章或落后时用；已经一致就零改动。真源不存在会拒，绝不拿镜像反向写回真源；只动指定章号。</string>
 </resources>

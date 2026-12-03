@@ -53,7 +53,8 @@ class RiskMatrixTest {
         // 988：calc 入表（121 → 122）
         // 1076：novel_chapter_write 入表（122 → 123：R1＋必问——正文写入口）
         // 1094：novel_chapter_reproject 入表（123 → 124：R1＋必问——写只读镜像也是写盘）
-        assertEquals("注册表工具数变了：先更新本批的工具→档表，再回来改这条", 124, names.size)
+        // 1108：novel_claim_gc 入表（124 → 125：R1＋必问——清理也会删文件）
+        assertEquals("注册表工具数变了：先更新本批的工具→档表，再回来改这条", 125, names.size)
         assertEquals(
             "这些注册工具没有风险档（fail-closed 门禁）：${RiskMatrix.uncovered(names)}",
             emptyList<String>(),

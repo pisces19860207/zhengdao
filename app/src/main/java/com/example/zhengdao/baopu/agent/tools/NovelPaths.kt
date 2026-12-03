@@ -26,6 +26,8 @@ import com.example.zhengdao.baopu.FilePaths
 import com.example.zhengdao.baopu.PersonaGuard
 import com.example.zhengdao.core.scan.ScanTolerance
 import java.io.File
+import java.net.InetAddress
+import java.time.Instant
 import java.util.UUID
 
 internal object NovelPaths {
@@ -94,6 +96,100 @@ internal object NovelPaths {
         asset.fileOnly -> File(dir, asset.dirName)
         chapterNo == null -> File(dir, asset.dirName)
         else -> File(File(dir, asset.dirName), chapterName(chapterNo))
+    }
+
+    /**
+     * 1108：claim 的持有者三件套 —— pid ＋ 进程启动时刻 ＋ 主机名。
+     * 启动时刻为什么必须记：pid 会被复用，只看 pid 会把「换了人的同号进程」当活 owner。
+     */
+    data class ClaimOwner(val pid: Long, val startedAtMs: Long, val host: String)
+
+    /** 1108：三态。UNKNOWN（跨主机／读不出来）绝不按「死」处理，只能走时间兜底。 */
+    enum class OwnerState { ALIVE, GONE, UNKNOWN }
+
+    /** 1108：concurrent 的统一话术 —— 只提示，绝不自动删。 */
+    const val CLAIM_GC_HINT =
+        "可能残留（进程崩溃会留下占位）：确认无人写入后可用 novel_claim_gc() 清理，本路不自动删。"
+
+    /** 1108：读不出 owner 时的默认宽限期（10 分钟）；可经系统属性或工具参数覆盖。 */
+    const val DEFAULT_CLAIM_GC_MAX_AGE_MS = 600_000L
+    const val CLAIM_GC_PROPERTY = "zhengdao.novel.claim.gc.max.age.ms"
+
+    private fun hostName(): String = runCatching {
+        InetAddress.getLocalHost().hostName.takeIf { it.isNotBlank() }
+    }.getOrNull()
+        ?: listOf("HOSTNAME", "COMPUTERNAME")
+            .firstNotNullOfOrNull { runCatching { System.getenv(it) }.getOrNull()?.takeIf { it.isNotBlank() } }
+        ?: "unknown-host"
+
+    /** 当前进程的 owner 三件套（闸门用 ProcessHandle，测试也能直接拿来造「活 claim」）。 */
+    fun currentClaimOwner(): ClaimOwner {
+        val handle = ProcessHandle.current()
+        val started = runCatching {
+            handle.info().startInstant().map { it.toEpochMilli() }.orElse(0L)
+        }.getOrDefault(0L)
+        return ClaimOwner(handle.pid(), started, hostName())
+    }
+
+    /** 把 owner 写进占位文件本体；写失败保留占位，gc 用 mtime 兜底（不擅自删）。 */
+    fun writeClaimOwner(claim: File, owner: ClaimOwner = currentClaimOwner()): Boolean = runCatching {
+        claim.writeText("pid=${owner.pid}\nstartedAtMs=${owner.startedAtMs}\nhost=${owner.host}\n", Charsets.UTF_8)
+        true
+    }.getOrDefault(false)
+
+    /** 读 owner；格式不对／字段越界一律 null（当作 UNKNOWN，不再当「确认过期」）。 */
+    fun readClaimOwner(claim: File): ClaimOwner? = runCatching {
+        val fields = claim.readLines(Charsets.UTF_8).mapNotNull { line ->
+            val i = line.indexOf('=')
+            if (i <= 0) null else line.substring(0, i).trim() to line.substring(i + 1).trim()
+        }.toMap()
+        val pid = fields["pid"]?.toLong() ?: error("claim 无 pid")
+        val started = fields["startedAtMs"]?.toLong() ?: error("claim 无启动时刻")
+        val host = fields["host"]?.takeIf { it.isNotBlank() } ?: error("claim 无主机名")
+        if (pid <= 0 || started < 0) error("claim owner 字段越界") else ClaimOwner(pid, started, host)
+    }.getOrNull()
+
+    /**
+     * 1108 核心：活／死／未知三态。
+     * - 主机名不同 ⇒ UNKNOWN（可能是另一台机器上的活进程，不许判死）；
+     * - 同主机但 pid 不存在，或 pid 在但启动时刻对不上（pid 复用）⇒ GONE；
+     * - 进程在但读不到启动时刻 ⇒ 保守当 ALIVE（宁可留残留，也不误删活 claim）。
+     */
+    fun claimOwnerState(owner: ClaimOwner): OwnerState {
+        if (owner.pid <= 0 || owner.host.isBlank() || hostName() != owner.host) return OwnerState.UNKNOWN
+        val handle = ProcessHandle.of(owner.pid).orElse(null) ?: return OwnerState.GONE
+        val runningStart = runCatching {
+            handle.info().startInstant().map { it.toEpochMilli() }.orElse(-1L)
+        }.getOrDefault(-1L)
+        return when {
+            owner.startedAtMs <= 0L || runningStart < 0L -> OwnerState.ALIVE
+            runningStart == owner.startedAtMs -> OwnerState.ALIVE
+            else -> OwnerState.GONE
+        }
+    }
+
+    /** 阈值来源优先级：显式参数 ＞ 系统属性 ＞ 默认 10 分钟。 */
+    fun claimGcMaxAgeMs(explicitMs: Long?): Long =
+        explicitMs ?: (runCatching { System.getProperty(CLAIM_GC_PROPERTY)?.toLong() }.getOrNull()
+            ?: DEFAULT_CLAIM_GC_MAX_AGE_MS)
+
+    /**
+     * 1108 过期判定：活 owner 永不删；owner 已退出（或 pid 被复用）才判过期；
+     * 无 owner／跨主机只看 mtime 超没超 [maxAgeMs]（可配）。判据反向也成立：
+     * 刚写的活 claim 即使 mtime 很旧也不删（R4）。
+     */
+    fun claimExpired(
+        claim: File,
+        maxAgeMs: Long = DEFAULT_CLAIM_GC_MAX_AGE_MS,
+        nowMs: Long = Instant.now().toEpochMilli(),
+    ): Boolean {
+        if (!claim.isFile) return false
+        val owner = readClaimOwner(claim)
+        return when (owner?.let { claimOwnerState(it) } ?: OwnerState.UNKNOWN) {
+            OwnerState.ALIVE -> false
+            OwnerState.GONE -> true
+            OwnerState.UNKNOWN -> maxAgeMs > 0 && nowMs - claim.lastModified() >= maxAgeMs
+        }
     }
 
     /**

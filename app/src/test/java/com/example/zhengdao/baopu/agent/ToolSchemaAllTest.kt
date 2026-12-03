@@ -553,6 +553,8 @@ class ToolSchemaAllTest {
             "novel_chapter_write" to JSONObject().put("no", 1).put("body", "正文"),
             // 1094：单章补投影（必填只有章号）
             "novel_chapter_reproject" to JSONObject().put("no", 1),
+            // 1108：claim 残留清理（三个参数全可选，样例给空对象）
+            "novel_claim_gc" to JSONObject(),
             // 610：通读两件（必填只有 path；mode/query 等全可选）
             "novel_readthrough" to JSONObject().put("path", "投递/书.txt"),
             "novel_readthrough_run" to JSONObject().put("path", "投递/书.txt"),

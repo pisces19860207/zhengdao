@@ -25,12 +25,15 @@ package com.example.zhengdao.baopu.agent
 
 import org.json.JSONObject
 import java.io.File
+import java.time.Instant
 
 internal object NovelChapterWriteTool {
 
     const val ARG_BOOK = "book"
     const val ARG_NO = "no"
     const val ARG_BODY = "body"
+    const val ARG_GC_MAX_AGE_MS = "max_age_ms"
+    const val GC_PREFIX = "claim-gc: "
 
     /** 写后段开关：缺省 false（体检不拦人）；true 且写后段 RED 时才把回执判成失败。 */
     const val ARG_GATE_MODE = "gateMode"
@@ -117,7 +120,8 @@ internal object NovelChapterWriteTool {
                 Created.OK -> Unit
                 // 目标本体也没抢到（极端竞态）：第二条锁，仍不覆盖。
                 Created.EXISTS -> return ToolOutcome.Rejected(
-                    "concurrent: 第 ${NovelPaths.chapterName(chapterNo)} 在落盘瞬间被别人建走；本路没有覆盖任何字节",
+                    "concurrent: 第 ${NovelPaths.chapterName(chapterNo)} 在落盘瞬间被别人建走；本路没有覆盖任何字节。" +
+                        NovelPaths.CLAIM_GC_HINT,
                 )
                 Created.IO_ERROR -> return ToolOutcome.Failed(
                     "写正文失败（IO 错误）：${NovelPaths.rel(title, NovelPaths.Asset.BODY, chapterNo, false)}",
@@ -198,10 +202,14 @@ internal object NovelChapterWriteTool {
             return Claim(
                 ToolOutcome.Rejected(
                     "concurrent: 第 ${NovelPaths.chapterName(chapterNo)} 正被另一路写入（独占占位已被占）；" +
-                        "本路一个字节都不碰，等它结束再调",
+                        // 1108：拒因尾巴带 GC 提示 —— 残留占位可以显式清，但**本路不自动删**。
+                        "本路一个字节都不碰，等它结束再调。" + NovelPaths.CLAIM_GC_HINT,
                 ),
             )
         }
+        // 1108：抢到占位后立刻落 owner（pid／进程启动时刻／主机名）。
+        // 写失败也**保留占位**（gc 用 mtime 兜底）—— 不因为写 owner 失败就自动删，删不删是 gc 的事。
+        runCatching { NovelPaths.writeClaimOwner(claim) }
         // 查 exists 只在抢到独占之后做：此时不会再有第二路插进来，它只用来区分「旧章」。
         if (source.isFile || mirror.isFile) {
             runCatching { claim.delete() }
@@ -236,6 +244,91 @@ internal object NovelChapterWriteTool {
             )
         }
         return projected
+    }
+
+    /**
+     * 1108：`novel_claim_gc` 的工具描述。CONFIRM、默认关（写类同 1076/1094 口径）。
+     * 只扫正文目录下的点号占位；真源／镜像两侧都扫，绝不碰正文与章纲。
+     */
+    fun claimGcSpec(workspaceRoot: () -> File): ToolSpec = ToolSpec(
+        name = "novel_claim_gc",
+        description = "清理确认过期的 .novel-claim 残留占位（1108）：owner 进程已退出（或 pid 被复用）才删；" +
+            "读不出 owner 时，按最后改动时间超过阈值算过期（默认 ${NovelPaths.DEFAULT_CLAIM_GC_MAX_AGE_MS} 毫秒" +
+            "＝10 分钟；可用 max_age_ms 或系统属性 ${NovelPaths.CLAIM_GC_PROPERTY} 覆盖）。" +
+            "owner 仍存活一律保留；不自动删，只在显式调用本工具时清理；幂等，重复调用零改动。" +
+            "只扫正文目录下的占位，不碰正文和章纲；省略 book/no 即扫全部作品与全部章。",
+        inputSchema = jsonObjectOf(
+            "type" to "object",
+            "properties" to jsonObjectOf(
+                ARG_BOOK to jsonObjectOf(
+                    "type" to "string",
+                    "description" to "书名；省略＝扫全部作品的正文目录",
+                ),
+                ARG_NO to jsonObjectOf(
+                    "type" to "integer",
+                    "description" to "只清这一章（1–999）；省略＝全部章",
+                ),
+                ARG_GC_MAX_AGE_MS to jsonObjectOf(
+                    "type" to "integer",
+                    "description" to "无 owner 的占位超过多少毫秒算过期（默认 600000＝10 分钟）",
+                ),
+            ),
+            "required" to jsonArrayOf(),
+            "additionalProperties" to false,
+        ),
+        permission = ToolPermission.CONFIRM,
+        timeoutMs = ToolTimeout.FILE_MS,
+    ) { args -> gc(workspaceRoot(), args) }
+
+    /**
+     * 1108：显式 GC（幂等，只删确认过期）。
+     *
+     * - owner 存活 ⇒ 保留，哪怕 mtime 已经很旧（R4）；
+     * - owner 已退出／pid 复用 ⇒ 删；
+     * - 读不出 owner（跨主机／旧版空占位）⇒ 仅当 mtime 超过可配阈值才删；
+     * - 第二次调用找不到已删占位 ⇒ 零改动；正文一个字节都不碰。
+     */
+    fun gc(root: File, args: JSONObject, nowMs: Long = Instant.now().toEpochMilli()): ToolOutcome {
+        val explicit = if (args.has(ARG_GC_MAX_AGE_MS)) args.optLong(ARG_GC_MAX_AGE_MS, -1L) else null
+        val maxAge = NovelPaths.claimGcMaxAgeMs(explicit)
+        if (maxAge <= 0) return ToolOutcome.Rejected("max_age_ms 必须是正数毫秒（收到 $maxAge）")
+        val book = args.optString(ARG_BOOK).trim()
+        val no = if (args.has(ARG_NO)) args.optInt(ARG_NO, -1) else null
+        if (no != null && no !in 1..999) return ToolOutcome.Rejected("章号必须在 1..999（收到 $no）")
+        val claims = claimCandidates(root, book, no)
+        val removed = mutableListOf<String>()
+        var kept = 0
+        for (claim in claims) {
+            // 判、删两道都在显式 gc 内；写入口与补投影都不调本函数。
+            val expired = NovelPaths.claimExpired(claim, maxAge, nowMs)
+            if (expired && runCatching { claim.delete() }.getOrDefault(false)) {
+                removed += claim.name
+            } else {
+                kept++
+            }
+        }
+        val detail = if (removed.isEmpty()) "重复调用零改动。" else "已清理：${removed.joinToString("、")}；幂等可重调。"
+        return ToolOutcome.Ok(
+            "$GC_PREFIX 扫描 ${claims.size} 把占位，清理 ${removed.size} 把（只删确认过期：owner 进程已退出，" +
+                "或无 owner 且超过 $maxAge 毫秒）；保留 $kept 把（owner 存活／时间未到）。" + detail,
+        )
+    }
+
+    /** 只列点号占位；真源＋镜像两侧，按书名与可选章号收窄。 */
+    private fun claimCandidates(root: File, book: String, no: Int?): List<File> {
+        val roots = listOf(File(root, NovelPaths.SOURCE_ROOT), File(root, NovelPaths.MIRROR_ROOT))
+        val books = if (book.isEmpty()) {
+            roots.flatMap { r -> (r.listFiles { f -> f.isDirectory } ?: emptyArray()).map { it.name } }.distinct()
+        } else listOf(book)
+        val wanted = no?.let { ".${NovelPaths.chapterName(it)}.novel-claim" }
+        return books.flatMap { b ->
+            roots.flatMap { r ->
+                val dir = File(File(r, b), NOVEL_BODY_DIR)
+                (dir.listFiles { f ->
+                    f.isFile && f.name.endsWith(".novel-claim") && (wanted == null || f.name == wanted)
+                } ?: emptyArray()).toList()
+            }
+        }.distinctBy { it.absolutePath }
     }
 
     /** 回执：字数、落点、门禁结论、三条写前查的**实际状态**（没跑就写没跑）。 */

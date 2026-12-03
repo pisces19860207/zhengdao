@@ -432,8 +432,9 @@ class HealthCheckTest {
                 + "654 模型提交口两件 learn_draft_submit／learn_trace_summary ⇒ 118；"
                 + "648 准入考试独立入口一件 exam_peer_agent ⇒ 119；988 精确计算 calc ⇒ 120；"
                 + "1076 正文写入口 novel_chapter_write ⇒ 121；"
-                + "1094 单章补投影 novel_chapter_reproject ⇒ 122）",
-            122, tools.size,
+                + "1094 单章补投影 novel_chapter_reproject ⇒ 122；"
+                + "1108 claim 残留清理 novel_claim_gc ⇒ 123）",
+            123, tools.size,
         )
         val organs = OrganCensus.HEALTH_PARTS.map { HealthCheck.organ(it) }
         val rows = tools.map { HealthCheck.tool(it) }
