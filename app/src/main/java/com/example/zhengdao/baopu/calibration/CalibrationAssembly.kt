@@ -276,6 +276,17 @@ internal object CalibrationAssembly {
         return "$body · $phys · 词档$zones$gate"
     }
 
+    /**
+     * 一千零九十五批 · 形态源索引：工作区只有一份 660 BodyState，**不猜它属于谁**。
+     * 只有装配方给出的角色集合恰有一个时，才把这份 BodyState 挂到那个 roleId；
+     * 多角色／零角色／无设定一律空表——缺源由 1042 明说理由，绝不拿单例身材充数。
+     */
+    fun appearanceBodyRoles(roleIds: () -> Set<String>): Map<String, BodyState> {
+        val state = current().state ?: return emptyMap()
+        val ids = roleIds()
+        return if (ids.size == 1) mapOf(ids.first() to state) else emptyMap()
+    }
+
     private const val LEDGER_DIR = "calibration"
     private const val LEDGER_NAME = "注入账.jsonl"
     private const val EVENT = "event"

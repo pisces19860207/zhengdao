@@ -276,4 +276,32 @@ class PortraitAppearanceToolTest {
         assertTrue((out as ToolOutcome.Failed).error.contains("JSON"))
         assertEquals("PNG 没被动过", 3, png.length())
     }
+
+    // ── 1095：按角色归并 597 的单图读数（草稿行 character+image 同一行）──────────
+
+    @Test
+    fun `readIndex_按角色归并草稿图_后行覆盖且空角色不进表`() = TempSandbox.use("zd1095-portrait-index") { dir ->
+        val ws = wsOf(dir)
+        val files = writeFixtures(ws)
+        PortraitAppearanceTool.env = envOf(FakePort(), vision = false)
+        fun draft(ts: Long, character: String, rel: String) = PortraitLedger.appendDraft(
+            ws,
+            PortraitDraft(
+                id = "", ts = ts, character = character, image = rel,
+                appearance = "外貌文本", features = "", model = "本地", sentOut = false,
+            ),
+        )
+        val half = files[0].relativeTo(ws).path
+        val full = files[1].relativeTo(ws).path
+        draft(1L, "alice", half)
+        draft(2L, "bob", half)
+        draft(3L, "alice", full)
+        draft(4L, "", full)
+
+        val index = PortraitAppearanceTool.readIndex(ws)
+        assertEquals("空角色名不进表", setOf("alice", "bob"), index.keys)
+        assertEquals("同一角色后行覆盖", Extent.FULL, index.getValue("alice").extent)
+        assertEquals("另一角色不受影响", Extent.HALF, index.getValue("bob").extent)
+        assertFalse("判不出/无图的角色不进表", "carol" in index)
+    }
 }

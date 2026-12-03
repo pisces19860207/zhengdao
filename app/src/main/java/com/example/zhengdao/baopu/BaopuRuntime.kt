@@ -533,6 +533,23 @@ internal object BaopuRuntime {
         // （剧本人物表 CharBible.traits 是自由文本，660 连续量→档的阈值 747 标 ○待核不许猜）。
         // 未绑 ⇒ sceneNotes 恒空 ⇒ 主链输出与"没有本单"逐字节一致；真源单落地只改这一个实参。
         com.example.zhengdao.baopu.state.casting.CastingRuntime.install()
+        // 一千零九十五批 · 外观三源装配：1042 的三个供稿口第一次接到真持有者。
+        // 形态：工作区唯一一份 660 BodyState 只在角色集合唯一时挂到那个 roleId（多角色⇒空表，不猜归属）；
+        // 卡：852 的 provider 缝按 CastingCard.roleId 索引；立绘：597 草稿按 character 归并到单图读数。
+        // 三条索引彼此独立：缺谁只缺谁，冲突规则仍由 1042 的 judge 说了算。
+        com.example.zhengdao.baopu.state.appearance.AppearanceAssembly.install(
+            forms = {
+                com.example.zhengdao.baopu.calibration.CalibrationAssembly.appearanceBodyRoles {
+                    com.example.zhengdao.baopu.state.casting.CastingRuntime.currentCards()
+                        .map { it.roleId }.toSet()
+                }
+            },
+            cards = {
+                com.example.zhengdao.baopu.state.casting.CastingRuntime.currentCards()
+                    .associateBy { it.roleId }
+            },
+            portraits = { PortraitAppearanceTool.readIndex(workspaceRoot(appCtx)) },
+        )
         // 八百七十批：躯干写后校验并入 852 唯一写后口；人源未绑，可见位由调用方提供（pending:687）。
         com.example.zhengdao.baopu.state.bodyparts.TorsoRuntime.install()
         com.example.zhengdao.baopu.state.cavity.CompoundWiring.install(

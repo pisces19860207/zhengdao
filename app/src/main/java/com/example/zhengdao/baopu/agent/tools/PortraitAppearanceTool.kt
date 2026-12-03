@@ -231,6 +231,24 @@ internal object PortraitAppearanceTool {
             "·服饰 ${read.clothingColor?.hex ?: "判不出"}"
     }
 
+    /**
+     * 一千零九十五批 · 立绘源按角色归并：597 的草稿行把 character 与 image 放在同一行，
+     * 账只追加（后行覆盖语义）⇒ 同一角色以最后一张可读的图为准。
+     * 无角色名／越界路径／解码失败一律不进表——缺源就说缺，不拿别的角色的图或哨兵值补。
+     */
+    internal fun readIndex(root: File): Map<String, PortraitRead> {
+        val decoder = envOf()?.decoder ?: return emptyMap()
+        val drafts = runCatching { PortraitLedger.drafts(root) }.getOrDefault(emptyList())
+        val out = LinkedHashMap<String, PortraitRead>()
+        for (draft in drafts.sortedBy { it.ts }) {
+            val roleId = draft.character.trim()
+            if (roleId.isEmpty()) continue
+            val read = readOne(decoder, root, draft.image)?.second ?: continue
+            out[roleId] = read
+        }
+        return out
+    }
+
     /** 差异清单（判据④：只列差异；对比对象=第一张）。 */
     private fun appendDiffs(lines: StringBuilder, reads: List<Pair<String, PortraitRead?>>) {
         val first = reads.first().second ?: return
