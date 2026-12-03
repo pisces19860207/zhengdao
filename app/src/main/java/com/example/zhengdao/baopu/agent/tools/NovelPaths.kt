@@ -26,6 +26,7 @@ import com.example.zhengdao.baopu.FilePaths
 import com.example.zhengdao.baopu.PersonaGuard
 import com.example.zhengdao.core.scan.ScanTolerance
 import java.io.File
+import java.util.UUID
 
 internal object NovelPaths {
 
@@ -96,6 +97,35 @@ internal object NovelPaths {
     }
 
     /**
+     * 同一章的**独占占位**路径（点号开头 ⇒ `novel_project.chapters` 不会把它当成一章）。
+     *
+     * 1094：写正文与补投影都先 `createNewFile()` 抢这一个文件，**抢到才动手**。
+     * 这是「独占创建」，不是「先 `exists` 再写」——后者在两次调用之间有窗口，
+     * 两路会同时认为自己抢到，最后互相覆盖。抢不到的那一路一律 `Rejected(concurrent)`。
+     */
+    fun claimFile(target: File): File = File(target.parentFile, ".${target.name}.novel-claim")
+
+    /**
+     * 唯一临时名：**单调时间戳（nanoTime）＋随机（UUID 前 12 位）＋进程号（pid）**。
+     *
+     * 1094：旧名 `<章>.novel-tmp` 是固定的，两路（写真源／补镜像／两进程）会写同一个
+     * tmp 互相截断；三样凑齐才算同一目录里不会撞。点号开头＋`.tmp` 结尾，
+     * `novel_project.chapters` 两道过滤都把它排除（残留也不冒充章节）。
+     */
+    fun uniqueTmp(target: File): File {
+        val stamp = System.nanoTime()
+        val random = UUID.randomUUID().toString().replace("-", "").take(12)
+        val pid = runCatching { ProcessHandle.current().pid() }.getOrDefault(-1L)
+        return File(target.parentFile, ".${target.name}.novel-tmp-$stamp-$random-$pid.tmp")
+    }
+
+    /** 两个文件字节完全相同？（补投影幂等判定：一样就一个字节都不动。） */
+    fun sameBytes(a: File, b: File): Boolean = runCatching {
+        if (!a.isFile || !b.isFile) return false
+        a.readBytes().contentEquals(b.readBytes())
+    }.getOrDefault(false)
+
+    /**
      * 真源 → 镜像的**投影**（唯一实现：只在真源落盘成功之后调一次）。
      *
      * 为什么是复制而不是「让镜像读真源」：`小说/<书名>/正文/` 是既有小说工具
@@ -104,17 +134,23 @@ internal object NovelPaths {
      * 所以：写一次真源，投影一次镜像，读者照旧读镜像。
      *
      * 投影失败**不吞**：返回 false，调用方在回执里说清楚（正文已落真源、镜像没落）。
+     * 1094：tmp 走 [uniqueTmp]，失败也清自己那件（不把半截残片留给下一次）。
      */
-    fun project(source: File, mirror: File): Boolean = runCatching {
-        mirror.parentFile?.mkdirs()
-        val tmp = File(mirror.parentFile, mirror.name + ".novel-tmp")
-        source.copyTo(tmp, overwrite = true)
-        if (!tmp.renameTo(mirror)) {
-            tmp.copyTo(mirror, overwrite = true)
-            tmp.delete()
+    fun project(source: File, mirror: File): Boolean {
+        val tmp = uniqueTmp(mirror)
+        return try {
+            mirror.parentFile?.mkdirs()
+            source.copyTo(tmp, overwrite = true)
+            if (!tmp.renameTo(mirror)) {
+                tmp.copyTo(mirror, overwrite = true)
+            }
+            true
+        } catch (t: Throwable) {
+            false
+        } finally {
+            runCatching { tmp.delete() }
         }
-        true
-    }.getOrDefault(false)
+    }
 
     /**
      * 通用写工具（`write_file` / `edit_file`）的**拒写判定**（纯函数、零 IO，JVM 直测）。

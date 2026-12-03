@@ -551,6 +551,8 @@ class ToolSchemaAllTest {
             "novel_continue" to JSONObject().put("path", "小说/书名"),
             // 1076：正文写入口（必填 章号＋正文；book 可省略＝唯一项目）
             "novel_chapter_write" to JSONObject().put("no", 1).put("body", "正文"),
+            // 1094：单章补投影（必填只有章号）
+            "novel_chapter_reproject" to JSONObject().put("no", 1),
             // 610：通读两件（必填只有 path；mode/query 等全可选）
             "novel_readthrough" to JSONObject().put("path", "投递/书.txt"),
             "novel_readthrough_run" to JSONObject().put("path", "投递/书.txt"),

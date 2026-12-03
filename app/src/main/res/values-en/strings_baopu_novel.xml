@@ -4,4 +4,7 @@
 <resources>
 <string name="baopu_tool_novel_chapter_write">Write a chapter</string>
 <string name="baopu_tool_novel_chapter_write_desc">Write one chapter (the only entry point). The gate runs first: 作品/&lt;book&gt;/章纲/NNN.md must exist with all seven fields non-empty, otherwise it is refused ("no outline, no pen"). The result is projected to the read-only mirror 小说/&lt;book&gt;/正文/NNN.md. Never overwrites an existing chapter.</string>
+<!-- Batch 1094: one-chapter reprojection (novel_chapter_reproject). Appended here; shared strings.xml untouched. -->
+<string name="baopu_tool_novel_chapter_reproject">Reproject one chapter</string>
+<string name="baopu_tool_novel_chapter_reproject_desc">Idempotently repair the mirror of one chapter: copy the true source body (and the outline of that chapter) to the read-only mirror only. No change when already in sync. Refuses when the true source is missing; never writes back from the mirror. Only the given chapter is touched.</string>
 </resources>

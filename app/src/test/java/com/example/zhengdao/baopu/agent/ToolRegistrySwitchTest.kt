@@ -109,6 +109,8 @@ class ToolRegistrySwitchTest {
                 "novel_timeline_append", "novel_annotation_reply",
                 // 1076：正文写入口（表序即注册序，接在 609 两件写之后；写类 ⇒ 默认关）
                 "novel_chapter_write",
+                // 1094：单章补投影（表序即注册序，紧接写入口；写类 ⇒ 默认关）
+                "novel_chapter_reproject",
                 // 610：通读两件（LIBRARY 组，默认不可见但默认启用；表序即注册序）
                 "novel_readthrough", "novel_readthrough_run",
                 "browser_open", "browser_snapshot", "browser_evidence", "browser_click",

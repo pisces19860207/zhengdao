@@ -9,9 +9,14 @@
 //   门禁不过 ⇒ 拒写并记账（走 `ToolOutcome.Rejected` ⇒ `工具失败审计.jsonl`，与 609 同一通道）。
 //
 // 顺序（变异 V1 专抓）
-//   门禁 → 读 body → 查目标是否存在 → 写真源 → 投影镜像。
+//   门禁 → 读 body → 抢独占占位 → 查目标是否存在 → 写实源 → 投影镜像。
 //   把门禁挪到「写完之后」表面上仍有调用点，实际等于没门禁 —— 所以门禁必须是第一行代码，
 //   而不是「写失败时顺带报一句」。
+//
+// 1094 独占（变异 V1 另一专抓）：`exists` 查完再写有窗口，两路同一章会互相覆盖。
+//   现在先 `createNewFile()` 抢 claim（OS 当裁判），抢不到 ⇒ Rejected(concurrent)，
+//   一个字节都不碰；查 exists 只在抢到之后做，用来区分「旧章」与「并发」。
+//   落目标本体同样 `createNewFile()`（仅当不存在才创建），tmp 名由 NovelPaths.uniqueTmp 给三件套。
 package com.example.zhengdao.baopu.agent
 
 import org.json.JSONObject
@@ -29,6 +34,7 @@ internal object NovelChapterWriteTool {
             "写前先过 579 门禁：真源 ${NovelPaths.sourceLabel()}/章纲/NNN.md 必须存在且七字段" +
             "（地点/在场/道具/时间锚/目标/冲突/结果）都非空，否则拒写并说明缺哪块 —— 无章纲不动笔。" +
             "一次只写一章一个文件，目标已存在则拒（不覆盖、不续写旧章，续写请开新章）。" +
+            "同一章两路并发只有一路写成，另一路回 concurrent（独占创建，不许互相覆盖）。" +
             "落盘走真源 ${NovelPaths.sourceLabel()}/正文/NNN.md，随后投影到只读镜像 " +
             "${NovelPaths.mirrorLabel()}/正文/NNN.md。" +
             "写前只核章纲；八查里的一致性/AI 味/空间/比例/声线要读正文，属写后段，本工具不跑。" +
@@ -60,9 +66,10 @@ internal object NovelChapterWriteTool {
     /**
      * 写一章（纯函数：root/args 已定、无 Android 依赖，JVM 直测）。
      *
-     * 五种结局：
+     * 六种结局：
      * - 门禁不过：[Rejected]（拒并记账；**一个字节都不写**，真源与镜像都不建目录）；
      * - 正文为空：[Failed]（可重试——模型改完再调）；
+     * - 抢不到独占：[Rejected]（concurrent——另一路在写同一章，本路不覆盖、不排队）；
      * - 目标已存在：[Rejected]（exists——不覆盖旧章，续写另开章）；
      * - 写真源失败：[Failed]（IO 错误，镜像不投影，如实说）；
      * - 成功：[Ok]（回执带字数、门禁结论、写前三查的**实际状态**）。
@@ -87,26 +94,55 @@ internal object NovelChapterWriteTool {
         }
         val source = NovelPaths.sourceFile(root, title, NovelPaths.Asset.BODY, chapterNo)
         val mirror = NovelPaths.mirrorFile(root, title, NovelPaths.Asset.BODY, chapterNo)
-        if (source.isFile || mirror.isFile) {
+        // 1094 ①：独占先于检查。createNewFile 由 OS 当裁判，抢不到立即拒 —— 绝不「查完再写」。
+        val claim = NovelPaths.claimFile(source)
+        claim.parentFile?.mkdirs()
+        if (claim.parentFile?.isDirectory != true) {
+            return ToolOutcome.Failed("建不了正文目录（IO 错误）：${claim.parentFile?.path}")
+        }
+        val claimed = try {
+            claim.createNewFile()
+        } catch (t: Throwable) {
+            return ToolOutcome.Failed("建不了独占占位（IO 错误）：${claim.name}")
+        }
+        if (!claimed) {
             return ToolOutcome.Rejected(
-                "exists: 第 ${NovelPaths.chapterName(chapterNo)} 已经有正文，本工具不覆盖" +
-                    "（续写请新开一章：换 no 再调）",
+                "concurrent: 第 ${NovelPaths.chapterName(chapterNo)} 正被另一路写入（独占占位已被占）；" +
+                    "本路一个字节都不碰，等它结束再调",
             )
         }
-        if (!atomicWrite(source, body)) {
-            return ToolOutcome.Failed("写正文失败（IO 错误）：${NovelPaths.rel(title, NovelPaths.Asset.BODY, chapterNo, false)}")
+        try {
+            // 查 exists 只在抢到独占之后做：此时不会再有第二路插进来，它只用来区分「旧章」。
+            if (source.isFile || mirror.isFile) {
+                return ToolOutcome.Rejected(
+                    "exists: 第 ${NovelPaths.chapterName(chapterNo)} 已经有正文，本工具不覆盖" +
+                        "（续写请新开一章：换 no 再调）",
+                )
+            }
+            when (atomicWrite(source, body)) {
+                Created.OK -> Unit
+                // 目标本体也没抢到（极端竞态）：第二条锁，仍不覆盖。
+                Created.EXISTS -> return ToolOutcome.Rejected(
+                    "concurrent: 第 ${NovelPaths.chapterName(chapterNo)} 在落盘瞬间被别人建走；本路没有覆盖任何字节",
+                )
+                Created.IO_ERROR -> return ToolOutcome.Failed(
+                    "写正文失败（IO 错误）：${NovelPaths.rel(title, NovelPaths.Asset.BODY, chapterNo, false)}",
+                )
+            }
+            // 投影：真源落盘成功之后才复制到镜像（镜像读者是既有的 novel_project / novel_continue）。
+            val projected = NovelPaths.project(source, mirror)
+            // 章纲也镜像一次：这一章刚被门禁读过，让镜像与真源在这一章上保持一致。
+            val outline = NovelPaths.sourceFile(root, title, NovelPaths.Asset.CHAPTER_OUTLINE, chapterNo)
+            if (outline.isFile) {
+                NovelPaths.project(
+                    outline,
+                    NovelPaths.mirrorFile(root, title, NovelPaths.Asset.CHAPTER_OUTLINE, chapterNo),
+                )
+            }
+            return ToolOutcome.Ok(receipt(title, chapterNo, body, projected))
+        } finally {
+            runCatching { claim.delete() }
         }
-        // 投影：真源落盘成功之后才复制到镜像（镜像读者是既有的 novel_project / novel_continue）。
-        val projected = NovelPaths.project(source, mirror)
-        // 章纲也镜像一次：这一章刚被门禁读过，让镜像与真源在这一章上保持一致。
-        val outline = NovelPaths.sourceFile(root, title, NovelPaths.Asset.CHAPTER_OUTLINE, chapterNo)
-        if (outline.isFile) {
-            NovelPaths.project(
-                outline,
-                NovelPaths.mirrorFile(root, title, NovelPaths.Asset.CHAPTER_OUTLINE, chapterNo),
-            )
-        }
-        return ToolOutcome.Ok(receipt(title, chapterNo, body, projected))
     }
 
     /** 回执：字数、落点、门禁结论、三条写前查的**实际状态**（没跑就写没跑）。 */
@@ -116,7 +152,8 @@ internal object NovelChapterWriteTool {
         val projectNote = if (projected) {
             "镜像已同步：${NovelPaths.rel(book, NovelPaths.Asset.BODY, chapterNo, mirror = true)}"
         } else {
-            "镜像**未**同步（投影失败：真源已落盘、镜像还是旧的；重调本工具会被 exists 拦，请手工复制或用导出）"
+            "镜像**未**同步（投影失败：真源已落盘、镜像还是旧的；重调本工具会被 exists 拦，" +
+                "改调 novel_chapter_reproject(no=$chapterNo) 补投影——只真源→镜像，幂等可重试）"
         }
         return buildString {
             append("已写入第 $chapterNo 章（${NovelPaths.chapterName(chapterNo)}）：")
@@ -128,20 +165,31 @@ internal object NovelChapterWriteTool {
         }
     }
 
-    /** 原子写（先 .tmp 再 rename；半截正文比不写更坏——口径同 `write_file`）。 */
-    private fun atomicWrite(target: File, text: String): Boolean {
-        target.parentFile?.mkdirs()
-        val tmp = File(target.parentFile, target.name + ".novel-tmp")
-        return runCatching {
+    /** 落目标本体的三种结局（concurrent 与 IO 错误必须分开回给调用方）。 */
+    private enum class Created { OK, EXISTS, IO_ERROR }
+
+    /**
+     * 原子写（唯一 tmp → 独占建目标 → 拷入；半截正文比不写更坏——口径同 `write_file`）。
+     * 1094 ②：tmp 名走 [NovelPaths.uniqueTmp]（时间戳＋随机＋pid），两路不撞；
+     * 1094 ①：目标本体 `createNewFile()`，失败只可能是别人先建走 ⇒ 不覆盖。
+     */
+    private fun atomicWrite(target: File, text: String): Created {
+        val tmp = NovelPaths.uniqueTmp(target)
+        return try {
             tmp.writeText(text, Charsets.UTF_8)
-            if (!tmp.renameTo(target)) {
+            if (!target.createNewFile()) return Created.EXISTS
+            try {
                 tmp.copyTo(target, overwrite = true)
-                tmp.delete()
+            } catch (t: Throwable) {
+                // 半截目标比不写更坏：回滚到「不存在」，下一次还能重试。
+                runCatching { target.delete() }
+                throw t
             }
-            true
-        }.getOrElse {
+            Created.OK
+        } catch (t: Throwable) {
+            Created.IO_ERROR
+        } finally {
             runCatching { tmp.delete() }
-            false
         }
     }
 }

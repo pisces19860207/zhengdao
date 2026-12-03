@@ -141,6 +141,8 @@ internal object BaopuToolLabels {
         "novel_annotation_reply" to R.string.baopu_tool_novel_annotation_reply,
         // 1076：正文写入口（漏这一行 ⇒ 设置页开工具卡直接抛）
         "novel_chapter_write" to R.string.baopu_tool_novel_chapter_write,
+        // 1094：单章补投影（同款，漏一行即抛）
+        "novel_chapter_reproject" to R.string.baopu_tool_novel_chapter_reproject,
         "ask_user" to R.string.baopu_tool_ask_user,
         // 第一百二十七批：多 Agent 协作（run_subtasks）。不补这两行 ⇒ 设置页开工具卡直接抛。
         "run_subtasks" to R.string.baopu_tool_run_subtasks,
@@ -298,6 +300,8 @@ internal object BaopuToolLabels {
         "novel_annotation_reply" to R.string.baopu_tool_novel_annotation_reply_desc,
         // 1076：正文写入口的说明（同上一行口径，漏一行即抛）
         "novel_chapter_write" to R.string.baopu_tool_novel_chapter_write_desc,
+        // 1094：补投影说明
+        "novel_chapter_reproject" to R.string.baopu_tool_novel_chapter_reproject_desc,
         "ask_user" to R.string.baopu_tool_ask_user_desc,
         "run_subtasks" to R.string.baopu_tool_run_subtasks_desc,
         "delegate_peer_task" to R.string.baopu_tool_delegate_peer_task_desc,
