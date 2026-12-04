@@ -10,11 +10,20 @@
 //   ③ 只做 JSON 结构解析（JSONObject），不写检索、不打分、不进任何闸（判据⑤）。
 package com.example.zhengdao.baopu.calibration
 
+import com.example.zhengdao.baopu.state.bodyparts.CurveTier
+import com.example.zhengdao.baopu.state.bodyparts.Girth
+import com.example.zhengdao.baopu.state.bodyparts.GlansShapeTier
+import com.example.zhengdao.baopu.state.bodyparts.LengthTier
+import com.example.zhengdao.baopu.state.bodyparts.PhaseTier
+import com.example.zhengdao.baopu.state.bodyparts.PubertyTier
+import com.example.zhengdao.baopu.state.bodyparts.SkinTier
 import com.example.zhengdao.baopu.state.form.BodyModel
 import com.example.zhengdao.baopu.state.form.BodyState
 import com.example.zhengdao.baopu.state.form.HumanBodySpec
+import com.example.zhengdao.baopu.state.form.Origin
 import com.example.zhengdao.baopu.state.form.Override
 import com.example.zhengdao.baopu.state.form.SkinSpec
+import com.example.zhengdao.baopu.state.form.Sourced
 import com.example.zhengdao.baopu.state.form.ZoneColor
 import java.io.File
 import org.json.JSONObject
@@ -22,6 +31,29 @@ import org.json.JSONObject
 /** 一次读到的 660 设定：规格本体 + 这份设定是谁填的（敏感层条目要引它做来源）。 */
 internal data class BodySetting(
     val spec: HumanBodySpec,
+    val source: String,
+    val asOf: String,
+    /** 1121 · 下体七档；null＝这份设定没写这一段（⇒ 不出 `[下体形状]` 块，不补默认档）。 */
+    val genital: GenitalTierSetting? = null,
+)
+
+/**
+ * 第一千一百二十一批 · 身体设定里的下体七档：**只存档序，不存档名**。
+ *
+ * 档名（「中」「锥顶」…）是作者在 `身体.json` 里写的东西，进门前就被译成档序，出门后才能与
+ * 867 的枚举一一对上。为什么不在字段里留档名：同一档名在 867 的七张表里各归各轴
+ * （「中」是长短、「中等」是粗细），留成字符串就得在消费侧再认一次轴，等于把「哪个字属于哪轴」
+ * 抄成第二份真相。七档的具体出处（source／asOf）跟着这一组走，不借文件级那一份
+ * ——借了就是把旧日期的身子写成今天的。
+ */
+internal data class GenitalTierSetting(
+    val length: Int,
+    val girth: Int,
+    val curve: Int,
+    val glans: Int,
+    val skin: Int,
+    val puberty: Int,
+    val phase: Int,
     val source: String,
     val asOf: String,
 )
@@ -51,6 +83,31 @@ internal object CalibrationBodySource {
     private const val F_SOURCE = "source"
     private const val F_AS_OF = "asOf"
     private const val F_VALUE = "value"
+
+    /** 1121 · 下体七档那一段：`genitalTiers` 下面七个轴名 + 这一组的出处。 */
+    private const val F_GENITAL = "genitalTiers"
+    private const val F_GLENGTH = "length"
+    private const val F_GGIRTH = "girth"
+    private const val F_GCURVE = "curve"
+    private const val F_GGLANS = "glans"
+    private const val F_GSKIN = "skin"
+    private const val F_GPUBERTY = "puberty"
+    private const val F_GPHASE = "phase"
+
+    /** 档序单位（进 [Sourced.unit]）：让人一眼看出这不是毫米、不是比例。 */
+    const val TIER_UNIT = "档"
+
+    /**
+     * 七张「档名→档序」表，**全部由 867 自己的枚举现取**（`entries`），本层一个档名都不写死。
+     * 作者写错一个字（「中等」写到长短轴）就查不到 ⇒ 整段不收，而不是猜成最近那一档。
+     */
+    private val LENGTH_TIERS = LengthTier.entries.associate { it.label to it.level }
+    private val GIRTH_TIERS = Girth.entries.associate { it.label to it.level }
+    private val CURVE_TIERS = CurveTier.entries.associate { it.label to it.level }
+    private val GLANS_TIERS = GlansShapeTier.entries.associate { it.label to it.level }
+    private val SKIN_TIERS = SkinTier.entries.associate { it.label to it.level }
+    private val PUBERTY_TIERS = PubertyTier.entries.associate { it.label to it.order }
+    private val PHASE_TIERS = PhaseTier.entries.associate { it.label to it.level }
 
     /** 设定文件：不存在 ⇒ null。 */
     fun specFile(root: File?): File? = root?.let { File(it, REL_SPEC) }?.takeIf { it.isFile }
@@ -85,7 +142,41 @@ internal object CalibrationBodySource {
                 shoulderRatio = ratioOverride(o), skin = skin(o),
             )
         }.getOrNull() ?: return null
-        return BodySetting(spec, source, asOf)
+        return BodySetting(spec, source, asOf, genital(o))
+    }
+
+    /**
+     * 1121 · 下体七档：**全收或全不收**。
+     *
+     * 三档行为写清：
+     * · 没有 `genitalTiers` 这一段 ⇒ null（这份设定没写这七档，不是"写错了"）；
+     * · 七轴有一轴缺、或档名不在 867 的表里、或这一组缺 source／asOf ⇒ **整段 null**
+     *   （867 的块七字段全必填；凑六档等于替人认领一具身子）；
+     * · 七轴齐且出处齐 ⇒ 七个档序 + 这一组的出处。
+     *
+     * 为什么不给缺的那一轴补「中性档」：920 的中性档是「不额外声称偏离」，不是"没有"。
+     * 用它补一个没写过的轴，等于把「没说过」写成「说过是中等」——939／867 同一条禁令。
+     */
+    private fun genital(o: JSONObject): GenitalTierSetting? {
+        val node = o.optJSONObject(F_GENITAL) ?: return null
+        val source = node.optString(F_SOURCE).trim()
+        val asOf = node.optString(F_AS_OF).trim()
+        if (source.isEmpty() || asOf.isEmpty()) return null
+        val length = tierOf(node, F_GLENGTH, LENGTH_TIERS) ?: return null
+        val girth = tierOf(node, F_GGIRTH, GIRTH_TIERS) ?: return null
+        val curve = tierOf(node, F_GCURVE, CURVE_TIERS) ?: return null
+        val glans = tierOf(node, F_GGLANS, GLANS_TIERS) ?: return null
+        val skin = tierOf(node, F_GSKIN, SKIN_TIERS) ?: return null
+        val puberty = tierOf(node, F_GPUBERTY, PUBERTY_TIERS) ?: return null
+        val phase = tierOf(node, F_GPHASE, PHASE_TIERS) ?: return null
+        return GenitalTierSetting(length, girth, curve, glans, skin, puberty, phase, source, asOf)
+    }
+
+    /** 单个轴的档名 → 档序；没写、不在表里、写成数字 ⇒ null（**不夹紧、不猜最近档**）。 */
+    private fun tierOf(node: JSONObject, key: String, table: Map<String, Int>): Int? {
+        val name = node.optString(key).trim()
+        if (name.isEmpty()) return null
+        return table[name]
     }
 
     /**
@@ -127,11 +218,38 @@ internal object CalibrationBodySource {
         return runCatching { Override(value, src, asOf) }.getOrNull()
     }
 
-    /** 真装配：设定与口径表都在 ⇒ 660 BodyState；660 拒收（超可行域）⇒ null。 */
+    /**
+     * 真装配：设定与口径表都在 ⇒ 660 BodyState；660 拒收（超可行域）⇒ null。
+     *
+     * 1121：下体七档在这里挂上去（经 `copy` 注入，与 723 的变体层同一手法）——
+     * 660 的几何推算一个字不动，七档只是**附加字段**。设定里没这一段 ⇒ 七个字段保持 null
+     * ⇒ 下游 `[下体形状]` 一条都不出（与没有本单逐字节一致）。
+     */
     fun loadState(root: File?): BodyState? {
         val setting = readSetting(root) ?: return null
         val facts = factsRoot(root) ?: return null
-        return runCatching { BodyModel.load(setting.spec, facts) }.getOrNull()
+        val state = runCatching { BodyModel.load(setting.spec, facts) }.getOrNull() ?: return null
+        return state.withGenitalTiers(setting.genital)
+    }
+
+    /**
+     * 七档上身的唯一位置：一组出处覆盖七轴（不是七份出处——同一份设定、同一天写的）。
+     * 档序以 [Sourced.value] 装，单位写「档」；`origin` 记「实测」——作者写下的档就是这一份
+     * 身子的实测口径（与 [ratioOverride] 给 `Origin.MEASURED` 同一条规矩）。
+     */
+    private fun BodyState.withGenitalTiers(g: GenitalTierSetting?): BodyState {
+        if (g == null) return this
+        fun tier(level: Int): Sourced =
+            Sourced(level.toDouble(), TIER_UNIT, Origin.MEASURED, g.source, g.asOf)
+        return copy(
+            genitalLengthTier = tier(g.length),
+            genitalGirthTier = tier(g.girth),
+            genitalCurveTier = tier(g.curve),
+            genitalGlansShapeTier = tier(g.glans),
+            genitalSkinTier = tier(g.skin),
+            genitalPubertyTier = tier(g.puberty),
+            genitalPhaseTier = tier(g.phase),
+        )
     }
 
     /** 降级原因（只给治理只读看，不进注入文本）：说清缺哪一环，不编数。 */

@@ -15,6 +15,7 @@ import android.content.Context
 import com.example.zhengdao.baopu.BaopuRuntime
 import com.example.zhengdao.baopu.body.AnatomyZone
 import com.example.zhengdao.baopu.body.AnatomyZones
+import com.example.zhengdao.baopu.state.bodyparts.GenitalShapeFeed
 import com.example.zhengdao.baopu.state.bodyparts.GenitalShapeRuntime
 import com.example.zhengdao.baopu.state.bodyparts.ProportionCatalog
 import com.example.zhengdao.baopu.state.bodyparts.ProportionRuntime
@@ -99,12 +100,12 @@ internal object CalibrationAssembly {
             }
         })
         // 1103：867 的下体形状结论进写作上下文——挂在 738 尾部同一片追加段（比例块之后、外观卡之前）。
-        // 块源今天**没有真源**，所以这里如实不绑（与 852 `CastingRuntime.install()` 无参同一种写法）。
-        // 为什么不是"顺手编一个块"：① 660 的 身体.json 只吃身高／体重／体脂／肌肉／肩峰／皮肤，
-        // 没有下体七档；② 852 的卡源在生产上未绑；③ 920／810／939 有档位却没有"连续量→档"的
-        // 换算表（747 明确：阈值不许猜）。而 867 的块七字段全必填、不许默认身子。
-        // ⇒ 本层宁可一声不出，也不替人认领一具身子。真源落地时只改这一个实参（同 852 先例）。
-        GenitalShapeRuntime.install()
+        // 1121：**真源接上了**——块源不再是空手，而是现取 660 的 BodyState 交给 867 的翻译层。
+        // 1103 当时留的原话是「真源落地时只改这一个实参」：本单确实只改了这一个实参，
+        // 738 的缝（bodyLineProviders）、867 的五件判定、1103 的运行时一个字都没动。
+        // 取不到 / 七档没写 ⇒ GenitalShapeFeed 返回 null ⇒ 空表 ⇒ 与没有本单逐字节一致
+        // （不编默认身子这条纪律照旧：缺一档就整块不出，不拿中性档凑一行）。
+        GenitalShapeRuntime.install({ GenitalShapeFeed.blockOf(current().state) })
         // ② PhysiologyProvider 的缝在 CalibrationPhysiology.sceneProvider：658 已合入本基线，
         //    但它的入参（六类逐场档位）在本单允许的数据源 660/665/719/711 里都没有 ⇒ 保持未绑，
         //    状态行按事实留"未接入＋前置单"。真源单落地时只改这一行，装配层其余不动。
@@ -295,6 +296,20 @@ internal object CalibrationAssembly {
         val ids = roleIds()
         return if (ids.size == 1) mapOf(ids.first() to state) else emptyMap()
     }
+
+    /**
+     * 一千一百二十一批 · 下体七档的归属：**与 [appearanceBodyRoles] 是同一份索引**，不新造第二套。
+     *
+     * 为什么单独起个名字而不是让调用方直接叫 `appearanceBodyRoles`：这七个字段（长／粗／弯／
+     * 头型／皮量／发育／时相）是 1121 才挂到 [BodyState] 上的，消费方按名字找「下体档归谁」时
+     * 不该被迫去读 1095 的外观三源；而**机制一个都没加**——这里直接委托，改一处两处同时变，
+     * 不会出现「外观按一套规矩认归属、下体按另一套」的分叉。
+     *
+     * 738 尾部那条贡献者签名是 `() -> List<String>`（1103 定的，本单不改），没有 roleId 入参：
+     * 生产注入位按 995 的老纪律「工作区只有一份 660 BodyState」取；需要按角色取七档的消费方
+     * （多角色单、按角色出外观读数的那类）从这里拿，认的仍是同一条「角色恰一个才挂」。
+     */
+    fun genitalBodyRoles(roleIds: () -> Set<String>): Map<String, BodyState> = appearanceBodyRoles(roleIds)
 
     private const val LEDGER_DIR = "calibration"
     private const val LEDGER_NAME = "注入账.jsonl"

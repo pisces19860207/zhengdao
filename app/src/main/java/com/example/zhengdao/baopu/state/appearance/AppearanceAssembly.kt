@@ -33,7 +33,14 @@ internal object AppearanceAssembly {
     const val CARD_PORT = "app/src/main/java/com/example/zhengdao/baopu/state/casting/CastingRuntime.kt"
     const val PORTRAIT_HOLDER = "app/src/main/java/com/example/zhengdao/baopu/portrait/PortraitLedger.kt"
 
-    /** R1 的三条注入点：形态持有者、卡 provider 缝、立绘按角色归并的账本。 */
+    /**
+     * R1 的三条注入点：形态持有者、卡 provider 缝、立绘按角色归并的账本。
+     *
+     * 形态那一条的行号会随 `CalibrationAssembly` 长高而漂：1103 变基到 main 之后它已从 221 走到
+     * 230（那单 Gradle 未跑，没人发现），1121 在同一个文件里又加了一行 import ⇒ 231。判据本身
+     * 一个字没改（仍是「第 N 行确实含这段锚文」），只把钉子钉回真位置——不钉回来，全套单测会红
+     * 在一条与 1121 无关的断言上，比行号漂着更难查。
+     */
     val INDEX_ANCHORS: List<IndexAnchor> = listOf(
         // 1103 在本文件前面加了 9 行（GenitalShapeRuntime 的装配与那段注释）⇒ 这枚锚点
     // 从 221 推到 230。锚点文本不变，判据仍是「第 230 行必须是这句」。

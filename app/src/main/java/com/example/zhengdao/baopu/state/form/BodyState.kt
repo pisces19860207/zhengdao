@@ -103,6 +103,32 @@ data class BodyState(
      * null＝尚未采样（默认），不参与几何推算——纯附加字段。
      */
     val variants: VariantSample? = null,
+    /**
+     * 第一千一百二十一批 · 下体七档（867 的七轴）：给 `[下体形状]` 块一个真源，L-2 由半档升满档。
+     *
+     * **为什么存档序（[Sourced.value]，单位「档」）而不是 867 的枚举**：
+     * 867 的 `CurveTier`／`GlansShapeTier`／`SkinTier`／`PhaseTier` 是 `internal`，公开的
+     * [BodyState] 把参数类型写成它们直接编不过；把它们改 public 是扩大公开面（硬规七）。
+     * 而 920 的 `LengthTier`／`Girth`、939 的 `PubertyTier` 虽然公开，只用其中三轴会让
+     * 「七档」在类型上不齐。⇒ 七档在本类里统一落成「档序＋出处」，**档名与档数只有 867
+     * 一个来源**：消费方（`GenitalShapeFeed`）用 `ShapeAxis.tierCount` 校区间，再交 867 的
+     * `of()` 还原成档——本类一个档名都不另立。
+     *
+     * **与既有档零重名**：920 的 `SizeProfile` 用 `length`／`girth`／`glans` 讲尺寸，848 的
+     * `TorsoShape` 用 `rectusBlocks` 等八维讲躯干；本组一律 `genital*Tier` 前缀，
+     * 「长」与「长档」一眼分得开，不靠读注释猜。
+     *
+     * null＝这一轴没设定。七档**要么全有、要么没有**：缺一档就不出块，由消费方整块放弃
+     * （不拿默认档凑一行——867 的块七字段全必填、939 的「不许替人预设发育档」同一条纪律）。
+     * 本组不参与几何推算，也不进 [CalibrationReport] 的实测／推算分区：它是口径不是尺寸。
+     */
+    val genitalLengthTier: Sourced? = null,
+    val genitalGirthTier: Sourced? = null,
+    val genitalCurveTier: Sourced? = null,
+    val genitalGlansShapeTier: Sourced? = null,
+    val genitalSkinTier: Sourced? = null,
+    val genitalPubertyTier: Sourced? = null,
+    val genitalPhaseTier: Sourced? = null,
 ) {
     /** 硬误写命中即不通过；偏离留痕只报不改写，不拉低本值。 */
     val ok: Boolean get() = vocabErrors.isEmpty()
