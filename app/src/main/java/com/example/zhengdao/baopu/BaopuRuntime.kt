@@ -563,6 +563,14 @@ internal object BaopuRuntime {
                 }
             },
         )
+        // 一千一百二十五批 · 外观读数接生产消费：1042 的判定结果第一次有生产读者。
+        // 一次快照逐角色出行：角色集合＝1095 三段索引的并集（谁有外观查谁，不猜归属、不补默认角色），
+        // 读数＝1042 的唯一入口（一个字不改）。行由 738 尾部带回本轮上下文（852／995／1103／1106
+        // 同一条通路，经 CalibrationWiring.addBodyLine 注册，**不另开缝**）。
+        // 三源都没索引到人 ⇒ 空表 ⇒ 主链输出与"没有本单"逐字节一致；判红照旧判红，本层不替人裁。
+        com.example.zhengdao.baopu.state.appearance.AppearanceReadingRuntime.install(
+            readings = { com.example.zhengdao.baopu.state.appearance.AppearanceAssembly.readings() },
+        )
         // 八百七十批：躯干写后校验并入 852 唯一写后口；人源未绑，可见位由调用方提供（pending:687）。
         com.example.zhengdao.baopu.state.bodyparts.TorsoRuntime.install()
         com.example.zhengdao.baopu.state.cavity.CompoundWiring.install(

@@ -91,20 +91,47 @@ internal object AppearanceAssembly {
     /** 接线后的唯一读数口。 */
     fun reading(roleId: String): AppearanceReading = appearanceReadingOf(roleId, supplies())
 
-    private fun formOf(roleId: String): SourceSupply<BodyState> = supply(
-        { formsProvider()[roleId] },
-        "形态源缺角色 $roleId：815 的 BodyState 未被装配到这个角色（持有者没给归属，不猜、不补默认身材）",
-    )
+    /**
+     * 一千一百二十五批：**一次快照、逐角色**出读数——生产消费的唯一批量口。
+     *
+     * 为什么不是「取角色表再逐个调 [reading]」：三个 provider 都是**现取不缓存**的闭包，
+     * 而 597 那条 `readIndex(root)` 会逐张草图真解码（`readOne`），852 的卡源也可能重读。
+     * 逐角色调一次 ⇒ 角色数 × 全量重解码，写作主链每轮都跑不起。这里三个 provider **各只调一次**，
+     * 同一轮里所有角色对**同一份源状态**判（比逐角色取更一致，不是更快而已）。
+     *
+     * 角色集合＝三段索引的并集（谁有外观查谁，不猜归属、不补默认角色）；空表 ⇒ 消费端一声不出。
+     * 每个角色的缺源理由仍走 [formMiss]／[cardMiss]／[portraitMiss] 那三句原话，一个字未改。
+     */
+    fun readings(): List<AppearanceReading> {
+        val forms = formsProvider()
+        val cards = cardsProvider()
+        val portraits = portraitsProvider()
+        val snapshot = AppearanceSupplies(
+            form = FormSupply { roleId -> supply({ forms[roleId] }, formMiss(roleId)) },
+            casting = CastingSupply { roleId -> supply({ cards[roleId] }, cardMiss(roleId)) },
+            portrait = PortraitSupply { roleId -> supply({ portraits[roleId] }, portraitMiss(roleId)) },
+        )
+        return (forms.keys + cards.keys + portraits.keys).sorted().map { appearanceReadingOf(it, snapshot) }
+    }
 
-    private fun cardOf(roleId: String): SourceSupply<CastingCard> = supply(
-        { cardsProvider()[roleId] },
-        "外观卡源缺角色 $roleId：852 的 provider 缝没给这张封闭档卡（不拿别人的卡补）",
-    )
+    private fun formOf(roleId: String): SourceSupply<BodyState> =
+        supply({ formsProvider()[roleId] }, formMiss(roleId))
 
-    private fun portraitOf(roleId: String): SourceSupply<PortraitRead> = supply(
-        { portraitsProvider()[roleId] },
-        "立绘源缺角色 $roleId：597 的账本没有这个角色的单图读数（不拿别人的图补）",
-    )
+    private fun cardOf(roleId: String): SourceSupply<CastingCard> =
+        supply({ cardsProvider()[roleId] }, cardMiss(roleId))
+
+    private fun portraitOf(roleId: String): SourceSupply<PortraitRead> =
+        supply({ portraitsProvider()[roleId] }, portraitMiss(roleId))
+
+    /** 三句缺源原话（1095 写的，本单只是提到函数里，措辞一个字未改）。 */
+    private fun formMiss(roleId: String): String =
+        "形态源缺角色 $roleId：815 的 BodyState 未被装配到这个角色（持有者没给归属，不猜、不补默认身材）"
+
+    private fun cardMiss(roleId: String): String =
+        "外观卡源缺角色 $roleId：852 的 provider 缝没给这张封闭档卡（不拿别人的卡补）"
+
+    private fun portraitMiss(roleId: String): String =
+        "立绘源缺角色 $roleId：597 的账本没有这个角色的单图读数（不拿别人的图补）"
 
     /** 读源失败也只算这一源缺席，并写明失败类型——绝不把异常变成空默认或整条 Absent。 */
     private fun <T> supply(read: () -> T?, reason: String): SourceSupply<T> = try {

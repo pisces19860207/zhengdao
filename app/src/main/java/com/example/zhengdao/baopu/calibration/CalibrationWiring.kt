@@ -87,6 +87,11 @@ internal object CalibrationWiring {
      * 贡献者各自注册，谁先落谁先出。
      *
      * 缺省空表 ⇒ 与没有这两单逐字节一致。只进本轮上下文，不落库、不进闸、不改判定。
+     *
+     * 一千一百二十五批（本单）：`addBodyLine` 在 `origin/main` 上还没有（它随 1103 的支线
+     * `feat/genital-shape-wiring` fc3c1aac3 走），本单**原样搬入**这 22 行而不是另开一根缝——
+     * 另开就是「第二条注入缝」，正是本单变异 V2 要拦的形态。1103 先落 main 时本段与它逐字相同，
+     * rebase 自动折平；本单先落时 1103 折平。
      */
     @Volatile
     var bodyLineProviders: List<() -> List<String>> = emptyList()
@@ -133,9 +138,9 @@ internal object CalibrationWiring {
         // 而 `[外观]` 段在未绑卡源时恒空，所以生产上比例块照样落在最末，两种情形都对。
         val ratio = runCatching { ratioProvider?.invoke() }.getOrDefault(emptyList()).orEmpty()
         notes += ratio
-        // 1103 身体读数追加段（`[下体形状]`；1106 并入同一张表）：接在比例块之后、
-        // 外观卡之前——理由与比例块同一条：852 判据三把 `[外观]` 钉在末段，这里不许顶掉它。
-        // 贡献者抛错只当这一条没有（runCatching 逐条包），不把异常带进主链。
+        // 1103 身体读数追加段（`[下体形状]`；1106 并入同一张表；1125 的外观读数也走这一张表）：
+        // 接在比例块之后、外观卡之前——理由与比例块同一条：852 判据三把 `[外观]` 钉在末段，
+        // 这里不许顶掉它。贡献者抛错只当这一条没有（runCatching 逐条包），不把异常带进主链。
         notes += bodyLineProviders.flatMap { part ->
             runCatching { part() }.getOrDefault(emptyList()).orEmpty()
         }
