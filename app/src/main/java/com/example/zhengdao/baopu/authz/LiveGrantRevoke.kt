@@ -310,13 +310,33 @@ internal object LiveGrantRevoke {
 //   · 单张撤销仍走上面的 [LiveGrantRevoke.revoke]（1081 那颗钮的 actor 是 USER），
 //     会话收口是系统自动做的，账上 actor 记 AUTO——两种「谁收」不许混成一格。
 
-/** 一次会话收口的事实（只报撤了几张、账落没落；不猜 UI 话术）。 */
-internal data class SessionRevokeOutcome(
-    /** 真撤掉的张数（范围授权＋租约各算一张；0＝本来就没有，也用于幂等重入）。 */
-    val count: Int,
-    /** 208 上有没有这一笔（没落上要说得出来，不许静默吞）。 */
-    val accounted: Boolean,
-)
+/**
+ * 一次会话收口的事实（**三态互斥**，第一千一百四十六批）。
+ *
+ * 1146 的病根就是把「撤销链抛异常」与「本来没有授权」挤进同一个 `count = 0`：
+ * 调用方从此分不出「没得撤」和「撤失败了」。三态各自说各自的话，不许合并。
+ */
+internal sealed interface SessionRevokeOutcome {
+
+    /**
+     * 真撤成功。
+     *
+     * @param count 真撤掉的张数（范围授权＋租约各算一张）
+     * @param accounted 这一笔落进 208 了没（没落上要说得出来）
+     */
+    data class Ok(val count: Int, val accounted: Boolean) : SessionRevokeOutcome
+
+    /**
+     * 撤销链自己抛了（盘/锁/并发异常）。**失败绝不许说成「没授权」**。
+     *
+     * @param reason 异常类名＋消息（日志与账上都要能追到），不许只写「失败」两个字
+     * @param accounted 这一笔失败落进 208 了没（没落上也要说得出来）
+     */
+    data class Failed(val reason: String, val accounted: Boolean) : SessionRevokeOutcome
+
+    /** 真撤返回 0——本来就没有／幂等重入。不写账，也不冒充失败。 */
+    data object NothingToRevoke : SessionRevokeOutcome
+}
 
 /**
  * 会话结束/切换/删除时的授权收口（1104）。
@@ -330,8 +350,20 @@ internal object SessionGrantRevoke {
     /** 账上看得出这是「会话收口」而不是人按的那颗撤销钮（1081 用 `grant_revoke:`）。 */
     const val EVIDENCE_PREFIX = "session_revoke:"
 
+    /**
+     * 失败行单独一个前缀（1146）。
+     *
+     * 与成功行分开筛：`session_revoke:` 数的是「真收回几张」，`session_revoke_failed:`
+     * 数的是「没收回、授权可能还生效」。共用一串会让老判据把失败账当成功账，
+     * 也让「失败被报成没授权」这种事在账上查不出来。
+     */
+    const val FAILED_EVIDENCE_PREFIX = "session_revoke_failed:"
+
     /** 事件键：同一会话同一时刻只有一行（账本 `recordOnce` 按 evidence 逐字查重）。 */
     fun eventKeyOf(sessionId: Long, nowMs: Long): String = "$EVIDENCE_PREFIX$sessionId:$nowMs"
+
+    /** 失败事件键：同刻重入也按 `recordOnce` 去重，不补第二条失败账。 */
+    fun failedEventKeyOf(sessionId: Long, nowMs: Long): String = "$FAILED_EVIDENCE_PREFIX$sessionId:$nowMs"
 
     fun revoke(
         sessionId: Long,
@@ -341,11 +373,23 @@ internal object SessionGrantRevoke {
         /** 208 的落点目录（与 1081 同一处；null ⇒ 撤成但不落账，调用方要说出来）。 */
         root: File?,
     ): SessionRevokeOutcome {
-        if (sessionId <= 0L) return SessionRevokeOutcome(0, false)
-        val count = runCatching { revokeGrants(sessionId, null) }.getOrDefault(0)
+        if (sessionId <= 0L) return SessionRevokeOutcome.NothingToRevoke
+
+        // 1146 病根：原来把撤销链的异常吞成 0，于是「抛异常」与「本来没有」同格，
+        // 失败被报成「无授权」。异常现在只走 Failed，一条返回路径都不许落到 0。
+        val count = try {
+            revokeGrants(sessionId, null)
+        } catch (t: Exception) {
+            val reason = "${t.javaClass.simpleName}: ${t.message.orEmpty()}"
+            return SessionRevokeOutcome.Failed(
+                reason = reason,
+                accounted = accountFailure(sessionId, nowMs, root, reason),
+            )
+        }
+
         // 幂等靶心：重入时根本没得撤，既不抛错也不补第二条账。
-        if (count <= 0) return SessionRevokeOutcome(0, false)
-        val dir = root ?: return SessionRevokeOutcome(count, false)
+        if (count <= 0) return SessionRevokeOutcome.NothingToRevoke
+        val dir = root ?: return SessionRevokeOutcome.Ok(count = count, accounted = false)
         val key = eventKeyOf(sessionId, nowMs)
         val append = DecisionLedger.recordOnce(
             dir,
@@ -364,9 +408,43 @@ internal object SessionGrantRevoke {
                 reversible = false,
             ),
         )
-        return SessionRevokeOutcome(
+        return SessionRevokeOutcome.Ok(
             count = count,
             accounted = append == DecisionAppend.APPENDED || append == DecisionAppend.DUPLICATE,
         )
+    }
+
+    /**
+     * 撤销失败也落一行 208（1146 R3）——账上有痕才算「不许静默」。
+     *
+     * 与成功行分开：`before/after` 明写「未确认收回（授权可能仍生效）」，
+     * `reason` 带异常类名＋消息；`actor` 仍是 AUTO（会话自动收口），
+     * `reversible=false`（失败没有反方向）。盘坏写不进去 ⇒ 返回 false，
+     * 调用方还要在界面上把这句话说出来。
+     */
+    private fun accountFailure(
+        sessionId: Long,
+        nowMs: Long,
+        root: File?,
+        reason: String,
+    ): Boolean {
+        val dir = root ?: return false
+        val key = failedEventKeyOf(sessionId, nowMs)
+        val append = DecisionLedger.recordOnce(
+            dir,
+            key,
+            DecisionDraft(
+                kind = DecisionKind.TOOL_GRANT,
+                actor = DecisionActor.AUTO,
+                reason = "会话收口撤销失败（授权可能仍生效）：$reason",
+                evidence = key,
+                before = "会话级授权未确认收回",
+                after = "撤销失败，授权可能仍生效——需人工核",
+                atMs = nowMs,
+                sessionId = sessionId,
+                reversible = false,
+            ),
+        )
+        return append == DecisionAppend.APPENDED || append == DecisionAppend.DUPLICATE
     }
 }

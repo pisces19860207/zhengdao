@@ -112,7 +112,20 @@ class SessionGrantRevokeWiringTest {
     @Test
     fun `R6 新加的两种类型都是internal_公开面零变化`() {
         val src = code("src/main/java/com/example/zhengdao/baopu/authz/LiveGrantRevoke.kt")
-        assertTrue("结论类型不进公开面", src.contains("internal data class SessionRevokeOutcome("))
+        assertTrue("结论类型不进公开面", src.contains("internal sealed interface SessionRevokeOutcome {"))
         assertTrue("收口对象不进公开面", src.contains("internal object SessionGrantRevoke {"))
+    }
+
+    @Test
+    fun `R4 五个结束点的共同封装处理Failed_记账且出声`() {
+        val helper = body(controller, "private fun revokeSessionGrants(sid: Long?)")
+        assertTrue("Failed 必须被识别，不许当没发生", helper.contains("SessionRevokeOutcome.Failed"))
+        assertTrue("失败要在界面上说出来", helper.contains("decisionNote = BaopuNote("))
+        assertTrue("失败要进日志", helper.contains("RunLog.log("))
+
+        val src = code("src/main/java/com/example/zhengdao/baopu/authz/LiveGrantRevoke.kt")
+        assertTrue("失败也要落 208", src.contains("accountFailure("))
+        assertFalse("不许再把异常吞成 0", src.contains("getOrDefault(0)"))
+        assertTrue("三态齐", src.contains("NothingToRevoke"))
     }
 }

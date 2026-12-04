@@ -4223,16 +4223,29 @@ internal class BaopuChatController(
      */
     private fun revokeSessionGrants(sid: Long?) {
         if (sid == null || sid <= 0L) return
-        runCatching {
+        val outcome = try {
             com.example.zhengdao.baopu.authz.SessionGrantRevoke.revoke(
                 sessionId = sid,
                 revokeGrants = { s, k -> engine.revokeGrants(s, k) },
                 nowMs = clock.nowMillis(),
                 root = decisionLedgerRoot(),
             )
-        }.onFailure {
+        } catch (t: Exception) {
+            // 边界外的异常（取时钟/账本目录那两格）：同 Failed 口径出声，不许静默。
+            com.example.zhengdao.baopu.authz.SessionRevokeOutcome.Failed(
+                reason = "${t.javaClass.simpleName}: ${t.message.orEmpty()}",
+                accounted = false,
+            )
+        }
+        // 1146 R4：五个结束点都经这一口。Failed 在 SessionGrantRevoke 里已落 208，
+        // 这里再把它说出来（日志＋界面），不许静默；Ok/幂等不打扰人。
+        if (outcome is com.example.zhengdao.baopu.authz.SessionRevokeOutcome.Failed) {
             com.example.zhengdao.core.RunLog.log(
-                "抱朴授权：会话收尾清授权失败 ${it.javaClass.simpleName}: ${it.message}",
+                "抱朴授权：会话收尾清授权失败 ${outcome.reason}（账上已留痕=${outcome.accounted}）",
+            )
+            decisionNote = BaopuNote(
+                appCtx.getString(R.string.baopu_authz_session_revoke_failed, outcome.reason),
+                BaopuNoteLevel.Error,
             )
         }
     }

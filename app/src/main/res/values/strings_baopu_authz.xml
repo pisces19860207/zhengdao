@@ -65,6 +65,7 @@
     <string name="baopu_authz_live_revoked_no_ledger">已撤销「%1$s」，但这一笔没落进决策记录（账本没装配）</string>
     <string name="baopu_authz_live_gone">这条授权已经不在了（可能已过期，或会话已经清空）——没有撤到任何东西</string>
     <string name="baopu_authz_live_failed">撤销失败：%1$s</string>
+    <string name="baopu_authz_session_revoke_failed">会话结束时收回授权失败（授权可能仍生效）：%1$s</string>
     <string name="baopu_authz_live_revoked_badge">已撤销 · %1$s</string>
     <string name="baopu_authz_live_revoked_detail">%1$s 撤销 · 原因：%2$s</string>
 </resources>

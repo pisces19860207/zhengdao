@@ -64,6 +64,7 @@
     <string name="baopu_authz_live_revoked_no_ledger">Revoked "%1$s", but this revocation did not reach the decision record (ledger not assembled)</string>
     <string name="baopu_authz_live_gone">This authorization is already gone (expired, or the session was cleared) — nothing was revoked</string>
     <string name="baopu_authz_live_failed">Revocation failed: %1$s</string>
+    <string name="baopu_authz_session_revoke_failed">Could not revoke session grants on exit (they may still be active): %1$s</string>
     <string name="baopu_authz_live_revoked_badge">Revoked · %1$s</string>
     <string name="baopu_authz_live_revoked_detail">Revoked at %1$s · reason: %2$s</string>
 </resources>
