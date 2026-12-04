@@ -181,20 +181,25 @@ internal object NovelPaths {
      */
     fun claimOwnerState(owner: ClaimOwner): OwnerState {
         if (owner.pid <= 0 || owner.host.isBlank() || hostName() != owner.host) return OwnerState.UNKNOWN
-        val viaJvm = runCatching {
-            val handle = ProcessHandle.of(owner.pid).orElse(null)
-                ?: return OwnerState.GONE
-            val runningStart = runCatching {
-                handle.info().startInstant().map { it.toEpochMilli() }.orElse(-1L)
-            }.getOrDefault(-1L)
-            when {
-                owner.startedAtMs <= 0L || runningStart < 0L -> OwnerState.ALIVE
-                runningStart == owner.startedAtMs -> OwnerState.ALIVE
-                else -> OwnerState.GONE
-            }
-        }.getOrNull()
-        if (viaJvm != null) return viaJvm
-        // Android：没有 ProcessHandle，用 /proc 判活；启动标记对不上 ⇒ pid 已被复用 ⇒ GONE。
+        return claimOwnerStateViaJvm(owner) ?: claimOwnerStateViaProc(owner)
+    }
+
+    /** JVM（开发机/单测）：ProcessHandle 判活＋启动时刻比对；拿不到类 ⇒ null（交给 /proc 兜底）。 */
+    private fun claimOwnerStateViaJvm(owner: ClaimOwner): OwnerState? = runCatching {
+        val handle = ProcessHandle.of(owner.pid).orElse(null)
+            ?: return@runCatching OwnerState.GONE
+        val runningStart = runCatching {
+            handle.info().startInstant().map { it.toEpochMilli() }.orElse(-1L)
+        }.getOrDefault(-1L)
+        when {
+            owner.startedAtMs <= 0L || runningStart < 0L -> OwnerState.ALIVE
+            runningStart == owner.startedAtMs -> OwnerState.ALIVE
+            else -> OwnerState.GONE
+        }
+    }.getOrNull()
+
+    /** Android：没有 ProcessHandle，用 /proc 判活；启动 token 对不上 ⇒ pid 已被复用 ⇒ GONE。 */
+    private fun claimOwnerStateViaProc(owner: ClaimOwner): OwnerState {
         if (!File("/proc").isDirectory) return OwnerState.UNKNOWN
         if (!File("/proc/${owner.pid}").exists()) return OwnerState.GONE
         val runningToken = procStartToken(owner.pid) ?: return OwnerState.ALIVE
