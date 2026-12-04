@@ -108,6 +108,12 @@ internal object NovelPaths {
     /**
      * 唯一临时名：**单调时间戳（nanoTime）＋随机（UUID 前 12 位）＋进程号（pid）**。
      *
+     * pid 取 **`android.os.Process.myPid()`**，不是 `java.lang.ProcessHandle`：
+     * 后者 Android 里没有这个类，R8 在 release 收缩时直接报
+     * 「Missing class java.lang.ProcessHandle」（build #2471/#2472 真因）；
+     * 本仓单元测试开了 `unitTests.isReturnDefaultValues`，JVM 里 myPid() 返回 0（仍匹配
+     * NovelWriteAtomicTest 的 `-\d+` 名形断言），真机返回真实 pid。
+     *
      * 1094：旧名 `<章>.novel-tmp` 是固定的，两路（写真源／补镜像／两进程）会写同一个
      * tmp 互相截断；三样凑齐才算同一目录里不会撞。点号开头＋`.tmp` 结尾，
      * `novel_project.chapters` 两道过滤都把它排除（残留也不冒充章节）。
@@ -115,7 +121,7 @@ internal object NovelPaths {
     fun uniqueTmp(target: File): File {
         val stamp = System.nanoTime()
         val random = UUID.randomUUID().toString().replace("-", "").take(12)
-        val pid = runCatching { ProcessHandle.current().pid() }.getOrDefault(-1L)
+        val pid = runCatching { android.os.Process.myPid() }.getOrDefault(0)
         return File(target.parentFile, ".${target.name}.novel-tmp-$stamp-$random-$pid.tmp")
     }
 

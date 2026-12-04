@@ -157,8 +157,11 @@ class NovelWriteAtomicTest {
         val a = NovelPaths.uniqueTmp(target)
         val b = NovelPaths.uniqueTmp(target)
         assertNotEquals("固定名会撞：${a.name}", a.name, b.name)
-        val pid = ProcessHandle.current().pid().toString()
-        assertTrue("要带 pid：${a.name}", a.name.endsWith("-$pid.tmp"))
+        // 真机 pid 来自 android.os.Process.myPid()（Android 没有 java.lang.ProcessHandle，
+        // R8 release 会报 Missing class —— build #2471/#2472）。JVM 单测开了
+        // unitTests.isReturnDefaultValues ⇒ myPid() 返回 0；断言仍核对「用的就是这只 pid」。
+        val expectedPid = runCatching { android.os.Process.myPid() }.getOrDefault(0).toString()
+        assertTrue("要带 pid（JVM 里 myPid=0）：${a.name}", a.name.endsWith("-$expectedPid.tmp"))
         assertTrue(
             "要带单调时间戳和随机段：${a.name}",
             Regex("""^\.001\.md\.novel-tmp-\d+-[0-9a-f]{12}-\d+\.tmp$""").matches(a.name),
