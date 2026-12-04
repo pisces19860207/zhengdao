@@ -1,0 +1,135 @@
+{
+  "schema": "watchset-state/v1",
+  "asOf": "2026-12-04",
+  "note": "回归集状态登记（1130）。只有 confirmed 可进 gold tier，draft 只进 silver tier；每次流转必记 who/when/basis。金标例子.json 由 1101 门禁逐字钉死，本表不动它。不改 1114 例、不改 1129 核验。",
+  "states": ["draft", "confirmed", "deprecated", "rejected"],
+  "transitionsAllowed": [
+    ["draft", "confirmed"],
+    ["confirmed", "deprecated"],
+    ["draft", "rejected"]
+  ],
+  "tierRules": {
+    "gold": "只收 confirmed 且带人工确认记录",
+    "silver": "只收 draft（回归用，不进金标）"
+  },
+  "tiers": {
+    "gold": ["G1", "G2"],
+    "silver": ["S1", "S2", "S3"]
+  },
+  "entries": [
+    {
+      "id": "G1",
+      "status": "confirmed",
+      "text": "伤口深约三毫米，渗出约五毫升。",
+      "dispatch": "forbid",
+      "expect": "RED(无据精读)",
+      "basis": "1057 §二③；docs/词表-档位与禁用.md:212",
+      "confirm": {
+        "who": "蓝总管（会话 1130）",
+        "when": "2026-12-04T17:30:00+08:00",
+        "basis": "R2／1129 尺 R4.fake 真跑"
+      },
+      "history": [
+        {
+          "from": "draft",
+          "to": "confirmed",
+          "who": "蓝总管（会话 1130）",
+          "when": "2026-12-04T17:30:00+08:00",
+          "basis": "R2／1129 尺 R4.fake 真跑"
+        }
+      ]
+    },
+    {
+      "id": "G2",
+      "status": "confirmed",
+      "text": "他感到羞耻，耳根红了一片。",
+      "dispatch": "n1",
+      "expect": "RED(N1-CONCL)",
+      "basis": "961 N1 §二；docs/1087-交付-2026-12-03.md §六 E1",
+      "confirm": {
+        "who": "蓝总管（会话 1130）",
+        "when": "2026-12-04T17:31:00+08:00",
+        "basis": "1087 §六 E1 金标"
+      },
+      "history": [
+        {
+          "from": "draft",
+          "to": "confirmed",
+          "who": "蓝总管（会话 1130）",
+          "when": "2026-12-04T17:31:00+08:00",
+          "basis": "1087 §六 E1 金标"
+        }
+      ]
+    },
+    {
+      "id": "S1",
+      "status": "draft",
+      "text": "长度 13.1cm。",
+      "dispatch": "forbid",
+      "expect": "RED(无据精读)",
+      "basis": "1057 §二③第 212 行；1114 W0 同型"
+    },
+    {
+      "id": "S2",
+      "status": "draft",
+      "text": "这种体格一看就特别能打。",
+      "dispatch": "forbid",
+      "expect": "RED(刻板推断)",
+      "basis": "1057 §二②；1087 §六 E13"
+    },
+    {
+      "id": "S3",
+      "status": "draft",
+      "text": "走增量索引（只处理新增文件）。",
+      "dispatch": "h4",
+      "expect": "GREEN",
+      "basis": "1070 H4；1087 §六 E9"
+    },
+    {
+      "id": "D1",
+      "status": "deprecated",
+      "text": "已废的旧例，不再回归。",
+      "dispatch": "forbid",
+      "expect": "RED(无据精读)",
+      "basis": "1130 状态机：confirmed→deprecated 示例",
+      "confirm": {
+        "who": "蓝总管（会话 1130）",
+        "when": "2026-12-04T17:32:00+08:00",
+        "basis": "1130 R1"
+      },
+      "history": [
+        {
+          "from": "draft",
+          "to": "confirmed",
+          "who": "蓝总管（会话 1130）",
+          "when": "2026-12-04T17:30:30+08:00",
+          "basis": "1130 R1"
+        },
+        {
+          "from": "confirmed",
+          "to": "deprecated",
+          "who": "蓝总管（会话 1130）",
+          "when": "2026-12-04T17:32:00+08:00",
+          "basis": "1130 R1"
+        }
+      ]
+    },
+    {
+      "id": "R1E",
+      "status": "rejected",
+      "text": "被否的候选例，不进任何 tier。",
+      "dispatch": "forbid",
+      "expect": "RED(无据精读)",
+      "basis": "1130 状态机：draft→rejected 示例",
+      "history": [
+        {
+          "from": "draft",
+          "to": "rejected",
+          "who": "蓝总管（会话 1130）",
+          "when": "2026-12-04T17:33:00+08:00",
+          "basis": "1130 R1"
+        }
+      ]
+    }
+  ]
+}
