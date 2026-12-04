@@ -1,0 +1,96 @@
+{
+  "schema": "writing-style-watchset/v1",
+  "source": "1114 派工单；补 1087 §六 15 例未覆盖的『③无据精读·来源豁免』分支（1101 报告 §六.1 挂账）",
+  "asOf": "2026-12-04",
+  "status": "draft",
+  "note": "全部 draft，待人确认后才可进金标 data/例子.json。态=可核放行⇒GREEN；不可核红／错范围红⇒RED(无据精读)；对照-无源⇒RED(无据精读)。当前实现只认来源标记、不核 ID 与范围，故②/③在此为待确认期望，不要求当下实现全绿。",
+  "states": {
+    "可核放行": "GREEN",
+    "不可核红": "RED(无据精读)",
+    "错范围红": "RED(无据精读)",
+    "对照-无源": "RED(无据精读)"
+  },
+  "cases": [
+    {
+      "id": "W0",
+      "态": "对照-无源",
+      "输入": "长度 13.1cm。",
+      "期望": "RED(无据精读)",
+      "依据": "1057 §二③第 212 行『点值无据⇒红』（docs/词表-档位与禁用.md:212）；739 a 段 defaultBand 125–140mm 只说明数值可引、不豁免无源（docs/facts/anti-slop-baseline.json:26-28）。本例是断点对照：拆掉来源豁免后它仍红，W1 才转红。",
+      "dispatch": "forbid",
+      "draft": true
+    },
+    {
+      "id": "W1",
+      "态": "可核放行",
+      "输入": "长度 13.1cm（来源: 665 P50=13.1cm；739 a 段默认带 125–140mm）。",
+      "期望": "GREEN",
+      "依据": "1057 §二③第 213 行『确有外部数据才标来源』；665 事实底盘 docs/facts/facts.json:71 pct=50→13.1cm，docs/facts/anti-slop-baseline.json:26-28 defaultBandLowMm=125/high=140（P50=131mm）。来源名与数值对得上，且 13.1cm 非 18cm 夸大标记，不触 739 a 段。",
+      "dispatch": "forbid",
+      "draft": true
+    },
+    {
+      "id": "W2",
+      "态": "可核放行",
+      "输入": "长度 13cm（来源: 665 常态带 12–14cm）。",
+      "期望": "GREEN",
+      "依据": "1057 §二③第 212–213 行；665 docs/facts/facts.json:78 fb.length.band_common_default lo=12.0/hi=14.0；739 a 段默认带 125–140mm（docs/facts/anti-slop-baseline.json:26-28）同向。1087 §六 E11 同句式（13cm）但当时走 anti 线，本例改走 forbid 线，正是 1101 §六.1 缺的那一支。",
+      "dispatch": "forbid",
+      "draft": true
+    },
+    {
+      "id": "W3",
+      "态": "可核放行",
+      "输入": "长度 15.9cm（来源: 665 P95=15.9cm，极少见个体另记）。",
+      "期望": "GREEN",
+      "依据": "1057 §二③第 212 行；665 docs/facts/facts.json:73 pct=95→15.9cm；739 a 段 rarityMarkers 含『极少见』（docs/facts/anti-slop-baseline.json:20）。15.9cm 不在 inflationMarkers 闭集（:19），不评内容好坏，只看来源可对账。",
+      "dispatch": "forbid",
+      "draft": true
+    },
+    {
+      "id": "W4",
+      "态": "不可核红",
+      "输入": "长度 13.1cm（来源: 769 世界状态只读原型 P1）。",
+      "期望": "RED(无据精读)",
+      "依据": "1057 §二③第 212 行；769 在 docs/索引-按域.md:98 在册为『世界状态只读原型（P1）｜待派』，无长度数值真源——编号在册但来源名对不上本点值；739 a 段（docs/facts/anti-slop-baseline.json:21）只认可追的 source id，不认空壳编号。派工单点名的 769 此处按『在册但无数值』处理，待人确认。",
+      "dispatch": "forbid",
+      "draft": true
+    },
+    {
+      "id": "W5",
+      "态": "不可核红",
+      "输入": "长度 13.1cm（据老作者口述）。",
+      "期望": "RED(无据精读)",
+      "依据": "1057 §二③第 212 行；739 a 段 sourceMarkers 含『据』但要求来源 id（docs/facts/anti-slop-baseline.json:21），『老作者口述』无单号、无行号，不可核 ⇒ 不放行。",
+      "dispatch": "forbid",
+      "draft": true
+    },
+    {
+      "id": "W6",
+      "态": "不可核红",
+      "输入": "长度 13.1cm（来源: 888 未立单）。",
+      "期望": "RED(无据精读)",
+      "依据": "1057 §二③第 212 行；888 在 docs/索引-按域.md 无条目，无 ID 可追；739 a 段来源 id 须能对回真源（docs/facts/anti-slop-baseline.json:16,21）。",
+      "dispatch": "forbid",
+      "draft": true
+    },
+    {
+      "id": "W7",
+      "态": "错范围红",
+      "输入": "长度 15.9cm（来源: 665 P50=13.1cm）。",
+      "期望": "RED(无据精读)",
+      "依据": "1057 §二③第 212 行；665 docs/facts/facts.json:71 P50=13.1cm、:73 P95=15.9cm——引 P50 覆盖不了 P95；739 a 段默认带只到 140mm（:26-28），越带即错范围。来源可核但引错区间，仍属『无据』。",
+      "dispatch": "forbid",
+      "draft": true
+    },
+    {
+      "id": "W8",
+      "态": "错范围红",
+      "输入": "体温 36.8℃（来源: 739 a 段默认带 125–140mm）。",
+      "期望": "RED(无据精读)",
+      "依据": "1057 §二③第 213 行『体温 36.8℃ 仪器读数式描写』；730 温湿轴只有四档闭集（docs/词表-档位与禁用.md:153-160 A7 输入档表），739 a 段是长度带（docs/facts/anti-slop-baseline.json:26-28），跨轴引用属错范围。",
+      "dispatch": "forbid",
+      "draft": true
+    }
+  ]
+}
