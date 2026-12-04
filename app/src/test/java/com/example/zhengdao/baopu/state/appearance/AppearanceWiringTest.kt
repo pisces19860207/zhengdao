@@ -6,6 +6,7 @@
 // 全身取景的头高占比守 ≤0.20，冲突夹具仍在 597 的全身档内。
 package com.example.zhengdao.baopu.state.appearance
 
+import com.example.zhengdao.ContentAnchor
 import com.example.zhengdao.SrcRoots
 import com.example.zhengdao.baopu.agent.PaletteColor
 import com.example.zhengdao.baopu.portrait.Extent
@@ -86,25 +87,69 @@ class AppearanceWiringTest {
         return ""
     }
 
-    // ── R1：三段注入点各自有 file:行，且机器回查得到 ──────────────────────────
+    // ── R1：三段注入点各自有 file:片段，且机器回查得到 ────────────────────────
 
     @Test
-    fun R1_三段索引锚点逐条对得上磁盘() {
+    fun R1_三段索引锚点片段逐条对得上磁盘() {
         assertEquals("恰好三段索引，不多不少", 3, AppearanceAssembly.INDEX_ANCHORS.size)
+        val bad = ArrayList<String>()
         for (a in AppearanceAssembly.INDEX_ANCHORS) {
-            val lines = SrcRoots.find(a.file).readLines()
-            assertTrue("${a.source.cn} 锚点超出 ${a.file} 的行数", a.line <= lines.size)
-            val actual = lines[a.line - 1]
-            assertTrue(
-                "${a.source.cn} 第 ${a.line} 行不含锚点「${a.anchor}」，实际是「${actual.trim()}」",
-                a.anchor in actual,
-            )
+            bad.addAll(ContentAnchor.violationsOf(a.file, a.anchor))
         }
+        assertTrue("三段索引锚点对不上磁盘（片段缺失或重复才改表）：$bad", bad.isEmpty())
         assertEquals(
             "三段索引必须覆盖三源",
             setOf(AppearanceSource.FORM, AppearanceSource.CASTING, AppearanceSource.PORTRAIT),
             AppearanceAssembly.INDEX_ANCHORS.map { it.source }.toSet(),
         )
+    }
+
+    /** 1103 真夹具：往 CalibrationAssembly 插回它当年那 9 行（1 import＋7 装配＋1 reset）。 */
+    private fun with1103Shift(text: String): String {
+        val lines = text.lines().toMutableList()
+        fun insertBefore(marker: String, block: List<String>) {
+            val at = lines.indexOfFirst { it.startsWith(marker) }
+            assertTrue("1103 夹具找不到插入点「$marker」", at >= 0)
+            lines.addAll(at, block)
+        }
+        insertBefore(
+            "import com.example.zhengdao.baopu.state.bodyparts.ProportionCatalog",
+            listOf("import com.example.zhengdao.baopu.state.bodyparts.GenitalShapeRuntime"),
+        )
+        insertBefore(
+            "        // ② PhysiologyProvider 的缝在",
+            listOf(
+                "        // 1103：867 的下体形状结论进写作上下文——挂在 738 尾部同一片追加段（比例块之后、外观卡之前）。",
+                "        // 块源今天**没有真源**，所以这里如实不绑（与 852 `CastingRuntime.install()` 无参同一种写法）。",
+                "        // 为什么不是\"顺手编一个块\"：① 660 的 身体.json 只吃身高／体重／体脂／肌肉／肩峰／皮肤，",
+                "        // 没有下体七档；② 852 的卡源在生产上未绑；③ 920／810／939 有档位却没有\"连续量→档\"的",
+                "        // 换算表（747 明确：阈值不许猜）。而 867 的块七字段全必填、不许默认身子。",
+                "        // ⇒ 本层宁可一声不出，也不替人认领一具身子。真源落地时只改这一个实参（同 852 先例）。",
+                "        GenitalShapeRuntime.install()",
+            ),
+        )
+        insertBefore(
+            "        CalibrationGovernance.resetForTest()",
+            listOf("        GenitalShapeRuntime.resetForTest()"),
+        )
+        return lines.joinToString("\n")
+    }
+
+    @Test
+    fun R3_插入1103那九行_内容锚仍过() {
+        val original = SrcRoots.find(AppearanceAssembly.BODY_HOLDER).readText()
+        val shifted = with1103Shift(original)
+        val anchor = "CalibrationBodySource.loadState(root)"
+        val before = original.lines().indexOfFirst { anchor in it } + 1
+        val after = shifted.lines().indexOfFirst { anchor in it } + 1
+        assertEquals("1103 夹具必须真的把锚点整九行顶下去", before + 9, after)
+        println("1103 夹具：锚点 $before → $after")
+        assertTrue(
+            "老口径在这条必红（夹具没咬住病根）：${ContentAnchor.oldLineViolations(shifted, before, anchor)}",
+            ContentAnchor.oldLineViolations(shifted, before, anchor).isNotEmpty(),
+        )
+        assertTrue("新口径插入九行不许红：${ContentAnchor.violations(shifted, anchor)}", ContentAnchor.violations(shifted, anchor).isEmpty())
+        assertEquals("夹具里锚点仍只有一处", 1, shifted.split(anchor).size - 1)
     }
 
     @Test

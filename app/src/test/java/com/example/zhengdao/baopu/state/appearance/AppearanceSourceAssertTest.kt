@@ -8,6 +8,7 @@
 // 剥注释口径与 768/790 同构：注释说"不做什么"不算证据，代码里"没有"才算。
 package com.example.zhengdao.baopu.state.appearance
 
+import com.example.zhengdao.ContentAnchor
 import com.example.zhengdao.SrcRoots
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -163,22 +164,16 @@ class AppearanceSourceAssertTest {
         }
     }
 
-    // ── R2：出处（file:行）逐条对得上磁盘 ────────────────────────────────────
+    // ── R2：出处（file:片段）逐条对得上磁盘 ──────────────────────────────────
 
     @Test
-    fun R2_出处表每一条都在第line行() {
+    fun R2_出处表每条锚点片段在文件里且恰一次() {
         val bad = ArrayList<String>()
         for (ref in AppearanceProvenance.ALL) {
-            val lines = SrcRoots.find(ref.file).readLines()
-            if (ref.line > lines.size) {
-                bad.add("${ref.at()} 超出文件行数 ${lines.size}")
-                continue
-            }
-            val actual = lines[ref.line - 1]
-            if (ref.anchor !in actual) bad.add("${ref.at()} 第 ${ref.line} 行不含锚点「${ref.anchor}」，实际是「${actual.trim()}」")
+            bad.addAll(ContentAnchor.violationsOf(ref.file, ref.anchor))
         }
-        assertTrue("出处表与磁盘不符（行号漂了就要改表）：$bad", bad.isEmpty())
-        println("出处表 ${AppearanceProvenance.ALL.size} 条逐条核过")
+        assertTrue("出处表与磁盘不符（片段缺失或重复才改表）：$bad", bad.isEmpty())
+        println("出处表 ${AppearanceProvenance.ALL.size} 条逐条核过（内容锚）")
     }
 
     // ── R5：硬规七（全 internal ⇒ 公开面零变化）──────────────────────────────
