@@ -68,6 +68,18 @@ class EvolutionWiringGateTest {
 
     private fun read(rel: String): String = File(rel).readText(Charsets.UTF_8)
 
+    /** 右边界：任意注解／修饰符后的成员 fun（1135）。 */
+    private val NEXT_FUN = Regex("""\n {4}(?:@\w+\s+)*(?:(?:private|internal|public|protected|override|suspend|inline)\s+)*fun """)
+
+    /** 某个函数体（到下一个成员 fun / 文件尾）。找不到声明直接抛——不许静默返回空串（1135）。 */
+    private fun bodyOf(src: String, decl: String): String {
+        val at = src.indexOf(decl)
+        require(at >= 0) { "找不到声明：$decl（判据必须红，不许静默放行）" }
+        val tail = src.substring(at + decl.length)
+        val m = NEXT_FUN.find(tail)
+        return if (m == null) tail else tail.substring(0, m.range.first)
+    }
+
     // ── ① 生产调用点（防「又做成死代码」的钉子） ───────────────────────────
 
     @Test
@@ -166,16 +178,20 @@ class EvolutionWiringGateTest {
     fun `判据⑤_sweep 必须真调 ProofReading_pick`() {
         // pick 的定义在 ProofReading.kt——EvolutionWiring.kt 里出现即调用行（NEG-428-N2 同款口径）。
         val src = strip(read("src/main/java/com/example/zhengdao/baopu/evolution/EvolutionWiring.kt"))
+        // 1135：原断言扫全文 27,419 字符。pick 实际落在逐条执行体 sweepOne 里（sweepApprovedProposals 只做循环），
+        // 作用域收窄到执行体；判定语义不变：扫描时必须调 pick。
         assertTrue(
-            "sweepApprovedProposals 必须调 ProofReading.pick（真验证臂：读数与新表从收件箱来）",
-            src.contains("ProofReading.pick("),
+            "sweep 的逐条执行体 sweepOne 必须调 ProofReading.pick（真验证臂：读数与新表从收件箱来）",
+            bodyOf(src, "private fun sweepOne(").contains("ProofReading.pick("),
         )
     }
 
     @Test
     fun `判据④_体检单必须有进化读数通道一格`() {
         val src = strip(read("src/main/java/com/example/zhengdao/baopu/inspect/HealthRun.kt"))
-        val callLine = src.lineSequence().any { it.contains("ProofReading.channelLine(") }
+        // 1135：原断言是全文整行扫（变量名叫 callLine 实为 Boolean）。收窄到拼读数的那一段。
+        val extra = bodyOf(src, "private fun extraReadings(")
+        val callLine = extra.contains("ProofReading.channelLine(")
         assertTrue(
             "HealthRun 必须把 ProofReading.channelLine 拼进体检单（release 下通道不可用要显出来，不许沉默）",
             callLine,
@@ -187,9 +203,10 @@ class EvolutionWiringGateTest {
     @Test
     fun `495判据⑤_sweep 必须问取数层要分流结果`() {
         val src = strip(read("src/main/java/com/example/zhengdao/baopu/evolution/EvolutionWiring.kt"))
+        // 1135：同上，收窄到 sweepOne 执行体。
         assertTrue(
-            "sweep 必须调 ProofReading.gapFor——「没送到」与「不合格」不许混成同一个 null",
-            src.contains("ProofReading.gapFor("),
+            "sweep 的逐条执行体 sweepOne 必须调 ProofReading.gapFor——「没送到」与「不合格」不许混成同一个 null",
+            bodyOf(src, "private fun sweepOne(").contains("ProofReading.gapFor("),
         )
     }
 
@@ -202,7 +219,9 @@ class EvolutionWiringGateTest {
     @Test
     fun `495判据⑤_缺读数收尾不碰 376（stopWithoutReading 体内无 apply）`() {
         val src = strip(read("src/main/java/com/example/zhengdao/baopu/evolution/EvolutionWiring.kt"))
-        val body = src.substringAfter("private fun stopWithoutReading(").substringBefore("fun proposals()")
+        // 1135：原写法用 "fun proposals()" 当右锚点——锚点缺失时 substringBefore 静默返回整段。
+        // 改用 bodyOf（找不到声明即抛），右边界认所有可见性的 fun。
+        val body = bodyOf(src, "private fun stopWithoutReading(")
         assertFalse("没法验那一支不许换表（apply 只发生在有读数的链上）", body.contains("EvolutionLoop.apply("))
         assertFalse("没 verify 就没回滚（376 的判定本体一字不动）", body.contains("EvolutionLoop.verify("))
     }
@@ -210,7 +229,7 @@ class EvolutionWiringGateTest {
     @Test
     fun `495负例_缺读数收尾偷偷换表时判据必须红`() {
         val fake = "private fun stopWithoutReading(a: Int) { EvolutionLoop.apply(t, n, r, ms) } fun proposals() {}"
-        val body = fake.substringAfter("private fun stopWithoutReading(").substringBefore("fun proposals()")
+        val body = bodyOf(fake, "private fun stopWithoutReading(")
         assertTrue("塞进 apply ⇒ 上面那条判据必须抓到", body.contains("EvolutionLoop.apply("))
     }
 
@@ -224,10 +243,11 @@ class EvolutionWiringGateTest {
     @Test
     fun `495判据④_体检单必须接进化结论三态那一格`() {
         val src = strip(read("src/main/java/com/example/zhengdao/baopu/inspect/HealthRun.kt"))
-        val callLine = src.lineSequence().any { it.contains("EvolutionWiring.sheetLines()") }
+        // 1135：同上，收窄到 extraReadings 体内。
+        val extra = bodyOf(src, "private fun extraReadings(")
         assertTrue(
             "HealthRun 必须把 EvolutionWiring.sheetLines 拼进读数格——三态（通过／失败（读数不合格）／没法验（缺读数））要显在单子上",
-            callLine,
+            extra.contains("EvolutionWiring.sheetLines()"),
         )
     }
 

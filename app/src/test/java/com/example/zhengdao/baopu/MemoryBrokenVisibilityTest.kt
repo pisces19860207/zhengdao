@@ -147,8 +147,11 @@ class MemoryBrokenVisibilityTest {
             src.contains("read.sheet.line()"))
         assertTrue("494：每条原因可查（detailLines 要接进日志）",
             src.contains("read.sheet.detailLines()"))
-        assertTrue("坏文件要进日志（只报事实，不改判据）",
-            src.lineSequence().any { it.contains("log(") && it.contains("记忆读侧") })
+        // 1135：原断言是「某一行同时含 log( 与 记忆读侧」——两条不同的行也能凑。改成同一条线：
+        // 先取出含「记忆读侧」的那一行，再断言它本身就是 log( 开头的日志行。
+        val logLine = src.lines().firstOrNull { it.contains("记忆读侧") }
+        assertTrue("坏文件要进日志（只报事实，不改判据）：日志行必须存在", logLine != null)
+        assertTrue("必须是 log( 那一行，不是别处的字符串", logLine != null && logLine.trimStart().startsWith("log("))
         // 闸钉的口径仍在（本批不许换掉它）
         assertTrue("loadAll＋trimToBudget 的口径不许动",
             src.contains("MemoryRules.trimToBudget(it.loadAll(), ContextAssembler.recallBudgetFor(windowTokens))"))

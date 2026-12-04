@@ -272,11 +272,14 @@ class AskQuestionGroupTest {
         // 引擎的两条回答案通道是分开的：answerGroup 只动 groupResult，碰不到 choiceLock
         // ⇒ 打字/多问卡提交都不可能把御批卡糊弄过去。这里钉住引擎源码的分流。
         val code = engineCode()
-        assertTrue(
-            "引擎里必须有独立的 groupLock/groupResult（不与 choiceLock 共锁）",
-            code.contains("private val groupLock = Object()") && code.contains("choiceLock"),
+        val locks = Regex("""private val (choiceLock|groupLock)\s*=\s*([^\n]+)""")
+            .findAll(code).associate { it.groupValues[1] to it.groupValues[2].trim() }
+        assertEquals(
+            "引擎必须各有独立一把锁：groupLock 不许指向 choiceLock 的实例（1135：原断言只查两个词都在，共锁也绿）",
+            mapOf("choiceLock" to "Object()", "groupLock" to "Object()"),
+            locks,
         )
-        val answerGroup = fnBody(code, "fun answerGroup(", "fun stop(")
+        val answerGroup = fnBodyToNext(code, "fun answerGroup(")
         assertFalse("answerGroup 不许碰 choiceResult（御批通道）", answerGroup.contains("choiceResult"))
     }
 
@@ -365,13 +368,16 @@ class AskQuestionGroupTest {
             .replace(Regex("(?s)/\\*.*?\\*/"), "")
             .replace(Regex("(?m)^[ \\t]*//.*$"), "")
 
-    private fun fnBody(code: String, fromMarker: String, toMarker: String): String {
+    /** 从声明到下一个同缩进成员 fun（1135：旧版用「下一个指定函数名」当右锚点，中间插函数就膨胀到 10,817 字符）。 */
+    private fun fnBodyToNext(code: String, fromMarker: String): String {
         val s = code.indexOf(fromMarker)
         assertTrue("找不到锚点：$fromMarker", s >= 0)
-        val bodyStart = s + fromMarker.length
-        val e = code.indexOf(toMarker, bodyStart)
-        return code.substring(bodyStart, if (e >= 0) e else code.length)
+        val tail = code.substring(s + fromMarker.length)
+        val m = NEXT_FUN.find(tail)
+        return if (m == null) tail else tail.substring(0, m.range.first)
     }
+
+    private val NEXT_FUN = Regex("""\n {4}(?:@\w+\s+)*(?:(?:private|internal|public|protected|override|suspend)\s+)*fun """)
 
     private fun repoRel(rel: String): java.io.File =
         java.io.File(rel).let { if (it.isFile) it else java.io.File("app/$rel") }

@@ -30,6 +30,18 @@ class BackupSourceGateTest {
     private val risk: String by lazy { projectFile("src/main/java/com/example/zhengdao/baopu/RiskMatrix.kt").readText() }
     private val app: String by lazy { projectFile("src/main/java/com/example/zhengdao/ZhengdaoApp.kt").readText() }
 
+    /** 右边界：任意注解／修饰符后的成员 fun（1135）。 */
+    private val NEXT_FUN = Regex("""\n {4}(?:@\w+\s+)*(?:(?:private|internal|public|protected|override|suspend|inline)\s+)*fun """)
+
+    /** 某个函数体（到下一个成员 fun / 文件尾）。找不到声明直接抛——不许静默返回空串（1135）。 */
+    private fun bodyOf(src: String, decl: String): String {
+        val at = src.indexOf(decl)
+        require(at >= 0) { "找不到声明：$decl（判据必须红，不许静默放行）" }
+        val tail = src.substring(at + decl.length)
+        val m = NEXT_FUN.find(tail)
+        return if (m == null) tail else tail.substring(0, m.range.first)
+    }
+
     /** 只删整行注释与块注释（字符串里的英文单词要保留）。 */
     private fun stripComments(src: String): String = src
         .replace(Regex("(?s)/\\*.*?\\*/"), "")
@@ -52,7 +64,15 @@ class BackupSourceGateTest {
     @Test
     fun 壳层只读白名单里的设置文件() {
         val body = stripComments(shell)
-        assertTrue("必须经白名单读设置", body.contains("SETTING_FILES"))
+        // 1135：原断言只查 "SETTING_FILES" 这个标识符存在——绕过白名单直接读也绿。
+        // 改成关系：**每一处** getSharedPreferences 的实参，只许是过了白名单守卫的 fileName，或白名单项 it。
+        val args = Regex("""getSharedPreferences\(\s*([^,]+),""")
+            .findAll(body).map { it.groupValues[1].trim() }.toSet()
+        assertEquals("读设置的实参只许是 fileName（已过白名单守卫）或白名单项 it", setOf("fileName", "it"), args)
+        assertTrue(
+            "fileName 必须先过白名单守卫（if (fileName !in SETTING_FILES) continue）",
+            body.contains("if (fileName !in SETTING_FILES) continue"),
+        )
         assertTrue("白名单里必须有 AppPrefs.FILE_NAME", body.contains("AppPrefs.FILE_NAME"))
     }
 
@@ -151,7 +171,9 @@ class BackupSourceGateTest {
 
     @Test
     fun 启动会扫导入目录且只提示不合并() {
-        assertTrue("Application 起来必须扫一次导入目录", stripComments(app).contains("BackupWiring.install(this)"))
+        // 1135：原断言查全文任意位置——挪进永不执行的分支也绿。收窄到 onCreate 体内。
+        val onCreate = bodyOf(stripComments(app), "override fun onCreate()")
+        assertTrue("Application 起来必须扫一次导入目录（要落在 onCreate 里）", onCreate.contains("BackupWiring.install(this)"))
         val wiring = stripComments(projectFile("src/main/java/com/example/zhengdao/backup/BackupWiring.kt").readText())
         assertTrue("扫描入口是 BackupInbox.refresh", wiring.contains("BackupInbox.refresh("))
         assertFalse("自动发现**不许**自己合并：$wiring", wiring.contains("importNow("))
@@ -170,10 +192,16 @@ class BackupSourceGateTest {
 
     @Test
     fun 导入后热加载真接在壳层里() {
-        val body = stripComments(shell)
-        assertTrue("导入完必须调热加载", body.contains("BackupHotReload.afterImport("))
-        assertTrue("记忆索引走真 MemoryStore", body.contains("MemoryReloadPort("))
-        assertTrue("检索索引走真 PhoneSearch 增量同步", body.contains("PhoneSearch.scan("))
-        assertTrue("没有索引库时不许替用户建库（先判 dbExists）", body.contains("PhoneSearch.dbExists("))
+        // 1135：四条原来都扫全文。改成关系——导入回调里必须用 reloadPorts() 的结果喂 afterImport；
+        // 三个真端口必须落在 reloadPorts 体内（端口在别处 new 出来不算接上）。
+        val imp = bodyOf(stripComments(shell), "fun importNow(")
+        assertTrue(
+            "导入完必须调热加载，且喂的是 reloadPorts() 的端口（不是另造一套）",
+            imp.contains("BackupHotReload.afterImport(touched, reloadPorts(ctx))"),
+        )
+        val ports = bodyOf(stripComments(shell), "fun reloadPorts(")
+        assertTrue("记忆索引走真 MemoryStore", ports.contains("MemoryReloadPort("))
+        assertTrue("检索索引走真 PhoneSearch 增量同步", ports.contains("PhoneSearch.scan("))
+        assertTrue("没有索引库时不许替用户建库（先判 dbExists）", ports.contains("PhoneSearch.dbExists("))
     }
 }

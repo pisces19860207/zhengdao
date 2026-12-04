@@ -180,13 +180,21 @@ def check_d2(text: str) -> list[str]:
     return bad
 
 
+def _live(text: str, needle: str) -> bool:
+    """出现且是活代码行（1135：原 `needle in text` 连注释里写一句也算过，一处注释罩全文）。"""
+    for ln in text.split("\n"):
+        if needle in ln and not ln.lstrip().startswith(("//", "*", "/*")):
+            return True
+    return False
+
+
 def check_d3(text: str) -> list[str]:
     bad = []
-    if "it.verdict == Verdict.DENY" not in text:
+    if not _live(text, "it.verdict == Verdict.DENY"):
         bad.append("D3 组合判据没筛互斥（找不到 it.verdict == Verdict.DENY）")
-    if "Verdict.DENY," not in text:
+    if not _live(text, "Verdict.DENY,"):
         bad.append("D3 结论里没有 DENY：互斥落地成了提示")
-    if "CODE_COMBO_PREFIX" not in text:
+    if not _live(text, "CODE_COMBO_PREFIX"):
         bad.append("D3 互斥结论没有编号前缀")
     return bad
 
@@ -196,11 +204,11 @@ def check_d4(text: str) -> list[str]:
     pairs = re.findall(r"PhaseTier\.(FLACCID|SEMI|ERECT)\s*to\s*PhaseTier\.(FLACCID|SEMI|ERECT)\s*to", text)
     if len(pairs) != 6:
         bad.append(f"D4 时相有向对应有 6 个，实得 {len(pairs)}")
-    if "PhaseTier.SEMI" not in text:
+    if not _live(text, "PhaseTier.SEMI"):
         bad.append("D4 半勃这一档不见了：疲软与勃起之间没有中间态")
     if not re.search(r"it\s*!=\s*1\s*&&\s*it\s*!=\s*-1", text):
         bad.append("D4 判据里没有「差一档」这条：跳变拦不住")
-    if "MAX_FRAMES" not in text:
+    if not _live(text, "MAX_FRAMES"):
         bad.append("D4 没有帧数上限：中间态可以无休止")
     return bad
 

@@ -31,12 +31,18 @@ class AmendContractWiringGateTest {
 
     private fun planGuard(): String = code("src/main/java/com/example/zhengdao/baopu/agent/PlanGuard.kt")
 
-    /** 某个函数体（从声明到下一个 `private fun` / 文件尾；够用就够，不求精确解析）。 */
+    /** 右边界：任意注解／修饰符后的成员 fun（1135：只认 `private fun` 会让窗口随插入函数静默膨胀）。 */
+    private val FUN_HEAD = Regex("""\n {4}(?:@\w+\s+)*(?:(?:private|internal|public|protected|override|suspend|inline)\s+)*fun """)
+
+    /**
+     * 某个函数体（从声明到下一个成员 fun / 文件尾）。
+     * 1135：找不到声明**直接抛**——旧版返回空串，而调用方都是 assertFalse(body.contains(…))，空串上恒真。
+     */
     private fun bodyOf(src: String, decl: String): String {
         val at = src.indexOf(decl)
-        if (at < 0) return ""
+        require(at >= 0) { "找不到声明：$decl（判据必须红，不许静默放行）" }
         val rest = src.substring(at + decl.length)
-        val end = rest.indexOf("private fun ").takeIf { it > 0 } ?: rest.length
+        val end = FUN_HEAD.find(rest)?.range?.first ?: rest.length
         return rest.substring(0, end)
     }
 
