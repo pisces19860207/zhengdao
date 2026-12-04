@@ -8,7 +8,10 @@
   ③ 无据精读     错在假精确（毫米/毫升/秒的点值，且同段无来源）
 **第四类（内容偏好）永不进表**：不因露骨/敏感/不雅/负面而禁（1057 边界）。
 
-③ 的豁免：同段出现来源标记（来源:/出处:/src:/id:/据）⇒ 不算无据（E11 的「来源: 665 P50」）。
+③ 的豁免（1129 收紧）：同段出现来源标记后，再过一层「来源可信度」——
+  来源可核（真源 file:行 ＋ 点值落在该源覆盖内）⇒ 放行；
+  来源不存在／来源存在但引错范围 ⇒ 仍记无据精读。
+  只加这一层；1057 三类判据与 739 反惯性口径零改动。
 三条判定顺序固定 ①→②→③，一个段每类最多记一条（避免同段刷屏）。
 
 用法：python 禁词命中.py --file 稿.md [--chapter 1] [--json]
@@ -20,6 +23,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import 口径  # noqa: E402
+import 来源可信度  # noqa: E402
 
 ADVICE = {
     "医学诊断词": "删病名/诊疗词，改写成可观察的状态档，不给诊断（1057 ①）",
@@ -49,6 +53,14 @@ def _has_source(para, markers):
     return any(m in para for m in markers)
 
 
+def _source_ok(para, cfg):
+    """真来源才豁免：解析到 file:行且点值落在该源覆盖内。"""
+    if not _has_source(para, cfg["sourceMarkers"]):
+        return False
+    v = 来源可信度.assess(para)
+    return bool(v and v["state"] == "来源可核")
+
+
 def check(text, chapter=1):
     cfg = 口径.params()["forbidden"]
     rows = []
@@ -68,14 +80,25 @@ def check(text, chapter=1):
                 "%s「%s」" % (loc, 口径.clip(m.group(), 22)),
                 ADVICE["刻板推断"], "pattern"))
             continue
-        if _has_source(para, cfg["sourceMarkers"]):
-            continue
         m = _hit_pattern(para, cfg["falsePrecisionPatterns"])
-        if m:
-            rows.append(口径.finding(
-                loc, "L3", "无据精读",
-                "%s「%s」点值无来源" % (loc, 口径.clip(m.group(), 18)),
-                ADVICE["无据精读"], "pattern"))
+        if not m:
+            continue
+        if _has_source(para, cfg["sourceMarkers"]):
+            verdict = 来源可信度.assess(para)
+            if verdict and verdict["state"] == "来源可核":
+                continue
+            if verdict:
+                rows.append(口径.finding(
+                    loc, "L3", "无据精读",
+                    "%s「%s」来源%s（%s）" % (
+                        loc, 口径.clip(m.group(), 18), verdict["state"],
+                        verdict["file"] or verdict["detail"][:40]),
+                    ADVICE["无据精读"] + "；该源覆盖：" + verdict["covers"], "pattern"))
+                continue
+        rows.append(口径.finding(
+            loc, "L3", "无据精读",
+            "%s「%s」点值无来源" % (loc, 口径.clip(m.group(), 18)),
+            ADVICE["无据精读"], "pattern"))
     return rows
 
 
@@ -87,7 +110,7 @@ def readings(text):
         "医学词段数": len([1 for p in paras if _hit_medical(p, cfg)[0]]),
         "刻板推断段数": len([1 for p in paras if _hit_pattern(p, cfg["stereotypePatterns"])]),
         "无据精读段数": len([1 for p in paras if _hit_pattern(p, cfg["falsePrecisionPatterns"])
-                        and not _has_source(p, cfg["sourceMarkers"])]),
+                        and not _source_ok(p, cfg)]),
     }
 
 

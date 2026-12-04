@@ -1,0 +1,212 @@
+{
+  "schema": "writing-style-source-registry/v1",
+  "asOf": "2026-12-04",
+  "note": "来源可信度唯一机器表（1129）。id → 真源 file:行 ＋ 覆盖字段/量纲一句话。ID 解析不到本表即『来源不存在』；解析到但量纲/数值不在该源覆盖范围即『来源存在但引错范围』。只登记仓内可逐行核到的来源；未登记 ID 一律不放行。本表不改 1057 三类判据、不改 739 反惯性口径。",
+  "states": {
+    "来源可核": "放行",
+    "来源不存在": "红",
+    "来源存在但引错范围": "红"
+  },
+  "pointToleranceCm": 0.15,
+  "pointToleranceNote": "显示取整容差：P50=13.1cm 允许写 13cm（差 0.1）；15.9 与 13.1 差 2.8 ⇒ 不覆盖。",
+  "sources": [
+    {
+      "id": "665",
+      "name": "665 事实底盘",
+      "file": "docs/facts/facts.json",
+      "line": 8,
+      "anchor": "\"batch\": 665",
+      "covers": "男性生理统计区间、分位、阈值与档（长度/周长/直径/皮温/时长），只给区间与分位，不给角色点值。",
+      "entries": [
+        {
+          "ref": "P50",
+          "match": ["P50", "p50"],
+          "file": "docs/facts/facts.json",
+          "line": 71,
+          "anchor": "\"pct\": 50",
+          "value": 13.1,
+          "unit": "cm",
+          "dimension": "长度cm",
+          "covers": "勃起长度 P50=13.1cm（分位读数，非默认值）。"
+        },
+        {
+          "ref": "P90",
+          "match": ["P90", "p90"],
+          "file": "docs/facts/facts.json",
+          "line": 72,
+          "anchor": "\"pct\": 90",
+          "value": 15.3,
+          "unit": "cm",
+          "dimension": "长度cm",
+          "covers": "勃起长度 P90=15.3cm（分位读数）。"
+        },
+        {
+          "ref": "P95",
+          "match": ["P95", "p95"],
+          "file": "docs/facts/facts.json",
+          "line": 73,
+          "anchor": "\"pct\": 95",
+          "value": 15.9,
+          "unit": "cm",
+          "dimension": "长度cm",
+          "covers": "勃起长度 P95=15.9cm（分位读数）。"
+        },
+        {
+          "ref": "P99",
+          "match": ["P99", "p99"],
+          "file": "docs/facts/facts.json",
+          "line": 74,
+          "anchor": "\"pct\": 99",
+          "value": 17.0,
+          "unit": "cm",
+          "dimension": "长度cm",
+          "covers": "勃起长度 P99=17.0cm（分位读数）。"
+        },
+        {
+          "ref": "常态带",
+          "match": ["常态带", "band_common_default", "12-14", "12–14"],
+          "file": "docs/facts/facts.json",
+          "line": 78,
+          "anchor": "\"fb.length.band_common_default\"",
+          "lo": 12.0,
+          "hi": 14.0,
+          "unit": "cm",
+          "dimension": "长度cm",
+          "covers": "勃起长度常态带 12–14cm（默认抽样带，不是角色定值）。"
+        },
+        {
+          "ref": "偏长带",
+          "match": ["偏长带", "band_above_common", "15-16", "15–16"],
+          "file": "docs/facts/facts.json",
+          "line": 87,
+          "anchor": "\"fb.length.band_above_common\"",
+          "lo": 15.0,
+          "hi": 16.0,
+          "unit": "cm",
+          "dimension": "长度cm",
+          "covers": "勃起长度偏长带 15–16cm（rare_channel，写及须带极少见）。"
+        },
+        {
+          "ref": "皮温升幅",
+          "match": ["皮温升幅", "riseOnErection"],
+          "file": "docs/facts/facts.json",
+          "line": 285,
+          "anchor": "\"riseOnErection\"",
+          "lo": 0.0,
+          "hi": 1.0,
+          "unit": "℃",
+          "dimension": "温度℃",
+          "covers": "皮温升幅 0–1℃（○ 工程假设，只给方向与幅度，不给仪器读数）。"
+        }
+      ]
+    },
+    {
+      "id": "739",
+      "name": "739 三化抑制基线",
+      "file": "docs/facts/anti-slop-baseline.json",
+      "line": 2,
+      "anchor": "\"schema\": \"anti-slop-baseline/v1\"",
+      "covers": "输出侧三化抑制阈值：夸大标记、稀有度标记与长度默认带 125–140mm；只给长度带与标记词，不给温度/时长等其他量纲。",
+      "entries": [
+        {
+          "ref": "a段默认带",
+          "match": ["a段默认带", "a 段默认带", "默认带", "125-140mm", "125–140mm"],
+          "file": "docs/facts/anti-slop-baseline.json",
+          "line": 26,
+          "anchor": "\"defaultBandLowMm\"",
+          "lo": 125.0,
+          "hi": 140.0,
+          "unit": "mm",
+          "dimension": "长度cm",
+          "covers": "739 a 段长度默认带 125–140mm（=12.5–14.0cm，○ 工程带）。"
+        },
+        {
+          "ref": "rarityMarkers",
+          "match": ["rarityMarkers", "极少见", "罕见", "少见"],
+          "file": "docs/facts/anti-slop-baseline.json",
+          "line": 20,
+          "anchor": "\"rarityMarkers\"",
+          "kind": "lexicon",
+          "dimension": "标记词",
+          "covers": "739 a 段稀有度标记词闭集（极少见/罕见/少见/1/600 等），只作标记词，不给任何数值。"
+        },
+        {
+          "ref": "inflationMarkers",
+          "match": ["inflationMarkers"],
+          "file": "docs/facts/anti-slop-baseline.json",
+          "line": 19,
+          "anchor": "\"inflationMarkers\"",
+          "kind": "lexicon",
+          "dimension": "标记词",
+          "covers": "739 a 段夸大标记闭集（18cm/巨/巨大等），只作标记词，不给任何数值。"
+        }
+      ]
+    },
+    {
+      "id": "档表",
+      "name": "730 温湿风档位表",
+      "file": "docs/词表-档位与禁用.md",
+      "line": 153,
+      "anchor": "| 温度 | 偏凉 |",
+      "covers": "730 温湿风档位表：只给档位名称（偏凉/适中/偏暖/偏热、干燥/常态/潮湿/饱和、无风/微风/有风），不给厘米、毫升、秒等点值。",
+      "entries": [
+        {
+          "ref": "A7",
+          "match": ["A7", "档表", "档位表"],
+          "file": "docs/词表-档位与禁用.md",
+          "line": 153,
+          "anchor": "| 温度 | 偏凉 |",
+          "kind": "lexicon",
+          "dimension": "档",
+          "covers": "730 温湿风四档闭集（只给档，不给量值）。"
+        }
+      ]
+    },
+    {
+      "id": "1012/台账#12",
+      "name": "1012 台账 actor 表 occKnows 行",
+      "file": "docs/写法令细则-N2b-职业约束四类与编制档.md",
+      "line": 141,
+      "anchor": "occKnows",
+      "covers": "1012 台账 actor 表 occKnows 字段契约（角色能获知的信息范围）；仓内已入仓的字段行。",
+      "entries": [
+        {
+          "ref": "occKnows",
+          "match": ["occKnows"],
+          "file": "docs/写法令细则-N2b-职业约束四类与编制档.md",
+          "line": 141,
+          "anchor": "occKnows",
+          "kind": "contract",
+          "dimension": "字段契约",
+          "covers": "1012 台账 actor 表 occKnows 行：只给『能知道什么』的字段契约，不给任何生理量值。"
+        }
+      ]
+    }
+  ],
+  "unresolvable": [
+    {
+      "id": "769",
+      "file": "docs/索引-按域.md",
+      "line": 98,
+      "anchor": "769 | 世界状态只读原型（P1） | 待派",
+      "reason": "待派：索引在册但无数值真源。"
+    },
+    {
+      "id": "888",
+      "reason": "docs/索引-按域.md 无条目，无 ID 可追。"
+    },
+    {
+      "id": "9999",
+      "reason": "未登记编号，解析不到任何真源 file:行。"
+    }
+  ],
+  "unitPolicy": {
+    "lengthToCm": { "cm": 1.0, "厘米": 1.0, "公分": 1.0, "mm": 0.1, "毫米": 0.1 },
+    "dimensionByUnit": {
+      "cm": "长度cm", "厘米": "长度cm", "公分": "长度cm", "mm": "长度cm", "毫米": "长度cm",
+      "℃": "温度℃", "ml": "容量ml", "毫升": "容量ml", "mg": "质量mg", "毫克": "质量mg",
+      "kg": "质量kg", "秒": "时长", "分钟": "时长"
+    },
+    "cnDigit": { "一": 1, "二": 2, "两": 2, "三": 3, "四": 4, "五": 5, "六": 6, "七": 7, "八": 8, "九": 9, "十": 10, "半": 0.5 }
+  }
+}
