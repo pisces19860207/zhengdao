@@ -65,7 +65,10 @@ class HairCallSiteTest {
             "HairGrades.kt" to "abaedf76837d9d43",
             "HairCatalog.kt" to "6c9370a38964a5fa",
             "HairGuard.kt" to "2e2f189159a5e556",
-            "HairClaim.kt" to "5f18d1ba3767e90c",
+            // 1105（已合 main）把本文件的读源从 `HairCatalog.offsetOf(key)` 改成
+            // `offsets.getValue(key)` —— 修「读目录等于把角色提交的三十二格扔掉」
+            // 的病根；1106 收工时把这一枚钉重钉到改后内容，其余五枚未动。
+            "HairClaim.kt" to "e533bf0b03e090a8",
             "HairChecks.kt" to "a406703d30eed610",
             "HairSheet.kt" to "6e393b6892ec9b4e",
         )
