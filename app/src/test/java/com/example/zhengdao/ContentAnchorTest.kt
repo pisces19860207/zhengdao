@@ -46,7 +46,7 @@ class ContentAnchorTest {
             Case("片段被删", "head\ntail", 2, false, false),
             Case("片段重复（老口径看不见第二处）", "$anchor\ntail\n$anchor", 1, true, false),
             Case("前面插九行（1103 病根）", "x\n".repeat(9) + "head\n$anchor", 2, false, true),
-            Case("片段挪到别的行但仍唯一", "other\n$anchor", 2, false, true),
+            Case("片段挪到别的行但仍唯一", "$anchor\nother", 2, false, true),
         )
         for (c in cases) {
             assertEquals("${c.name}：老口径结论被改写了", c.oldOk,
