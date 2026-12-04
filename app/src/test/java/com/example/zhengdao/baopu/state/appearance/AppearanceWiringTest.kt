@@ -104,54 +104,6 @@ class AppearanceWiringTest {
         )
     }
 
-    /** 1103 真夹具：往 CalibrationAssembly 插回它当年那 9 行（1 import＋7 装配＋1 reset）。 */
-    private fun with1103Shift(text: String): String {
-        val lines = text.lines().toMutableList()
-        fun insertBefore(marker: String, block: List<String>) {
-            val at = lines.indexOfFirst { it.startsWith(marker) }
-            assertTrue("1103 夹具找不到插入点「$marker」", at >= 0)
-            lines.addAll(at, block)
-        }
-        insertBefore(
-            "import com.example.zhengdao.baopu.state.bodyparts.ProportionCatalog",
-            listOf("import com.example.zhengdao.baopu.state.bodyparts.GenitalShapeRuntime"),
-        )
-        insertBefore(
-            "        // ② PhysiologyProvider 的缝在",
-            listOf(
-                "        // 1103：867 的下体形状结论进写作上下文——挂在 738 尾部同一片追加段（比例块之后、外观卡之前）。",
-                "        // 块源今天**没有真源**，所以这里如实不绑（与 852 `CastingRuntime.install()` 无参同一种写法）。",
-                "        // 为什么不是\"顺手编一个块\"：① 660 的 身体.json 只吃身高／体重／体脂／肌肉／肩峰／皮肤，",
-                "        // 没有下体七档；② 852 的卡源在生产上未绑；③ 920／810／939 有档位却没有\"连续量→档\"的",
-                "        // 换算表（747 明确：阈值不许猜）。而 867 的块七字段全必填、不许默认身子。",
-                "        // ⇒ 本层宁可一声不出，也不替人认领一具身子。真源落地时只改这一个实参（同 852 先例）。",
-                "        GenitalShapeRuntime.install()",
-            ),
-        )
-        insertBefore(
-            "        CalibrationGovernance.resetForTest()",
-            listOf("        GenitalShapeRuntime.resetForTest()"),
-        )
-        return lines.joinToString("\n")
-    }
-
-    @Test
-    fun R3_插入1103那九行_内容锚仍过() {
-        val original = SrcRoots.find(AppearanceAssembly.BODY_HOLDER).readText()
-        val shifted = with1103Shift(original)
-        val anchor = "CalibrationBodySource.loadState(root)"
-        val before = original.lines().indexOfFirst { anchor in it } + 1
-        val after = shifted.lines().indexOfFirst { anchor in it } + 1
-        assertEquals("1103 夹具必须真的把锚点整九行顶下去", before + 9, after)
-        println("1103 夹具：锚点 $before → $after")
-        assertTrue(
-            "老口径在这条必红（夹具没咬住病根）：${ContentAnchor.oldLineViolations(shifted, before, anchor)}",
-            ContentAnchor.oldLineViolations(shifted, before, anchor).isNotEmpty(),
-        )
-        assertTrue("新口径插入九行不许红：${ContentAnchor.violations(shifted, anchor)}", ContentAnchor.violations(shifted, anchor).isEmpty())
-        assertEquals("夹具里锚点仍只有一处", 1, shifted.split(anchor).size - 1)
-    }
-
     @Test
     fun R1_生产装配一次接满三段索引() {
         val names = setOf("forms =", "cards =", "portraits =")
@@ -295,5 +247,67 @@ class AppearanceWiringTest {
         assertTrue(reason.contains(AppearanceSupplies.UNWIRED_FORM))
         assertTrue(reason.contains(AppearanceSupplies.UNWIRED_CASTING))
         assertTrue(reason.contains(AppearanceSupplies.UNWIRED_PORTRAIT))
+    }
+
+    // ── 1128 · 内容锚：R 号是 1128 派工单的判据号（不是 1095 的）────────────────
+    //
+    // 拿真文件在内存里改，老口径／新口径各判一次。同一条锚点上三种改动、三种结论：
+    //   锚点上方插 9 行（1103 事故）  老口径红（假红）   新口径绿
+    //   删掉锚点行                   老口径红           新口径红
+    //   锚点行原样再来一行           老口径绿（看不见） 新口径红
+
+    /** 1103 当年加进 CalibrationAssembly.kt 的 9 行，逐字（32eb1fba6：1 import＋6 行注释＋1 装配＋1 reset）。 */
+    private val lines1103Added = listOf(
+        "import com.example.zhengdao.baopu.state.bodyparts.GenitalShapeRuntime",
+        "        // 1103：867 的下体形状结论进写作上下文——挂在 738 尾部同一片追加段（比例块之后、外观卡之前）。",
+        "        // 块源今天**没有真源**，所以这里如实不绑（与 852 `CastingRuntime.install()` 无参同一种写法）。",
+        "        // 为什么不是\"顺手编一个块\"：① 660 的 身体.json 只吃身高／体重／体脂／肌肉／肩峰／皮肤，",
+        "        // 没有下体七档；② 852 的卡源在生产上未绑；③ 920／810／939 有档位却没有\"连续量→档\"的",
+        "        // 换算表（747 明确：阈值不许猜）。而 867 的块七字段全必填、不许默认身子。",
+        "        // ⇒ 本层宁可一声不出，也不替人认领一具身子。真源落地时只改这一个实参（同 852 先例）。",
+        "        GenitalShapeRuntime.install()",
+        "        GenitalShapeRuntime.resetForTest()",
+    )
+
+    private val formAnchor: IndexAnchor
+        get() = AppearanceAssembly.INDEX_ANCHORS.single { it.source == AppearanceSource.FORM }
+
+    @Test
+    fun 内容锚R3_插入1103那九行_内容锚仍过() {
+        for (a in AppearanceAssembly.INDEX_ANCHORS) {
+            val original = SrcRoots.find(a.file).readText()
+            val pinned = ContentAnchor.lineOf(original, a.anchor)
+            val shifted = ContentAnchor.insertAbove(original, a.anchor, lines1103Added)
+            assertEquals("${a.source.cn} 夹具必须真的把锚点整九行顶下去", pinned + 9, ContentAnchor.lineOf(shifted, a.anchor))
+            val old = ContentAnchor.oldLineViolations(shifted, pinned, a.anchor)
+            assertTrue("${a.source.cn} 老口径在这条必红（夹具没咬住病根）：$old", old.isNotEmpty())
+            val verdict = ContentAnchor.violations(shifted, a.anchor)
+            assertTrue("${a.source.cn} 新口径插入九行不许红：$verdict", verdict.isEmpty())
+        }
+    }
+
+    @Test
+    fun 内容锚R1_真文件里删掉锚点行_新老口径都红() {
+        val a = formAnchor
+        val original = SrcRoots.find(a.file).readText()
+        val deleted = ContentAnchor.removeLine(original, a.anchor)
+        val bad = ContentAnchor.violations(deleted, a.anchor)
+        assertEquals("删了锚点必须红：$bad", listOf("没找到锚点片段「${a.anchor}」"), bad)
+        val old = ContentAnchor.oldLineViolations(deleted, ContentAnchor.lineOf(original, a.anchor), a.anchor)
+        assertTrue("老口径同样红——这一类两个口径结论相同：$old", old.isNotEmpty())
+    }
+
+    @Test
+    fun 内容锚R4_真文件里锚点行原样重复_只有新口径红() {
+        val a = formAnchor
+        val original = SrcRoots.find(a.file).readText()
+        val pinned = ContentAnchor.lineOf(original, a.anchor)
+        val twice = ContentAnchor.insertAbove(original, a.anchor, listOf(original.lines()[pinned - 1]))
+        val bad = ContentAnchor.violations(twice, a.anchor)
+        assertTrue("锚点行重复必须红：$bad", bad.any { it.contains("出现 2 次") })
+        assertTrue(
+            "老口径看不见第二处（这正是新口径收紧的地方）：${ContentAnchor.oldLineViolations(twice, pinned, a.anchor)}",
+            ContentAnchor.oldLineViolations(twice, pinned, a.anchor).isEmpty(),
+        )
     }
 }

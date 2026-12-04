@@ -176,6 +176,23 @@ class AppearanceSourceAssertTest {
         println("出处表 ${AppearanceProvenance.ALL.size} 条逐条核过（内容锚）")
     }
 
+    // ── 1128 · 内容锚 R3：出处表逐条在锚点上方插九行（R 号是 1128 的判据号）────
+    // 插进去的行是什么无关，只数行数：1103 那次就是这样把 1095 的锚点顶掉九行的。
+
+    @Test
+    fun 内容锚R3_出处表每条上方插九行_仍对得上磁盘() {
+        val filler = List(9) { "// 1128 夹具：锚点上方插行 ${it + 1}" }
+        for (ref in AppearanceProvenance.ALL) {
+            val original = SrcRoots.find(ref.file).readText()
+            val pinned = ContentAnchor.lineOf(original, ref.anchor)
+            val shifted = ContentAnchor.insertAbove(original, ref.anchor, filler)
+            val old = ContentAnchor.oldLineViolations(shifted, pinned, ref.anchor)
+            assertTrue("${ref.at()} 上方插九行，老口径必红（夹具没咬住病根）：$old", old.isNotEmpty())
+            val verdict = ContentAnchor.violations(shifted, ref.anchor)
+            assertTrue("${ref.at()} 上方插九行，新口径不许红：$verdict", verdict.isEmpty())
+        }
+    }
+
     // ── R5：硬规七（全 internal ⇒ 公开面零变化）──────────────────────────────
 
     fun publicSurfaceViolations(code: String): List<String> =
