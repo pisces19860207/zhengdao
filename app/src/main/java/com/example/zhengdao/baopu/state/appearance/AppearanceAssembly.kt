@@ -44,7 +44,9 @@ internal object AppearanceAssembly {
     val INDEX_ANCHORS: List<IndexAnchor> = listOf(
         // 1103 在本文件前面加了 9 行（GenitalShapeRuntime 的装配与那段注释）⇒ 这枚锚点
     // 从 221 推到 230。锚点文本不变，判据仍是「第 230 行必须是这句」。
-    IndexAnchor(AppearanceSource.FORM, BODY_HOLDER, 230, "CalibrationBodySource.loadState(root)"),
+    // 1121 又在同一文件前面加了 17 行（GenitalShapeFeed 装配与那段注释）⇒ 这枚锚点
+    // 从 230 再推到 231。锚点文本不变，判据仍是「第 231 行必须是这句」。
+    IndexAnchor(AppearanceSource.FORM, BODY_HOLDER, 231, "CalibrationBodySource.loadState(root)"),
         IndexAnchor(AppearanceSource.CASTING, CARD_PORT, 39, "var cardSource:"),
         IndexAnchor(AppearanceSource.PORTRAIT, PORTRAIT_HOLDER, 124, "fun drafts(workspace: File)"),
     )
