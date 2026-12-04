@@ -65,4 +65,11 @@
 -dontwarn java.awt.**
 -dontwarn org.osgi.framework.**
 
-
+# ── ProcessHandle（2026-12-04 · build #2482）──────────────────────────────────
+# 1108 的 claim owner 三件套在 JVM 上用 `java.lang.ProcessHandle` 取 pid/启动时刻；
+# Android 运行时**没有这个类**，R8 release 会报 Missing class（ProcessHandle / $Info）。
+# NovelPaths 里已有运行时兜底：ProcessHandle 拿不到就退 `android.os.Process.myPid()` ＋
+# `/proc/<pid>/stat` 的启动 token（同文件 currentClaimOwner / claimOwnerState）。
+# 所以这里只压“编译期找不到类”的告警，不改变运行时行为（同上方 POI 段的纪律）。
+-dontwarn java.lang.ProcessHandle
+-dontwarn java.lang.ProcessHandle$Info
