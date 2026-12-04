@@ -53,11 +53,20 @@ description: 中文写作的文风与格式检查（纯本地规则）。用于�
 cd skills/writing-style/checks
 python 流水线.py --file 稿.md --line prompt        # A 线
 python 流水线.py --file 正文.md --line prose       # B 线
-python 流水线.py --file 正文.md --line prose --card 卡.json   # C 线
+python 流水线.py --file 正文.md --line prose --card 卡.json   # C 线（1101 原入口，只读投影）
+python 文风卡对齐.py --file 正文.md --card 卡.md # C 线（1127：MD 真源）
+python 文风卡.py --file 卡.md --json            # 只看五要素解析读数
 python 验证集.py                                   # 15 例逐例对读数
 ```
 
 单件也能独立跑（`python 句长.py --file 稿.md --json`），只需同目录的 `口径.py`（单位定义唯一处）与 `../data/`。
+
+### 五.1 文风卡：MD 是真源，JSON 是投影（1127 · 1087 §三.3）
+
+- 权威形态是 **MD**（人写的、可读可改），JSON 只是它的投影。`data/文风卡-样例.md`／`data/文风卡-样例投影.json` 是一对逐字对齐的样例。
+- C 线走 `文风卡对齐.py --card 卡.md`；即使传 `--card 卡.json`，也会先找同名 `.md` 当真源，找不到就明确报错，**不静默用投影**。
+- 投影与 MD 不一致 ⇒ 给「投影已过期：…，以 MD 为准」提示，取值仍取 MD；MD 缺字段或格式错 ⇒ stderr 报「第N行 字段「X」：…」并退出码 2，**不回退**。
+- 用户覆盖项先于提取带判（1087 §四.3）：判定仍由 1101 的 `对齐.align` 执行，1127 只新增入口与解析，**未改任何 1101 检查代码**。
 
 ## 六、常见失败模式（防法写死）
 
