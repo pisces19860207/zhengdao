@@ -311,6 +311,9 @@ internal object ToolGroupTable {
         "novel_chapter_reproject" to ToolGroup.LIBRARY,
         // 1108：claim 残留清理——删的是占位文件，写类口径同 1076/1094，默认关。
         "novel_claim_gc" to ToolGroup.LIBRARY,
+        // 1109：镜像批量补投影两件——同归 LIBRARY；体检只读，补投影写类 ⇒ DEFAULT_DISABLED 默认关。
+        "novel_mirror_audit" to ToolGroup.LIBRARY,
+        "novel_mirror_sync" to ToolGroup.LIBRARY,
         // 649 批一：内容创作资料包检索（组默认关，靠设置开关＋本轮 L1 命中挂载）
         "pack_search" to ToolGroup.PACK,
         // 988：精确计算（纯函数 R0）。归 DATA 组（默认不可见），但进 UNLOCK_FREE_SILENT
@@ -1618,6 +1621,9 @@ internal object BaopuToolCatalog {
         // 610：通读两件（LIBRARY 组，默认不可见但默认启用；预检只读、run CONFIRM）
         "novel_readthrough",
         "novel_readthrough_run",
+        // 1109：镜像只读体检默认「启用」（LIBRARY 组，默认不可见）；批量补投影 novel_mirror_sync
+        // 会写镜像，**不在这里**——它在 DEFAULT_DISABLED（默认关）
+        "novel_mirror_audit",
         // 浏览器六件（玄览）：读类免确认、写类 CONFIRM；网关没注入时统一回「玄览还没打开」
         "browser_open",
         "browser_snapshot",
@@ -1765,6 +1771,9 @@ internal object BaopuToolCatalog {
         "novel_chapter_reproject",
         // 1108：显式清理占位，默认关（不自动删）。
         "novel_claim_gc",
+        // 1109：批量补投影会改镜像（1094 单章补投影的批量版），写类同口径默认关；
+        // 只读体检 novel_mirror_audit 不在此列（不改盘）。
+        "novel_mirror_sync",
     )
 
     /** 一张表（顺序即 tools 数组顺序——稳定，缓存友好；读类在前，写类在后）。 */
@@ -1854,6 +1863,9 @@ internal object BaopuToolCatalog {
         Entry("novel_chapter_reproject") { NovelChapterReprojectTool.spec(it) },
         // 1108：novel_claim_gc——只删确认过期的占位，幂等；与写入口共用 NovelPaths 判定。
         Entry("novel_claim_gc") { NovelChapterWriteTool.claimGcSpec(it) },
+        // 1109：镜像批量补投影两件——体检只读出缺章清单；补投影只真源→镜像、幂等、分批。
+        Entry("novel_mirror_audit") { NovelMirrorTool.auditSpec(it) },
+        Entry("novel_mirror_sync") { NovelMirrorTool.syncSpec(it) },
         // 610：通读两件（读章用既有 book_outline/read_file 的 machinery——同一套行号口径；
         // 预检 FREE 先报预算，开跑 CONFIRM 再闸一遍：超额不启动、断点续跑）。
         Entry("novel_readthrough") { NovelReadthroughTool.planSpec(it) },

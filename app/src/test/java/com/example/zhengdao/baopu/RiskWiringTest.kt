@@ -410,9 +410,13 @@ class RiskWiringTest {
                 // 988 进表一件（calc R0 纯函数）＝ 122 行
                 // 1076 进表一件（novel_chapter_write R1＋必问：写真源正文）＝ 123 行（无新风险维度，版本不动）
                 // 1094 进表一件（novel_chapter_reproject R1＋必问：写只读镜像）＝ 124 行（无新风险维度，版本不动）
+                // 1108 进表一件（novel_claim_gc R1＋必问：清理会删占位）＝ 125 行（无新风险维度，版本不动）
+                // 1109 进表两件（novel_mirror_audit R0 只读体检／novel_mirror_sync R1＋必问：批量写只读镜像）
+                //   ＝ 127 行（无新风险维度，版本不动）
         assertEquals(
-            "表行数变了：先对账再改（988 基线 121 + calc 1 + 1076 正文写入口 1 + 1094 补投影 1 + 1108 claim 清理 1 ⇒ 125）",
-            125,
+            "表行数变了：先对账再改（988 基线 121 + calc 1 + 1076 正文写入口 1 + 1094 补投影 1 + 1108 claim 清理 1 " +
+                "+ 1109 镜像体检/批量补投影 2 ⇒ 127）",
+            127,
             RiskTable.DEFAULT.tools.size,
         )
         assertEquals("豁免集合变了", setOf("bash"), RiskTable.DEFAULT.exempt)

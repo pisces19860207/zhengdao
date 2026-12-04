@@ -9,4 +9,9 @@
 <string name="baopu_tool_novel_claim_gc">Clean stale write claims</string>
 <string name="baopu_tool_novel_claim_gc_desc">Clean only .novel-claim placeholders that are confirmed stale: the owner process is gone, or no owner can be read and the grace period (10 minutes by default) has passed. A live owner is always kept. Nothing is deleted unless this tool is called explicitly; repeat calls are no-ops and chapter text is never touched.</string>
 <string name="baopu_tool_novel_chapter_reproject_desc">Idempotently repair the mirror of one chapter: copy the true source body (and the outline of that chapter) to the read-only mirror only. No change when already in sync. Refuses when the true source is missing; never writes back from the mirror. Only the given chapter is touched.</string>
+<!-- Batch 1109: mirror audit (read-only) and batch reprojection (novel_mirror_audit / novel_mirror_sync). Appended here; shared strings.xml untouched. -->
+<string name="baopu_tool_novel_mirror_audit">Mirror audit (read-only)</string>
+<string name="baopu_tool_novel_mirror_audit_desc">Read-only check: compares the true source with the read-only mirror and lists missing or damaged chapters (chapter number, source modification time, mirror state). Changes no files and repairs nothing; chapters that exist only in the mirror are named but never copied back.</string>
+<string name="baopu_tool_novel_mirror_sync">Reproject in batch</string>
+<string name="baopu_tool_novel_mirror_sync_desc">Repairs the mirror from the true source in bulk: no chapter list means the whole book, a given list means only those chapters. Already in sync means no change, so it is safe to repeat. Only source to mirror, never the other way; skips chapters missing from the source or being written right now. Works in batches.</string>
 </resources>

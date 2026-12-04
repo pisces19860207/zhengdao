@@ -224,6 +224,11 @@ class L6BoundaryGateTest {
             "agent/tools/NovelChapterReprojectTool.kt" to setOf("mkdirs", "delete"),
             // 1108：claim 占位写 owner ＋ 显式 gc 只删「确认过期」的点号占位；
             // 本文件共用这张白名单（delete 已有据），正文与章纲永不删。
+            // 1109：批量补投影的落盘手法，与 1094 单章补投影同口径——每章抢同一把占位
+            // （createNewFile 由 OS 独占裁判，不建目录：缺真源的章在抢位之前就跳过），
+            // delete 只删自己抢到的那把占位；投影本体走 NovelPaths.project（真源→镜像单向）。
+            // 只读体检 novel_mirror_audit 不写盘，零写 API。
+            "agent/tools/NovelMirrorTool.kt" to setOf("delete"),
         )
     }
 

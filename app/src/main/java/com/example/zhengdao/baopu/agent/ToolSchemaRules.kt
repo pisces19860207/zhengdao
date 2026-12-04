@@ -117,6 +117,14 @@ internal object ToolSchemaRules {
         // 第一千一百零八批：claim 残留清理的三个参数都有缺省（全作品／全章／10 分钟）。
         "novel_claim_gc" to "book 省略＝扫全部作品、no 省略＝全部章、max_age_ms 默认 600000ms（10 分钟）；" +
             "清理范围由执行体按这三个可选参数收窄（NovelChapterWriteTool.claimGcSpec，1108 批）",
+        // 第一千一百零九批：镜像批量补投影两件的参数全可选。
+        // audit 只有 book 且可省（唯一项目自动回退，同 novel_project 口径）——它不改盘，空 required 无风险
+        // （NovelMirrorTool.auditSpec，1109 批）。
+        "novel_mirror_audit" to "book 可省略：只有一个小说项目时自动用它（只读体检，不改盘）",
+        // sync 的 chapters 省略＝全量补是**本单要的语义**（不是漏写必填）：清单来自真源正文目录，
+        // 由执行体逐章核对后再投影（NovelMirrorTool.syncSpec，1109 批）。
+        "novel_mirror_sync" to "book 省略＝唯一项目、chapters 省略＝真源有的章全量补、batch 默认 50；" +
+            "给了 chapters 就只补清单里的章（执行体逐章核对，已一致零改动）",
         "list_dir" to "path 可省略＝列工作区根（2026-10-23：模型说 list the workspace root 时经常不传 path，Gemini 连拒两次就熔断）",
         "index_browse" to "path 可省略＝浏览工作区根、limit 有默认：索引浏览的两个参数都有缺省（IndexTools.browseSpec，492）",
         "ask_user" to "两套形状二选一（第二百零三批）：问一个用 question+options，问一组用 questions——必填在哪套里由执行体点名报错（AskUserTool.executeLegacy/executeGroup）",

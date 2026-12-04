@@ -80,6 +80,9 @@ class ToolSchedulingGateTest {
         // 610：novel_readthrough 预检只读（零网络零写盘），与别的读可并行；
         // novel_readthrough_run 是写＋多次模型调用（CONFIRM），故意**不**进这张表
         "novel_readthrough",
+        // 1109：novel_mirror_audit 只读体检（只比字节、只出章号与时间，不抢占位、不写盘），
+        // 与别的读可并行；novel_mirror_sync 会写镜像（CONFIRM，写类），故意**不**进这张表
+        "novel_mirror_audit",
         // 541：todo_list 只读工作区里一本手账（不写盘、不联网），与别的读可并行
         // （todo_add / todo_mark_done 是写，同 board_write 口径**不**进这张表）
         "todo_list",

@@ -145,6 +145,9 @@ internal object BaopuToolLabels {
         "novel_chapter_reproject" to R.string.baopu_tool_novel_chapter_reproject,
         // 1108：claim 残留清理（漏这行 ⇒ 设置页开工具卡直接抛）
         "novel_claim_gc" to R.string.baopu_tool_novel_claim_gc,
+        // 1109：镜像批量补投影两件（漏一行即抛）
+        "novel_mirror_audit" to R.string.baopu_tool_novel_mirror_audit,
+        "novel_mirror_sync" to R.string.baopu_tool_novel_mirror_sync,
         "ask_user" to R.string.baopu_tool_ask_user,
         // 第一百二十七批：多 Agent 协作（run_subtasks）。不补这两行 ⇒ 设置页开工具卡直接抛。
         "run_subtasks" to R.string.baopu_tool_run_subtasks,
@@ -306,6 +309,9 @@ internal object BaopuToolLabels {
         "novel_chapter_reproject" to R.string.baopu_tool_novel_chapter_reproject_desc,
         // 1108：claim 残留清理说明
         "novel_claim_gc" to R.string.baopu_tool_novel_claim_gc_desc,
+        // 1109：镜像批量补投影两件的说明
+        "novel_mirror_audit" to R.string.baopu_tool_novel_mirror_audit_desc,
+        "novel_mirror_sync" to R.string.baopu_tool_novel_mirror_sync_desc,
         "ask_user" to R.string.baopu_tool_ask_user_desc,
         "run_subtasks" to R.string.baopu_tool_run_subtasks_desc,
         "delegate_peer_task" to R.string.baopu_tool_delegate_peer_task_desc,

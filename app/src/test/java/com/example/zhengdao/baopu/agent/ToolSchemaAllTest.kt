@@ -555,6 +555,9 @@ class ToolSchemaAllTest {
             "novel_chapter_reproject" to JSONObject().put("no", 1),
             // 1108：claim 残留清理（三个参数全可选，样例给空对象）
             "novel_claim_gc" to JSONObject(),
+            // 1109：镜像批量补投影两件（参数全可选；sync 样例给点名两章＋批大小，验数组参数形状）
+            "novel_mirror_audit" to JSONObject(),
+            "novel_mirror_sync" to JSONObject().put("chapters", JSONArray().put(1).put(7)).put("batch", 2),
             // 610：通读两件（必填只有 path；mode/query 等全可选）
             "novel_readthrough" to JSONObject().put("path", "投递/书.txt"),
             "novel_readthrough_run" to JSONObject().put("path", "投递/书.txt"),
