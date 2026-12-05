@@ -13,6 +13,7 @@ package com.example.zhengdao.baopu.state.appearance
 
 import com.example.zhengdao.SrcRoots
 import com.example.zhengdao.baopu.agent.PaletteColor
+import com.example.zhengdao.baopu.authz.ActionStepClock
 import com.example.zhengdao.baopu.calibration.CalibrationWiring
 import com.example.zhengdao.baopu.portrait.Extent
 import com.example.zhengdao.baopu.portrait.PortraitRead
@@ -81,6 +82,7 @@ class AppearanceReadingRuntimeTest {
         AppearanceAssembly.resetForTest()
         AppearanceReadingRuntime.resetForTest()
         CastingRuntime.resetForTest()
+        ActionStepClock.resetForTest()
         CalibrationWiring.readbackProvider = { BodyReadback.render(FormFixtures.state(), FormFixtures.anatomy).lines }
     }
 
@@ -111,11 +113,11 @@ class AppearanceReadingRuntimeTest {
         return ""
     }
 
-    /** R1 的机器尺：装配块里那个实参在不在（负例自检在下面另一条）。 */
+    /** R1 的机器尺：装配块里两个实参在不在（1158 加 `trace`；负例自检在下面另一条）。 */
     fun wiringGaps(code: String): List<String> {
         val block = callBlock(code, "AppearanceReadingRuntime.install(")
         if (block.isEmpty()) return listOf("没有生产装配调用")
-        return listOf("readings =").filter { it !in block }
+        return listOf("readings =", "trace =").filter { it !in block }
     }
 
     // ── R1：一条生产调用点（file:行，主链可追）──────────────────────────────
@@ -149,11 +151,27 @@ class AppearanceReadingRuntimeTest {
     }
 
     @Test
+    fun R1_1158的trace实参接的是工具审计账_不是空壳() {
+        val runtime = SrcRoots.find("app/src/main/java/com/example/zhengdao/baopu/BaopuRuntime.kt").readText()
+        val block = callBlock(runtime, "AppearanceReadingRuntime.install(")
+        assertTrue("生产装配块没找到", block.isNotEmpty())
+        assertTrue(
+            "1158 病根：trace 没接真实接收者（只留 readings 就是静默降级）",
+            "RunLog.log" in block,
+        )
+        // 负例自检：空壳接收者不许被当成真接收者。
+        assertFalse("负例自检：空块不许假红成接了账", "RunLog.log" in callBlock("", "AppearanceReadingRuntime.install("))
+        assertFalse("负例自检：只写 trace = { } 不算接账", "RunLog.log" in "AppearanceReadingRuntime.install(trace = { })")
+    }
+
+    @Test
     fun R1反例_没装配或少实参必被咬住() {
         assertEquals("无调用不许假绿", listOf("没有生产装配调用"), wiringGaps(""))
         val half = "AppearanceReadingRuntime.install(trace = { })"
-        assertEquals("少那个实参必被咬住", listOf("readings ="), wiringGaps(half))
-        val full = "AppearanceReadingRuntime.install(readings = { emptyList() })"
+        assertEquals("少 readings 必被咬住", listOf("readings ="), wiringGaps(half))
+        val noTrace = "AppearanceReadingRuntime.install(readings = { emptyList() })"
+        assertEquals("少 trace 正是 1158 的病根，必被咬住", listOf("trace ="), wiringGaps(noTrace))
+        val full = "AppearanceReadingRuntime.install(readings = { emptyList() }, trace = { })"
         assertTrue("完整调用不许假红", wiringGaps(full).isEmpty())
     }
 
@@ -272,5 +290,71 @@ class AppearanceReadingRuntimeTest {
         assertEquals("卡源只取一次", 1, cardReads)
         assertEquals("立绘源只取一次", 1, portraitReads)
         assertEquals("bob 只有形态源", listOf(AppearanceSource.FORM), (readings[1] as AppearanceReading.Present).sources)
+    }
+
+    // ── 1158：异常回执接真实接收者 / 不阻断 / 同轮同因只报一次 ───────────────
+
+    @Test
+    fun R2_1158_注入异常_账本收到一行回执且逐字是约定文案() {
+        val sink = ArrayList<String>()
+        AppearanceReadingRuntime.install(
+            readings = { error("读源炸了") },
+            trace = { sink += it },
+        )
+        assertEquals("异常仍返空表（读数不编造）", emptyList<AppearanceReading>(), AppearanceReadingRuntime.readings())
+        assertEquals(
+            "回执行逐字样例（原因取异常类型，不靠可能为空的 message）",
+            listOf("[外观读数] 读取失败：IllegalStateException（本轮无外观读数）"),
+            sink.toList(),
+        )
+        assertEquals("内存回执与账本同一行", sink.toList(), AppearanceReadingRuntime.receiptLines())
+    }
+
+    @Test
+    fun R3_1158_异常不阻断_本轮其余行逐字不动() {
+        install()
+        val baseline = CalibrationWiring.notes(trigger)
+        assertTrue("夹具轮本身要有内容，否则这条断言是空的", baseline.size >= 3)
+        AppearanceReadingRuntime.install(
+            readings = { error("读源炸了") },
+            trace = { },
+        )
+        val after = CalibrationWiring.notes(trigger)
+        assertEquals(
+            "异常只拿掉读数行，722 三行与其余块照走",
+            baseline.filterNot { it.startsWith(AppearanceReadingRuntime.LINE_HEAD) },
+            after,
+        )
+        assertTrue("本轮仍完成：notes 非空", after.isNotEmpty())
+    }
+
+    @Test
+    fun R4_1158_同轮同因只报一次_换轮可再报_不同因各报() {
+        var kind = "A"
+        val sink = ArrayList<String>()
+        AppearanceReadingRuntime.install(
+            readings = {
+                if (kind == "A") error("第一种") else throw IllegalArgumentException("第二种")
+            },
+            trace = { sink += it },
+        )
+        repeat(10) { AppearanceReadingRuntime.readings() }
+        assertEquals("同轮同因刷 10 次只能留 1 条", 1, sink.size)
+
+        ActionStepClock.beginRound()
+        AppearanceReadingRuntime.readings()
+        assertEquals("换轮同因可再报一条", 2, sink.size)
+
+        kind = "B"
+        repeat(3) { AppearanceReadingRuntime.readings() }
+        assertEquals("同轮不同因各报一条", 3, sink.size)
+        assertEquals(
+            listOf(
+                "[外观读数] 读取失败：IllegalStateException（本轮无外观读数）",
+                "[外观读数] 读取失败：IllegalStateException（本轮无外观读数）",
+                "[外观读数] 读取失败：IllegalArgumentException（本轮无外观读数）",
+            ),
+            sink.toList(),
+        )
     }
 }

@@ -21,6 +21,7 @@
 // ⇒ 主链输出与「没有本单」逐字节一致。本文件不读盘、不读时钟、不调模型（读源在装配层）。
 package com.example.zhengdao.baopu.state.appearance
 
+import com.example.zhengdao.baopu.authz.ActionStepClock
 import com.example.zhengdao.baopu.calibration.CalibrationWiring
 import java.util.concurrent.ConcurrentLinkedDeque
 
@@ -61,6 +62,17 @@ internal object AppearanceReadingRuntime {
     private val receipts = ConcurrentLinkedDeque<String>()
 
     /**
+     * 一千一百五十八批：同轮同因只报一次的占号位。
+     *
+     * 轮号取 [ActionStepClock]（全仓唯一的轮钟，`RunEngine` 每轮入口 `beginRound`）；
+     * 这里只 `peek` 只读不领号——外观读数层绝不碰授权链的号。
+     * 键是 `(轮号, 原因)`：同轮同一原因再炸只当没看见；换轮自动放行，
+     * 不靠时间戳、不靠连续计数猜「轮」。
+     */
+    private val failureLock = Any()
+    private var reportedFailure: Pair<Int, String>? = null
+
+    /**
      * 一次装配：把 1042 的判定结果挂进 738 尾部（纯追加，不动 722 三行与 L1/L2 预算）。
      * 读数缝不给 ⇒ 只挂空提供者 ⇒ 与「没有本单」逐字节一致。
      */
@@ -70,6 +82,7 @@ internal object AppearanceReadingRuntime {
     ) {
         readingsSource = readings
         traceSink = trace
+        synchronized(failureLock) { reportedFailure = null }
         CalibrationWiring.addBodyLine(provider)
     }
 
@@ -78,6 +91,7 @@ internal object AppearanceReadingRuntime {
         CalibrationWiring.removeBodyLine(provider)
         readingsSource = null
         traceSink = null
+        synchronized(failureLock) { reportedFailure = null }
         receipts.clear()
     }
 
@@ -91,9 +105,27 @@ internal object AppearanceReadingRuntime {
     fun readings(): List<AppearanceReading> {
         val source = readingsSource ?: return emptyList()
         return runCatching { source() }.getOrElse { t ->
-            trace("$LINE_HEAD 读源失败：${t.javaClass.simpleName}")
+            reportFailureOnce(t.javaClass.simpleName)
             emptyList()
         }
+    }
+
+    /**
+     * 1158 的失败回执：`[外观读数] 读取失败：<原因>（本轮无外观读数）`。
+     *
+     * 去重与发送分开：锁内只占 `(轮号, 原因)` 这个号，`traceSink` 在锁外调——
+     * 接收者（工具审计账）可能重入本层，锁内调用会自己咬自己。
+     * **不抛、不返回失败、不改读数**：调用方照旧拿空表走完本轮（R3 不阻断）。
+     */
+    private fun reportFailureOnce(reason: String) {
+        val key = ActionStepClock.peek("").roundId to reason
+        val fresh = synchronized(failureLock) {
+            if (reportedFailure == key) false else {
+                reportedFailure = key
+                true
+            }
+        }
+        if (fresh) trace("$LINE_HEAD 读取失败：$reason（本轮无外观读数）")
     }
 
     /** 738 尾部的一行（每个已索引角色恰好一行）。 */

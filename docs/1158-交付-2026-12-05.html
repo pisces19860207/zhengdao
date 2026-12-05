@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>交付报告</title><style>
+:root{--fg:#1a1a1a;--muted:#5b6470;--bg:#ffffff;--line:#e3e7ec;--accent:#0b63c5;
+--code-bg:#f5f7fa;--warn-bg:#fff8e6;--warn-line:#e6b445;--ok:#177245;--bad:#b3261e;}
+*{box-sizing:border-box}
+body{margin:0;padding:0;background:#eef1f5;color:var(--fg);
+font:15px/1.75 -apple-system,"Segoe UI","Noto Sans SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:1040px;margin:0 auto;background:var(--bg);padding:48px 56px 72px;
+box-shadow:0 1px 3px rgba(16,24,40,.08),0 12px 32px rgba(16,24,40,.06)}
+h1{font-size:27px;line-height:1.35;margin:0 0 18px;padding-bottom:14px;border-bottom:3px solid var(--accent)}
+h2{font-size:21px;margin:38px 0 14px;padding-left:11px;border-left:4px solid var(--accent)}
+h3{font-size:17px;margin:26px 0 10px;color:#243447}
+h4{font-size:15px;margin:20px 0 8px}
+p{margin:10px 0}
+hr{border:0;border-top:1px solid var(--line);margin:34px 0}
+a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(11,99,197,.3)}
+code{font-family:"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace;font-size:13px;
+background:var(--code-bg);border:1px solid var(--line);border-radius:4px;padding:1px 5px}
+pre{background:#0f1720;color:#dbe4ee;padding:16px 18px;border-radius:8px;overflow:auto;
+font-size:12.5px;line-height:1.6;margin:14px 0}
+pre code{background:none;border:0;padding:0;color:inherit;font-size:inherit}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:13.5px}
+th,td{border:1px solid var(--line);padding:8px 11px;text-align:left;vertical-align:top}
+th{background:#f2f5f9;font-weight:600;white-space:nowrap}
+tbody tr:nth-child(even){background:#fbfcfd}
+blockquote{margin:16px 0;padding:12px 16px;background:var(--warn-bg);
+border-left:4px solid var(--warn-line);border-radius:0 6px 6px 0}
+blockquote p{margin:6px 0}
+ul,ol{margin:10px 0;padding-left:26px}
+li{margin:5px 0}
+del{color:var(--muted)}
+.meta{color:var(--muted);font-size:13.5px}
+@media print{body{background:#fff}.wrap{box-shadow:none;max-width:none;padding:0}}
+</style></head><body><div class="wrap"><p>DONE —— 1158（P1）：外观读数的异常回执接上生产接收者（工具审计账 RunLog），同轮同因只报一次且不阻断本轮。R1–R7 全过，F1–F3 三夹具各咬到红；只改 2 个生产文件＋1 个测试文件，1042 判据零改动。</p>
+<h1>1158 交付：外观读数异常回执接生产消费</h1>
+<ul><li>分支 <code>feat/appearance-trace</code>｜树 <code>wt-1158</code>｜开工基线 <code>origin/main</code> <strong>b4bf07170</strong></li><li>收工基线 <code>origin/main</code> <strong>dc5c9500f</strong>（两次 rebase，详见 §六；最终 HEAD 与 origin/main 0/0）</li><li>报告日期 2026-12-05</li><li>证据等级：R1/R5/R6 为静态读码（<code>文件:行</code>）；R2/R3/R4 与 F1–F3 为 JVM 真跑（读数见 §四）；未上真机。</li><li>角色：工程类，无专家。</li></ul>
+<hr>
+<h2>零、结论表</h2>
+<table><thead><tr><th>#</th><th>判据</th><th>口径</th><th>读数</th><th>结论</th></tr></thead><tbody><tr><td>R1</td><td><code>install(trace=…)</code> 有实参</td><td><code>BaopuRuntime.kt:578</code> 调用、<code>:580</code> <code>trace = { line -&gt; RunLog.log(line) }</code></td><td>2/2 行号</td><td>PASS</td></tr><tr><td>R2</td><td>注入异常 ⇒ 账本出现一行回执</td><td>假接收者收到 <code>[外观读数] 读取失败：IllegalStateException（本轮无外观读数）</code></td><td>逐字相等</td><td>PASS</td></tr><tr><td>R3</td><td>不阻断（本轮仍完成）</td><td>异常后 738 尾部非读数行逐字不变、notes 非空</td><td>13/13 全绿</td><td>PASS</td></tr><tr><td>R4</td><td>同轮同因只报一次</td><td>同轮 10 次 ⇒ 1 条；换轮 ⇒ 2 条；不同因 ⇒ 3 条</td><td>1/2/3 逐字</td><td>PASS</td></tr><tr><td>R5</td><td>不改 1042</td><td><code>git diff --name-only</code> 仅 3 件，1042 判定文件零改动</td><td>0 处</td><td>PASS</td></tr><tr><td>R6</td><td>硬规七</td><td>无新增顶层声明、无新文件，公开面零变化</td><td>0 处</td><td>PASS</td></tr><tr><td>R7</td><td>首行 DONE</td><td>本文件第 1 行</td><td>是</td><td>PASS</td></tr></tbody></table>
+<table><thead><tr><th>夹具</th><th>判红条件</th><th>变异</th><th>实际红在哪条</th><th>结论</th></tr></thead><tbody><tr><td>F1</td><td>异常后静默无回执</td><td>生产 trace 换空壳 <code>RunLog.log → Unit</code></td><td><code>R1_1158的trace实参接的是工具审计账_不是空壳</code>（Test.kt:158，AssertionError）</td><td>PASS</td></tr><tr><td>F2</td><td>异常导致整轮失败</td><td><code>getOrElse</code> 改直抛 <code>throw t</code></td><td><code>R2_1158_注入异常_账本收到一行回执</code>（:301）＋<code>R4_1158_同轮同因只报一次</code>（:337），均 IllegalStateException</td><td>PASS</td></tr><tr><td>F3</td><td>同轮同因刷 10 条</td><td>去掉去重 <code>reportedFailure == key → false</code></td><td><code>R4_1158_同轮同因只报一次</code>（:342，AssertionError）</td><td>PASS</td></tr></tbody></table>
+<hr>
+<h2>一、病根与修法（链路逐跳）</h2>
+<p>病根（已核）：<code>AppearanceReadingRuntime.readings()</code> 用 <code>runCatching</code> 把异常吞成空列表，只在 <code>receiptLines()</code> 留一行内存回执；而 <code>BaopuRuntime</code> 的 <code>install(readings = …)</code> 没传 <code>trace</code> ⇒ <code>traceSink = null</code> ⇒ 回执无人消费 ⇒ <strong>静默降级</strong>。</p>
+<table><thead><tr><th>跳</th><th>位置（收工基线）</th><th>改前</th><th>改后</th></tr></thead><tbody><tr><td>装配</td><td><code>BaopuRuntime.kt:578</code>（trace 在 <code>:580</code>）</td><td><code>install(readings = …)</code> 只有一参</td><td>加 <code>trace = { line -&gt; RunLog.log(line) }</code></td></tr><tr><td>接收</td><td><code>AppearanceReadingRuntime.kt:52</code></td><td><code>traceSink</code> 由 <code>install</code> 置 null</td><td>生产接到 <code>RunLog</code>（落 <code>filesDir/logs/zhengdao-log.txt</code> 与 <code>errors.log</code>，错误行另进 <code>errors.log</code>）</td></tr><tr><td>异常</td><td><code>AppearanceReadingRuntime.kt:105-110</code></td><td><code>runCatching</code> 吞异常，只记内存回执</td><td>仍吞异常、返空表，但回执经 <code>traceSink</code> 出到账本</td></tr><tr><td>去重</td><td><code>AppearanceReadingRuntime.kt:120-129</code></td><td>无（每次炸都记一条）</td><td>键 <code>(轮号, 原因)</code>：同轮同因只占一次号</td></tr></tbody></table>
+<p><strong>为什么不阻断</strong>：<code>readings()</code> 的 <code>getOrElse</code> 仍返 <code>emptyList()</code>，<code>lines()</code> 仍返空表，738 尾部 <code>bodyLineProviders.flatMap</code>（<code>CalibrationWiring.kt:144</code>）照走，722 三行与其余块逐字不动——与&quot;没有异常&quot;的唯一差别是回执多了一行账，写作主链不中断。</p>
+<p><strong>回执样例（R2 真跑逐字）</strong>：</p>
+<pre><code>[外观读数] 读取失败：IllegalStateException（本轮无外观读数）</code></pre>
+<p>原因取 <code>Throwable::javaClass.simpleName</code>，不取 <code>message</code>（可能为空或含私有路径）。轮号取 <code>ActionStepClock.peek(&quot;&quot;).roundId</code>——全仓唯一轮钟（<code>RunEngine.kt:957</code> 每轮 <code>beginRound</code>），本层只 <code>peek</code> 只读不领号，绝不碰授权链的号。</p>
+<hr>
+<h2>二、判据逐条</h2>
+<ul><li><strong>R1</strong>：<code>AppearanceReadingRuntimeTest.wiringGaps()</code> 从磁盘取 <code>callBlock</code> 查两个实参；负例：无调用、仅 <code>trace =</code>、仅 <code>readings =</code> 三种都必咬。<code>R1_1158的trace实参接的是工具审计账_不是空壳</code> 另查块内含 <code>RunLog.log</code>，负例空块与 <code>trace = { }</code> 都不许假绿。</li><li><strong>R2</strong>：注入 <code>error(&quot;读源炸了&quot;)</code>，假接收者只允许收到一行，逐字比对；同时断言内存回执与账本同一行。</li><li><strong>R3</strong>：先取有读数的 <code>notes(trigger)</code> 基线，换异常源后断言 <code>notes</code> 等于基线去掉 <code>[外观读数]</code> 行后的结果，且非空。</li><li><strong>R4</strong>：同轮连读 10 次只 1 条；<code>ActionStepClock.beginRound()</code> 后同因再读成 2 条；同轮换异常类型再读成 3 条。</li><li><strong>R5</strong>：<code>git diff --name-only</code> 只有 <code>BaopuRuntime.kt</code>、<code>AppearanceReadingRuntime.kt</code>、<code>AppearanceReadingRuntimeTest.kt</code>；1042 的判定文件（<code>AppearanceJudge.kt</code>／<code>AppearanceReadingOf.kt</code>／<code>AppearanceSheet.kt</code>／<code>AppearanceSourceAssertTest.kt</code> 等）零改动。</li><li><strong>R6</strong>：无新文件、无新增顶层声明；新增的 <code>failureLock</code>／<code>reportedFailure</code>／<code>reportFailureOnce</code> 全为 <code>private</code>，公开面零变化（978 先例：internal/private 顶层声明无需登记）。</li><li><strong>R7</strong>：本文件第 1 行 <code>DONE</code>。</li></ul>
+<hr>
+<h2>三、夹具变异（F1–F3）</h2>
+<p>三套变异都从磁盘字节级改锚点（唯一命中后替换一次），跑 <code>AppearanceReadingRuntimeTest</code>，再<strong>字节级写回变异前备份</strong>并按归一换行核 sha256（三个变异还原 sha 全部一致：BaopuRuntime <code>5d23c24a…</code>、AppearanceReadingRuntime <code>41f36292…</code>）。</p>
+<blockquote><p>教训：tracked 且含本单合法未提交改动的文件，绝不能用 <code>git checkout --</code> 还原变异——那会连合法改动一起清成 HEAD。首次 F1 踩过，已改为字节级备份还原。</p></blockquote>
+<table><thead><tr><th>夹具</th><th>变异锚点</th><th>咬住的失败</th></tr></thead><tbody><tr><td>F1</td><td><code>trace = { line -&gt; RunLog.log(line) },</code> → <code>trace = { line -&gt; Unit },</code></td><td>BUILD FAILED 11m1s；<code>AssertionError at Test.kt:158</code></td></tr><tr><td>F2</td><td><code>reportFailureOnce(...); emptyList()</code> → <code>throw t</code></td><td>BUILD FAILED 6m6s；<code>IllegalStateException at Test.kt:301/:337</code>，13 tests 2 failed</td></tr><tr><td>F3</td><td><code>if (reportedFailure == key) false else {</code> → <code>if (false) false else {</code></td><td>BUILD FAILED 8m12s；<code>AssertionError at Test.kt:342</code></td></tr></tbody></table>
+<p>三个变异都失败在 <code>AppearanceReadingRuntimeTest</code>（非编译错误——是测试用例级 red），且失败点精确到本报告列出的断言行，符合&quot;变异读数要断言红在哪条代码上&quot;。</p>
+<hr>
+<h2>四、三道闸读数</h2>
+<table><thead><tr><th>闸</th><th>命令</th><th>读数</th></tr></thead><tbody><tr><td>JVM 判据</td><td><code>gradlew :app:cleanTestDebugUnitTest :app:testDebugUnitTest --tests com.example.zhengdao.baopu.state.appearance.AppearanceReadingRuntimeTest --no-daemon --max-workers=1 -Dorg.gradle.jvmargs=-Xmx5g -Pkotlin.compiler.execution.strategy=in-process</code></td><td><code>tests=13 failures=0 errors=0</code>；BUILD SUCCESSFUL in 8m54s（最终 dc5c9500f）；07642f52f 上 18m8s 全绿</td></tr><tr><td>detekt 预算</td><td><code>gradlew :app:detektReport</code> ＋ <code>ZHENGDAO_ROOT=&lt;树&gt; python tools/check-detekt-budget.py</code></td><td>当前 188 / 预算 188（CyclomaticComplexMethod）——<strong>存量不动，无新增</strong>；UI 冻结区 43/44</td></tr><tr><td>detekt 硬墙</td><td><code>gradlew :app:detektWall</code></td><td>BUILD SUCCESSFUL in 1m5s（圈复杂度墙 189 未破）</td></tr><tr><td>Android Lint</td><td><code>gradlew :app:lintDebug</code> ＋ <code>python tools/check-lint-budget.py</code></td><td>BUILD SUCCESSFUL in 30m35s；<code>total=0 errors=0 warnings=0 infos=0</code>（另 9 条网络/版本类不计预算）</td></tr></tbody></table>
+<hr>
+<h2>五、复现</h2>
+<pre><code>cd C:/Users/guoli/AndroidStudioProjects/wt-1158
+git rev-parse --short origin/main          # dc5c9500f（收工）
+git rev-list --left-right --count origin/main...HEAD   # 0 0
+git diff --name-only                        # 仅 3 文件
+grep -n &quot;trace = { line -&gt; RunLog.log(line) }&quot; app/src/main/java/com/example/zhengdao/baopu/BaopuRuntime.kt   # :580
+grep -n &quot;reportFailureOnce\|读取失败&quot; app/src/main/java/com/example/zhengdao/baopu/state/appearance/AppearanceReadingRuntime.kt</code></pre>
+<hr>
+<h2>六、基线演进与重跑口径</h2>
+<table><thead><tr><th>时点</th><th>origin/main</th><th>动作</th></tr></thead><tbody><tr><td>开工 / 变异 / 首次基线</td><td>b4bf07170</td><td>生产＋测试改动；targeted 13/13（BUILD SUCCESSFUL 14m10s）；F1–F3 三变异咬红</td></tr><tr><td>第一次 rebase</td><td>07642f52f</td><td>主线 5 提交，其中 <code>6cac452d3</code> 碰 <code>BaopuRuntime.kt</code>（1148 cards 实参）。重跑：targeted 13/13、detekt 188/188、detektWall PASS、lint 0/0 全绿</td></tr><tr><td>最终 rebase</td><td>dc5c9500f</td><td>主线 4 提交（<code>1128</code>/<code>1148</code> 测试侧修正），与我三个文件零交集。重跑 targeted 13/13（BUILD SUCCESSFUL 8m54s）</td></tr></tbody></table>
+<p>detekt/lint 闸读数取自 07642f52f；其后 4 提交只动 <code>ContentAnchor*.kt</code>、<code>AppearanceSourceAssertTest.kt</code>、<code>AppearanceWiringTest.kt</code>、<code>CastingCardSourceTest.kt</code>，与本报告三文件及两道闸的输入零交集，且 targeted 测试已在 dc5c9500f 重跑全绿。</p>
+<hr>
+<h2>七、边界与未做</h2>
+<ul><li>未上真机；账本落盘行为由 <code>RunLog.log</code> 自身既有测试覆盖，本单只证明回执行逐字送到该接收者。</li><li>未改 <code>docs/装配登记表.md</code> 的历史行号快照（其中 <code>BaopuRuntime.kt:558</code> 已随多次合入漂到 <code>:578</code>）；那是时点记录，不是本单判据。</li><li>未建 PR、未推远端；合并权在用户。</li><li>未新增工具/资源 ⇒ 无需同步 <code>GROUP_OF</code>／<code>ENTRIES</code>／<code>strings_baopu_*</code>／风险矩阵／装配登记表（R6）。</li></ul></div></body></html>

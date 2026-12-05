@@ -571,8 +571,13 @@ internal object BaopuRuntime {
         // 读数＝1042 的唯一入口（一个字不改）。行由 738 尾部带回本轮上下文（852／995／1103／1106
         // 同一条通路，经 CalibrationWiring.addBodyLine 注册，**不另开缝**）。
         // 三源都没索引到人 ⇒ 空表 ⇒ 主链输出与"没有本单"逐字节一致；判红照旧判红，本层不替人裁。
+        // 一千一百五十八批 · 失败回执接真实接收者：以前 `trace` 没实参 ⇒ traceSink=null ⇒
+        // 读源异常只进内存 receiptLines()、生产无人消费（静默降级）。这里接到工具审计账
+        // （RunLog 落 filesDir/logs/zhengdao-log.txt 与 errors.log），只记一行、不抛、不改判定；
+        // readings() 仍返空表 ⇒ 本轮照走（不拖垮写作），同轮同因由读取层按全仓轮钟去重。
         com.example.zhengdao.baopu.state.appearance.AppearanceReadingRuntime.install(
             readings = { com.example.zhengdao.baopu.state.appearance.AppearanceAssembly.readings() },
+            trace = { line -> RunLog.log(line) },
         )
         // 八百七十批：躯干写后校验并入 852 唯一写后口；人源未绑，可见位由调用方提供（pending:687）。
         com.example.zhengdao.baopu.state.bodyparts.TorsoRuntime.install()
