@@ -5,9 +5,12 @@
   --tier gold   只跑 gold tier（必须 confirmed）
   --tier silver 只跑 silver tier（draft，回归用）
 
-跑前校验（1162）：tier 里任何一条的状态与 tier 不符、或是孤儿 ID、或同 tier 重复登记，
-**一条都不跑**，直接拒跑并点名是哪几条。1162 的病根就是「已人工确认的样例仍留在 silver
-被当候选跑」——只在 check 里报红不够，跑的时候必须先拦住。
+跑前校验（1162 建 · 1175 补 gold 准入）：tier 里任何一条的状态与 tier 不符、孤儿 ID、
+同 tier 重复登记 ⇒ **一条都不跑**，直接拒跑并点名是哪几条。
+1175 补：gold tier 逐条核人工确认记录（who/when/basis），缺 ⇒ 同样拒跑并点名条目。
+执行入口自带准入，不依赖「调用方先跑过 check-watchset」这个外部前提。这是执行拦截
+（拒跑），与 check 的 R2.gold（静态报红）性质不同，不算同一缺口咬两条门禁判据。
+1162 的病根是「已人工确认的样例仍留在 silver 被当候选跑」——只在 check 里报红不够。
 
 输出三数（必有，不许只报「通过」）：
   命中  实测 == 期望（含 GREEN 与 RED 各类）
@@ -15,7 +18,8 @@
   误报  其余不一致（期望 GREEN 却红，或 RED 码串到别的判据）
 三数之和恒等于本 tier 条数。
 
-退出码：0 三数无漏报无误报；1 有漏报/误报；2 无此 tier；3 拒跑（状态与 tier 不符/孤儿/重 ID）。
+退出码：0 三数无漏报无误报；1 有漏报/误报；2 无此 tier；
+        3 拒跑（状态与 tier 不符/孤儿/重 ID/gold 缺人工确认记录）。
 
 用法：python run-watchset.py --tier gold|silver [--data path] [--json]
 """
@@ -51,8 +55,10 @@ def run_one(entry):
 def precheck(data, tier):
     """跑前校验（纯函数）：返回 (ids, 问题列表)。ids 为 None 表该 tier 不存在。
 
-    只核**状态**（tier_status_ok），不核人确认记录——记录缺口归 check-watchset 的
-    R2.gold 报，这里重复核会让同一个缺口咬两条判据，变异没法单点定位。
+    1162：所有 tier 核**状态**（tier_status_ok）＋孤儿＋重 ID。
+    1175：gold 额外核**人工确认记录**（record_ok）——执行入口自带准入，不依赖调用方
+    先跑过 check（check 是静态体检，这里是执行拦截，性质不同，不算同一缺口双咬）。
+    silver 仍只核状态：draft 本就不该有确认记录，核了反而会把干净夹具误拒。
     """
     ids = (data.get("tiers") or {}).get(tier)
     if not isinstance(ids, list):
@@ -76,6 +82,9 @@ def precheck(data, tier):
         if not ws.tier_status_ok(es[0], tier):
             probs.append("%s status=%s，%s tier 只收 %s" % (
                 eid, es[0].get("status"), tier, "/".join(ws.TIER_STATE[tier])))
+            continue
+        if tier == "gold" and not ws.record_ok(es[0].get("confirm")):
+            probs.append("%s 缺人工确认记录 who/when/basis（gold 执行准入）" % eid)
     return ids, probs
 
 
@@ -118,7 +127,8 @@ def main():
         print("无 tier=%s" % a.tier)
         return 2
     if probs:
-        print("拒跑：tier=%s 有 %d 条状态/登记与 tier 不符，一条都没跑" % (a.tier, len(probs)))
+        print("拒跑：tier=%s 有 %d 条准入不过（状态/登记/gold 确认记录），一条都没跑" %
+              (a.tier, len(probs)))
         for x in probs:
             print("  - %s" % x)
         return 3

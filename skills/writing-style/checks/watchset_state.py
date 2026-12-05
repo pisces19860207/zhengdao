@@ -20,12 +20,19 @@
   tier_status_ok(entry, tier)  只看状态：该条状态是否属于该 tier（跑前校验用）
   gold_eligible(entry)  进 gold 的机械条件＝状态＋人确认＋期望/依据，三者齐
   tier_sync(tiers, eid, entry) 流转后同步 tiers（纯函数，返回新 tiers 与已做动作）
-  tier_dir_findings(data)      三向：gold⊆confirmed／confirmed∉silver／silver⊆draft
+  tier_dir_findings(data)      三向：gold⊆confirmed／confirmed∉silver／silver⊆draft（边界见下）
   tier_id_findings(data)       重复 ID（entries 内／同一 tier 内）与孤儿 ID（tier 指向不存在的条目）
 
 1162 的病根：状态改了而 tiers 不动 ⇒「已人工确认的条目仍留在 silver 被当候选跑」。
 同步与三向体检都在本件做（唯一取值处），`tools/watchset-transition.py` 与
 `check-watchset.py` / `run-watchset.py` 只调用，不各写一份等价判定。
+
+1175 的边界划分（谁管状态、谁管成员；一个错只红一条）：
+  · R5.spill 管**成员归属**：已 confirmed 的条目不得留在 silver（流转后漏除名）。
+    它专属认领「status=confirmed 出现在 silver」这一种错。
+  · R5.silverdir 管**状态合法性**：silver 成员状态必须是 draft；confirmed 那种归属错误
+    由 spill 认领，故本方向对 confirmed 放行，不重复报。
+  ⇒ confirmed@silver 只红 spill；deprecated/rejected/非法态@silver 只红 silverdir。
 """
 import argparse
 import json
@@ -154,9 +161,12 @@ def _by_id(data):
 def tier_dir_findings(data):
     """三向体检，分方向返回（谁的问题谁背，变异才咬得住单点）：
 
-      gold    gold tier 每条必须 confirmed
-      spill   confirmed 不许留在 silver（1162 病根：人工确认过的样例还被当候选跑）
-      silver  silver tier 每条必须 draft
+      gold    gold tier 每条必须 confirmed（状态合法性）
+      spill   confirmed 不许留在 silver（成员归属：流转后漏除名，1162 病根）
+      silver  silver tier 每条必须 draft（状态合法性；confirmed 归 spill，不重复报）
+
+    边界（1175）：同一个错只红一条——confirmed@silver ⇒ 只红 spill；其余非 draft@silver
+    ⇒ 只红 silver。实现上 spill 用 if、silver 用 elif，永不双红。
     孤儿（tier 指向不存在的条目）不在本函数报，由 tier_id_findings 报。
     """
     by_id = _by_id(data)
@@ -174,10 +184,15 @@ def tier_dir_findings(data):
         if not es:
             continue
         for e in es:
-            if e.get("status") == "confirmed":
+            st = e.get("status")
+            if st == "confirmed":
+                # R5.spill 专属认领「成员归属」错：draft→confirmed 流转后漏从 silver 除名。
+                # silverdir 下面用 elif 放行 confirmed——同一个错不许同时咬两条，否则变异失去单点定位。
                 out["spill"].append("silver %s 已 confirmed（人工确认过的不许当候选跑）" % eid)
-            if e.get("status") != "draft":
-                out["silver"].append("silver %s status=%r（应 draft）" % (eid, e.get("status")))
+            elif st != "draft":
+                # R5.silverdir 管「状态合法性」：silver 成员状态须为 draft；
+                # confirmed 的归属错误归 spill，这里不重复报（边界见模块 docstring）。
+                out["silver"].append("silver %s status=%r（应 draft）" % (eid, st))
     return out
 
 
@@ -253,7 +268,17 @@ def selftest():
     fd = tier_dir_findings(dirty)
     checks.append(("dir-gold-not-confirmed", bool(fd["gold"])))
     checks.append(("dir-confirmed-in-silver", bool(fd["spill"])))
-    checks.append(("dir-silver-not-draft", bool(fd["silver"])))
+    # 1175 边界：confirmed@silver 归 spill 专属，silverdir 放行——
+    # 这两个负例咬住「elif 改回独立 if」的退化（同一个错双红）。
+    checks.append(("boundary-confirmed-only-spill",
+                   bool(fd["spill"]) and not fd["silver"]))
+    # 银层方向另用 deprecated 夹具咬：它不属于 spill 认领范围，必须只红 silverdir。
+    dep_silver = {"tiers": {"gold": [], "silver": ["D"]},
+                  "entries": [{"id": "D", "status": "deprecated"}]}
+    fd_dep = tier_dir_findings(dep_silver)
+    checks.append(("dir-silver-not-draft", bool(fd_dep["silver"])))
+    checks.append(("boundary-deprecated-only-silver",
+                   bool(fd_dep["silver"]) and not fd_dep["spill"]))
     clean = {"tiers": {"gold": ["A"], "silver": ["B"]},
              "entries": [{"id": "A", "status": "confirmed", "expect": "GREEN", "basis": "x",
                           "confirm": dict(rec)}, {"id": "B", "status": "draft"}]}

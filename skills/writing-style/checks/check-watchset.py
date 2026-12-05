@@ -7,8 +7,8 @@
   R3.fields    每条有期望（GREEN/RED…）与依据
   R4.duplicate 同一条（同 id 或同正文）不许同时存在 draft 与 confirmed 两份
   R5.golddir   gold ⊆ confirmed（gold 里每条必须是 confirmed）          ┐
-  R5.spill     confirmed ∉ silver（人工确认过的不许留在候选层被跑）      ├ 1162 三向
-  R5.silverdir silver ⊆ draft（silver 里每条必须是 draft）              ┘
+  R5.spill     confirmed ∉ silver（成员归属：确认后漏除名，专属认领）    ├ 1162 三向／1175 划界
+  R5.silverdir silver ⊆ draft（状态合法性；confirmed 归 spill，不重复报）┘
   R6.idmap     重复 ID（entries 内／同一 tier 内）与孤儿 ID（tier 指向不存在的条目）⇒ 红
 
 R1–R4 是 1130 就有的判据，1162 逐字未动（只在其后追加行）；新增的行各有独立 id，
@@ -90,9 +90,9 @@ def validate(data):
 
     # R5 三向（1162）：状态与 tier 必须互相锁住，不只是 gold→confirmed 单向。
     dirs = ws.tier_dir_findings(data)
-    for aid, key, label in (("R5.golddir", "gold", "gold ⊆ confirmed"),
-                            ("R5.spill", "spill", "confirmed ∉ silver"),
-                            ("R5.silverdir", "silver", "silver ⊆ draft")):
+    for aid, key, label in (("R5.golddir", "gold", "gold ⊆ confirmed（状态合法性）"),
+                            ("R5.spill", "spill", "confirmed ∉ silver（成员归属，专属）"),
+                            ("R5.silverdir", "silver", "silver ⊆ draft（状态合法性；confirmed 归 spill）")):
         rows.append({"id": aid, "ok": not dirs[key],
                      "detail": "%s；问题=%s" % (label, dirs[key] or "无")})
 
