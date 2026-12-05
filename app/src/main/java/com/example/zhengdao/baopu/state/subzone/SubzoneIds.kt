@@ -26,7 +26,7 @@ package com.example.zhengdao.baopu.state.subzone
  *
  * 这里**不是第二份 13 区表**：只有 8 个字符串，没有区名、没有可观察特征。
  */
-object ZoneRef {
+object ZoneIdRef {
     const val GLANS = "glans"
     const val CORONA = "corona"
     const val SULCUS = "sulcus"
@@ -95,28 +95,28 @@ enum class SubzoneId(
     val zoneId: String,
     val side: SubzoneSide,
 ) {
-    APEX("apex", "龟头·尖端", SubzoneGroup.GLANS, ZoneRef.GLANS, SubzoneSide.AXIS),
-    GLANS_BODY("glansbody", "龟头·体部", SubzoneGroup.GLANS, ZoneRef.GLANS, SubzoneSide.RING),
+    APEX("apex", "龟头·尖端", SubzoneGroup.GLANS, ZoneIdRef.GLANS, SubzoneSide.AXIS),
+    GLANS_BODY("glansbody", "龟头·体部", SubzoneGroup.GLANS, ZoneIdRef.GLANS, SubzoneSide.RING),
     // 887 的标准答案：zoneId=corona（13 区里单列的一区，判定单位）＋ group=龟头（解剖归类）——两个都留。
     // 只留 zoneId=glans 会改写 13 区（连坐 731／660／804）；只留 group 会让 727／867 找不到判定单位。
-    GLANS_CROWN("corona", "龟头·冠部", SubzoneGroup.GLANS, ZoneRef.CORONA, SubzoneSide.RING),
+    GLANS_CROWN("corona", "龟头·冠部", SubzoneGroup.GLANS, ZoneIdRef.CORONA, SubzoneSide.RING),
 
-    SULCUS("sulcus", "冠状沟", SubzoneGroup.SULCUS, ZoneRef.SULCUS, SubzoneSide.RING),
+    SULCUS("sulcus", "冠状沟", SubzoneGroup.SULCUS, ZoneIdRef.SULCUS, SubzoneSide.RING),
 
-    FRENULUM("frenulum", "系带", SubzoneGroup.FRENULUM, ZoneRef.FRENULUM, SubzoneSide.VENTRAL),
+    FRENULUM("frenulum", "系带", SubzoneGroup.FRENULUM, ZoneIdRef.FRENULUM, SubzoneSide.VENTRAL),
 
-    SHAFT_PROXIMAL("shaftProximal", "柱身·近端", SubzoneGroup.SHAFT, ZoneRef.SHAFT, SubzoneSide.RING),
-    SHAFT_MID("shaftMid", "柱身·中段", SubzoneGroup.SHAFT, ZoneRef.SHAFT, SubzoneSide.RING),
-    SHAFT_DISTAL("shaftDistal", "柱身·远端", SubzoneGroup.SHAFT, ZoneRef.SHAFT, SubzoneSide.RING),
+    SHAFT_PROXIMAL("shaftProximal", "柱身·近端", SubzoneGroup.SHAFT, ZoneIdRef.SHAFT, SubzoneSide.RING),
+    SHAFT_MID("shaftMid", "柱身·中段", SubzoneGroup.SHAFT, ZoneIdRef.SHAFT, SubzoneSide.RING),
+    SHAFT_DISTAL("shaftDistal", "柱身·远端", SubzoneGroup.SHAFT, ZoneIdRef.SHAFT, SubzoneSide.RING),
 
-    RADIX("radix", "根部", SubzoneGroup.RADIX, ZoneRef.RADIX, SubzoneSide.AXIS),
+    RADIX("radix", "根部", SubzoneGroup.RADIX, ZoneIdRef.RADIX, SubzoneSide.AXIS),
 
-    MEATUS_RIM("meatusRim", "尿道口·口缘", SubzoneGroup.MEATUS, ZoneRef.MEATUS, SubzoneSide.VENTRAL),
-    MEATUS_SLIT("meatusSlit", "尿道口·裂隙方向", SubzoneGroup.MEATUS, ZoneRef.MEATUS, SubzoneSide.VENTRAL),
+    MEATUS_RIM("meatusRim", "尿道口·口缘", SubzoneGroup.MEATUS, ZoneIdRef.MEATUS, SubzoneSide.VENTRAL),
+    MEATUS_SLIT("meatusSlit", "尿道口·裂隙方向", SubzoneGroup.MEATUS, ZoneIdRef.MEATUS, SubzoneSide.VENTRAL),
 
-    PREPUCE_INNER("prepuceInner", "包皮·内板", SubzoneGroup.PREPUCE, ZoneRef.PREPUCE, SubzoneSide.RING),
-    PREPUCE_OUTER("prepuceOuter", "包皮·外板", SubzoneGroup.PREPUCE, ZoneRef.PREPUCE, SubzoneSide.RING),
-    PREPUCE_ORIFICE("prepuceOrifice", "包皮·口缘", SubzoneGroup.PREPUCE, ZoneRef.PREPUCE, SubzoneSide.RING),
+    PREPUCE_INNER("prepuceInner", "包皮·内板", SubzoneGroup.PREPUCE, ZoneIdRef.PREPUCE, SubzoneSide.RING),
+    PREPUCE_OUTER("prepuceOuter", "包皮·外板", SubzoneGroup.PREPUCE, ZoneIdRef.PREPUCE, SubzoneSide.RING),
+    PREPUCE_ORIFICE("prepuceOrifice", "包皮·口缘", SubzoneGroup.PREPUCE, ZoneIdRef.PREPUCE, SubzoneSide.RING),
     ;
 
     companion object {

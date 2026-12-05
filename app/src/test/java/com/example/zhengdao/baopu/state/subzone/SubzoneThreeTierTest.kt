@@ -86,18 +86,18 @@ class SubzoneThreeTierTest {
 
     /** 声明行是否两个字段都在。拆出来是为了给闸做负例自检（闸自己也要有人验）。 */
     private fun bothFieldsOn(line: String): Boolean =
-        line.contains("ZoneRef.CORONA") && line.contains("SubzoneGroup.GLANS")
+        line.contains("ZoneIdRef.CORONA") && line.contains("SubzoneGroup.GLANS")
 
     @Test
     fun Z2_corona双字段都在_zone是判定单位group是归类() {
         // 独立预期：13 区词表里 corona 自成一区（`docs/facts/anatomy-zones.json`），
-        // 派工单口径里冠部归「龟头」组。两个都是字面量，不拿 ZoneRef 自己证自己。
+        // 派工单口径里冠部归「龟头」组。两个都是字面量，不拿 ZoneIdRef 自己证自己。
         assertEquals("corona 的判定单位必须是 13 区的 corona，不许并进 glans", "corona", SubzoneId.GLANS_CROWN.zoneId)
         assertEquals("corona 的解剖归类必须是龟头组", "龟头", SubzoneId.GLANS_CROWN.group.label)
         val decl = sourceText(SUBZONE_IDS).lines().single { it.contains("GLANS_CROWN(") }
-        assertTrue("声明行丢了 zoneId=corona（冠被并进龟头就是改 13 区）：$decl", decl.contains("ZoneRef.CORONA"))
+        assertTrue("声明行丢了 zoneId=corona（冠被并进龟头就是改 13 区）：$decl", decl.contains("ZoneIdRef.CORONA"))
         assertTrue("声明行丢了 group=龟头（冠被降成纯呈现用语）：$decl", decl.contains("SubzoneGroup.GLANS"))
-        assertTrue("闸有牙自检：缺 group 的假声明必须判 false", !bothFieldsOn("GLANS_CROWN(\"corona\", \"冠部\", ZoneRef.CORONA, SubzoneSide.RING),"))
+        assertTrue("闸有牙自检：缺 group 的假声明必须判 false", !bothFieldsOn("GLANS_CROWN(\"corona\", \"冠部\", ZoneIdRef.CORONA, SubzoneSide.RING),"))
         assertTrue("闸有牙自检：缺 zone 的假声明必须判 false", !bothFieldsOn("GLANS_CROWN(\"corona\", \"冠部\", SubzoneGroup.GLANS, SubzoneSide.RING),"))
     }
 

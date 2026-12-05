@@ -185,8 +185,8 @@ class SubzoneSourceAssertTest {
     fun 宿主区都在十三区词表里() {
         val ids = Regex("\"zone_id\":\\s*\"([^\"]+)\"").findAll(factsFile().readText()).map { it.groupValues[1] }.toSet()
         assertEquals("十三区词表应仍是 13 区", 13, ids.size)
-        val mine = setOf(ZoneRef.GLANS, ZoneRef.CORONA, ZoneRef.SULCUS, ZoneRef.FRENULUM,
-            ZoneRef.SHAFT, ZoneRef.RADIX, ZoneRef.MEATUS, ZoneRef.PREPUCE)
+        val mine = setOf(ZoneIdRef.GLANS, ZoneIdRef.CORONA, ZoneIdRef.SULCUS, ZoneIdRef.FRENULUM,
+            ZoneIdRef.SHAFT, ZoneIdRef.RADIX, ZoneIdRef.MEATUS, ZoneIdRef.PREPUCE)
         val unknown = mine - ids
         assertTrue("本单元引用了词表里没有的区：$unknown", unknown.isEmpty())
         for (id in SubzoneId.entries) {
@@ -198,8 +198,8 @@ class SubzoneSourceAssertTest {
 
     @Test
     fun 缝一致_SubzoneSource转发本单元_不另存清单() {
-        for (zone in setOf(ZoneRef.GLANS, ZoneRef.CORONA, ZoneRef.SULCUS, ZoneRef.FRENULUM,
-            ZoneRef.SHAFT, ZoneRef.RADIX, ZoneRef.MEATUS, ZoneRef.PREPUCE)) {
+        for (zone in setOf(ZoneIdRef.GLANS, ZoneIdRef.CORONA, ZoneIdRef.SULCUS, ZoneIdRef.FRENULUM,
+            ZoneIdRef.SHAFT, ZoneIdRef.RADIX, ZoneIdRef.MEATUS, ZoneIdRef.PREPUCE)) {
             assertEquals(
                 "区 $zone 的缝与本表不一致",
                 SubzoneId.ofZone(zone).map { it.code },

@@ -19,9 +19,9 @@ object SurfaceDeriver {
     }
 
     /** 主推导：五维齐、每维带来源。 */
-    fun derive(s: TrackStateSnapshot): SurfaceState {
+    fun derive(s: TrackStateSnapshot): SpeechSurfaceState {
         validate(s)
-        return SurfaceState(
+        return SpeechSurfaceState(
             listOf(
                 SurfaceLevel(SurfaceAxis.PATIENCE, patience(s), "轮数${s.turns}·显性度Lv${s.salience}"),
                 SurfaceLevel(SurfaceAxis.INTOXICATION, s.intoxication, "外部喂入酒意信号"),

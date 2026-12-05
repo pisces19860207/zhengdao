@@ -104,8 +104,8 @@ class SubzoneTableTest {
 
     @Test
     fun 宿主区_八个区各有子区_区外返回空表() {
-        val zones = setOf(ZoneRef.GLANS, ZoneRef.CORONA, ZoneRef.SULCUS, ZoneRef.FRENULUM,
-            ZoneRef.SHAFT, ZoneRef.RADIX, ZoneRef.MEATUS, ZoneRef.PREPUCE)
+        val zones = setOf(ZoneIdRef.GLANS, ZoneIdRef.CORONA, ZoneIdRef.SULCUS, ZoneIdRef.FRENULUM,
+            ZoneIdRef.SHAFT, ZoneIdRef.RADIX, ZoneIdRef.MEATUS, ZoneIdRef.PREPUCE)
         for (zone in zones) {
             assertTrue("区 $zone 没有子区行", SubzoneTable.rowsOfZone(zone).isNotEmpty())
             assertTrue("区 $zone 未登记为有子区", SubzoneId.hasZone(zone))
@@ -113,9 +113,9 @@ class SubzoneTableTest {
         assertTrue("睾丸不在本单元范围（不许凭空造子区）", !SubzoneId.hasZone("testis"))
         assertTrue(SubzoneTable.rowsOfZone("testis").isEmpty())
         assertTrue(SubzoneId.ofZone("scrotum").isEmpty())
-        assertEquals("龟头宿主两行（体部／尖端）", 2, SubzoneId.ofZone(ZoneRef.GLANS).size)
-        assertEquals("冠部宿主是 corona 自成一区", 1, SubzoneId.ofZone(ZoneRef.CORONA).size)
-        assertEquals("柱身三段", 3, SubzoneId.ofZone(ZoneRef.SHAFT).size)
+        assertEquals("龟头宿主两行（体部／尖端）", 2, SubzoneId.ofZone(ZoneIdRef.GLANS).size)
+        assertEquals("冠部宿主是 corona 自成一区", 1, SubzoneId.ofZone(ZoneIdRef.CORONA).size)
+        assertEquals("柱身三段", 3, SubzoneId.ofZone(ZoneIdRef.SHAFT).size)
     }
 
     @Test

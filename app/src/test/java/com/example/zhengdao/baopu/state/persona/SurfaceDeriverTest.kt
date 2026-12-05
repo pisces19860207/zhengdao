@@ -8,7 +8,7 @@ import org.junit.Test
 
 class SurfaceDeriverTest {
 
-    private fun tier(st: SurfaceState, axis: SurfaceAxis): Int =
+    private fun tier(st: SpeechSurfaceState, axis: SurfaceAxis): Int =
         st.levels.first { it.axis == axis }.tier
 
     @Test

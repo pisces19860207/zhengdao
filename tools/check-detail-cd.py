@@ -59,7 +59,7 @@ LABEL_TOKENS = (
 D930_TOKENS = (
     "valueOrder", "ValueOrder", "价值序", "价值排序", "ValueAxis", "PersonaValues",
     "CoreNeed", "coreConflict", "BIG_FIVE_AXES", "BigFive", "bigFive", "五因子", "大五",
-    "TraitLayer", "AxisValue", "SurfaceState", "SurfaceAxis", "MoodTier", "Emotion",
+    "TraitLayer", "AxisValue", "SurfaceState", "SpeechSurfaceState", "SurfaceAxis", "MoodTier", "Emotion",
     "PersonaMoodState", "STATE_PRESSURE", "ClinicalCategory", "PersonaLanguage",
     "STATE_MIN", "STATE_MAX", "湿度",
 )

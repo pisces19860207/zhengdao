@@ -200,7 +200,7 @@
 
 - **purpose**：三层性格模型（底层需求/恐惧/价值排序 core＋七轴稳定 trait＋由角色轨状态推的五维表层 state）与语声十维、台词样本，并以台词互换测试证明两人不是一张嘴。
 - **inputs**：CoreLayer（3–5 条 CoreDrive 带 need/coreFear/rank/trigger）；TraitLayer 七轴；TrackStateSnapshot（turns/salience/dStage/intoxication/fatigue/stanceLabel/vetoActive）；VoiceLine/VoiceDimensions/LineFeatures。
-- **outputs**：Persona（三层＋voice）；SurfaceState 五维各带 source；CheckReport（红/提示）；SwapResult/Mismatch 与 passed；line() 快照。
+- **outputs**：Persona（三层＋voice）；SpeechSurfaceState 五维各带 source；CheckReport（红/提示）；SwapResult/Mismatch 与 passed；line() 快照。
 - **dependsOn**：无
 - **source/status**：模型 / 独立验证
 - **callWhen**：需要给角色落一份分层性格档案、由当前状态推表层五维（不改 core/trait）、检查三层齐/口头禅真出现/崩相必指定，或验证同场两人台词可区分时。

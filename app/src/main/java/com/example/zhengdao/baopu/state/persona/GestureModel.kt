@@ -2,7 +2,7 @@
 // 可参考的官方资料清单见仓库根目录 PROVENANCE.md。
 //
 // 第九百四十批 · 情绪动作个体化：人物私有动作簿 + 段落事件。
-// habitGestures 只在本包聚合，不进 SurfaceState.tags；gestureId 可空，「她没动」是合法写法。
+// habitGestures 只在本包聚合，不进 SpeechSurfaceState.tags；gestureId 可空，「她没动」是合法写法。
 package com.example.zhengdao.baopu.state.persona
 
 /** 一条人物私有习惯动作。四要素可空是为了让判据能报出缺了哪几项，而不是构造时抛异常。 */

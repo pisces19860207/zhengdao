@@ -161,7 +161,7 @@ class PersonaChecksTest {
     @Test
     fun `判据_只给性格开朗而无状态来源判红`() {
         // 表层五维齐，但每维 source 为空 ⇒ 不是状态推出来的 ⇒ 红。
-        val noSource = SurfaceState(
+        val noSource = SpeechSurfaceState(
             SurfaceAxis.entries.map { SurfaceLevel(it, 0, "") },
         )
         val r = PersonaChecks.check(PersonaFixture.persona().copy(surface = noSource))

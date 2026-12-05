@@ -13,7 +13,7 @@ class GestureSourceAssertTest {
     private val ownFiles = listOf("GestureCatalog.kt", "GestureModel.kt", "GestureChecks.kt")
     private val importLine = Regex("(?m)^[ \\t]*import[ \\t]+\\S")
     private val publicDecl = Regex("(?m)^[ \\t]*(?:data[ \\t]+)?(?:class|object|interface|typealias)[ \\t]+")
-    private val habitInSurface = Regex("data class SurfaceState\\([^)]*habitGestures")
+    private val habitInSurface = Regex("data class SpeechSurfaceState\\([^)]*habitGestures")
 
     @Test
     fun `三件生产件都在同包且零import零公开顶层声明`() {
@@ -51,16 +51,16 @@ class GestureSourceAssertTest {
     }
 
     @Test
-    fun `habitGestures只在persona包且不在SurfaceState的tags里`() {
+    fun `habitGestures只在persona包且不在SpeechSurfaceState的tags里`() {
         val model = code("PersonaModel.kt")
-        assertFalse("SurfaceState 不得塞 habitGestures", habitInSurface.containsMatchIn(model))
+        assertFalse("SpeechSurfaceState 不得塞 habitGestures", habitInSurface.containsMatchIn(model))
         assertTrue(
-            "负例自检：SurfaceState 里塞 habitGestures 必须被抓住",
-            habitInSurface.containsMatchIn("data class SurfaceState(val tags: List<String>, val habitGestures: List<Int>)"),
+            "负例自检：SpeechSurfaceState 里塞 habitGestures 必须被抓住",
+            habitInSurface.containsMatchIn("data class SpeechSurfaceState(val tags: List<String>, val habitGestures: List<Int>)"),
         )
-        assertFalse("负例自检：没有 habitGestures 的 SurfaceState 不得误判", habitInSurface.containsMatchIn("data class SurfaceState(val tags: List<String>)"))
-        val surfaceBlock = model.substringAfter("data class SurfaceState").take(160)
-        assertTrue("SurfaceState.tags 保持原样", "val tags" in surfaceBlock)
+        assertFalse("负例自检：没有 habitGestures 的 SpeechSurfaceState 不得误判", habitInSurface.containsMatchIn("data class SpeechSurfaceState(val tags: List<String>)"))
+        val surfaceBlock = model.substringAfter("data class SpeechSurfaceState").take(160)
+        assertTrue("SpeechSurfaceState.tags 保持原样", "val tags" in surfaceBlock)
         val roots = File(repositoryRoot(), "app/src/main/java")
         val holders = roots.walkTopDown().filter { it.isFile && it.extension == "kt" }
             .filter { "val habitGestures" in it.readText() }.map { it.name }.toList()

@@ -123,7 +123,7 @@ data class SurfaceLevel(val axis: SurfaceAxis, val tier: Int, val source: String
 }
 
 /** 表层状态：五轴齐，每轴带推导依据。 */
-data class SurfaceState(
+data class SpeechSurfaceState(
     val levels: List<SurfaceLevel>,
     val tags: List<String> = emptyList(),
 )
@@ -193,6 +193,6 @@ data class CheckReport(val items: List<CheckItem>) {
 data class Persona(
     val core: CoreLayer,
     val trait: TraitLayer,
-    val surface: SurfaceState,
+    val surface: SpeechSurfaceState,
     val voice: PersonaVoice,
 )

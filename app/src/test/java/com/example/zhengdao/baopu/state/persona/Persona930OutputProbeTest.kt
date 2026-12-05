@@ -203,7 +203,7 @@ class Persona930OutputProbeTest {
         val annotation = report.items.single { it.code == "TRAIT_AXES" }.message
         assertTrue("缺十二轴标注原文：$annotation", "819 七轴 → 930 十二轴（新增五因子）" in annotation)
         assertTrue("缺五因子读数：$annotation", "agreeableness=3(EXPLICIT)" in annotation)
-        assertEquals("设计文档L42：标签只在 SurfaceState.tags", listOf("傲娇"), enhancement.base.surface.tags)
+        assertEquals("设计文档L42：标签只在 SpeechSurfaceState.tags", listOf("傲娇"), enhancement.base.surface.tags)
     }
 
     private fun overTier(core: CoreLayer, tier: Int): List<CheckItem> {

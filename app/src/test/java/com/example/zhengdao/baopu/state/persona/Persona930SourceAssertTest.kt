@@ -16,6 +16,7 @@ class Persona930SourceAssertTest {
         "GestureCatalog.kt", "GestureModel.kt", "GestureChecks.kt",
     )
     private val base819Files = listOf("PersonaModel.kt", "PersonaChecks.kt", "SurfaceDeriver.kt", "VoiceSwap.kt")
+    // 1149 批一：这是 zone 侧体表三档记录，名字保持 SurfaceState，与人格侧 SpeechSurfaceState 分开钉。
     private val zoneSurfaceState = "app/src/main/java/com/example/zhengdao/baopu/state/zone/ZoneState.kt"
     private val declarationKeywords = setOf("fun", "val", "var", "class", "object", "interface", "enum", "typealias")
     private val visibilityKeywords = setOf("internal", "private")
@@ -47,7 +48,7 @@ class Persona930SourceAssertTest {
      */
     private val nameCollisionBaseline = mapOf(
         "CheckItem" to 1, "CheckReport" to 1, "Persona" to 1, "PersonaLayer" to 1,
-        "Severity" to 1, "SwapResult" to 1, "SurfaceState" to 1,
+        "Severity" to 1, "SwapResult" to 1, "SpeechSurfaceState" to 0,
     )
     private val bannedIoTokens = listOf(
         "Random", "currentTimeMillis", "nanoTime", "java.io", "readText", "writeText", "randomUUID",
@@ -62,20 +63,32 @@ class Persona930SourceAssertTest {
         assertTrue("生产源码扫描不得为空，实际 ${sources.size} 个文件", sources.size > 200)
         val persona = sources.filterValues { packageOf(it) == personaPackage }
         assertTrue("必须扫描到人格包生产源码", persona.isNotEmpty())
-        listOf("CoreLayer", "TraitLayer", "SurfaceState", "PersonaValues", "PersonaMoodState").forEach { name ->
+        listOf("CoreLayer", "TraitLayer", "SpeechSurfaceState", "PersonaValues", "PersonaMoodState").forEach { name ->
             assertEquals("$name 人格包内必须恰好一处", 1, occurrences(typePattern(name), persona.values))
         }
         listOf("CoreLayer", "TraitLayer", "PersonaValues", "PersonaMoodState").forEach { name ->
             assertEquals("$name 全仓不得有第二份", 1, occurrences(typePattern(name), sources.values))
         }
+        // 1149 批一只改人格侧：SpeechSurfaceState 归 PersonaModel.kt，zone 侧 SurfaceState 原样留在 ZoneState.kt。
+        // 两条分开钉——顺手合并两义（或把 zone 侧也改名）任一条都红。
         assertEquals(
-            "SurfaceState 全仓只许人格层一处加身体zone层既有一处",
-            setOf(dir + "PersonaModel.kt", zoneSurfaceState),
+            "SpeechSurfaceState 全仓只许人格层一处",
+            setOf(dir + "PersonaModel.kt"),
+            sources.filterValues { typePattern("SpeechSurfaceState").containsMatchIn(it) }.keys.toSet(),
+        )
+        assertEquals(
+            "SpeechSurfaceState 声明全仓恰好一处，钉住的文件里再加第二份也红",
+            1,
+            occurrences(typePattern("SpeechSurfaceState"), sources.values),
+        )
+        assertEquals(
+            "zone 侧 SurfaceState（体表三档）必须仍在 ZoneState.kt，不许被批一改名或合并",
+            setOf(zoneSurfaceState),
             sources.filterValues { typePattern("SurfaceState").containsMatchIn(it) }.keys.toSet(),
         )
         assertEquals(
-            "SurfaceState 出现次数必须与钉住的两个文件一一对应，钉住的文件里再加第二份也红",
-            2,
+            "zone 侧 SurfaceState 声明全仓恰好一处",
+            1,
             occurrences(typePattern("SurfaceState"), sources.values),
         )
         assertEquals(
@@ -125,7 +138,7 @@ class Persona930SourceAssertTest {
             "类型名采集必须看得见 internal 前缀的声明（实测 55 个，旧的 34 是漏采），否则重名闸形同虚设：实际 ${names.size} 个",
             names.size >= 40,
         )
-        listOf("Persona", "PersonaLayer", "CoreLayer", "TraitLayer", "SurfaceState", "PersonaValues",
+        listOf("Persona", "PersonaLayer", "CoreLayer", "TraitLayer", "SpeechSurfaceState", "PersonaValues",
             "PersonaMoodState", "SurfaceDeriver", "ValueAxis", "TraitChanges", "PersonaEnhancement",
             "PersonaLanguage").forEach { name ->
             assertTrue("$name 必须被类型名采集看见", name in names)
@@ -245,7 +258,7 @@ class Persona930SourceAssertTest {
     @Test
     fun `states不引用稳定层trait变动不引用states`() {
         val mood = code("PersonaMoodState.kt")
-        listOf("TraitLayer", "CoreLayer", "SurfaceState", "SurfaceDeriver", "derive", "infer", "predict").forEach {
+        listOf("TraitLayer", "CoreLayer", "SpeechSurfaceState", "SurfaceDeriver", "derive", "infer", "predict").forEach {
             assertFalse("mood 不得含 $it", mood.contains(it))
         }
         val changes = code("TraitChanges.kt")
@@ -321,7 +334,7 @@ class Persona930SourceAssertTest {
     }
 
     @Test
-    fun `语言表静态且标签字段只落SurfaceState`() {
+    fun `语言表静态且标签字段只落SpeechSurfaceState`() {
         val language = code("PersonaLanguage.kt")
         listOf("synonym", "vector", "embedding", "semantic", "同义", "向量").forEach {
             assertFalse("语言闸不得运行时联想 $it", language.contains(it))
@@ -336,10 +349,10 @@ class Persona930SourceAssertTest {
         listOf(
             "internal var tags: List<String> = emptyList()",
             "internal val tags = listOf(1)",
-            "internal val SurfaceState.tags2: List<String> get() = emptyList()",
+            "internal val SpeechSurfaceState.tags2: List<String> get() = emptyList()",
             "internal val labelTags: Set<String> = emptySet()",
         ).forEach { assertTrue("标签字段的各种写法都必须被看见：$it", tagProperty.containsMatchIn(it)) }
-        assertTrue(code("PersonaModel.kt").contains("data class SurfaceState"))
+        assertTrue(code("PersonaModel.kt").contains("data class SpeechSurfaceState"))
     }
 
     @Test

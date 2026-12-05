@@ -61,7 +61,7 @@ object PersonaChecks {
     }
 
     /** ③表层：五轴齐、档位在 0–3、每轴 source 非空；source 空即"只有笼统性格、推不出状态" ⇒ 红。 */
-    private fun surfaceChecks(surface: SurfaceState): List<CheckItem> {
+    private fun surfaceChecks(surface: SpeechSurfaceState): List<CheckItem> {
         val out = ArrayList<CheckItem>()
         val axes = surface.levels.map { it.axis }
         if (axes != SurfaceAxis.entries.toList()) {
