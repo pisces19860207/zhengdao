@@ -215,7 +215,8 @@ class CriteriaPitPackTest {
         val engine = source("agent/RunEngine.kt")
         val at = engine.indexOf("CriteriaPitPack.systemSuffix()")
         assertTrue("RunEngine 里没有运行时包的注入点（接线断了）", at > 0)
-        val window = engine.substring(maxOf(0, at - 600), minOf(engine.length, at + 200))
+        // 蓝总管 2026-12-06：1164 把注入点包进 ContentPresentation.systemTail(...)、并在中间加了注释，systemFinal 被挤到 751 字符外 ⇒ 原 ±600 窗口量不到（语义仍成立：注入仍在 systemFinal 的 else 分支里）。窗口放宽到 −1200／+400，判据要断的那件事一字未改。
+        val window = engine.substring(maxOf(0, at - 1200), minOf(engine.length, at + 400))
         assertTrue("注入必须挂在 systemFinal 那条表达式上", window.contains("val systemFinal = if (prefix.isBlank())"))
         assertTrue("注入在 ROLE_SYSTEM 之前、PROMPT_CONTRACT 之后（尾巴追加）", window.contains("PROMPT_CONTRACT"))
         // 反向钉：不许把它塞进本轮 user 消息（LlmMessage ROLE_USER 的 content 是 rest）
