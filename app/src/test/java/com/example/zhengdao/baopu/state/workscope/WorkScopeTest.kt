@@ -35,7 +35,7 @@ class WorkScopeTest {
 
     @Test
     fun `R1_三层路径逐字`() {
-        assertEquals("抱朴记忆/作品", "${WorkScopePaths.MEMORY_DIR}/${WorkScopePaths.WORKS_DIR}")
+        assertEquals("抱朴记忆/作品", WorkScopePaths.WORK_ROOT)
         assertEquals("抱朴记忆/作品/shu-a/外观描述.json", WorkScopePaths.specRel("shu-a"))
         assertEquals("抱朴记忆/作品/shu-a/角色/hero/身体.json", WorkScopePaths.bodyRel("shu-a", "hero"))
         assertEquals("抱朴记忆/作品/shu-a/角色/_index.json", WorkScopePaths.indexRel("shu-a"))

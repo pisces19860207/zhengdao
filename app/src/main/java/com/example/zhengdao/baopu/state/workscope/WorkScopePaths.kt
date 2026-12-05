@@ -19,8 +19,16 @@ package com.example.zhengdao.baopu.state.workscope
 /** 作用域三层的相对路径构造与校验。纯函数，JVM 直测。 */
 internal object WorkScopePaths {
 
-    const val MEMORY_DIR = "抱朴记忆"
-    const val WORKS_DIR = "作品"
+    /**
+     * 作品根（整根一个常量，**不写裸「作品」字面量**）：
+     * `NovelChapterWriteTest.映射表只有一处` 规定裸 `"作品"` 只许出现在 `NovelPaths.kt`——
+     * 那是小说正文真源 `作品/<书名>/`（顶层）。本根在 `抱朴记忆/` 下，管的是按作品隔离的
+     * 外观/身体数据，与 NovelPaths 是**两棵不同的树**，所以既不能复用它的 `SOURCE_ROOT`
+     * （语义不同），也不能把本文件搬到 `agent/tools/`（会让 `state/casting/CastingCardSource`
+     * 反过来 import `agent`，造成依赖倒挂）。这里写成整根 `抱朴记忆/作品` 即可：既守住
+     * 「裸作品字面量只有一处」，又零依赖（只 choreography 字符串）。
+     */
+    const val WORK_ROOT = "抱朴记忆/作品"
     const val ROLE_DIR = "角色"
     const val SPEC_NAME = "外观描述.json"
     const val BODY_NAME = "身体.json"
@@ -35,7 +43,7 @@ internal object WorkScopePaths {
     private const val MAX_ID = 64
 
     /** 作品目录：抱朴记忆/作品/<slug>。入参必须先过 [validSlug]。 */
-    fun workDir(slug: String): String = "$MEMORY_DIR/$WORKS_DIR/$slug"
+    fun workDir(slug: String): String = "$WORK_ROOT/$slug"
 
     /** 作品设定：抱朴记忆/作品/<slug>/外观描述.json。 */
     fun specRel(slug: String): String = "${workDir(slug)}/$SPEC_NAME"
@@ -75,7 +83,7 @@ internal object WorkScopePaths {
 
     /** 未归作品回执：提示可迁移，目标形状写死，迁移需确认且不删原文件。 */
     fun unassignedReceipt(): String =
-        "未归作品：读到 $LEGACY_SPEC。可迁移到 $MEMORY_DIR/$WORKS_DIR/<slug>/$SPEC_NAME（需确认；迁移不删原文件）。"
+        "未归作品：读到 $LEGACY_SPEC。可迁移到 $WORK_ROOT/<slug>/$SPEC_NAME（需确认；迁移不删原文件）。"
 
     private fun normalizeId(raw: String?): String? {
         if (raw == null) return null

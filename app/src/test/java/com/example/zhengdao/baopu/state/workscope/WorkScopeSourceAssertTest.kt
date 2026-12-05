@@ -23,14 +23,15 @@ class WorkScopeSourceAssertTest {
     @Test
     fun `R1_三层路径常量写死在路径层`() {
         val p = code("WorkScopePaths.kt")
-        assertTrue("作品目录常量", p.contains("const val WORKS_DIR = \"作品\""))
+        // 作品根写成整根「抱朴记忆/作品」（不写裸「作品」——那个裸字面量只许 NovelPaths.kt）。
+        assertTrue("作品根常量", p.contains("const val WORK_ROOT = \"抱朴记忆/作品\""))
+        assertFalse("不得出现裸「作品」字面量（会撞 NovelChapterWriteTest.映射表只有一处）", p.contains("\"作品\""))
         assertTrue("外观描述文件名", p.contains("const val SPEC_NAME = \"外观描述.json\""))
         assertTrue("身体文件名", p.contains("const val BODY_NAME = \"身体.json\""))
         assertTrue("索引文件名", p.contains("const val INDEX_NAME = \"_index.json\""))
         assertTrue("旧路径常量", p.contains("LEGACY_SPEC = \"抱朴记忆/校准/外观描述.json\""))
-        // 负例：把作品目录常量改掉后，闸断言不该再命中原值。
-        assertFalse(p.replace("const val WORKS_DIR = \"作品\"", "const val WORKS_DIR = " + "\"X\"")
-            .contains("const val WORKS_DIR = \"作品\""))
+        // 负例自检：不写裸「作品」的判定必须真能咬住裸字面量（否则第 28 行是恒真）。
+        assertTrue("负例：注入了裸作品字面量应被抓到", ("val x = \"作品\"").contains("\"作品\""))
     }
 
     // ── R2：作用域闸不可绕 ──────────────────────────────────────────────
