@@ -2,19 +2,42 @@
   "schema": "watchset-state/v1",
   "asOf": "2026-12-04",
   "note": "回归集状态登记（1130）。只有 confirmed 可进 gold tier，draft 只进 silver tier；每次流转必记 who/when/basis。金标例子.json 由 1101 门禁逐字钉死，本表不动它。不改 1114 例、不改 1129 核验。",
-  "states": ["draft", "confirmed", "deprecated", "rejected"],
+  "states": [
+    "draft",
+    "confirmed",
+    "deprecated",
+    "rejected"
+  ],
   "transitionsAllowed": [
-    ["draft", "confirmed"],
-    ["confirmed", "deprecated"],
-    ["draft", "rejected"]
+    [
+      "draft",
+      "confirmed"
+    ],
+    [
+      "confirmed",
+      "deprecated"
+    ],
+    [
+      "draft",
+      "rejected"
+    ]
   ],
   "tierRules": {
     "gold": "只收 confirmed 且带人工确认记录",
     "silver": "只收 draft（回归用，不进金标）"
   },
   "tiers": {
-    "gold": ["G1", "G2"],
-    "silver": ["S1", "S2", "S3"]
+    "gold": [
+      "G1",
+      "G2"
+    ],
+    "silver": [
+      "S1",
+      "S2",
+      "S3",
+      "S4",
+      "S5"
+    ]
   },
   "entries": [
     {
@@ -128,6 +151,42 @@
           "who": "蓝总管（会话 1130）",
           "when": "2026-12-04T17:33:00+08:00",
           "basis": "1130 R1"
+        }
+      ]
+    },
+    {
+      "id": "S4",
+      "status": "draft",
+      "text": "他把碗放下，起身走了。",
+      "dispatch": "forbid",
+      "expect": "RED(无据精读)",
+      "basis": "1130 补：期望红而正文干净 ⇒ 实跑 GREEN，用来咬住「漏报」这条分支（原文全命中，该分支零用例）",
+      "confirm": null,
+      "history": [
+        {
+          "from": "draft",
+          "to": "draft",
+          "who": "蓝总管（会话 1130 补）",
+          "when": "2026-12-05T15:20:00+08:00",
+          "basis": "补漏报分支夹具"
+        }
+      ]
+    },
+    {
+      "id": "S5",
+      "status": "draft",
+      "text": "长约 12.5cm。",
+      "dispatch": "forbid",
+      "expect": "GREEN",
+      "basis": "1130 补：期望绿而正文有数字 ⇒ 实跑 RED，用来咬住「误报」这条分支（原文全命中，该分支零用例）",
+      "confirm": null,
+      "history": [
+        {
+          "from": "draft",
+          "to": "draft",
+          "who": "蓝总管（会话 1130 补）",
+          "when": "2026-12-05T15:20:00+08:00",
+          "basis": "补误报分支夹具"
         }
       ]
     }
