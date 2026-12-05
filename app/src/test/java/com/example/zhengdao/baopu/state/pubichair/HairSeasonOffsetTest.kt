@@ -12,6 +12,7 @@
 package com.example.zhengdao.baopu.state.pubichair
 
 import com.example.zhengdao.SrcRoots
+import com.example.zhengdao.baopu.state.season.Season
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals

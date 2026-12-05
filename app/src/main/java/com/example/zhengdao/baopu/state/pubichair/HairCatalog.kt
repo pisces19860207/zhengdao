@@ -11,6 +11,7 @@
 // 类加载时锁三件事：密度仍四档、形状五档、两轴档名不重叠且「倒三角」落形状轴。
 package com.example.zhengdao.baopu.state.pubichair
 
+import com.example.zhengdao.baopu.state.season.Season
 import com.example.zhengdao.baopu.state.vein.VeinCatalog
 
 /** 季节时段一格：哪一项、哪一季、昼还是夜。 */

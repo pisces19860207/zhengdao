@@ -8,6 +8,9 @@
 // · 计数锁：加一个文件／枚举／数据类／对象不改这里就红。
 //
 // 1120 追加：HairShapeAxis.kt（形状轴＋别名表）进名册；枚举 10→12（HairShape／HairAxis），对象 4→5。
+// 1142：Season 提到共享包 state/season（全仓唯一定义），本包两文件改为 import 引用——
+// 跨包白名单 4→5（多一条 state.season.Season），枚举 12→11（少一个本地 Season 定义）。
+// 判定逻辑（三十二格／矛盾表／档位闭集）一字未动。
 package com.example.zhengdao.baopu.state.pubichair
 
 import com.example.zhengdao.SrcRoots
@@ -46,6 +49,8 @@ class HairSourceAssertTest {
         "com.example.zhengdao.baopu.state.vein.VeinCatalog",
         // 1106：体毛块挂 738 尾部（`[外观]` 同族块位）——只有这一条对外依赖，不许再多。
         "com.example.zhengdao.baopu.calibration.CalibrationWiring",
+        // 1142：共用季节维，全仓唯一定义；体毛轴只读引用，不改 Season 本体。
+        "com.example.zhengdao.baopu.state.season.Season",
     )
 
     private fun topLevelDecls(text: String): List<String> = text.lines()
@@ -71,7 +76,7 @@ class HairSourceAssertTest {
             .filter { it.startsWith("import com.example.") }
             .map { it.removePrefix("import ") }
             .toSet()
-        assertEquals("白名单就是这四条：多一条＝新依赖，少一条＝白名单过期", allowedImports, imports)
+        assertEquals("白名单就是这五条（1142 加 season.Season）：多一条＝新依赖，少一条＝过期", allowedImports, imports)
     }
 
     @Test
@@ -98,7 +103,7 @@ class HairSourceAssertTest {
     fun 计数锁_八文件十二枚举八数据类六对象() {
         val text = code()
         assertEquals("八个生产文件（1010 六件＋1106 输出缝＋1120 形状轴）", 8, files.size)
-        assertEquals("十二个枚举（1010 十＋HairShape／HairAxis）", 12, countIn(text, "enum class"))
+        assertEquals("十一个枚举（1010 原十＋HairShape／HairAxis 共十二，1142 移走 Season 后为十一）", 11, countIn(text, "enum class"))
         assertEquals("八个数据类（三表项＋五断言件）", 8, countIn(text, "data class"))
         assertEquals("六个对象（目录／文字闸／判据／出口＋1106 输出缝＋1120 别名表）", 6, countIn(text, "object Hair"))
     }

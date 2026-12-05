@@ -5,6 +5,7 @@
 // 带负例自检：只写正例的门禁撤掉红分支照样全绿，等于没门。
 package com.example.zhengdao.baopu.state.pubichair
 
+import com.example.zhengdao.baopu.state.season.Season
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull

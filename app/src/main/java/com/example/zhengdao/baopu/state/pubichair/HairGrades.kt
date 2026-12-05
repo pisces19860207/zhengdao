@@ -16,6 +16,7 @@
 // triggerSite 与 1009 的 sens 表**交叉断言但不等同**：高敏区不等于高刺激区。
 package com.example.zhengdao.baopu.state.pubichair
 
+import com.example.zhengdao.baopu.state.season.Season
 import com.example.zhengdao.baopu.state.vein.SensZone
 
 /** 本单唯一来源口径。对外每条结论都引用它，不许出处不明。 */
@@ -110,17 +111,8 @@ internal enum class PhysioItem(val label: String) {
     }
 }
 
-internal enum class Season(val label: String) {
-    SPRING("春"),
-    SUMMER("夏"),
-    AUTUMN("秋"),
-    WINTER("冬"),
-    ;
-
-    companion object {
-        const val COUNT: Int = 4
-    }
-}
+// 1142：Season 已提到共享包 state/season/SeasonGrades.kt（全仓唯一定义），
+// 本文件顶部 import 引用；体毛轴不再自带 Season 定义（判定逻辑一字未改）。
 
 internal enum class DayPart(val label: String) {
     DAY("昼"),

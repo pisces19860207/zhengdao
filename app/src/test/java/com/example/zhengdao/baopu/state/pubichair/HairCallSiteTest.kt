@@ -77,9 +77,15 @@ class HairCallSiteTest {
         // HairCatalog／HairClaim／HairChecks 三件**按设计**被改——这不是接线手滑，是判定层扩展。
         // 另三件（HairGrades／HairGuard／HairSheet）一字未动、钉子保持原值。
         // 下面三条钉记的是 1120 之后的内容；再有批次要动 1010，请照样先说清为什么再重钉。
+        //
+        // 1142 重钉（只加引用、判定逻辑零改）：Season 从 HairGrades.kt 提到共享包
+        // state/season/SeasonGrades.kt（全仓唯一定义），HairGrades.kt 与 HairCatalog.kt
+        // 各加一行 `import ...state.season.Season`。两件除 import 与「删掉本地 Season 定义、
+        // 留一行注释」外，三十二格／矛盾表／判据一字未动；旧钉 abaedf76…/a8df6f22… 是改动前
+        // 内容，新钉 f8ec1d9e…/8f3e76e9… 是改动后内容。R4 下面几条仍钉住档位闭集与表长。
         val pins = mapOf(
-            "HairGrades.kt" to "abaedf76837d9d43",
-            "HairCatalog.kt" to "a8df6f22a81db76c",
+            "HairGrades.kt" to "f8ec1d9e32475982",
+            "HairCatalog.kt" to "8f3e76e9d2c75575",
             "HairGuard.kt" to "2e2f189159a5e556",
             // 1105（已合 main）把本文件的读源从 `HairCatalog.offsetOf(key)` 改成
             // `offsets.getValue(key)` —— 修「读目录等于把角色提交的三十二格扔掉」
