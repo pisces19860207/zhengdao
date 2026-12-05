@@ -529,10 +529,13 @@ internal object BaopuRuntime {
         // 库目录不存在或无命中 ⇒ 空块 ⇒ 与没有段 B 逐字节一致。
         com.example.zhengdao.baopu.textbook.inject.TextbookRuntime.install({ workspaceRoot(appCtx) })
         // 八百五十二批：外观卡装配（817 的 CastingSheet/SceneCheck 第一次有生产出口）。
-        // 这里只把缝挂进 738 尾部，卡源未绑——roleId→封闭档卡 的来源要先有 853 的描写抽取
-        // （剧本人物表 CharBible.traits 是自由文本，660 连续量→档的阈值 747 标 ○待核不许猜）。
-        // 未绑 ⇒ sceneNotes 恒空 ⇒ 主链输出与"没有本单"逐字节一致；真源单落地只改这一个实参。
-        com.example.zhengdao.baopu.state.casting.CastingRuntime.install()
+        // 一千一百四十八批：卡源接上——三选一定 A（853 描写抽取），不是手填卡（设置侧无此入口），
+        // 也不是直接解析 CharBible.traits（自由文本抽档本就是 853 的活，852 报告 §五第5条）。
+        // 工作区 抱朴记忆/校准/外观描述.json 的作者描写 → 853 抽档 → CastingCard；
+        // 设定文件缺 / 抽不出档 ⇒ 空表（硬规十七：缺就 absent，不造默认卡）。
+        com.example.zhengdao.baopu.state.casting.CastingRuntime.install(
+            cards = { com.example.zhengdao.baopu.state.casting.CastingCardSource.cards(workspaceRoot(appCtx)) },
+        )
         // 一千零九十五批 · 外观三源装配：1042 的三个供稿口第一次接到真持有者。
         // 形态：工作区唯一一份 660 BodyState 只在角色集合唯一时挂到那个 roleId（多角色⇒空表，不猜归属）；
         // 卡：852 的 provider 缝按 CastingCard.roleId 索引；立绘：597 草稿按 character 归并到单图读数。
