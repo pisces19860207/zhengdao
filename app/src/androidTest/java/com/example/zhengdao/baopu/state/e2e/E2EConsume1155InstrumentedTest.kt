@@ -297,7 +297,7 @@ class E2EConsume1155InstrumentedTest {
 
     /** 一轮真跑：建会话 → send → 等库里出现 assistant 的 text part（最多 [TURN_WAIT_MS]）。 */
     private fun turn(engine: com.example.zhengdao.baopu.agent.RunEngine, db: com.example.zhengdao.baopu.BaopuDb, title: String, text: String): String {
-        val sid = engine.createSession(title, System.currentTimeMillis())
+        val sid = engine.createSession(title, com.example.zhengdao.baopu.science.time.RealClock.nowMillis())
         runCatching {
             val stmt = com.example.zhengdao.baopu.BaopuSql.setSessionWorkspace(sid, BaopuRuntime.workspaceRoot(ctx).absolutePath)
             db.write { d -> d.execSQL(stmt.sql, stmt.args) }.get()
@@ -308,9 +308,9 @@ class E2EConsume1155InstrumentedTest {
             return "<send 抛错>"
         }
         say("[turn] send 受理 = $verdict")
-        val deadline = System.currentTimeMillis() + TURN_WAIT_MS
+        val deadline = com.example.zhengdao.baopu.science.time.RealClock.uptimeMillis() + TURN_WAIT_MS
         var last = ""
-        while (System.currentTimeMillis() < deadline) {
+        while (com.example.zhengdao.baopu.science.time.RealClock.uptimeMillis() < deadline) {
             val reply = runCatching { assistantText(db, sid) }.getOrDefault("")
             if (reply.isNotBlank()) return reply
             if (reply != last) last = reply
