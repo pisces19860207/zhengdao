@@ -9,6 +9,9 @@
 #      **合并提交（MERGE_HEAD 存在）例外** —— 合并的暂存路径必然与 origin/main 新进的提交重叠，
 #      这是合并的定义、不是「在旧版本上改」（见 docs/ERRATA.md E-102）
 #   3) 你要新增的文件，历史上被删除过 —— 复活检测（被拍板删掉的功能不许悄悄加回来）
+#   4) 改了 rust/core/src 但入库 .so 不是这份源编的（E-128；合并提交只提醒）
+#   5) **合并进 main**：入口覆盖做账（计数锁＋登记表 auto 块）必须与现码一致（1174）
+#      —— 只对 main 的合并跑；功能分支上的普通提交不跑（那时产物本来就该是旧账）。
 #
 # 详见 docs/FEATURE-LEDGER.md §0
 # 紧急绕过：ZHENGDAO_HOOK_BYPASS=1 git commit ...
@@ -156,6 +159,46 @@ if [ -n "$rust_touch" ]; then
       fi
     fi
     rm -f "$so_log"
+  fi
+fi
+
+
+# ---- 5. 入口覆盖做账闸（1174；**只对 main 的合并跑**）----
+#   rationale：373/454 的计数锁与结论表原先靠「交付方记得重生成」。1148（852 卡源接线）
+#   就漏了这一步：CastingCardSource.kt:85 已把 ProseExtractor 接成生产可达，而 docs 计数
+#   停在 1256、B 区登记表还写着「后续接线单」——直到 1174 跑 --strict 才抓到（差 1 项）。
+#   合并进 main 是最后一道能自动发现它的关口，故在这里跑两条**只读**自证：
+#     check-entry-coverage.py --strict   陈旧条目 / 缺结论 / 计数锁漂移
+#     entry-coverage-ledger.py --check  登记表 auto 块与现扫描不一致
+#   闸 2 的「合并豁免」在这里不适用：本闸查的是合并**结果**是否自证一致，正是合并才该查。
+#   只对 main 合并跑 ⇒ feature 分支上的普通提交不受影响（产物在那时必然还是旧账）。
+#   紧急绕过：ZHENGDAO_HOOK_BYPASS=1 git merge …
+if [ "$is_merge" = "1" ] && [ "$cur" = "main" ]; then
+  EC_PY="$(command -v python3 || command -v python || true)"
+  if [ -z "$EC_PY" ]; then
+    echo "⚠️  pre-commit: 找不到 python，跳过闸 5（入口覆盖做账）" >&2
+  else
+    for ec_gate in "tools/check-entry-coverage.py --strict" "tools/entry-coverage-ledger.py --check"; do
+      ec_file="${ec_gate%% *}"
+      if [ ! -f "$ec_file" ]; then
+        echo "⚠️  pre-commit: 缺 $ec_file，跳过闸 5 该项（分支太旧？）" >&2
+        continue
+      fi
+      ec_log="$(mktemp 2>/dev/null || echo /tmp/zd-entry-coverage.log)"
+      if ! "$EC_PY" $ec_gate >"$ec_log" 2>&1; then
+        echo "" >&2
+        echo "✗ pre-commit 拦截：入口覆盖做账与现码不一致（闸 5，只对 main 的合并跑）。" >&2
+        echo "  修法（在功能分支上做，随功能一起提交）：" >&2
+        echo "    python tools/check-entry-coverage.py            # 重生成计数锁＋两份产物" >&2
+        echo "    python tools/entry-coverage-ledger.py --sync    # 刷登记表 auto 块" >&2
+        tail -8 "$ec_log" | sed 's/^/     /' >&2
+        fail=1
+      fi
+      rm -f "$ec_log"
+    done
+    if [ "$fail" = "0" ]; then
+      echo "✓ pre-commit: 闸 5 入口覆盖做账一致（--strict 计数锁 4/4 ＋ 登记表 auto 块对账）" >&2
+    fi
   fi
 fi
 
