@@ -9,6 +9,7 @@ package com.example.zhengdao.baopu.state.appearance
 import com.example.zhengdao.baopu.state.casting.CastingRefs
 import com.example.zhengdao.baopu.state.casting.RefSource
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -105,5 +106,27 @@ class AppearanceCatalogTest {
         assertEquals(3, AppearanceSource.FORM.granularity)
         assertEquals(2, AppearanceSource.PORTRAIT.granularity)
         assertEquals(1, AppearanceSource.CASTING.granularity)
+    }
+
+    /**
+     * 第一千一百五十五批：卡字段 id 的驼峰必须先归一成合法小写。
+     *
+     * 这条不是"补个用例"：1155 真机实测把 `g.pubicHairSpread` 直接拼成 `cast.g.pubicHairSpread`，
+     * 被 `AppearanceFieldSpec` 的 `^[a-z][a-z0-9_.]*$` 拒掉，异常一路抛到 1042 的批量口，
+     * 整批 `[外观读数]` 归零。负例：旧形态（未归一）**不许**再被认——认了就等于留着那条路。
+     */
+    @Test
+    fun R1_驼峰卡字段归一成合法id_且反查回817原名() {
+        val unified = AppearanceCatalog.castUnifiedId("g.pubicHairSpread")
+        assertEquals("驼峰→下划线小写", "cast.g.pubic_hair_spread", unified)
+        assertEquals("反查回 817 原名", "g.pubicHairSpread", AppearanceCatalog.cardFieldOf(unified))
+        assertEquals("现合成行的中文名逐字取 817", CastingRefs.field("g.pubicHairSpread").cn, AppearanceCatalog.spec(unified).cn)
+        assertTrue("归一后的 id 是已知字段", AppearanceCatalog.known(unified))
+        // 负例：未归一的旧形态不许被认（否则两条路并存＝第二份真相）
+        assertNull("未归一的驼峰 id 不许再被认", AppearanceCatalog.cardFieldOf("cast.g.pubicHairSpread"))
+        assertFalse("未归一的驼峰 id 也不算已知", AppearanceCatalog.known("cast.g.pubicHairSpread"))
+        // 负例：小写字段的映射不许被这次改动影响
+        assertEquals("小写字段原样透传", "cast.body.frame", AppearanceCatalog.castUnifiedId("body.frame"))
+        assertEquals("小写字段反查不变", "body.frame", AppearanceCatalog.cardFieldOf("cast.body.frame"))
     }
 }

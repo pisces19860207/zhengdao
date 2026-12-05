@@ -110,13 +110,31 @@ internal object AppearanceCatalog {
 
     private val byId: Map<String, AppearanceFieldSpec> = ALL.associateBy { it.id }
 
-    /** 卡字段统一 id：共供的两处改名，其余加 `cast.` 前缀。 */
-    fun castUnifiedId(cardFieldId: String): String = ROUTED[cardFieldId] ?: (CAST_PREFIX + cardFieldId)
+    /**
+     * 卡字段统一 id：共供的两处改名，其余加 `cast.` 前缀。
+     *
+     * 第一千一百五十五批：卡字段 id 与外观字段 id **不是同一套字符集**——817 白名单里有
+     * `g.pubicHairSpread` 这种驼峰，直接拼成 `cast.g.pubicHairSpread` 会被
+     * [AppearanceFieldSpec] 的 `^[a-z][a-z0-9_.]*$` 拒掉，一处写错就把整批外观读数归零
+     * （1155 真机实测：这条异常一抛，`[外观读数]` 一行都不出）。所以这里把卡字段名
+     * **归一成合法小写**（驼峰→下划线），反查仍回到 817 的原名：一份映射、两向同源。
+     */
+    fun castUnifiedId(cardFieldId: String): String =
+        ROUTED[cardFieldId] ?: (CAST_PREFIX + legalSuffix(cardFieldId))
 
     /** 反向：动态字段 id 回到卡字段 id（共供字段返回 null——它们不属于某一个卡字段）。 */
     fun cardFieldOf(fieldId: String): String? =
         ROUTED.entries.firstOrNull { it.value == fieldId }?.key
-            ?: fieldId.removePrefix(CAST_PREFIX).takeIf { fieldId.startsWith(CAST_PREFIX) }
+            ?: fieldId.removePrefix(CAST_PREFIX)
+                .takeIf { fieldId.startsWith(CAST_PREFIX) }
+                ?.let { suffix -> CastingRefs.CARD_FIELDS.firstOrNull { legalSuffix(it.id) == suffix }?.id }
+
+    /** 归一口径：大写前补下划线再整体小写（`g.pubicHairSpread` → `g.pubic_hair_spread`）。 */
+    private fun legalSuffix(cardId: String): String = buildString {
+        cardId.forEach { c ->
+            if (c.isUpperCase()) append('_').append(c.lowercaseChar()) else append(c)
+        }
+    }
 
     /**
      * 取一行的定义：静态表里有就有；`cast.*` 按 817 白名单现合成；其余一律抛。
@@ -171,8 +189,8 @@ internal object AppearanceCatalog {
 
     /** `cast.*` 现合成：只认 817 白名单里真实存在且可填的卡字段。 */
     private fun dynamicOrThrow(id: String): AppearanceFieldSpec {
-        require(id.startsWith(CAST_PREFIX)) { "字段不在外观字段表里，也不在卡字段命名空间：$id" }
-        val cardId = id.removePrefix(CAST_PREFIX)
+        val cardId = cardFieldOf(id)
+            ?: throw IllegalArgumentException("字段不在外观字段表里，也不在卡字段命名空间：$id")
         require(CastingRefs.known(cardId)) { "字段 $id 指向的卡字段 $cardId 不在 817 白名单" }
         val ref = CastingRefs.field(cardId)
         require(ref.source != RefSource.NONE) { "卡字段 $cardId 无既有封闭档（RefSource.NONE），不该出现在卡上：$id" }
@@ -187,8 +205,7 @@ internal object AppearanceCatalog {
 
     /** `cast.*` 形态是否成立（不抛版，给 known 用）。 */
     private fun dynamicIdOk(id: String): Boolean {
-        if (!id.startsWith(CAST_PREFIX)) return false
-        val cardId = id.removePrefix(CAST_PREFIX)
+        val cardId = cardFieldOf(id) ?: return false
         if (!CastingRefs.known(cardId)) return false
         return CastingRefs.field(cardId).source != RefSource.NONE
     }
