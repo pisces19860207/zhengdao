@@ -119,7 +119,12 @@ class CastingCardSourceTest {
     fun `R5_F4_读盘入口缺文件出空表`() {
         assertEquals("null 根", 0, CastingCardSource.cards(null).size)
         // 不建临时目录：用一个绝不存在的文件路径的父目录模拟「工作区没有设定文件」。
-        val ghost = java.io.File("C:/__zd_1148_no_such_workspace__")
+        // 2026-12-05 修 ci #2363/#2365：原来写死 `C:/…`（T2 盘符闸直接红，且只有 Windows 认得）；
+        // 改成运行时取系统临时目录 + 纳秒后缀——必然不存在、跨平台、不用建目录。
+        val ghost = java.io.File(
+            System.getProperty("java.io.tmpdir"),
+            "__zd_1148_no_such_workspace_" + System.nanoTime(),
+        )
         assertTrue("该工作区不该有设定文件", CastingCardSource.specFile(ghost) == null)
         assertEquals("缺设定文件", 0, CastingCardSource.cards(ghost).size)
     }
