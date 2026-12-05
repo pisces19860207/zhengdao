@@ -2279,6 +2279,20 @@ internal class RunEngine(
             noteQuietVerify(sessionId, it)
         }
         val workspacePath = spillRoot().absolutePath
+        // 第一千一百六十四批：内容档每轮算一次（步循环复用同一份 ⇒ 前缀稳定）。
+        // 990 的 RoundWorkMode 只读不写（R7）：会话设置 WORK 时，下面三路补充信号一律不翻档。
+        // 工具名只取本会话**显式解锁**的组：默认可见的 novel 读物不算，否则「判不出」
+        // 会被默认工具顶成创作档（F6 要红）。
+        val unlockedToolGroups = registry.unlockedGroups(sessionId)
+        val unlockedToolNames = registry.all().filter { it.group in unlockedToolGroups }.map { it.name }
+        turnContentDecision = com.example.zhengdao.baopu.agent.content.ContentModeResolver.resolve(
+            verdict = RoundWorkMode.get(),
+            signals = com.example.zhengdao.baopu.agent.content.ContentSignals(
+                toolNames = unlockedToolNames,
+                text = userText,
+                workspacePath = workspacePath,
+            ),
+        )
         val windowTokens = ContextAssembler.ContextBudgets.windowOf(provider)
         // 第一百六十五批 · 人设包：只叠在 C 段前面；没启用/读不了 ⇒ null，原 C 文本一字不差。
         val activePack = runCatching { personaPack?.invoke() }.onFailure {
@@ -2447,6 +2461,12 @@ internal class RunEngine(
         turnLearnNote = com.example.zhengdao.baopu.LearnContextNote.roundNote(resumed)
         // 第七百三十八批：校准注入（纯上下文，轮开跑算一次、每步同一份）。未装配/未命中 ⇒ 空表。
         turnCalibrationNotes = com.example.zhengdao.baopu.calibration.CalibrationWiring.notes(userText)
+        // 1164：738 的注入行按内容档裁剪——创作档只在用户明说时给，工具档只认 tools 里的 schema。
+        turnContentNotes = com.example.zhengdao.baopu.agent.content.ContentPresentation.injection(
+            mode = turnContentDecision.mode,
+            notes = turnCalibrationNotes,
+            onDemand = com.example.zhengdao.baopu.agent.content.ContentModeResolver.wantsInjection(userText),
+        )
         if (userText != null) {
             // 150批 F：能走到这里 ⇒ 这条已在 drain 的同锁闸上过了检查（取出那一刻 stop 还没立）。
             // 停止哪怕在闸后这一瞬到达：用户消息照落库（run_queue 行与消息同一事务——stop 的
@@ -2681,7 +2701,12 @@ internal class RunEngine(
                 // 见 CriteriaPitPack 的裁定三条（摘要／哈希去重／不混 438 的记忆分层）。
                 // 与上面两段同一条边界：`prefix` 为空时整段跳过（214 钉的"逐字节一致"照旧成立）。
                 systemText + "\n\n" + com.example.zhengdao.baopu.MediatorWiring.PROMPT_CONTRACT +
-                    com.example.zhengdao.baopu.CriteriaPitPack.systemSuffix() +
+                    // 1164：判据集按内容档裁剪。WORK 原样用 436 运行时包；CREATE 只留四条硬红线；
+                    // TOOL 只留格式与引用。三档首行都有 [模式] 行（缺行＝没判）。
+                    com.example.zhengdao.baopu.agent.content.ContentPresentation.systemTail(
+                        turnContentDecision,
+                        com.example.zhengdao.baopu.CriteriaPitPack.systemSuffix(),
+                    ) +
                     // 第五百五十批：相处模式段排在**最末**（`companionSuffix()` 自带 "\n\n" 前导）。
                     // 恒常追加、两档各一种固定字节 ⇒ 只有"切换那一次"打掉前缀缓存（用户 2026-11-11
                     // 裁定：省略＝没信号，模型分不清"这次没判"与"判成工作"，学习档会残留到下一轮）。
@@ -3648,7 +3673,7 @@ internal class RunEngine(
                 // 第七百三十八批：校准注入行——排在经验注之后＝纯追加，不动既有四路顺序
                 // （532 顺序门的 slice 止于 turnLearnNote，本路在 slice 之外）。
                 // 未装配数据源／开关关／未命中 ⇒ 空表 ⇒ 逐字节一致；只进上下文，不进闸。
-                turnCalibrationNotes,
+                turnContentNotes,
         // V5：视觉能力只许来自 `Provider.vision`，组装层不许自己猜模型名
         visionSupported = provider.vision,
         // 第一百二十四批：本轮这张「仍要发送（风险自负）」的通行证（默认 false ⇒ 行为与
@@ -3729,6 +3754,19 @@ internal class RunEngine(
      * 只进 extraNotes，不进任何闸、不改判定。
      */
     private var turnCalibrationNotes: List<String> = emptyList()
+
+    /**
+     * 第一千一百六十四批：本轮内容档判定（990 判定另存 [RoundWorkMode]，本格只读它、不改它）。
+     * 轮开跑算一次，步循环每步同一份；没喂过 ⇒ WORK/默认，与 990 的从严口径一致。
+     */
+    private var turnContentDecision: com.example.zhengdao.baopu.agent.content.ContentDecision =
+        com.example.zhengdao.baopu.agent.content.ContentDecision(
+            com.example.zhengdao.baopu.agent.content.ContentMode.WORK,
+            com.example.zhengdao.baopu.agent.content.ContentSource.DEFAULT_WORK,
+        )
+
+    /** 1164：按内容档裁剪后的注入行（默认空 ⇒ 与接线前逐字节一致）。 */
+    private var turnContentNotes: List<String> = emptyList()
 
     /** 本轮附件里图片的**相对路径**（[send] 写入，[runLoop] 开跑时消费并清空）。 */
     private var pendingImageRelPaths: List<String> = emptyList()

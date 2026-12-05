@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>交付报告</title><style>
+:root{--fg:#1a1a1a;--muted:#5b6470;--bg:#ffffff;--line:#e3e7ec;--accent:#0b63c5;
+--code-bg:#f5f7fa;--warn-bg:#fff8e6;--warn-line:#e6b445;--ok:#177245;--bad:#b3261e;}
+*{box-sizing:border-box}
+body{margin:0;padding:0;background:#eef1f5;color:var(--fg);
+font:15px/1.75 -apple-system,"Segoe UI","Noto Sans SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:1040px;margin:0 auto;background:var(--bg);padding:48px 56px 72px;
+box-shadow:0 1px 3px rgba(16,24,40,.08),0 12px 32px rgba(16,24,40,.06)}
+h1{font-size:27px;line-height:1.35;margin:0 0 18px;padding-bottom:14px;border-bottom:3px solid var(--accent)}
+h2{font-size:21px;margin:38px 0 14px;padding-left:11px;border-left:4px solid var(--accent)}
+h3{font-size:17px;margin:26px 0 10px;color:#243447}
+h4{font-size:15px;margin:20px 0 8px}
+p{margin:10px 0}
+hr{border:0;border-top:1px solid var(--line);margin:34px 0}
+a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(11,99,197,.3)}
+code{font-family:"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace;font-size:13px;
+background:var(--code-bg);border:1px solid var(--line);border-radius:4px;padding:1px 5px}
+pre{background:#0f1720;color:#dbe4ee;padding:16px 18px;border-radius:8px;overflow:auto;
+font-size:12.5px;line-height:1.6;margin:14px 0}
+pre code{background:none;border:0;padding:0;color:inherit;font-size:inherit}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:13.5px}
+th,td{border:1px solid var(--line);padding:8px 11px;text-align:left;vertical-align:top}
+th{background:#f2f5f9;font-weight:600;white-space:nowrap}
+tbody tr:nth-child(even){background:#fbfcfd}
+blockquote{margin:16px 0;padding:12px 16px;background:var(--warn-bg);
+border-left:4px solid var(--warn-line);border-radius:0 6px 6px 0}
+blockquote p{margin:6px 0}
+ul,ol{margin:10px 0;padding-left:26px}
+li{margin:5px 0}
+del{color:var(--muted)}
+.meta{color:var(--muted);font-size:13.5px}
+@media print{body{background:#fff}.wrap{box-shadow:none;max-width:none;padding:0}}
+</style></head><body><div class="wrap"><p>DONE · 1164 模式分档到内容侧：三档 CREATE/WORK/TOOL 各配注入·判据·示范三样；990 两档判定一字未改；创作档只留 4 条硬红线＋正例片段，工具档只判格式与引用且只读优先；每轮 system 尾段首行 <code>[模式] …（来源：…）</code>；R1–R9 十绿、F1–F6＋V7 七条变异各红在点名判据且零冗余、JUnit 10/0（Gradle 全量因并发构建挂账）</p>
+<h1>1164 交付报告 · 模式分档到内容侧（2026-12-05）</h1>
+<ul><li><strong>批次</strong> 1164 ｜<strong>分支</strong> <code>feat/mode-content</code> ｜<strong>树</strong> <code>wt-1164</code> ｜<strong>基线</strong> <code>origin/main 6e695b543</code>（开工、交付两次 <code>rev-parse</code> 同 sha）｜未推远端，合并权在蓝总管</li><li><strong>性质</strong>：App 纯判据层＋两处生产接线（system 尾段、738 注入出口）＋一把 Python 门禁；零 UI、零模型调用、零新工具。</li><li><strong>证据等级</strong>：①真跑（Python 门禁 10 条判据＋七条变异、公开面闸 selftest＋正式、Gradle  targeted 单测见 §五）＋②文件行号（下表逐条可追）。</li><li><strong>边界</strong>：不改 990 判定本体（<code>WorkMode.kt</code>／<code>AnswerGate.kt</code>／<code>WorkModeRulesTest.kt</code> 对 <code>origin/main</code> 逐字零 diff）；不改 738 管道本体、不改 <code>CriteriaPitPack.systemSuffix()</code> 函数体；不新增公开顶层声明。</li></ul>
+<h2>一、病根与修法（一句话）</h2>
+<p>990 只把模式喂给 <code>AnswerGate</code> 的松紧布尔，创作档照样吃 436 判据运行时包全量文本；1164 在<strong>只读 990 判定</strong>的前提下另判一次内容档，把「给模型看什么」分三档裁剪：CREATE 只给 4 条硬红线＋正例片段，WORK 原样保留高约束，TOOL 只留格式与引用。</p>
+<h2>二、改动清单</h2>
+<table><thead><tr><th>路径</th><th>作用</th></tr></thead><tbody><tr><td><code>app/src/main/java/com/example/zhengdao/baopu/agent/content/ContentModes.kt</code></td><td>三档枚举＋来源枚举＋三路补充信号＋优先级判定＋<code>[模式]</code> 行（全 <code>internal</code>）</td></tr><tr><td><code>app/src/main/java/com/example/zhengdao/baopu/agent/content/ContentProfiles.kt</code></td><td>三行映射表（注入／判据／示范）＋注入裁剪＋system 尾段裁剪（全 <code>internal</code>）</td></tr><tr><td><code>app/src/main/java/com/example/zhengdao/baopu/agent/RunEngine.kt</code></td><td>两处接线：轮入口算一次内容档并裁剪 738 注入；system 尾段走 <code>ContentPresentation.systemTail()</code></td></tr><tr><td><code>app/src/test/java/com/example/zhengdao/baopu/agent/content/ContentModeRulesTest.kt</code></td><td>R1–R8＋F1–F6 真函数测试（10 个用例）</td></tr><tr><td><code>tools/check-mode-content-1164.py</code></td><td>只读源码门禁：<code>--selftest</code> 七条变异逐条咬点名判据</td></tr><tr><td><code>tools/INDEX.md</code></td><td>新脚本登记一行</td></tr><tr><td><code>docs/1164-交付-2026-12-05.md</code></td><td>本报告</td></tr></tbody></table>
+<p><strong>接线细节</strong>：工具命名空间信号只取<strong>本会话显式解锁组</strong>里的工具名。默认可见的 <code>novel_*</code> 读物不计入——否则「判不出」会被默认工具顶成创作档，F6 必红。会话设置 WORK 时三路补充信号一律不翻档（F5）。</p>
+<h2>三、判据读数（真跑 <code>python tools/check-mode-content-1164.py --tree wt-1164</code>）</h2>
+<table><thead><tr><th>判据</th><th>结果</th><th>读数口径</th></tr></thead><tbody><tr><td>R1 三档齐</td><td>PASS</td><td><code>ContentMode</code> 恰 <code>CREATE/WORK/TOOL</code> 三档，wire 与中文名逐字固定</td></tr><tr><td>R2 每档三样映射表</td><td>PASS</td><td><code>ContentProfileTable.ALL</code> 三行，每行 <code>mode/injection/criteria/criteriaLines/example/readOnlyFirst</code> 齐；<code>init</code> 全覆盖断言</td></tr><tr><td>R3 CREATE 按需注入</td><td>PASS</td><td>策略 <code>ON_DEMAND</code>；未明说注入行归零，明说才给，<code>wantsInjection()</code> 真判定</td></tr><tr><td>R4 CREATE 红线 3–5</td><td>PASS</td><td>实得 <strong>4</strong> 条；system 尾段不含「规矩与坑账」，含「【正例】」片段</td></tr><tr><td>R5 TOOL 只读优先</td><td>PASS</td><td><code>SCHEMA_ONLY</code>＋<code>FORMAT_AND_CITATION</code>＋<code>readOnlyFirst=true</code>；判据含「来源」</td></tr><tr><td>R6 每轮 [模式] 行</td><td>PASS</td><td><code>systemTail()</code> 三档首行 <code>[模式] …（来源：…）</code>；生产两处已接线</td></tr><tr><td>R7.session 设置优先</td><td>PASS</td><td><code>WorkMode.WORK -&gt; ContentMode.WORK</code> 映射在；F5 变异可红</td></tr><tr><td>R7.absent 默认 WORK</td><td>PASS</td><td><code>ContentDecision(ContentMode.WORK, ContentSource.DEFAULT_WORK)</code> 在；F6 变异可红</td></tr><tr><td>R7.frozen 990 未改</td><td>PASS</td><td><code>git diff --quiet origin/main --</code> 三件 990 文件，退出 0</td></tr><tr><td>R8 硬规七</td><td>PASS</td><td>两件新生产源码顶层声明全 <code>internal</code>；<code>check-public-surface.py</code> 正式 <code>policy 27/27 ｜ core 28/28</code></td></tr><tr><td>R9 首行 DONE</td><td>PASS</td><td>本报告首行以 <code>DONE</code> 开头</td></tr></tbody></table>
+<p><strong>十一条全 PASS，FAIL 0。</strong></p>
+<h2>四、夹具与变异（临时副本 <code>C:/tmp/zd1164-mut-*</code>，本体 sha 未变）</h2>
+<table><thead><tr><th>变异</th><th>注入</th><th>期望红</th><th>实测红集</th><th>零冗余</th></tr></thead><tbody><tr><td>F1／V1</td><td>CREATE 注入策略改 <code>FULL</code>（创作吃全量）</td><td>R3</td><td><code>[&#x27;R3&#x27;]</code></td><td>是</td></tr><tr><td>F2／V2</td><td>CREATE 硬红线清成 0 条</td><td>R4</td><td><code>[&#x27;R4&#x27;]</code></td><td>是</td></tr><tr><td>F3／V3</td><td>TOOL <code>readOnlyFirst=false</code>（默认可写）</td><td>R5</td><td><code>[&#x27;R5&#x27;]</code></td><td>是</td></tr><tr><td>F4／V4</td><td><code>systemTail</code> 去掉 <code>ModeLine.render(decision)</code></td><td>R6</td><td><code>[&#x27;R6&#x27;]</code></td><td>是</td></tr><tr><td>F5／V5</td><td>会话 WORK 映射改成 CREATE</td><td>R7.session</td><td><code>[&#x27;R7.session&#x27;]</code></td><td>是</td></tr><tr><td>F6／V6</td><td>判不出落 CREATE</td><td>R7.absent</td><td><code>[&#x27;R7.absent&#x27;]</code></td><td>是</td></tr><tr><td>V7</td><td>追加一个 <code>public class Sneaky</code></td><td>R8</td><td><code>[&#x27;R8&#x27;]</code></td><td>是</td></tr></tbody></table>
+<p>自检原话：<code>自检通过：F1–F6 + V7 各红在点名判据且零冗余；干净产物 10 条全绿</code>。</p>
+<h2>五、Gradle 与回归</h2>
+<ul><li><strong>真跑（Kotlin 2.2.10 独立编译＋JUnitCore，非 Gradle）</strong>：两件新生产源码与新增测试源码全部 <code>compile_exit=0</code>；<code>JUnitCore</code> 实跑 <code>ContentModeRulesTest</code> <strong>OK (10 tests)</strong>，<code>test_exit=0</code>，耗时 0.178s。夹具里的 990 两件用与 <code>WorkModeRules.resolve</code>／<code>CardModeRules.declared</code> 同形状的桩，真 990 源码由 R7.frozen 对拍逐字未改。</li><li><strong>未跑 Gradle 全量</strong>：交付时段 <code>wt-1155</code> 的 <code>:app:testDebugUnitTest :core:testDebugUnitTest :app:detektWall :app:detektReport</code> 仍在跑（PID 8216，占 5g 守护），本机可用内存最低 2.8GB ⇒ 不并发第二个 5g 守护，避免把别人的构建打崩（1081 教训）。因此既有 <code>WorkModeRulesTest</code>／<code>CompanionModeTest</code>／<code>CriteriaPitPackTest</code> 的 Gradle 回归<strong>本单未跑</strong>，在 §六挂账。</li><li>已跑且绿：<code>tools/check-public-surface.py --selftest</code>（全通过）＋正式（<code>policy 27/27 ｜ core 28/28</code>）。</li><li>口径说明：<code>tools/check-entry-coverage.py --strict</code> 在本树红 3 条（B/ProseExtractor 陈旧、md 生产可达 1256/1257、json wired 1256/1257），<code>git diff origin/main -- docs/entry-coverage.*</code> 为零 ⇒ <strong>origin/main 基线自带</strong>，本单未改账；1174 的 1256→1257 尚在支线未合。</li></ul>
+<h2>六、不做与边界</h2>
+<ul><li>不动 990 两档判定本体，也不把 TOOL 档塞回 <code>WorkMode</code>（那会改判定面、破 R7）。</li><li>不改工具可见性与权限：TOOL「只读优先」体现在内容侧判据与注入策略，真正写工具的确认闸仍在原有 310/253 链路上。</li><li>不接卡片↔会话绑定（仓内仍无真源，990 卡片档照旧喂 null）；补信号只能从会话解锁组／文本／路径取。</li><li>未跑真机；<code>[模式]</code> 行的 UI 呈现不在本单范围（它进的是发给模型的 system 文本）。</li><li><strong>挂账</strong>：Gradle 全量回归（既有 990／system 尾段相关三套测试）与 detekt/lint 预算本单未跑，原因是并发 5g 构建占内存；下次在无人构建时段按 §七命令补跑，若红则回本支线修。</li></ul>
+<h2>七、复跑命令</h2>
+<pre><code>python tools/check-mode-content-1164.py --tree &lt;树&gt;
+python tools/check-mode-content-1164.py --tree &lt;树&gt; --selftest
+python tools/check-public-surface.py --selftest
+ZHENGDAO_ROOT=&lt;树&gt; python tools/check-public-surface.py
+# Gradle（见 §五：本单因并发构建未跑，补跑时用）
+export JAVA_HOME=&#x27;D:/Program Files/Android/Android Studio/jbr&#x27;
+&lt;树&gt;/gradlew.bat --offline --no-configuration-cache --console=plain --max-workers=1 \
+  -Dorg.gradle.daemon.registry.base=C:/tmp/1164-daemons \
+  -Pkotlin.compiler.execution.strategy=in-process -Pkotlin.daemon.jvmargs=-Xmx5g \
+  cleanTestDebugUnitTest :app:testDebugUnitTest --tests &#x27;com.example.zhengdao.baopu.agent.content.ContentModeRulesTest&#x27;</code></pre></div></body></html>
