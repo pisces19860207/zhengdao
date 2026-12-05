@@ -39,12 +39,24 @@ internal object CastingCardSource {
     private const val F_VALUES = "values"
     private const val F_PROSE = "prose"
 
-    /** 设定文件：不存在 ⇒ null（absent，不造默认卡）。 */
-    fun specFile(root: File?): File? = root?.let { File(it, REL_SPEC) }?.takeIf { it.isFile }
+    /**
+     * 一千一百六十七批 · 设定作用域：
+     *   slug 为空 ⇒ 未归作品（旧路径 [REL_SPEC]，兼容读 + 可迁移回执）；
+     *   slug 非空 ⇒ 作品域内 `抱朴记忆/作品/<slug>/外观描述.json`，由 WorkScopeGate 闸住，
+     *               跨作品路径 / 非法 slug 一律读不到（宁 absent 不跨书取）。
+     * 无作品上下文的生产接线走前者——签名不变，1148 判据原样绿。
+     */
+    fun specFile(root: File?, slug: String?): File? = com.example.zhengdao.baopu.state.workscope.WorkScopeStore.specFile(root, slug)
 
-    /** 现读设定文件；读不动 / 解析不出 ⇒ 空表。生产唯一入口。 */
-    fun cards(root: File?): List<CastingCard> {
-        val file = specFile(root) ?: return emptyList()
+    /** 设定文件：不存在 ⇒ null（absent，不造默认卡）。无作品上下文 ⇒ 未归作品。 */
+    fun specFile(root: File?): File? = specFile(root, null)
+
+    /** 现读设定文件；读不动 / 解析不出 ⇒ 空表。生产唯一入口（无作品上下文 ⇒ 未归作品）。 */
+    fun cards(root: File?): List<CastingCard> = cards(root, null)
+
+    /** 按作品读设定：域外一律空表，绝不串到别的作品。 */
+    fun cards(root: File?, slug: String?): List<CastingCard> {
+        val file = specFile(root, slug) ?: return emptyList()
         val text = runCatching { file.readText(Charsets.UTF_8) }.getOrNull() ?: return emptyList()
         return parse(text)
     }
