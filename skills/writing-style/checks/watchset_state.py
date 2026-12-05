@@ -16,7 +16,16 @@
   record_ok(rec)        流转记录三件齐
   apply(entry, to, rec) 纯函数流转，返回 (新条目, 错误信息)
   findings(entry)       单条体检
-  tier_ok(entry, tier)  该条是否允许放在该 tier
+  tier_ok(entry, tier)  该条是否允许放在该 tier（gold 另要人确认记录）
+  tier_status_ok(entry, tier)  只看状态：该条状态是否属于该 tier（跑前校验用）
+  gold_eligible(entry)  进 gold 的机械条件＝状态＋人确认＋期望/依据，三者齐
+  tier_sync(tiers, eid, entry) 流转后同步 tiers（纯函数，返回新 tiers 与已做动作）
+  tier_dir_findings(data)      三向：gold⊆confirmed／confirmed∉silver／silver⊆draft
+  tier_id_findings(data)       重复 ID（entries 内／同一 tier 内）与孤儿 ID（tier 指向不存在的条目）
+
+1162 的病根：状态改了而 tiers 不动 ⇒「已人工确认的条目仍留在 silver 被当候选跑」。
+同步与三向体检都在本件做（唯一取值处），`tools/watchset-transition.py` 与
+`check-watchset.py` / `run-watchset.py` 只调用，不各写一份等价判定。
 """
 import argparse
 import json
@@ -89,6 +98,110 @@ def tier_ok(entry, tier):
     return True
 
 
+def tier_status_ok(entry, tier):
+    """只看状态（不核人确认记录）：跑前校验用。
+
+    与 tier_ok 分开是刻意的：run-watchset 只管「这条状态该不该在这 tier 里跑」，
+    人确认记录缺不缺由 check-watchset 的 R2.gold 报——否则同一个缺口会同时咬两条，
+    变异就失去单点定位（1130 已踩过一次）。
+    """
+    return tier in TIER_STATE and entry.get("status") in TIER_STATE[tier]
+
+
+def gold_eligible(entry):
+    """进 gold 的机械条件：状态 confirmed ＋ 人确认 who/when/basis 齐 ＋ 期望/依据齐。
+
+    与 check-watchset 的 R2.gold / R3.fields 用同一批原语（tier_ok／record_ok／EXPECT_OK），
+    所以「流转时自动入 gold」与「门禁判 gold」不会漂成两套口径。
+    """
+    if not tier_ok(entry, "gold"):
+        return False
+    exp = entry.get("expect")
+    if not isinstance(exp, str) or not exp.strip().startswith(EXPECT_OK):
+        return False
+    basis = entry.get("basis")
+    return isinstance(basis, str) and bool(basis.strip())
+
+
+def tier_sync(tiers, eid, entry):
+    """流转后按状态同步 tiers（纯函数）：不匹配即除名；confirmed 且够格才入 gold。
+
+    返回 (新 tiers, 动作列表)。三条路都走这一个函数：
+      draft→confirmed     silver 除名；够格则入 gold（入列仍以 check 口径为准）
+      confirmed→deprecated gold 除名（silver 本来就不该有它）
+      draft→rejected      silver 除名
+    """
+    src = tiers or {}
+    new = {"gold": list(src.get("gold") or []), "silver": list(src.get("silver") or [])}
+    acts = []
+    for tier in ("gold", "silver"):
+        if eid in new[tier] and not tier_status_ok(entry, tier):
+            new[tier] = [x for x in new[tier] if x != eid]
+            acts.append("从 %s 除名 %s" % (tier, eid))
+    if eid not in new["gold"] and gold_eligible(entry):
+        new["gold"].append(eid)
+        acts.append("入 gold %s" % eid)
+    return new, acts
+
+
+def _by_id(data):
+    out = {}
+    for e in data.get("entries") or []:
+        out.setdefault(e.get("id"), []).append(e)
+    return out
+
+
+def tier_dir_findings(data):
+    """三向体检，分方向返回（谁的问题谁背，变异才咬得住单点）：
+
+      gold    gold tier 每条必须 confirmed
+      spill   confirmed 不许留在 silver（1162 病根：人工确认过的样例还被当候选跑）
+      silver  silver tier 每条必须 draft
+    孤儿（tier 指向不存在的条目）不在本函数报，由 tier_id_findings 报。
+    """
+    by_id = _by_id(data)
+    tiers = data.get("tiers") or {}
+    out = {"gold": [], "spill": [], "silver": []}
+    for eid in tiers.get("gold") or []:
+        es = by_id.get(eid) or []
+        if not es:
+            continue
+        for e in es:
+            if e.get("status") != "confirmed":
+                out["gold"].append("gold %s status=%r（应 confirmed）" % (eid, e.get("status")))
+    for eid in tiers.get("silver") or []:
+        es = by_id.get(eid) or []
+        if not es:
+            continue
+        for e in es:
+            if e.get("status") == "confirmed":
+                out["spill"].append("silver %s 已 confirmed（人工确认过的不许当候选跑）" % eid)
+            if e.get("status") != "draft":
+                out["silver"].append("silver %s status=%r（应 draft）" % (eid, e.get("status")))
+    return out
+
+
+def tier_id_findings(data):
+    """重复 ID 与孤儿 ID——两者都会让「跑几条」和「报几条」对不上，一律红。"""
+    out = []
+    by_id = _by_id(data)
+    for eid, es in by_id.items():
+        if len(es) > 1:
+            out.append("entries 里 %r 重复 %d 份" % (str(eid), len(es)))
+    tiers = data.get("tiers") or {}
+    for tier in ("gold", "silver"):
+        ids = tiers.get(tier) or []
+        seen = {}
+        for eid in ids:
+            seen[eid] = seen.get(eid, 0) + 1
+        for eid, n in seen.items():
+            if n > 1:
+                out.append("%s tier 里 %r 重复 %d 次" % (tier, str(eid), n))
+            if eid not in by_id:
+                out.append("%s tier 里 %r 无对应条目（孤儿）" % (tier, str(eid)))
+    return out
+
+
 def load(path=None):
     with open(path or DEFAULT_DATA, encoding="utf-8") as fh:
         return json.load(fh)
@@ -114,6 +227,47 @@ def selftest():
     checks.append(("gold-needs-confirm", not tier_ok(dict(entry, status="confirmed"), "gold")))
     checks.append(("draft-not-gold", not tier_ok(entry, "gold")))
     checks.append(("draft-in-silver", tier_ok(entry, "silver")))
+
+    # 1162：tiers 同步三路＋三向体检＋重复/孤儿 ID。正例与负例成对写，
+    # 只写正例的判据是恒真的（730/905 教训），这里每条都要有一条能翻红的反例。
+    conf, _ = apply(entry, "confirmed", rec)
+    t1, a1 = tier_sync({"gold": [], "silver": ["T"]}, "T", conf)
+    checks.append(("sync-confirm-out-of-silver", t1["silver"] == []))
+    checks.append(("sync-confirm-into-gold", t1["gold"] == ["T"]))
+    checks.append(("sync-confirm-two-acts", len(a1) == 2))
+
+    thin, _ = apply(dict(entry, basis="   "), "confirmed", rec)  # 缺依据：状态够格但不够进 gold
+    t2, _ = tier_sync({"gold": [], "silver": ["T"]}, "T", thin)
+    checks.append(("sync-no-basis-not-gold", t2["gold"] == [] and t2["silver"] == []))
+
+    conf_e = {"id": "T", "status": "confirmed", "expect": "GREEN", "basis": "T", "confirm": dict(rec)}
+    dep, err_d = apply(conf_e, "deprecated", rec)
+    t3, _ = tier_sync({"gold": ["T"], "silver": []}, "T", dep)
+    checks.append(("sync-deprecated-out-of-gold", err_d is None and t3["gold"] == []))
+    rej, _ = apply(entry, "rejected", rec)
+    t4, _ = tier_sync({"gold": [], "silver": ["T"]}, "T", rej)
+    checks.append(("sync-rejected-out-of-silver", t4["silver"] == []))
+
+    dirty = {"tiers": {"gold": ["A"], "silver": ["B"]},
+             "entries": [{"id": "A", "status": "draft"}, {"id": "B", "status": "confirmed"}]}
+    fd = tier_dir_findings(dirty)
+    checks.append(("dir-gold-not-confirmed", bool(fd["gold"])))
+    checks.append(("dir-confirmed-in-silver", bool(fd["spill"])))
+    checks.append(("dir-silver-not-draft", bool(fd["silver"])))
+    clean = {"tiers": {"gold": ["A"], "silver": ["B"]},
+             "entries": [{"id": "A", "status": "confirmed", "expect": "GREEN", "basis": "x",
+                          "confirm": dict(rec)}, {"id": "B", "status": "draft"}]}
+    fc = tier_dir_findings(clean)
+    checks.append(("dir-clean-empty", not (fc["gold"] or fc["spill"] or fc["silver"])))
+
+    dup = {"tiers": {"gold": [], "silver": ["A", "A", "ZZ"]}, "entries": [{"id": "A"}]}
+    fi = tier_id_findings(dup)
+    checks.append(("id-dup-in-tier", any("重复 2 次" in x for x in fi)))
+    checks.append(("id-orphan", any("孤儿" in x and "ZZ" in x for x in fi)))
+    checks.append(("id-clean-empty", not tier_id_findings(clean)))
+
+    checks.append(("status-ok-silver-needs-draft", tier_status_ok({"status": "draft"}, "silver")))
+    checks.append(("status-bad-silver-has-confirmed", not tier_status_ok({"status": "confirmed"}, "silver")))
     return [{"case": c, "ok": bool(v)} for c, v in checks]
 
 

@@ -1,11 +1,18 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""check-watchset · 回归集状态门禁（1130 · 只读只报）
+"""check-watchset · 回归集状态门禁（1130 建 · 1162 补双向，只读只报）
 
   R1.state     四态闭集与合法流转表与 watchset_state 一致；历史流转合法且记录齐
   R2.gold      gold tier 每条必须是 confirmed 且带人工确认记录；draft 不得进 gold
   R3.fields    每条有期望（GREEN/RED…）与依据
   R4.duplicate 同一条（同 id 或同正文）不许同时存在 draft 与 confirmed 两份
+  R5.golddir   gold ⊆ confirmed（gold 里每条必须是 confirmed）          ┐
+  R5.spill     confirmed ∉ silver（人工确认过的不许留在候选层被跑）      ├ 1162 三向
+  R5.silverdir silver ⊆ draft（silver 里每条必须是 draft）              ┘
+  R6.idmap     重复 ID（entries 内／同一 tier 内）与孤儿 ID（tier 指向不存在的条目）⇒ 红
+
+R1–R4 是 1130 就有的判据，1162 逐字未动（只在其后追加行）；新增的行各有独立 id，
+便于变异按 id 点名——同一行里塞三个方向会让「少了一个方向」查不出来。
 
 用法：python check-watchset.py [--data path] [--json]
 """
@@ -80,6 +87,19 @@ def validate(data):
                 bad.append("同%s %r 同时存在 draft 与 confirmed" % (key_name, str(key)[:24]))
     rows.append({"id": "R4.duplicate", "ok": not bad,
                  "detail": "同条双份检查（id＋正文）；问题=%s" % (bad or "无")})
+
+    # R5 三向（1162）：状态与 tier 必须互相锁住，不只是 gold→confirmed 单向。
+    dirs = ws.tier_dir_findings(data)
+    for aid, key, label in (("R5.golddir", "gold", "gold ⊆ confirmed"),
+                            ("R5.spill", "spill", "confirmed ∉ silver"),
+                            ("R5.silverdir", "silver", "silver ⊆ draft")):
+        rows.append({"id": aid, "ok": not dirs[key],
+                     "detail": "%s；问题=%s" % (label, dirs[key] or "无")})
+
+    # R6 重复/孤儿 ID（1162）：tier 与 entries 必须一一对上，否则「跑几条」说不清。
+    idbad = ws.tier_id_findings(data)
+    rows.append({"id": "R6.idmap", "ok": not idbad,
+                 "detail": "重复 ID＋孤儿 ID；问题=%s" % (idbad or "无")})
     return rows
 
 
