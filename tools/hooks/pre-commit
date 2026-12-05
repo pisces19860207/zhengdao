@@ -178,14 +178,17 @@ if [ "$is_merge" = "1" ] && [ "$cur" = "main" ]; then
   if [ -z "$EC_PY" ]; then
     echo "⚠️  pre-commit: 找不到 python，跳过闸 5（入口覆盖做账）" >&2
   else
-    for ec_gate in "tools/check-entry-coverage.py --strict" "tools/entry-coverage-ledger.py --check"; do
-      ec_file="${ec_gate%% *}"
+    for ec_spec in "tools/check-entry-coverage.py:--strict" "tools/entry-coverage-ledger.py:--check"; do
+      ec_file="${ec_spec%%:*}"
+      ec_arg="${ec_spec##*:}"
       if [ ! -f "$ec_file" ]; then
         echo "⚠️  pre-commit: 缺 $ec_file，跳过闸 5 该项（分支太旧？）" >&2
         continue
       fi
       ec_log="$(mktemp 2>/dev/null || echo /tmp/zd-entry-coverage.log)"
-      if ! "$EC_PY" $ec_gate >"$ec_log" 2>&1; then
+      # 注意：本钩子前面把 IFS 改成了换行（staged 列表用）⇒ 带空格的单串**不会**被拆开，
+      # 参数必须分开传（首轮实测：写成 $ec_gate 会让 python 把 "路径 --strict" 当文件名）。
+      if ! "$EC_PY" "$ec_file" "$ec_arg" >"$ec_log" 2>&1; then
         echo "" >&2
         echo "✗ pre-commit 拦截：入口覆盖做账与现码不一致（闸 5，只对 main 的合并跑）。" >&2
         echo "  修法（在功能分支上做，随功能一起提交）：" >&2
