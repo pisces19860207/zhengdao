@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>交付报告</title><style>
+:root{--fg:#1a1a1a;--muted:#5b6470;--bg:#ffffff;--line:#e3e7ec;--accent:#0b63c5;
+--code-bg:#f5f7fa;--warn-bg:#fff8e6;--warn-line:#e6b445;--ok:#177245;--bad:#b3261e;}
+*{box-sizing:border-box}
+body{margin:0;padding:0;background:#eef1f5;color:var(--fg);
+font:15px/1.75 -apple-system,"Segoe UI","Noto Sans SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:1040px;margin:0 auto;background:var(--bg);padding:48px 56px 72px;
+box-shadow:0 1px 3px rgba(16,24,40,.08),0 12px 32px rgba(16,24,40,.06)}
+h1{font-size:27px;line-height:1.35;margin:0 0 18px;padding-bottom:14px;border-bottom:3px solid var(--accent)}
+h2{font-size:21px;margin:38px 0 14px;padding-left:11px;border-left:4px solid var(--accent)}
+h3{font-size:17px;margin:26px 0 10px;color:#243447}
+h4{font-size:15px;margin:20px 0 8px}
+p{margin:10px 0}
+hr{border:0;border-top:1px solid var(--line);margin:34px 0}
+a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(11,99,197,.3)}
+code{font-family:"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace;font-size:13px;
+background:var(--code-bg);border:1px solid var(--line);border-radius:4px;padding:1px 5px}
+pre{background:#0f1720;color:#dbe4ee;padding:16px 18px;border-radius:8px;overflow:auto;
+font-size:12.5px;line-height:1.6;margin:14px 0}
+pre code{background:none;border:0;padding:0;color:inherit;font-size:inherit}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:13.5px}
+th,td{border:1px solid var(--line);padding:8px 11px;text-align:left;vertical-align:top}
+th{background:#f2f5f9;font-weight:600;white-space:nowrap}
+tbody tr:nth-child(even){background:#fbfcfd}
+blockquote{margin:16px 0;padding:12px 16px;background:var(--warn-bg);
+border-left:4px solid var(--warn-line);border-radius:0 6px 6px 0}
+blockquote p{margin:6px 0}
+ul,ol{margin:10px 0;padding-left:26px}
+li{margin:5px 0}
+del{color:var(--muted)}
+.meta{color:var(--muted);font-size:13.5px}
+@media print{body{background:#fff}.wrap{box-shadow:none;max-width:none;padding:0}}
+</style></head><body><div class="wrap"><p>DONE</p>
+<h1>1196 成熟度看板（纯读）交付单 · 2026-12-06</h1>
+<ul><li>分支：<code>feat/maturity-board</code>；工作树：<code>wt-1196</code>；基线：<code>origin/main</code> = <code>a24a54d65</code>（HEAD 同）</li><li>性质：<strong>纯读看板</strong>。零代码改动、零 Gradle、不动 <code>entry-coverage</code> 脚本（只消费）</li><li>范围：<code>baopu/state/*</code> 61 个子包 ＋ <code>baopu/calibration</code> ＋ <code>baopu/inspect</code> ＝ <strong>63 个受看包</strong></li><li>一句话结论：63 包中 <strong>43 已消费 / 2 仅内部 / 18 孤立</strong>，孤立比例 <strong>28.6%</strong>；孤立不是「少了某个模块」，而是三处场景都缺<strong>跨包组合判定与消费出口</strong>。</li></ul>
+<hr>
+<h2>一、R1 三层清单（每包标主属层）</h2>
+<p>主属层判据（先定尺、再贴包）：</p>
+<ul><li><strong>L1 知识基础</strong>：给事实、档位、查表、底层量（catalog / table / fields / grade / solver 的输入侧）。</li><li><strong>L2 关系推演</strong>：把多个 L1 事实合成关系与判定（checks / judge / legality / reach / containment / deriver / bridge）。</li><li><strong>L3 消费验证</strong>：回读、摘要、校准、注入、审计、措辞、装配出口（readback / summary / snapshot / inspect / calibration / wording / extract）。</li></ul>
+<p>「主属层」指该包<strong>主要服务对象</strong>，不等于包内没有别的层；表中同时给出该包状态（R2 口径）与一个代表出口，便于逐行复核。</p>
+<h3>L1 知识基础（37 包）</h3>
+<table><thead><tr><th>包</th><th>状态</th><th>代表出口（生产读者实际点到的符号）</th></tr></thead><tbody><tr><td>state/acoustic</td><td>已消费</td><td>AcousticKey / AcousticCatalog</td></tr><tr><td>state/anatomy</td><td>已消费</td><td>RegionId / ZoneId</td></tr><tr><td>state/anchor</td><td>已消费</td><td>DimKind / Granularity</td></tr><tr><td>state/appearance</td><td>已消费</td><td>FormAdapter / CastingAdapter</td></tr><tr><td>state/bodytype</td><td>孤立</td><td>ComboKey / BuildCatalog</td></tr><tr><td>state/casting</td><td>已消费</td><td>SceneReport / SceneCheck</td></tr><tr><td>state/cavity</td><td>孤立</td><td>Aabb / ProxyPair</td></tr><tr><td>state/detail</td><td>仅内部</td><td>（公开面 0；4 个 internal，零包外读者）</td></tr><tr><td>state/fluid</td><td>已消费</td><td>FluidChecks / FluidGrade</td></tr><tr><td>state/form</td><td>孤立</td><td>FactRange / PercentilePoint</td></tr><tr><td>state/frame</td><td>已消费</td><td>FramePoint / FrameCatalog</td></tr><tr><td>state/garment</td><td>已消费</td><td>GarmentLockCatalog / GarmentLockRuleSwitch</td></tr><tr><td>state/geometry</td><td>已消费</td><td>LocalTransform / CompoundPairs</td></tr><tr><td>state/hygiene</td><td>已消费</td><td>HygieneGuard / SmegmaTier</td></tr><tr><td>state/impact</td><td>已消费</td><td>SpeedTier / MassTier</td></tr><tr><td>state/injury</td><td>已消费</td><td>ImpactLink / InjuryGrade</td></tr><tr><td>state/lexicon</td><td>已消费</td><td>DistanceBand / LexiconEntry</td></tr><tr><td>state/micro</td><td>孤立</td><td>Anchor / MicroSeverity</td></tr><tr><td>state/need</td><td>已消费</td><td>NeedCatalog / NeedVerdict</td></tr><tr><td>state/physics</td><td>已消费</td><td>PhysicsCatalog / PhysicsGrade</td></tr><tr><td>state/physiology</td><td>已消费</td><td>GradeReading / FluidTrack</td></tr><tr><td>state/profile</td><td>已消费</td><td>Correction / CardDecisionInput</td></tr><tr><td>state/prostate</td><td>已消费</td><td>ExpulsionKind / OutflowVolume</td></tr><tr><td>state/pubichair</td><td>已消费</td><td>OffsetKey / HairCatalog</td></tr><tr><td>state/season</td><td>已消费</td><td>Season</td></tr><tr><td>state/selfcontact</td><td>已消费</td><td>SelfContactGeometry / SelfContactRestriction</td></tr><tr><td>state/smell</td><td>已消费</td><td>OdorChecks / OdorSource</td></tr><tr><td>state/stimulus</td><td>已消费</td><td>RhythmReading / FrequencyGrade</td></tr><tr><td>state/subzone</td><td>孤立</td><td>Column / Texture</td></tr><tr><td>state/surfaceflow</td><td>已消费</td><td>SurfaceCodes / TerrainKind</td></tr><tr><td>state/terrain</td><td>已消费</td><td>PassageGrade / SoundGrade</td></tr><tr><td>state/thermo</td><td>已消费</td><td>ThermoChecks / ThermoState</td></tr><tr><td>state/variant</td><td>孤立</td><td>Reality / VariantTable</td></tr><tr><td>state/vein</td><td>已消费</td><td>VeinCatalog / VeinFinding</td></tr><tr><td>state/wet</td><td>已消费</td><td>WetSeverity / DripRecord</td></tr><tr><td>state/workscope</td><td>已消费</td><td>WorkScopeGate / WorkScopeIndex</td></tr><tr><td>state/zone</td><td>已消费</td><td>ZoneAdapters / ZoneEvidence</td></tr></tbody></table>
+<h3>L2 关系推演（19 包）</h3>
+<table><thead><tr><th>包</th><th>状态</th><th>代表出口</th></tr></thead><tbody><tr><td>state/bearing</td><td>孤立</td><td>BearingGeometry / ArmAttempt</td></tr><tr><td>state/bodyparts</td><td>孤立</td><td>B2Catalog / B2Part</td></tr><tr><td>state/capacity</td><td>孤立</td><td>CapacityFactor / CountingBasis</td></tr><tr><td>state/causal</td><td>已消费</td><td>CausalIssue / CausalChecks</td></tr><tr><td>state/consider</td><td>已消费</td><td>ConsiderLog / ConsiderVerdict</td></tr><tr><td>state/containment</td><td>孤立</td><td>ContainmentState / ContainmentVerdict</td></tr><tr><td>state/environment</td><td>孤立</td><td>EnvironmentNotes / EnvironmentState</td></tr><tr><td>state/erect</td><td>孤立</td><td>RiseRate / HoldMode</td></tr><tr><td>state/fiction</td><td>已消费</td><td>FictionCanon / LockCanon</td></tr><tr><td>state/motion</td><td>孤立</td><td>MotionAction / JointAngleGrade</td></tr><tr><td>state/occupation</td><td>孤立</td><td>DriveAxis / Mech</td></tr><tr><td>state/persona</td><td>孤立</td><td>GestureSourceRef / GesturePart</td></tr><tr><td>state/prepuce</td><td>孤立</td><td>CoverState / CoverageArea</td></tr><tr><td>state/presence</td><td>孤立</td><td>PresenceCatalog / PresenceKind</td></tr><tr><td>state/relation</td><td>已消费</td><td>RelationKind / EventKind</td></tr><tr><td>state/sameness</td><td>仅内部</td><td>（公开 6 个全为同文件引用，零包外读者）</td></tr><tr><td>state/topography</td><td>孤立</td><td>TopoCatalog / TopoFamily</td></tr><tr><td>state/track</td><td>已消费</td><td>Stance / CharacterTrack</td></tr><tr><td>state/view</td><td>已消费</td><td>Frustum / Projection</td></tr></tbody></table>
+<h3>L3 消费验证（7 包）</h3>
+<table><thead><tr><th>包</th><th>状态</th><th>代表出口</th></tr></thead><tbody><tr><td>calibration</td><td>已消费</td><td>CalibrationAssembly / BodySetting</td></tr><tr><td>inspect</td><td>已消费</td><td>AllowanceBand / PassRate</td></tr><tr><td>state/extract</td><td>已消费</td><td>FieldNames / ExtractLexicon</td></tr><tr><td>state/readback</td><td>已消费</td><td>BodyReadback / ReadbackLines</td></tr><tr><td>state/snapshot</td><td>已消费</td><td>SnapshotAssembler / SnapshotJson</td></tr><tr><td>state/summary</td><td>已消费</td><td>StepState / RunStep</td></tr><tr><td>state/wording</td><td>已消费</td><td>WordingGate</td></tr></tbody></table>
+<p>计数自洽：37 ＋ 19 ＋ 7 ＝ 63。</p>
+<hr>
+<h2>二、R2 孤立比例（核心读数）</h2>
+<h3>唯一尺子与命令</h3>
+<p>不另造尺子：<code>NOT_WIRED</code> 直接取 <code>tools/check-entry-coverage.py</code> 的 <code>summary.not_wired</code>，定义原文为该脚本第 686–688 行——「A/B/C 清单中 <code>verdict == &quot;wired&quot;</code>（结论=接线）的条目数」，即<strong>接线欠账</strong>。三态判法：</p>
+<table><thead><tr><th>三态</th><th>判法（包级）</th></tr></thead><tbody><tr><td>孤立</td><td>包内至少 1 条 <code>NOT_WIRED</code> 欠账条目（有公开定义、生产零读者、结论标了「谁接」）</td></tr><tr><td>已消费</td><td>无欠账条目，且至少有 1 个顶层声明（含 internal）有<strong>文件外生产读者</strong></td></tr><tr><td>仅内部</td><td>无欠账条目，且所有顶层声明都没有文件外生产读者（只剩同文件引用或零引用）</td></tr></tbody></table>
+<p>命令（全部只读；第三条是在内存里 import 上述脚本的函数重算，不写仓库、不碰 Gradle）：</p>
+<pre><code>cd C:/Users/guoli/AndroidStudioProjects/wt-1196
+python3 tools/check-entry-coverage.py --strict
+python3 -c &quot;import json;print(json.load(open(&#x27;docs/entry-coverage.json&#x27;,encoding=&#x27;utf-8&#x27;))[&#x27;summary&#x27;])&quot;
+python3 C:/tmp/1196_audit.py .</code></pre>
+<p>读数（当场重算，非抄旧数）：</p>
+<pre><code>[entry-coverage] --strict（只读）：当场重算 顶层公开面 1296 ／ 生产可达 1257
+[entry-coverage] --strict：绿（计数锁 4/4 命中 ＋ 结论/注册全齐），未写任何文件
+落盘 summary = {A:4, B:35, C:4, not_wired:33, wired:1257, 顶层公开面:1296}
+内存重算 summary = {A:4, B:35, C:4, not_wired:33, wired:1257, 顶层公开面:1296}</code></pre>
+<p>口径一致性核对：全仓 <code>NOT_WIRED</code> <strong>33</strong> 条，其中 <strong>29</strong> 条落在本次 63 个受看包内，另 <strong>4</strong> 条在 <code>baopu/antislop</code>（2）、<code>baopu/body</code>（1）、<code>baopu/intake</code>（1），不在看板范围。33 = 29 + 4，逐条对得上。</p>
+<blockquote><p>附注：<code>python3 tools/check-entry-coverage.py --check</code> 报「不一致（重新生成）」。经核对，落盘 md/json 与现扫描<strong>逐字节</strong>有差异，但 <code>--strict</code> 的四个计数锁 4/4 命中、结论与注册表全齐；本次受「零改动」约束，不刷新产物。<code>NOT_WIRED</code> 采用内存当场重算值 33，与落盘快照同数（证据等级②）。</p></blockquote>
+<h3>三数 ＋ 百分比</h3>
+<table><thead><tr><th>状态</th><th>包数</th><th>占 63 包比例</th></tr></thead><tbody><tr><td>已消费（有生产读者）</td><td><strong>43</strong></td><td><strong>68.3%</strong></td></tr><tr><td>仅内部</td><td><strong>2</strong></td><td><strong>3.2%</strong></td></tr><tr><td>孤立</td><td><strong>18</strong></td><td><strong>28.6%</strong></td></tr></tbody></table>
+<p>合计 63 包；比例四舍五入故合计 100.1%。</p>
+<p>18 个孤立包（按 L 层列）：</p>
+<ul><li>L1（6）：<code>bodytype</code>、<code>cavity</code>、<code>form</code>、<code>micro</code>、<code>subzone</code>、<code>variant</code>。</li><li>L2（12）：<code>bearing</code>、<code>bodyparts</code>、<code>capacity</code>、<code>containment</code>、<code>environment</code>、<code>erect</code>、<code>motion</code>、<code>occupation</code>、<code>persona</code>、<code>prepuce</code>、<code>presence</code>、<code>topography</code>。</li><li>仅内部（2，另计）：<code>state/detail</code>、<code>state/sameness</code>。</li></ul>
+<p>对应欠账出口（29 条，节选判据用）：<code>B/BearingReach</code>、<code>B/BodyPartChecks</code>、<code>B/DiurnalJudge</code>、<code>B/PubertySheet</code>、<code>B/ShapeSheet</code>、<code>B/SizeRules</code>、<code>B/BuildChecks</code>、<code>B/CapacityRule</code>、<code>B/ProxyLegality</code>、<code>B/Containment</code>、<code>B/StanceLegality</code>、<code>B/EnvironmentSolver</code>、<code>B/ReflexChecks</code>、<code>A/GenitalResult</code>、<code>B/MicroAnchors</code>、<code>B/AxisRateTable</code>、<code>B/MotionKeyframes</code>、<code>A/MotionNotes</code>、<code>B/OccupationGate</code>、<code>B/SurfaceDeriver</code>、<code>B/FlaccidTable</code>、<code>B/PrepuceGrade</code>、<code>B/PrepuceUnknownStats</code>、<code>B/PresenceChecks</code>、<code>B/ColumnTable</code>、<code>B/Tunica</code>、<code>B/SubzoneRefs</code>、<code>B/TopoChecks</code>、<code>B/VariantSampler</code>。</p>
+<hr>
+<h2>三、R3 缺口从场景倒推（不从模块正推）</h2>
+<p>判读方式固定：<strong>先写场景要什么 → 再看现有包能提供什么 → 指出中间断在哪一口</strong>。缺口一律是「组合判定／消费出口／回显」，不是新增基础模型，也不改既有判定。</p>
+<h3>场景 1：冬天山路赶路（地形 × 天候 × 体力 × 衣物）</h3>
+<ul><li>场景要的读数：这段路能不能赶、按什么速度档赶、赶完剩多少体力、衣服够不够挡风寒。</li><li>现有可提供：<code>terrain</code>（<code>PassageGrade</code>／<code>SoundGrade</code>）、<code>thermo</code>（<code>ThermoState</code>／<code>ThermoClock</code>）、<code>season</code>（<code>Season</code>）、<code>need</code>（<code>NeedCatalog</code>）、<code>physiology</code>（<code>FluidTrack</code>）、<code>garment</code>（<code>GarmentLockCatalog</code>）——六包均为 L1 且标「已消费」。</li><li>断口：它们各自有读者，但<strong>没有一处把「坡度/积雪/风寒」合成通行档</strong>；<code>environment</code> 的 <code>EnvironmentSolver</code>（结论欠账 <code>B/EnvironmentSolver</code>）正是本该统一并入 <code>SceneState.environment</code> 的公式层，仍孤立。寒风与衣物的热阻之间没有耦合出口，体力预算也没有接到行进速度。</li><li>缺口（倒推所得）：① 地形×天候→通行档的组合判定；② 体力×衣物保温→速度/可否赶路的组合判定；③ 一条「赶路」场景读数行交给 L3 回显。<strong>不是</strong>再建地形或温度基础包。</li></ul>
+<h3>场景 2：农村生产队分地分粮（面积 × 劳力 × 工分 × 物候）</h3>
+<ul><li>场景要的读数：谁家分哪块地、按什么工分比例分多少粮、什么时候分。</li><li>现有可提供：<code>workscope</code>（<code>WorkScopeGate</code>／<code>WorkScopeIndex</code>，已消费）、<code>season</code>（<code>Season</code>，已消费）、<code>occupation</code>（<code>DriveAxis</code>／<code>Mech</code>，<strong>孤立</strong>）。</li><li>断口：<code>terrain</code> 给的是地形档，不是田块面积与权属；<code>occupation</code> 是职业池分类，不是生产队的工分换算；<code>readback</code>／<code>summary</code> 只回读身体读数，不回读分配结果。四要素里「面积×劳力→工分」这一层没有任何包承担，物候只给档没给分配时序。</li><li>缺口（倒推所得）：① 面积与劳力→工分的换算规则出口；② 工分→分粮结果的单一判定出口；③ L3 分配回读行。<strong>不是</strong>新建面积/劳力基础模型。</li></ul>
+<h3>场景 3：夜访（光 × 空间 × 声音）</h3>
+<ul><li>场景要的读数：谁能被看见、能看多清、脚步声传多远、哪道隔断挡住了声音、访客与在场者各自暴露多少。</li><li>现有可提供：<code>environment</code>（光，<code>EnvironmentState</code>）、<code>containment</code>（空间，<code>ContainmentVerdict</code>）、<code>presence</code>（在场/私密性，<code>PresenceCatalog</code>）、<code>acoustic</code>（声音，<code>AcousticCatalog</code>）、<code>terrain</code>（<code>SoundGrade</code>）、<code>view</code>（<code>Frustum</code>／<code>Projection</code>）。其中 <code>environment</code>、<code>containment</code>、<code>presence</code> <strong>三者都孤立</strong>。</li><li>断口：光与空间之间没有可见性判定出口；<code>acoustic</code>／<code>terrain</code> 虽有生产读者，但与 <code>containment</code> 的隔断档不通，声音传播算不出被谁听见；<code>view</code> 的视锥没接夜间的光照档。夜访需要的「谁用什么感官收到什么」没有单一出口。</li><li>缺口（倒推所得）：① 光×空间→可见/暴露判定；② 声音×隔断→可闻范围判定；③ 夜间感官读数回显行。<strong>不是</strong>新建光/声基础包。</li></ul>
+<p>三处场景的共性是同一条：<strong>L1 事实层基本在位（43/63 已消费），断的是 L2 组合判定与 L3 场景出口</strong>；18 个孤立包里 12 个正是待消费的 L2 判定件。</p>
+<hr>
+<h2>四、判据与夹具自检</h2>
+<table><thead><tr><th>项</th><th>判据</th><th>本次证据</th><th>结果</th></tr></thead><tbody><tr><td>R1</td><td>三层清单齐</td><td>37＋19＋7＝63 包逐行标层</td><td>过</td></tr><tr><td>R2</td><td>孤立三数＋百分比、口径一致、贴命令</td><td>43/2/18；28.6%；命令与 <code>--strict</code> 读数如上；33=29+4</td><td>过</td></tr><tr><td>R3</td><td>缺口从场景倒推</td><td>三场景均按「场景要什么→现有→断在哪一口」写</td><td>过</td></tr><tr><td>R4</td><td>零代码改动</td><td><code>git status --porcelain</code> 0 行；HEAD＝<code>a24a54d65</code>＝<code>origin/main</code>；未跑任何 Gradle</td><td>过</td></tr><tr><td>R5</td><td>报告禁写「世界模型」＋终态断言（派工单原词）</td><td>自检脚本整篇检索该连写及「已建成」式措辞，0 命中</td><td>过</td></tr><tr><td>R6</td><td>硬规七</td><td>零新增/零改公开声明，公开面与基线同，无需登记</td><td>过</td></tr><tr><td>R7</td><td>首行 DONE</td><td>本文件第 1 行为 <code>DONE</code></td><td>过</td></tr><tr><td>F1</td><td>只报模块数⇒红</td><td>已给三数＋百分比＋逐包状态＋29 条欠账出口</td><td>未咬</td></tr><tr><td>F2</td><td>缺口按模块正推⇒红</td><td>三节均从场景输入起笔，缺口落在组合判定/出口</td><td>未咬</td></tr><tr><td>F3</td><td>写终态断言措辞⇒红（派工单原词）</td><td>自检脚本整篇检索，0 命中</td><td>未咬</td></tr></tbody></table>
+<h3>证据等级</h3>
+<ul><li>①真跑：<code>--strict</code> 只读自证绿（当场重算 1296/1257）；内存重算 <code>not_wired=33</code>；<code>git status</code> 0 行。</li><li>②文件:行号：<code>NOT_WIRED</code> 定义见 <code>tools/check-entry-coverage.py:686-688</code>；逐包状态与出口见 <code>C:/tmp/1196_audit.py</code> 当场输出。</li><li>③推断：三场景的「现有可提供／断口」是按包出口语义与调用方向判读，未跑场景集成验证；不冒充①。</li></ul>
+<h3>边界</h3>
+<ul><li>未新增基础模型；未改任何判定；未改 <code>entry-coverage</code> 脚本（只 import 消费其函数）；未跑 Gradle。</li><li>本次不接线、不修缺口——只把缺口从场景倒推出来并挂账，供后续单号消费。</li></ul></div></body></html>
