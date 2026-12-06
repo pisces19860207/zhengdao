@@ -10,6 +10,8 @@ package com.example.zhengdao.baopu.calibration
 import com.example.zhengdao.baopu.state.bodyparts.GenitalShapeBlock
 import com.example.zhengdao.baopu.state.bodyparts.GenitalShapeFeed
 import com.example.zhengdao.baopu.state.form.FormFixtures
+import com.example.zhengdao.baopu.state.workscope.WorkScopePaths
+import com.example.zhengdao.baopu.state.workscope.WorkScopeStore
 import java.io.File
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -56,6 +58,7 @@ class GenitalTiersWiringTest {
         CalibrationAssembly.wire({ ws }, { ledger })
         ledger.delete()
         specFile().delete()
+        File(ws, WorkScopePaths.WORK_ROOT).deleteRecursively()
     }
 
     @After
@@ -146,15 +149,28 @@ class GenitalTiersWiringTest {
     // ── ② roleId → 该字段的来源：与 1095 同一份索引 ──────────────────────────
 
     @Test
-    fun `T9_角色恰一个才挂七档_多角色不猜归属`() {
+    fun `T9_索引显式指认两个男主各取各的七档_不再靠单例`() {
         writeSpec(spec(SEVEN))
-        val one = CalibrationAssembly.genitalBodyRoles { setOf("hero") }
-        assertEquals("恰一个角色 ⇒ 挂到它身上", setOf("hero"), one.keys)
-        val state = requireNotNull(one["hero"])
-        assertNotNull("七档真的在 BodyState 上", state.genitalLengthTier)
-        assertEquals("按角色取到的块与注入位是同一份", block().line(), GenitalShapeFeed.blockOf(state)!!.line())
-        assertTrue("多角色不猜归属", CalibrationAssembly.genitalBodyRoles { setOf("a", "b") }.isEmpty())
-        assertTrue("零角色也不猜", CalibrationAssembly.genitalBodyRoles { emptySet() }.isEmpty())
+        scopedBody("书A", "hero", spec(SEVEN))
+        scopedBody("书A", "heroine", spec(SEVEN).replace("176.0", "181.0"))
+        assertTrue("索引须生成", WorkScopeStore.regenerateIndex(ws, "书A") != null)
+        CalibrationAssembly.wire({ ws }, { ledger }, { "书A" })
+        CalibrationAssembly.rebuild()
+
+        val two = CalibrationAssembly.genitalBodyRoles { setOf("hero", "heroine") }
+        assertEquals("两个男主都在索引里 ⇒ 两条各自成立", setOf("hero", "heroine"), two.keys)
+        val hero = requireNotNull(two["hero"])
+        val heroine = requireNotNull(two["heroine"])
+        assertNotNull("七档真的在 BodyState 上", hero.genitalLengthTier)
+        assertEquals("hero 取自己的身高", 176.0, hero.spec.heightCm, 0.0001)
+        assertEquals("heroine 取自己的身高（不串 hero 的值）", 181.0, heroine.spec.heightCm, 0.0001)
+        assertEquals("块与注入位是同一份", block().line(), GenitalShapeFeed.blockOf(hero)!!.line())
+        assertEquals(
+            "只点名一个也只给那一个",
+            setOf("heroine"),
+            CalibrationAssembly.genitalBodyRoles { setOf("heroine") }.keys,
+        )
+        assertTrue("零角色不猜", CalibrationAssembly.genitalBodyRoles { emptySet() }.isEmpty())
     }
 
     @Test
@@ -184,6 +200,12 @@ class GenitalTiersWiringTest {
     }
 
     private fun specFile(): File = File(ws, CalibrationBodySource.REL_SPEC)
+
+    private fun scopedBody(slug: String, roleId: String, text: String): File {
+        val dir = File(File(File(ws, WorkScopePaths.workDir(slug)), WorkScopePaths.ROLE_DIR), roleId)
+        dir.mkdirs()
+        return File(dir, WorkScopePaths.BODY_NAME).also { it.writeText(text, Charsets.UTF_8) }
+    }
 
     private fun writeSpec(json: String?) {
         if (json == null) {

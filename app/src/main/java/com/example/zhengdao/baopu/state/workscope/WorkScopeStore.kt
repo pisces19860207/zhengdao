@@ -194,4 +194,28 @@ internal object WorkScopeStore {
             index.state,
         )
     }
+
+    /**
+     * 一千二百批 · 显式归属：roleId → 身体文件，只读机器索引 [WorkScopeIndex]，**不扫目录猜归属**。
+     *
+     * 为什么不用 [actualEntries]：那份是给「重建索引」用的真目录对账表；装配层要是也拿目录里
+     * 有几个角色来推归属，就又回到 `size == 1` 那条巧合。这里以 `_index.json` 的 roles[] 为唯一
+     * 名单：mac 对不上 ⇒ 整表空（手改索引不认）；名单里某个 roleId 没有身体文件 ⇒ 只缺那一个，
+     * 绝不拿同作品里别人的身子补（更不跨作品取）。每个 roleId 仍经 [bodyFile] 过闸。
+     */
+    fun bodyFilesFromIndex(root: File?, slug: String?): Map<String, File> {
+        val valid = WorkScopePaths.validSlug(slug) ?: return emptyMap()
+        if (root == null) return emptyMap()
+        val file = indexFile(root, valid) ?: return emptyMap()
+        val text = runCatching { file.readText(Charsets.UTF_8) }.getOrNull() ?: return emptyMap()
+        val index = WorkScopeIndex.parse(text) ?: return emptyMap()
+        if (index.mac != WorkScopeIndex.mac(valid, index.roles)) return emptyMap()
+        val out = LinkedHashMap<String, File>()
+        index.roles.forEach { entry ->
+            val rid = WorkScopePaths.validRoleId(entry.roleId) ?: return@forEach
+            val body = bodyFile(root, valid, rid) ?: return@forEach
+            out[rid] = body
+        }
+        return out
+    }
 }

@@ -260,6 +260,14 @@ internal object BaopuRuntime {
     /** 工作区根（唯一真相源 Workspace.hostDir；守卫与 spill 都以它为根）。 */
     fun workspaceRoot(context: Context): File = BaopuWorkspace.hostDir(context.applicationContext)
 
+    /**
+     * 1200 · 当前作品作用域缝（全 internal，不开写口、不造新格式）：
+     * null ⇒ 未归作品，卡源/身体源继续读 `抱朴记忆/校准/` 下的身体.json 与外观描述.json；非空 ⇒ 经 WorkScopeGate 按作品取。
+     * 作品选择器由后续单接入；本单只把「单参调用」改成带作用域，避免两个作品继续共用一份身子。
+     */
+    @Volatile
+    internal var workScopeSlug: String? = null
+
     /** 人设文件读写壳（B 跟 App、C 跟工作区）。 */
     fun personaFiles(context: Context): PersonaFiles {
         val appCtx = context.applicationContext
@@ -534,10 +542,17 @@ internal object BaopuRuntime {
         // 工作区 抱朴记忆/校准/外观描述.json 的作者描写 → 853 抽档 → CastingCard；
         // 设定文件缺 / 抽不出档 ⇒ 空表（硬规十七：缺就 absent，不造默认卡）。
         com.example.zhengdao.baopu.state.casting.CastingRuntime.install(
-            cards = { com.example.zhengdao.baopu.state.casting.CastingCardSource.cards(workspaceRoot(appCtx)) },
+            // 1200：单参调用改为带作用域——slug 由 CalibrationAssembly 的同一条缝给出，
+            // 卡源与身体源从此认同一个作品；无作品上下文仍走未归作品旧路径（不改 660/卡 schema）。
+            cards = {
+                com.example.zhengdao.baopu.state.casting.CastingCardSource.cards(
+                    workspaceRoot(appCtx),
+                    com.example.zhengdao.baopu.calibration.CalibrationAssembly.scopeSlug(),
+                )
+            },
         )
         // 一千零九十五批 · 外观三源装配：1042 的三个供稿口第一次接到真持有者。
-        // 形态：工作区唯一一份 660 BodyState 只在角色集合唯一时挂到那个 roleId（多角色⇒空表，不猜归属）；
+        // 形态（1200 改口径）：roleId → 身体文件由 `_index.json` 显式指认，各取各的（无索引⇒空表，不猜归属）；
         // 卡：852 的 provider 缝按 CastingCard.roleId 索引；立绘：597 草稿按 character 归并到单图读数。
         // 三条索引彼此独立：缺谁只缺谁，冲突规则仍由 1042 的 judge 说了算。
         com.example.zhengdao.baopu.state.appearance.AppearanceAssembly.install(

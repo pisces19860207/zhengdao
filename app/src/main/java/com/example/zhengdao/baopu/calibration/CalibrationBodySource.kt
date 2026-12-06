@@ -25,6 +25,7 @@ import com.example.zhengdao.baopu.state.form.Override
 import com.example.zhengdao.baopu.state.form.SkinSpec
 import com.example.zhengdao.baopu.state.form.Sourced
 import com.example.zhengdao.baopu.state.form.ZoneColor
+import com.example.zhengdao.baopu.state.workscope.WorkScopeStore
 import java.io.File
 import org.json.JSONObject
 
@@ -262,4 +263,40 @@ internal object CalibrationBodySource {
     }
 
     private fun Double.isPositive(): Boolean = isFinite() && this > 0.0
+
+    // ── 1200 · 取数换口（复用 1167 的现成件，不新造路径层）───────────────────
+    //
+    // 上面的单参入口是「未归作品」旧路径，原样保留：出厂没有作品上下文、旧夹具与 1155 真机
+    // 都还靠它。带作用域的入口只在 slug 非空时走 WorkScopeStore.bodyFile(root, slug, roleId)
+    // ——1167 定义的「一人一文件」第一次有了生产读者；slug 空一律回旧路径，绝不扫 作品/。
+
+    /** 带作用域的设定文件：slug 非空经 bodyFile 过闸；slug 空 ⇒ 未归作品旧路径。 */
+    fun specFile(root: File?, slug: String?, roleId: String?): File? {
+        if (!slug.isNullOrBlank()) return WorkScopeStore.bodyFile(root, slug, roleId)
+        return specFile(root)
+    }
+
+    /** 带作用域读设定：作用域取不到 ⇒ null（不借旧路径串到别人的身子）。 */
+    fun readSetting(root: File?, slug: String?, roleId: String?): BodySetting? {
+        val file = specFile(root, slug, roleId) ?: return null
+        val text = runCatching { file.readText() }.getOrNull() ?: return null
+        return parseSetting(text)
+    }
+
+    /** 带作用域真装配：660 口径表共用同一份，换的只有「这具身子是谁的」这一个取数口。 */
+    fun loadState(root: File?, slug: String?, roleId: String?): BodyState? {
+        val setting = readSetting(root, slug, roleId) ?: return null
+        val facts = factsRoot(root) ?: return null
+        val state = runCatching { BodyModel.load(setting.spec, facts) }.getOrNull() ?: return null
+        return state.withGenitalTiers(setting.genital)
+    }
+
+    /** 带作用域降级原因：只给治理只读看，不进注入文本。 */
+    fun degradeReason(root: File?, slug: String?, roleId: String?): String = when {
+        specFile(root, slug, roleId) == null -> "无 660 设定文件"
+        readSetting(root, slug, roleId) == null -> "设定缺项或缺来源"
+        factsRoot(root) == null -> "缺 docs/facts 口径表"
+        loadState(root, slug, roleId) == null -> "660 可行域拒收"
+        else -> ""
+    }
 }

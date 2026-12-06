@@ -79,13 +79,13 @@ internal object GenitalShapeFeed {
         Anchor(
             "作者写的七档（身体.json 的 genitalTiers 段）",
             "app/src/main/java/com/example/zhengdao/baopu/calibration/CalibrationBodySource.kt",
-            160,
+            161,
             "private fun genital(o: JSONObject): GenitalTierSetting?",
         ),
         Anchor(
             "七档挂上 BodyState（copy 注入，几何不动）",
             "app/src/main/java/com/example/zhengdao/baopu/calibration/CalibrationBodySource.kt",
-            232,
+            233,
             "return state.withGenitalTiers(setting.genital)",
         ),
         Anchor(
@@ -97,13 +97,13 @@ internal object GenitalShapeFeed {
         Anchor(
             "按角色认归属（与 1095 同一份索引）",
             "app/src/main/java/com/example/zhengdao/baopu/calibration/CalibrationAssembly.kt",
-            312,
+            350,
             "fun genitalBodyRoles(roleIds: () -> Set<String>)",
         ),
         Anchor(
             "交给 1103 的 738 尾部（1103 说的「只改这一个实参」）",
             "app/src/main/java/com/example/zhengdao/baopu/calibration/CalibrationAssembly.kt",
-            108,
+            127,
             "GenitalShapeRuntime.install({ GenitalShapeFeed.blockOf(current().state) })",
         ),
     )

@@ -23,6 +23,7 @@ import com.example.zhengdao.baopu.state.form.BodyState
 import com.example.zhengdao.baopu.state.form.FactRange
 import com.example.zhengdao.baopu.state.form.GenitalZone
 import com.example.zhengdao.baopu.state.readback.BodyReadback
+import com.example.zhengdao.baopu.state.workscope.WorkScopeStore
 import com.example.zhengdao.baopu.state.readback.ReadbackLines
 import java.io.File
 import java.util.Locale
@@ -33,6 +34,8 @@ private data class Snapshot(
     val fingerprint: String,
     val state: BodyState?,
     val setting: BodySetting?,
+    /** 1200：由 `_index.json` 显式指认的 roleId → BodyState；无作用域时为空表。 */
+    val states: Map<String, BodyState>,
     val zones: List<AnatomyZone>,
     val halted: Boolean,
 )
@@ -68,19 +71,35 @@ internal object CalibrationAssembly {
     @Volatile
     private var snapshot: Snapshot? = null
 
+    /**
+     * 1200 · 作用域缝：生产由 install 注入，单测用 [wire] 的三参版直接给 slug。
+     * 默认 null＝未归作品——没有作品上下文时不扫任何 `作品/`，旧路径照读。
+     * 全 internal：没有新开写口，作品选择由后续单接入，本单只把取数口接通。
+     */
+    @Volatile
+    private var scopeProvider: () -> String? = { null }
+
+    /** 当前作品标识（trim 去空；非法值由 WorkScopeStore 的闸再拒一次）。 */
+    fun scopeSlug(): String? = scopeProvider()?.trim()?.takeIf { it.isNotEmpty() }
+
     /** 一次性把 738 的 provider 缝全部接到真源（重复调用只是重绑同一组闭包）。 */
     fun install(context: Context) {
         val app = context.applicationContext
-        wire({ BaopuRuntime.workspaceRoot(app) }, { File(File(app.filesDir, LEDGER_DIR), LEDGER_NAME) })
+        wire(
+            { BaopuRuntime.workspaceRoot(app) },
+            { File(File(app.filesDir, LEDGER_DIR), LEDGER_NAME) },
+            { BaopuRuntime.workScopeSlug },
+        )
     }
 
     /**
      * 真正的接线（生产与单测走同一条路，避免"测的是一套、装的是另一套"）：
      * 七根缝＝开关／词表／三行／敏感层／回执／711+719+723 取数。
      */
-    fun wire(workspace: () -> File?, ledger: () -> File?) {
+    fun wire(workspace: () -> File?, ledger: () -> File?, scope: () -> String? = { null }) {
         workspaceProvider = workspace
         ledgerProvider = ledger
+        scopeProvider = scope
         CalibrationGovernance.traceSink = { line -> appendLedger(JSONObject().put(EVENT, line)) }
         CalibrationGovernance.fileHaltProvider = { current().halted }
         CalibrationWiring.enabled = { CalibrationGovernance.on() }
@@ -134,6 +153,7 @@ internal object CalibrationAssembly {
         snapshot = null
         workspaceProvider = null
         ledgerProvider = null
+        scopeProvider = { null }
         CalibrationPhysiology.sceneProvider = null
         ProportionRuntime.resetForTest()
         GenitalShapeRuntime.resetForTest()
@@ -225,13 +245,26 @@ internal object CalibrationAssembly {
         }
     }
 
-    private fun build(root: File?, stamp: String): Snapshot = Snapshot(
-        fingerprint = stamp,
-        setting = CalibrationBodySource.readSetting(root),
-        state = CalibrationBodySource.loadState(root),
-        zones = if (root == null) emptyList() else runCatching { AnatomyZones.load(root) }.getOrDefault(emptyList()),
-        halted = haltFileOf(root)?.let { CalibrationGovernance.sealOk(it) } == true,
-    )
+    private fun build(root: File?, stamp: String): Snapshot {
+        val slug = scopeSlug()
+        // 显式映射：名单只从 _index.json 来，逐 roleId 走 bodyFile；不在名单里的角色取不到身子。
+        val scopedFiles = if (slug == null) emptyMap() else WorkScopeStore.bodyFilesFromIndex(root, slug)
+        val states = LinkedHashMap<String, BodyState>()
+        scopedFiles.keys.forEach { rid ->
+            CalibrationBodySource.loadState(root, slug, rid)?.let { states[rid] = it }
+        }
+        val scopedSetting = scopedFiles.keys.firstOrNull()?.let { CalibrationBodySource.readSetting(root, slug, it) }
+        return Snapshot(
+            fingerprint = stamp,
+            setting = if (slug == null) CalibrationBodySource.readSetting(root) else scopedSetting,
+            // 无作用域走未归作品旧路径；有作用域时只有名单恰一个才出全局 [身体] 行——
+            // 多男主各取各的在 states 里，全局行不替任何一个人认领（不串值）。
+            state = if (slug == null) CalibrationBodySource.loadState(root) else states.values.singleOrNull(),
+            states = states,
+            zones = if (root == null) emptyList() else runCatching { AnatomyZones.load(root) }.getOrDefault(emptyList()),
+            halted = haltFileOf(root)?.let { CalibrationGovernance.sealOk(it) } == true,
+        )
+    }
 
     /**
      * 治理级应急关闭位（工作区文件，重启仍生效）：`{who,confirm}` 两个字段都对上治理口径才算按下去。
@@ -248,6 +281,8 @@ internal object CalibrationAssembly {
         if (root == null) return NO_ROOT
         val parts = ArrayList<String>()
         CalibrationBodySource.specFile(root)?.let { parts += stampOf(it) }
+        // 作用域内改任一角色身体文件都要让指纹重建（与旧路径的热生效同一条规矩）。
+        scopeSlug()?.let { slug -> WorkScopeStore.bodyFilesFromIndex(root, slug).values.forEach { parts += stampOf(it) } }
         File(root, CALIB_DIR).listFiles()?.sortedBy { it.name }?.forEach { parts += stampOf(it) }
         File(root, FACTS_DIR).listFiles()?.sortedBy { it.name }?.forEach { parts += stampOf(it) }
         return parts.joinToString("|")
@@ -287,14 +322,17 @@ internal object CalibrationAssembly {
     }
 
     /**
-     * 一千零九十五批 · 形态源索引：工作区只有一份 660 BodyState，**不猜它属于谁**。
-     * 只有装配方给出的角色集合恰有一个时，才把这份 BodyState 挂到那个 roleId；
-     * 多角色／零角色／无设定一律空表——缺源由 1042 明说理由，绝不拿单例身材充数。
+     * 一千零九十五批定义、一千二百批改归属口径：形态源索引由 `_index.json` **显式指认**，
+     * 不再靠「角色恰一个」推。名单里两个男主就出两条，各取各的 `身体.json`；
+     * 无作用域（未归作品旧路径）时没有身份映射 ⇒ 空表——缺源由 1042 明说理由，
+     * 绝不拿单例身材充数，更不把 A 的身子挂到 B 身上。
      */
     fun appearanceBodyRoles(roleIds: () -> Set<String>): Map<String, BodyState> {
-        val state = current().state ?: return emptyMap()
-        val ids = roleIds()
-        return if (ids.size == 1) mapOf(ids.first() to state) else emptyMap()
+        val states = current().states
+        if (states.isEmpty()) return emptyMap()
+        val out = LinkedHashMap<String, BodyState>()
+        roleIds().forEach { rid -> states[rid]?.let { out[rid] = it } }
+        return out
     }
 
     /**
@@ -306,8 +344,8 @@ internal object CalibrationAssembly {
      * 不会出现「外观按一套规矩认归属、下体按另一套」的分叉。
      *
      * 738 尾部那条贡献者签名是 `() -> List<String>`（1103 定的，本单不改），没有 roleId 入参：
-     * 生产注入位按 995 的老纪律「工作区只有一份 660 BodyState」取；需要按角色取七档的消费方
-     * （多角色单、按角色出外观读数的那类）从这里拿，认的仍是同一条「角色恰一个才挂」。
+     * 全局那一份仍按「未归作品才出」处理；需要按角色取七档的消费方（多角色单、按角色出外观
+     * 读数的那类）从这里拿，认的仍是 [appearanceBodyRoles] 这一份 `_index.json` 显式映射。
      */
     fun genitalBodyRoles(roleIds: () -> Set<String>): Map<String, BodyState> = appearanceBodyRoles(roleIds)
 
