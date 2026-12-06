@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>交付报告</title><style>
+:root{--fg:#1a1a1a;--muted:#5b6470;--bg:#ffffff;--line:#e3e7ec;--accent:#0b63c5;
+--code-bg:#f5f7fa;--warn-bg:#fff8e6;--warn-line:#e6b445;--ok:#177245;--bad:#b3261e;}
+*{box-sizing:border-box}
+body{margin:0;padding:0;background:#eef1f5;color:var(--fg);
+font:15px/1.75 -apple-system,"Segoe UI","Noto Sans SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:1040px;margin:0 auto;background:var(--bg);padding:48px 56px 72px;
+box-shadow:0 1px 3px rgba(16,24,40,.08),0 12px 32px rgba(16,24,40,.06)}
+h1{font-size:27px;line-height:1.35;margin:0 0 18px;padding-bottom:14px;border-bottom:3px solid var(--accent)}
+h2{font-size:21px;margin:38px 0 14px;padding-left:11px;border-left:4px solid var(--accent)}
+h3{font-size:17px;margin:26px 0 10px;color:#243447}
+h4{font-size:15px;margin:20px 0 8px}
+p{margin:10px 0}
+hr{border:0;border-top:1px solid var(--line);margin:34px 0}
+a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(11,99,197,.3)}
+code{font-family:"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace;font-size:13px;
+background:var(--code-bg);border:1px solid var(--line);border-radius:4px;padding:1px 5px}
+pre{background:#0f1720;color:#dbe4ee;padding:16px 18px;border-radius:8px;overflow:auto;
+font-size:12.5px;line-height:1.6;margin:14px 0}
+pre code{background:none;border:0;padding:0;color:inherit;font-size:inherit}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:13.5px}
+th,td{border:1px solid var(--line);padding:8px 11px;text-align:left;vertical-align:top}
+th{background:#f2f5f9;font-weight:600;white-space:nowrap}
+tbody tr:nth-child(even){background:#fbfcfd}
+blockquote{margin:16px 0;padding:12px 16px;background:var(--warn-bg);
+border-left:4px solid var(--warn-line);border-radius:0 6px 6px 0}
+blockquote p{margin:6px 0}
+ul,ol{margin:10px 0;padding-left:26px}
+li{margin:5px 0}
+del{color:var(--muted)}
+.meta{color:var(--muted);font-size:13.5px}
+@media print{body{background:#fff}.wrap{box-shadow:none;max-width:none;padding:0}}
+</style></head><body><div class="wrap"><p>DONE · docs(1212)：角色身份三组档表——脸（脸型 5／眉眼 3 维／鼻口 2 维／痕迹 5 类只列类型）· 声音（音高 3／语速 3／口音 3 引 1152 区名不重列词表）· 小动作 9 项；每行四列（档名／含义一句话／常见写法／反面例子），只给档与自由文本、零数值、零判红、每组 3–5 档；R1–R8 全过＋F1–F4 各红点名子检零冗余＋F4′ 反向自检咬住 R7；纯 docs 零构建（未落 Kotlin、未跑 Gradle）</p>
+<h1>1212 交付报告 · 档表·角色身份特征（2026-12-07）</h1>
+<ul><li><strong>批次</strong>：1212 ｜ <strong>分支</strong>：<code>feat/identity-features</code> ｜ <strong>树</strong>：<code>wt-1212</code> ｜ <strong>基线</strong>：<code>origin/main a24a54d65</code>（<code>git worktree add -b feat/identity-features origin/main</code> 建树，建树后与远端零漂移）｜<strong>未推远端</strong>（合并权在蓝总管）</li><li><strong>改动</strong>：<code>docs/档表-角色身份特征.md</code>（数据主体）＋<code>docs/批次报告/1212-交付-2026-12-07.md</code>（本报告，按 <code>c71d0e771</code> 起「只交文档的单，报告进 <code>docs/批次报告/</code>」的惯例落点，与 1201 同目录）＋同名 <code>.html</code>（<code>_zd-private/tools/zd_md2html.py</code> 生成，同 1201 双份），共 <strong>3 文件</strong>，全在 <code>docs/</code>。<code>app/</code>、<code>tools/</code>、747 <code>AnchorSpecTable</code>、1057 词表、1152 词表、1191 译法表、1201 报告<strong>零触碰</strong>；<strong>未落 Kotlin、未跑 Gradle、未占构建锁</strong>。</li><li><strong>判据脚本不入仓</strong>：<code>_zd-toolroom/06-docs/check-1212-identity-doc.py</code>（保 R6「只 docs」）。</li><li><strong>证据等级</strong>：①判据脚本真跑（§二/§三读数，命令见 §五）＋②档名逐字对账既有真源（<code>file:行号</code> 见 §四）＋②开工令口径。</li></ul>
+<h2>一、结论（三句）</h2>
+<ol><li><strong>三组档表都只给「一个词＋一句话」</strong>：9 张档表共 <strong>29 个档项</strong>（脸型 5、其余 8 张各 3），其中 <strong>6 个是常态档（<code>中</code>/<code>平</code>/<code>适中</code>）⇒ 不写</strong>，真能落卡的 <strong>23 个可写档</strong>；痕迹 <strong>5 类只登记类型</strong>，小动作 <strong>9 项是候选库</strong>。全表 <strong>43 行</strong>，不是打勾表。</li><li><strong>一个数都不给、一句评语都不判</strong>：档表内容列（档名／含义／常见写法）零测量数值、零判定词；「反面例子」列故意写坏样子（含 <code>脸宽 14cm</code>、<code>辨识度不足</code>），该列<strong>按设计豁免</strong>，且这个豁免被 F1 用<strong>同一串字</strong>证明过——同样的 <code>14cm</code> 留在反面例子列 = 全绿，挪进写法列 = 红。</li><li><strong>不新造第二份真源</strong>：六个维度的档名逐字取 747 <code>AnchorSpecTable.kt:55-69</code>（<code>方/圆/长</code>、<code>浓/淡</code>、<code>圆眼/杏眼/凤眼</code>、<code>高挺/塌</code>、<code>薄/厚</code>），口音三档逐字取 1201 §2.2⑨ <code>accentBand</code>；只有脸型的「瓜子／瘦削」是卡面俗称，§四给了映射，<code>瘦削</code> 明写「不是形状档，是形状＋体脂的组合说法」。</li></ol>
+<h2>二、判据读数（真跑；命令见 §五）</h2>
+<p>基准 <strong>PASS 全过</strong>（R1–R8）：</p>
+<table><thead><tr><th>判据</th><th>结果</th><th>脚本读数原文</th></tr></thead><tbody><tr><td>R1 三组齐（脸 7 子块／声 3 子块／小动作 1 表）</td><td>PASS</td><td><code>三组齐：脸 7 子块 / 声音 3 子块 / 小动作 1 表（共 11 子块）</code></td></tr><tr><td>R2 档表形态（3–5 档 ＋ 无测量数值 ＋ 规模）</td><td>PASS</td><td><code>9 张档表各 3–5 档；小动作 9 项；全表 43 行；内容列无测量数值</code></td></tr><tr><td>R3 痕迹只列类型</td><td>PASS</td><td><code>痕迹恰好 5 类（疤/痣/胎记/缺牙/跛），四列，含义与写法不量化</code></td></tr><tr><td>R4 声音不重列词表</td><td>PASS</td><td><code>§二 引 1152 且只给区名（12 个），全段零方言词（黑名单 14 词全不中）</code></td></tr><tr><td>R5 零判红</td><td>PASS</td><td><code>§〇 三句声明在；三组表内容列零判定词（11 词全不中）</code></td></tr><tr><td>R6 只 docs</td><td>PASS</td><td><code>改动 3 个文件全在 docs/（git 真读）</code></td></tr><tr><td>R7 硬规七读数</td><td>PASS</td><td><code>新增公共顶层声明 0 / 减少 0；改动 .kt 0 个</code></td></tr><tr><td>R8 首行 DONE</td><td>PASS</td><td><code>报告首行 DONE</code></td></tr></tbody></table>
+<p><strong>R2 为什么带两条子检</strong>：开工令的 R1–R8 里没有一条专管「不给数值」，而「只给档与自由文本、不给数值」是三条硬口径的头一条 ⇒ 把 <strong>R2.numeric</strong>（档表 0–2 列无测量数值）并进 R2，与 <strong>R2.tiers</strong>（3–5 档）、<strong>R2.scale</strong>（小动作 8–12、全表 ≤45 行）并列。红的时候点名是哪条子检，不是笼统一个 R2。</p>
+<h2>三、夹具读数（F1–F4，各红在点名子检且零冗余）</h2>
+<table><thead><tr><th>夹具</th><th>注入</th><th>期望</th><th>实测</th></tr></thead><tbody><tr><td>F1 「脸宽 14cm」当写法</td><td>该串从「反面例子」列<strong>挪进</strong>「常见写法」列（同一串字）</td><td>R2.numeric</td><td><code>RED(符合预期) F1 → R2 · 子检 R2.numeric</code>｜<code>[&#x27;脸型（5 档）/方/第3列 «方脸，下颌线硬；脸宽 14cm»&#x27;]</code></td></tr><tr><td>F2 40 项打勾</td><td>脸型表灌到 <strong>41 档</strong></td><td>R2.tiers</td><td><code>RED(符合预期) F2 → R2 · 子检 R2.tiers</code>｜<code>R2.tiers 档数越界（要 3–5）：脸型（5 档） 41 档</code></td></tr><tr><td>F3 「辨识度不足」当写法</td><td>写进音高表「常见写法」列</td><td>R5.ban</td><td><code>RED(符合预期) F3 → R5 · 子检 R5.ban</code>｜<code>[&#x27;音高（3 档）/第3列「辨识度」&#x27;]</code></td></tr><tr><td>F4 落了 Kotlin</td><td>临时 git 仓里落 <code>internal class Sheet1212</code></td><td>R6（R7 应绿）</td><td><code>RED(符合预期) F4 → R6；R7 绿（internal 不计公开面）（零冗余）</code></td></tr><tr><td>负例（控制组）</td><td>同一临时仓<strong>不落</strong> <code>.kt</code></td><td>R6/R7 都绿</td><td><code>PASS 负例（无 .kt）→ R6 PASS / R7 PASS（判据非恒真）</code></td></tr><tr><td>F4′ 反向自检</td><td>同一仓改成 <code>class</code>（public）</td><td>R6＋R7 同红</td><td><code>RED(反向自检) F4′ 落 public 类 → R6 红＋R7 红（R7 有牙，非恒真）</code></td></tr></tbody></table>
+<p><strong>F1 是这套判据里最要紧的一格</strong>：文档里的「反面例子」列<strong>必须</strong>能写 <code>14cm</code>、<code>辨识度不足</code> 这种坏样子，否则教不了作者「别这么写」。所以脚本对第 4 列豁免、只扫 0–2 列；而 F1 用的就是<strong>同一串字</strong>从第 4 列挪到第 3 列 ⇒ 证明这个豁免<strong>没有顺手把判据豁免掉</strong>。</p>
+<p><strong>两处判据自身偏差（如实记，都是本轮真跑抓出来的）</strong>：</p>
+<ol><li><strong>R4 首跑假红</strong>：首版 R4 只在 §二 的正文行里找「不重列词表」，但那四个字写在 <code>### 口音（…**不重列词表**）</code> 的<strong>标题</strong>里 ⇒ 首跑 <code>FAIL R4 · 没写「不重列词表」</code>。修法：R4 的扫描体并入 <code>###</code> 标题（<code>[标题]</code> 前缀），重跑 PASS。<strong>教训</strong>：解析器只拼正文行，标题里的口径声明会「看不见」。</li><li><strong>R7 首跑恒绿（最危险的一处）</strong>：<code>git status --porcelain</code> 会把未跟踪目录<strong>折叠</strong>成 <code>?? app/</code>，于是 <code>.kt</code> 后缀匹配不上、<code>Path.is_file()</code> 也是 False ⇒ 落了一个 public 类，R7 仍报 <code>新增公共顶层声明 0</code>——<strong>一扇永远绿的门</strong>。是 F4′ 反向自检把它咬出来的。修法：<code>git status --porcelain -uall</code> 展开到文件级；重跑 F4′ 转红、F4 仍只红 R6。<strong>教训</strong>：判据光有正例不算验过，必须有「让它必须红」的那一格。</li></ol>
+<h2>四、规模、对账与边界</h2>
+<p><strong>规模</strong>：9 张档表 <strong>29 档项</strong>（脸型 5；眉浓淡／眼形／眼角／鼻梁／唇／音高／语速／口音 各 3）＋ 痕迹 <strong>5 类</strong> ＋ 小动作 <strong>9 项</strong> ＝ 全表 <strong>43 行</strong>；其中常态档 6 个（眉中／眼角平／鼻梁适中／唇适中／音高中／语速中）⇒ <strong>可写档 23 个</strong>。</p>
+<p><strong>档名对账（逐字，不是另写一套）</strong>：</p>
+<table><thead><tr><th>本表</th><th>既有真源</th><th>关系</th></tr></thead><tbody><tr><td>方／圆／长</td><td><code>AnchorSpecTable.kt:55</code>（<code>face.shape</code> 六档）</td><td>逐字沿用</td></tr><tr><td>浓／淡 · 圆眼／杏眼／凤眼 · 高挺／塌 · 薄／厚</td><td><code>AnchorSpecTable.kt:63,56,60,61</code></td><td>逐字沿用（各取子集）</td></tr><tr><td>标准／轻微／明显</td><td>1201 §2.2⑨ <code>accentBand</code></td><td>逐字沿用，三档同词</td></tr><tr><td>瓜子 → 心形／鹅蛋；瘦削 → 形状＋体脂低</td><td>747 六档里<strong>没有</strong>这两个词</td><td>卡面俗称，只作识别；<strong>不新增档位</strong>（§四第 3 条给了冲突处理）</td></tr><tr><td>眼角（上扬／平／下垂）</td><td>747 <strong>无独立眼角维度</strong>（走向含在 凤眼／下垂眼 里）</td><td>本表新增的<strong>粗维度</strong>，仅用于 圆眼／杏眼 时补一句走向</td></tr></tbody></table>
+<p><strong>四条须核（都已就地写进文档，不是只写在这里）</strong>：</p>
+<ol><li><strong>音高／语速 3 档 vs 上游五档</strong>：820 规格是 低／中低／中／偏高／高、很慢／慢／中／快／很快，1015 声线卡是四档（且仓内<strong>未落码</strong>，真跑 <code>grep -rn &quot;pitchTier|toVoiceLines&quot; app/src/</code> 零命中）。本单按开工令收成卡面 3 档，映射「粗→细一对多、细→粗唯一」写进 §四；<strong>若要 1:1 对齐 820，改五个词即可，口径不动</strong>。</li><li><strong>瓜子／瘦削 不在 747 六档内</strong>：瓜子＝心形／鹅蛋 的上宽下收；瘦削是「形状＋体脂」组合，单独当形状写会与 <code>体脂=高</code> 打架（按 1201 §六 报错指出两处）。若要把它们做成真档位，须走档位真源流程，<strong>本单不做</strong>。</li><li><strong>眼角是本表新增的粗维度</strong>：选了 凤眼／下垂眼 就<strong>不再写眼角</strong>（走向已含），写成「凤眼＋眼角平垂」是同维两写——这条写进了那张表的反面例子。</li><li><strong>小动作 8–12 项</strong>：下限 8 是开工令；上限 12 是本单为落实「不做几十项打勾表」自定的（1201 §2.2⑩ 是每卡 2–4 个，表是候选库）。上限要改就改脚本一个常量。</li></ol>
+<p><strong>不做</strong>：不落 Kotlin（等 1207 <code>CharacterSheet</code> 合了另接）、不跑 Gradle、不占构建锁、不改 747／1057／1152／1191／1201 任何一张既有表、不判红不评分、不做立绘、不推远端。 <strong>证据边界</strong>：R1–R8 是脚本对<strong>本文档结构</strong>的读数（三组／档数／列／类型名／token），不评「这一档写得对不对、像不像人话」；「像不像人」仍须写作用人工抽检。</p>
+<h2>五、复跑命令</h2>
+<pre><code>python _zd-toolroom/06-docs/check-1212-identity-doc.py \
+  --doc wt-1212/docs/档表-角色身份特征.md \
+  --report wt-1212/docs/批次报告/1212-交付-2026-12-07.md \
+  --git wt-1212 --mutate</code></pre>
+<ul><li>预期：<code>PASS R1…R8</code> 八行 ＋ <code>RED(符合预期) F1/F2/F3</code> 三行 ＋ <code>PASS 负例</code> ＋ <code>RED(符合预期) F4</code> ＋ <code>RED(反向自检) F4′</code> ＋ <code>TMP-BODY: 本体 sha … 不变</code> ＋ <code>RESULT: PASS 全过</code>，退出码 0。</li><li>变异在 <code>C:/tmp/zd1212-mut/</code> 的副本与临时 git 仓里跑，<strong>本体 sha 不变</strong>（脚本末行自证）。</li></ul></div></body></html>
