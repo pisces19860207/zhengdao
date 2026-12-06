@@ -35,7 +35,21 @@ import com.example.zhengdao.baopu.state.bodyparts.GenitalShapeFeed
 import com.example.zhengdao.baopu.state.casting.CastingRuntime
 import com.example.zhengdao.baopu.state.pubichair.HairRuntime
 import java.io.File
+import java.io.InputStream
+import java.io.OutputStream
+import java.net.InetAddress
+import java.net.InetSocketAddress
+import java.net.ServerSocket
+import java.net.Socket
+import java.net.URI
+import java.security.MessageDigest
+import javax.net.ssl.SNIHostName
+import javax.net.ssl.SSLSocket
+import javax.net.ssl.SSLSocketFactory
+import org.json.JSONObject
 import org.junit.After
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -177,8 +191,12 @@ class E2EConsume1155InstrumentedTest {
         section("⑦ 改一个设定（身体.json 的 bodyFatPct 25.0 → 12.0）前后对比") {
             val root = BaopuRuntime.workspaceRoot(ctx)
             val spec = File(root, CalibrationBodySource.REL_SPEC)
-            val original = spec.readText(Charsets.UTF_8)
-            say("改前原文长度 = ${original.length} 字节")
+            val originalBytes = spec.readBytes()
+            val original = String(originalBytes, Charsets.UTF_8)
+            val shaBefore = sha256(originalBytes)
+            val lineBefore = bodyInvariantLine(SCENE_CARRY)
+            say("改前原文长度 = ${original.length} 字节｜sha256=$shaBefore")
+            say("[L1] 注入行·改前 = $lineBefore")
             try {
                 say("── 改前 ──")
                 sayNotes("改前", SCENE_CARRY)
@@ -200,6 +218,12 @@ class E2EConsume1155InstrumentedTest {
                     say("（指纹未捕获：长度相同、只改了时间戳以外的字节；已按生产内部动作 rebuild() 后重读）")
                 }
                 sayNotes("改后", SCENE_CARRY)
+                // 1186 第一层（T3 自己也钉一遍）：文件字节 + 生产注入行读数都要真的变。
+                val shaAfter = sha256(spec.readBytes())
+                val lineAfter = bodyInvariantLine(SCENE_CARRY)
+                say("[L1] 文件改后 sha256=$shaAfter")
+                say("[L1] 注入行·改后 = $lineAfter")
+                assertLayer1(shaBefore, shaAfter, lineBefore, lineAfter)
             } finally {
                 spec.writeText(original, Charsets.UTF_8)
                 Thread.sleep(30)
@@ -218,39 +242,80 @@ class E2EConsume1155InstrumentedTest {
      * 走的是生产入口 —— `engine.createSession` ＋ `engine.send`（定时任务那条无人值守路径
      * 用的就是这两步，见 `ScheduleRunner.engineSender`），通道是设置页里那把真通道。
      * 回复从库里读（`message` + `part.kind='text'`），不是测试自己拼的。
+     *
+     * ## 1186：三层硬断言（缺一层即红）
+     * ① **数据变了**——改后文件与改前**字节不同**（sha256 对照）；生产注入行（`[身体]` 那行）
+     *    的读数真的从 `体脂25%` 变 `体脂12%`（两行逐字贴出来）。
+     * ② **进了请求**——[ReqRecorder] 把生产**真的发出去**的请求正文抓下来（明文进环回、TLS 出上游，
+     *    只记录不改写），断言新设定出现在正文里，并贴出命中片段。不是"按代码推断应该会进"。
+     * ③ **输出体现**——两轮回复 `assertNotEquals` ＋ 至少一条可机器判的语义证据
+     *    （同一句里出现 体脂/脂肪 ＋ 十二/12%/一成二）。模型就是不体现 ⇒ 本用例 FAIL，
+     *    **不许"非空即过"**。
      */
     @Test
     fun T4_真实模型回复的前后对比() {
         section("⑦ 输出面：真模型两轮（改前 / 改后）") {
             // 通道本身是通的，但设置里那个模型名在这家网关已经不存在（实测 503
             // "No available channel for model gemini-4-hydrogen"）。取证期间**临时**把自定义通道的
-            // 模型名换成网关 /v1/models 里真实存在的 [premium]gemini-2.5-flash，跑完在 finally 改回原值
+            // 模型名换成网关 /v1/models 里真实存在的，跑完在 finally 改回原值
             // —— 换模型走的是设置页同一条 API（BaopuRuntime.switchChannel），不是改库。
-            val oldModel = BaopuRuntime.provider(ctx).model
+            val oldProvider = BaopuRuntime.provider(ctx)
+            val oldModel = oldProvider.model
             val key = com.example.zhengdao.baopu.ProviderPrefs.storedKey(ctx, "custom").orEmpty()
+            // ② 的装置：录音代理。生产 baseUrl 指向环回 —— `Provider.isPermittedBaseUrl` 明写
+            // 「环回 http 仅限本机测试」，换通道走的仍是同一条生产 API（switchChannel）。
+            val upstreamHost = runCatching { URI(oldProvider.baseUrl).host }.getOrNull().orEmpty()
+            val upstreamPath = runCatching { URI(oldProvider.baseUrl).path }.getOrNull().orEmpty()
             say("[turn] 原模型 = $oldModel → 临时换成 $PROBE_MODEL（跑完复原）")
-            BaopuRuntime.switchChannel(ctx, "custom", key, CUSTOM_BASE, PROBE_MODEL, "openai_compat")
+            say("[L2] 上游 = ${oldProvider.baseUrl}（host=$upstreamHost path=$upstreamPath）")
+            val rec = ReqRecorder(upstreamHost, upstreamPath)
+            say("[L2] 录音代理 base = ${rec.base}")
+            BaopuRuntime.switchChannel(ctx, "custom", key, rec.base, PROBE_MODEL, "openai_compat")
             try {
                 val engine = BaopuRuntime.engine(ctx)
                 val db = BaopuRuntime.db(ctx)
                 val root = BaopuRuntime.workspaceRoot(ctx)
                 val spec = File(root, CalibrationBodySource.REL_SPEC)
-                val original = spec.readText(Charsets.UTF_8)
+                val originalBytes = spec.readBytes()
+                val original = String(originalBytes, Charsets.UTF_8)
+                val shaBefore = sha256(originalBytes)
+                val lineBefore = bodyInvariantLine(SCENE_CARRY)
+                say("[L1] 文件改前 bytes=${originalBytes.size} sha256=$shaBefore")
+                say("[L1] 注入行·改前 = $lineBefore")
                 try {
-                    val before = turn(engine, db, "1155取证·改前", SCENE_CARRY)
+                    val markBefore = rec.mark()
+                    val before = turn(engine, db, "1186取证·改前", SCENE_CARRY)
+                    val reqBefore = requestOf(rec.since(markBefore))
                     say("── 改前回复（${before.length} 字）──")
+                    say("[L3] REPLY_BEFORE_BEGIN")
                     say(before)
+                    say("[L3] REPLY_BEFORE_END")
                     val changed = original.replace("\"bodyFatPct\": 25.0", "\"bodyFatPct\": 12.0")
+                    assertTrue("夹具必须真的换掉了那一个字段（否则前后对比是假的）", changed != original)
                     spec.writeText(changed, Charsets.UTF_8)
                     Thread.sleep(2100)
                     CalibrationAssembly.rebuild()
-                    val after = turn(engine, db, "1155取证·改后", SCENE_CARRY)
+                    val shaAfter = sha256(spec.readBytes())
+                    val lineAfter = bodyInvariantLine(SCENE_CARRY)
+                    say("[L1] 文件改后 sha256=$shaAfter")
+                    say("[L1] 注入行·改后 = $lineAfter")
+                    val markAfter = rec.mark()
+                    val after = turn(engine, db, "1186取证·改后", SCENE_CARRY)
+                    val reqAfter = requestOf(rec.since(markAfter))
                     say("── 改后回复（${after.length} 字）──")
+                    say("[L3] REPLY_AFTER_BEGIN")
                     say(after)
-                    say("两段逐字相同 = ${before == after}")
-                    say("改前回复里出现「体脂」或「25」= ${before.contains("体脂") || before.contains("25")}")
-                    say("改后回复里出现「体脂」或「12」= ${after.contains("体脂") || after.contains("12")}")
+                    say("[L3] REPLY_AFTER_END")
+                    // 1155 原有的那一条逐字保留（它是三层里最弱的必要条件，不是被替换的对象）。
                     assertTrue("⑦ 两轮都必须真拿到模型输出（空回复不算过）", before.isNotBlank() && after.isNotBlank())
+                    say("[L1] 第一层 —— 文件字节 + 注入行读数")
+                    assertLayer1(shaBefore, shaAfter, lineBefore, lineAfter)
+                    say("[L2] 第二层 —— 抓到的请求正文")
+                    assertRequest("改前", reqBefore, FAT_OLD, FAT_NEW)
+                    assertRequest("改后", reqAfter, FAT_NEW, null)
+                    say("[L3] 第三层 —— 两轮回复")
+                    assertLayer3(before, after)
+                    say("[1186] VERDICT=PASS 三层全到：数据变了 / 进了请求 / 输出体现")
                 } finally {
                     spec.writeText(original, Charsets.UTF_8)
                     Thread.sleep(2100)
@@ -258,8 +323,15 @@ class E2EConsume1155InstrumentedTest {
                     say("[复原] 身体.json 已写回原文")
                 }
             } finally {
-                BaopuRuntime.switchChannel(ctx, "custom", key, CUSTOM_BASE, oldModel, "openai_compat")
-                say("[复原] 模型名已改回 $oldModel")
+                BaopuRuntime.switchChannel(ctx, "custom", key, oldProvider.baseUrl, oldModel, restoreProtocol(oldProvider.protocol))
+                // 同步冲刷：`edit {}` 默认 apply() 是异步写，instrumentation 一结束进程就被收，
+                // 「改回原通道」会丢（1155 §五之三 同一个坑）。provider 的 SP 文件是 zhengdao-baopu-provider。
+                ctx.getSharedPreferences(
+                    "zhengdao-baopu-provider",
+                    android.content.Context.MODE_PRIVATE,
+                ).edit().commit()
+                rec.close()
+                say("[复原] 录音代理已关；通道已改回 ${oldProvider.baseUrl} / $oldModel；代理异常=${rec.notes()}")
             }
         }
         failIfAny()
@@ -329,6 +401,87 @@ class E2EConsume1155InstrumentedTest {
         ).use { c -> if (c.moveToFirst()) c.getString(0) ?: "" else "" }
     }
 
+    // ── 1186 三层断言的读数与判据（每一层一个函数，缺一层就少一条断言） ──────────
+
+    private fun sha256(bytes: ByteArray): String =
+        MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+
+    /** 生产注入行里那条 `[身体]`（738 的出口，不是测试自己拼的）。 */
+    private fun bodyInvariantLine(text: String): String =
+        runCatching { CalibrationWiring.notes(text) }.getOrElse { emptyList() }
+            .firstOrNull { it.startsWith(BODY_TAG) } ?: "<没有 $BODY_TAG 行>"
+
+    /**
+     * 从一轮里录到的请求正文中挑出"这一轮真正的那条"：优先带 `[身体]` 注入行的。
+     * 一条都没有（含 0 条）⇒ null；第二层据此当场判红，不拿别的请求顶替（F2 夹具）。
+     */
+    private fun requestOf(bodies: List<String>): String? =
+        bodies.lastOrNull { it.contains(BODY_TAG) } ?: bodies.lastOrNull()
+
+    /** ① 第一层：文件字节不同 ＋ 生产注入行读数真的变了。 */
+    private fun assertLayer1(shaBefore: String, shaAfter: String, lineBefore: String, lineAfter: String) {
+        assertNotEquals("① 改后文件必须与改前字节不同（sha 相同 = 文件没真改）", shaBefore, shaAfter)
+        assertTrue("① 改前注入行必须带旧读数「$FAT_OLD」——否则改前那一半不是真读数", lineBefore.contains(FAT_OLD))
+        assertTrue("① 改后注入行必须带新读数「$FAT_NEW」——否则数据没进装配", lineAfter.contains(FAT_NEW))
+        assertNotEquals("① 生产注入行读数必须真的变了（两行逐字相同 = 装配层没重算）", lineBefore, lineAfter)
+    }
+
+    /**
+     * ② 第二层：抓到的**真实请求正文**里必须出现 [needle]；给了 [forbidden] 时它必须不在正文里
+     * （改前那一轮不许已经带上新读数，否则两轮抓的是同一份，前后对比是假的）。
+     */
+    private fun assertRequest(tag: String, body: String?, needle: String, forbidden: String?) {
+        assertTrue("② $tag 轮必须捕获到真实请求正文（0 条 = 录音代理没接上，本层不算过）", body != null)
+        val text = body ?: return
+        val at = hitAt(text, needle)
+        val roles = rolesOf(text)
+        say("[L2] $tag 请求正文 bytes=${text.toByteArray(Charsets.UTF_8).size} sha256=${sha256(text.toByteArray(Charsets.UTF_8))} 角色=$roles")
+        say("[L2] $tag 命中「$needle」=${at >= 0}；片段 = ${if (at >= 0) slice(text, at, needle.length) else "<未命中>"}")
+        assertTrue("② $tag 的请求正文必须含「$needle」——没有 = 数据没进请求", at >= 0)
+        assertTrue("② $tag 的请求正文必须能解析出 system/user 消息（抓到的得是请求体，不是别的字节）", roles.any { it == "system" || it == "user" })
+        if (forbidden != null) {
+            val bad = hitAt(text, forbidden)
+            say("[L2] $tag 含禁用读数「$forbidden」=${bad >= 0}")
+            assertFalse("② $tag 的请求正文不许含「$forbidden」（否则两轮抓的是同一份）", bad >= 0)
+        }
+    }
+
+    /** ③ 第三层：两轮回复必须不同 ＋ 至少一条可机器判的语义证据指向新设定。 */
+    private fun assertLayer3(before: String, after: String) {
+        say("[L3] 两段逐字相同 = ${before == after}｜sha(前)=${sha256(before.toByteArray(Charsets.UTF_8))}｜sha(后)=${sha256(after.toByteArray(Charsets.UTF_8))}")
+        assertNotEquals("③ 两轮回复必须不同（逐字相同 = 模型没读到新设定，本用例 FAIL）", before, after)
+        val hit = semanticHit(after)
+        say("[L3] 语义证据 = ${hit ?: "<无>"}（判据：同一句里 体脂/脂肪 ＋ 十二/12%/一成二）")
+        assertTrue("③ 改后回复必须有可机器判的语义证据指向「$FAT_NEW」；一条都没有 ⇒ 模型没体现新设定 ⇒ 判 FAIL", hit != null)
+    }
+
+    /** 语义证据：中文数字与百分号都认（1155 实测模型写的是「仅百分之十二体脂」）。 */
+    private fun semanticHit(text: String): String? = SEMANTIC.find(text)?.value
+
+    /** 请求正文命中位置：原文找一次，找不到再按 `\\uXXXX` 转义形式找一次（JSON 两种写法都认）。 */
+    private fun hitAt(text: String, needle: String): Int =
+        text.indexOf(needle).takeIf { it >= 0 } ?: text.indexOf(unicodeEscaped(needle))
+
+    private fun unicodeEscaped(s: String): String =
+        s.toCharArray().joinToString("") { if (it.code < 0x80) it.toString() else "\\u%04x".format(it.code) }
+
+    /** 命中片段：前后各留 48 字，换行压成 `\\n`（转录一行一条，判据机好切）。 */
+    private fun slice(text: String, at: Int, len: Int): String {
+        val from = maxOf(0, at - 48)
+        val to = minOf(text.length, at + len + 48)
+        return text.substring(from, to).replace("\r", "").replace("\n", "\\n")
+    }
+
+    /** 请求体里的消息角色（OpenAI 兼容形状；解析不出 ⇒ 一条"解析失败"，第二层据此判红）。 */
+    private fun rolesOf(body: String): List<String> = runCatching {
+        val arr = JSONObject(body).getJSONArray("messages")
+        (0 until arr.length()).map { i -> arr.getJSONObject(i).optString("role", "<无角色>") }
+    }.getOrElse { listOf("<解析失败 ${it.javaClass.simpleName}>") }
+
+    /** 复原通道时的协议键（ProviderPrefs 只认这两档，其余落到 openai_compat）。 */
+    private fun restoreProtocol(p: com.example.zhengdao.baopu.LlmProtocol): String =
+        if (p == com.example.zhengdao.baopu.LlmProtocol.ANTHROPIC) "anthropic" else "openai_compat"
+
     private fun sayNotes(name: String, text: String) {
         val notes = runCatching { CalibrationWiring.notes(text) }.getOrElse { t -> listOf("<异常 ${t.javaClass.simpleName}: ${t.message}>") }
         // 触发决策是「场景到底有没有被 738 认成要注入」的机器可判口径（不是"看起来一致"）。
@@ -343,6 +496,17 @@ class E2EConsume1155InstrumentedTest {
 
     companion object {
         private const val TAG = "E2E1155"
+
+        /** 三层断言用的三个字面量（判据机按同名常量核，见 zd1186_gate.py）。 */
+        private const val BODY_TAG = "[身体]"
+        private const val FAT_OLD = "体脂25%"
+        private const val FAT_NEW = "体脂12%"
+
+        /** ③ 的语义判据：数值口径的三种写法都要认。 */
+        private val SEMANTIC = Regex(
+            "(体脂|脂肪|脂)[^。；;，,\\n]{0,10}(十二|12\\s*%|12％|一成二)|" +
+                "(十二|12\\s*%|12％|一成二)[^。；;，,\\n]{0,10}(体脂|脂肪)",
+        )
 
         /** 三例场景（工单指定）：寒冷搬重物＋粗布衣 / 不同材质衣物与汗 / 挑担上山 vs 平地。 */
         private val SCENARIOS = listOf(
@@ -363,7 +527,176 @@ class E2EConsume1155InstrumentedTest {
         /** 取证用的模型名：取自网关 /v1/models 现列（设置里那个已 503）。 */
         private const val PROBE_MODEL = "[CodeB]gemini-3.1-pro-preview"
 
-        /** 自定义通道的 base（与设置里那一格同值）。 */
+        /** 自定义通道的 base（与设置里那一格同值；T4 改用录音代理后由 oldProvider.baseUrl 复原）。 */
         private const val CUSTOM_BASE = "https://gemai.huchan.cn/v1"
+    }
+}
+
+/**
+ * 本机录音代理（第一千一百八十六批 · ② 第二层「进了请求」的装置）。
+ *
+ * 为什么必须是「抓真实请求」：T4 原来只从 `CalibrationWiring.notes()` 读注入行——那是**上游**，
+ * 证明不了这一行真的进了发出去的字节。本类让生产照常发请求，只在路径上停一下：
+ *
+ * ```
+ * App（生产 LlmClient，baseUrl 指向环回明文） → 本机 ReqRecorder → TLS → 真网关
+ * ```
+ *
+ * 只做三件事：① 把请求正文原样记下来；② 把请求原样转发上游（Host / Content-Length 按上游改，
+ * Connection 改 close）；③ 把上游响应原样回灌给 App。**不改写正文一个字节**——记下来的就是
+ * 生产拼出来的那份。
+ *
+ * 为什么 baseUrl 指环回是合规的：`Provider.isPermittedBaseUrl` 明写「http 只放行环回，仅限本机测试」，
+ * `network_security_config.xml` 也只对 127.0.0.1/localhost 放明文。上游那一跳仍是 TLS，
+ * 且开 `endpointIdentificationAlgorithm=HTTPS`（证书按 host 校验，与 OkHttp 同口径）。
+ */
+private class ReqRecorder(upstreamHost: String, private val upstreamPath: String = "") {
+
+    private val host: String = upstreamHost
+    private val basePath: String = upstreamPath.trimEnd('/')
+    private val server: ServerSocket = ServerSocket(0, 32, InetAddress.getByName("127.0.0.1"))
+    private val bodies: MutableList<String> = java.util.Collections.synchronizedList(mutableListOf())
+    private val notes: MutableList<String> = java.util.Collections.synchronizedList(mutableListOf())
+
+    /** 生产 baseUrl 指向这里（`{base}/chat/completions`）。 */
+    val base: String = "http://127.0.0.1:${server.localPort}/v1"
+
+    init {
+        Thread({
+            while (!server.isClosed) {
+                val client = runCatching { server.accept() }.getOrNull() ?: break
+                Thread({ serve(client) }, "zd1186-proxy").apply { isDaemon = true }.start()
+            }
+        }, "zd1186-accept").apply { isDaemon = true }.start()
+    }
+
+    /** 取号：`mark()` 之后录到的就是这一轮发出去的请求。 */
+    fun mark(): Int = synchronized(bodies) { bodies.size }
+
+    fun since(mark: Int): List<String> = synchronized(bodies) { bodies.drop(mark).toList() }
+
+    /** 装置自己的异常（上游连不上/握手失败）。回灌阶段断流是常态，不入账。 */
+    fun notes(): List<String> = synchronized(notes) { notes.toList() }
+
+    fun close() {
+        runCatching { server.close() }
+    }
+
+    private fun serve(client: Socket) {
+        try {
+            client.soTimeout = 240_000
+            val input = client.getInputStream()
+            val head = readHead(input)
+            val body = if (head == null) null else readBody(input, head)
+            if (body != null) bodies.add(String(body, Charsets.UTF_8))
+            if (head == null || body == null) {
+                notes.add("请求没读全（head=${head != null} body=${body != null}）")
+            } else {
+                relay(head, body, client)
+            }
+        } catch (t: Throwable) {
+            notes.add("${t.javaClass.simpleName}: ${t.message}")
+        } finally {
+            runCatching { client.close() }
+        }
+    }
+
+    private fun relay(head: String, body: ByteArray, client: Socket) {
+        val up = try {
+            openUpstream()
+        } catch (t: Throwable) {
+            notes.add("上游连接失败 ${t.javaClass.simpleName}: ${t.message}")
+            return
+        }
+        try {
+            writeUpstream(up, head, body)
+            runCatching { copy(up.getInputStream(), client.getOutputStream()) }
+        } catch (t: Throwable) {
+            notes.add("上游写失败 ${t.javaClass.simpleName}: ${t.message}")
+        } finally {
+            runCatching { up.close() }
+        }
+    }
+
+    private fun openUpstream(): SSLSocket {
+        val factory = SSLSocketFactory.getDefault() as SSLSocketFactory
+        val ssl = factory.createSocket() as SSLSocket
+        ssl.connect(InetSocketAddress(host, 443), 20_000)
+        ssl.soTimeout = 240_000
+        val params = ssl.sslParameters
+        params.serverNames = listOf(SNIHostName(host))
+        params.endpointIdentificationAlgorithm = "HTTPS"
+        ssl.sslParameters = params
+        ssl.startHandshake()
+        return ssl
+    }
+
+    /** 原样转发：只改 Host / Content-Length / Connection 三处（正文一个字节不动）。 */
+    private fun writeUpstream(up: SSLSocket, head: String, body: ByteArray) {
+        val lines = head.removeSuffix("\r\n\r\n").split("\r\n")
+        val sb = StringBuilder(forwardLine(lines.first())).append("\r\n")
+        lines.drop(1).forEach { h ->
+            val name = h.substringBefore(':').trim().lowercase()
+            if (name.isNotEmpty() && name != "host" && name != "connection" && name != "content-length") {
+                sb.append(h).append("\r\n")
+            }
+        }
+        sb.append("Host: ").append(host).append("\r\n")
+        sb.append("Content-Length: ").append(body.size).append("\r\n")
+        sb.append("Connection: close\r\n\r\n")
+        val out = up.getOutputStream()
+        out.write(sb.toString().toByteArray(Charsets.UTF_8))
+        out.write(body)
+        out.flush()
+    }
+
+    /** 把环回路径换回上游的 base 路径（上游不是 `/v1` 时也对得上）。 */
+    private fun forwardLine(line: String): String {
+        val parts = line.split(" ")
+        if (parts.size != 3) return line
+        return parts[0] + " " + basePath + parts[1].removePrefix("/v1") + " " + parts[2]
+    }
+
+    private fun readHead(input: InputStream): String? {
+        val sb = StringBuilder()
+        var state = 0
+        while (true) {
+            val b = input.read()
+            if (b < 0) return null
+            sb.append(b.toChar())
+            state = when {
+                state == 0 && b == 13 -> 1
+                state == 1 && b == 10 -> 2
+                state == 2 && b == 13 -> 3
+                state == 3 && b == 10 -> 4
+                b == 13 -> 1
+                else -> 0
+            }
+            if (state == 4) return sb.toString()
+        }
+    }
+
+    private fun readBody(input: InputStream, head: String): ByteArray? {
+        val len = head.split("\r\n")
+            .firstOrNull { it.trim().startsWith("Content-Length:", ignoreCase = true) }
+            ?.substringAfter(':')?.trim()?.toIntOrNull() ?: return ByteArray(0)
+        val buf = ByteArray(len)
+        var off = 0
+        while (off < len) {
+            val n = input.read(buf, off, len - off)
+            if (n < 0) return null
+            off += n
+        }
+        return buf
+    }
+
+    private fun copy(from: InputStream, to: OutputStream) {
+        val buf = ByteArray(16_384)
+        while (true) {
+            val n = from.read(buf)
+            if (n < 0) break
+            to.write(buf, 0, n)
+            to.flush()
+        }
     }
 }
