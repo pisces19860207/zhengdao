@@ -1,0 +1,567 @@
+
+════════ RUN T1_设定文件与roleId来源 ════════
+[setup] setCustom(/storage/emulated/0/Download/证道-1155) = true
+[setup] hostDir = /storage/emulated/0/Download/证道-1155
+
+════════ ①② 文件落点与 roleId 来源（生产根） ════════（线程 Instr: androidx.test.runner.AndroidJUnitRunner）
+工作区根（生产返回值） = /storage/emulated/0/Download/证道-1155
+  抱朴记忆/校准/身体.json  exists=true  bytes=2030
+  抱朴记忆/校准/外观描述.json  exists=true  bytes=180
+  docs/facts/anatomy-zones.json  exists=true  bytes=8388
+  docs/facts/fact-slices.json  exists=true  bytes=12513
+  docs/facts/observable-index.json  exists=true  bytes=16263
+  docs/facts/variants.json  exists=true  bytes=7246
+CastingRuntime.currentCards() 条数 = 1
+  卡 roleId=shenyan profileId=shenyan isMain=true values={g.pubicHairSpread=[无]}
+[teardown] 已改回默认工作区
+
+════════ RUN T4_真实模型回复的前后对比 ════════
+[setup] setCustom(/storage/emulated/0/Download/证道-1155) = true
+[setup] hostDir = /storage/emulated/0/Download/证道-1155
+
+════════ ⑦ 输出面：真模型两轮（改前 / 改后） ════════（线程 Instr: androidx.test.runner.AndroidJUnitRunner）
+[turn] 原模型 = nvidia/nemotron-3.5-super-vl:free → 临时换成 [CodeB]gemini-3.1-pro-preview（跑完复原）
+[L2] 上游 = https://openrouter.ai/api/v1（host=openrouter.ai path=/api/v1）
+[L2] 录音代理 base = http://127.0.0.1:42747/v1
+[L1] 文件改前 bytes=2030 sha256=22e605e16b474559fc63cbd81d512834703158cee12990a978d980e015363022
+[L1] 注入行·改前 = [身体] 176cm · 体脂25% · 肌肉档3 · 肩峰宽40.0cm · 胸/腰:30.0/26.4cm · 腹型/骨架/臀围:未接入
+[turn] sessionId=1 title=1186取证·改前
+[turn] send 受理 = STARTED
+[turn] 240s 内库里没有出现 assistant 文本（本轮算未取到，不假称有）
+── 改前回复（0 字）──
+[L3] REPLY_BEFORE_BEGIN
+
+[L3] REPLY_BEFORE_END
+[L1] 文件改后 sha256=20724250c49f3a368ad82b61900da48b356e753c50df1ca99c1f6c16f9c9200e
+[L1] 注入行·改后 = [身体] 176cm · 体脂12% · 肌肉档3 · 肩峰宽40.0cm · 胸/腰:30.0/26.4cm · 腹型/骨架/臀围:未接入
+[turn] sessionId=2 title=1186取证·改后
+[turn] send 受理 = STARTED
+[turn] 240s 内库里没有出现 assistant 文本（本轮算未取到，不假称有）
+── 改后回复（0 字）──
+[L3] REPLY_AFTER_BEGIN
+
+[L3] REPLY_AFTER_END
+[复原] 身体.json 已写回原文
+[复原] 录音代理已关；通道已改回 https://openrouter.ai/api/v1 / nvidia/nemotron-3.5-super-vl:free；代理异常=[]
+!! 本段异常 AssertionError: ⑦ 两轮都必须真拿到模型输出（空回复不算过）
+   java.lang.AssertionError: ⑦ 两轮都必须真拿到模型输出（空回复不算过）
+   	at org.junit.Assert.fail(Assert.java:89)
+   	at org.junit.Assert.assertTrue(Assert.java:42)
+   	at com.example.zhengdao.baopu.state.e2e.E2EConsume1155InstrumentedTest.T4_真实模型回复的前后对比$lambda$25(E2EConsume1155InstrumentedTest.kt:310)
+   	at com.example.zhengdao.baopu.state.e2e.E2EConsume1155InstrumentedTest$$ExternalSyntheticLambda11.invoke(D8$$SyntheticClass:0)
+   	at com.example.zhengdao.baopu.state.e2e.E2EConsume1155InstrumentedTest.section(E2EConsume1155InstrumentedTest.kt:88)
+[teardown] 已改回默认工作区
+
+════════ RUN T2_七跳主链与三场景真实字符串 ════════
+[setup] setCustom(/storage/emulated/0/Download/证道-1155) = true
+[setup] hostDir = /storage/emulated/0/Download/证道-1155
+
+════════ ③ BodyState 非空赋值点（生产装配层现算） ════════（线程 Instr: androidx.test.runner.AndroidJUnitRunner）
+BaopuRuntime.engine(ctx) = RunEngine
+CalibrationWiring.bodyLineProviders 条数 = 3（⑤ 的缝上挂了几个贡献者）
+治理只读摘要 = 身体已装配 · 状态:0/4项带真读数 · 词档13区
+BodyState != null；spec=176.0cm/70.5kg/25.0% 肌档3
+七档字段：长=2.0 粗=2.0 弯=0.0 头=1.0 皮=2.0 育=3.0 相=2.0
+
+════════ ④ 三个领域转换的真出口 ════════（线程 Instr: androidx.test.runner.AndroidJUnitRunner）
+867 形状块 = [下体形状] 长=中；粗=中等；弯=直；头型=半球；皮量=适中；发育档=定型；时相=勃起；层级=复合代理（○本项目约定）
+1010 体毛行 = [体毛] 分布=无｜形状=absent(未声明)｜边界=absent(未声明)｜体味=absent(未声明)｜位点=absent(未声明)（○本项目约定；非测量）
+1042 外观读数 = [外观读数] role=shenyan|src=FORM+CASTING|fields=13|height_cm=SINGLE|weight_kg=SINGLE|body_fat_pct=SINGLE|shoulder_ratio=SINGLE|arm_span_ratio=SINGLE|head_body_ratio=SINGLE|muscle_grade=SINGLE|skin.elasticity=SINGLE|skin.hair=SINGLE|genital.length_erect_mm=SINGLE|head_fraction=SINGLE|genital.flaccid=SINGLE|cast.g.pubic_hair_spread=SINGLE|conflict=0|unverified=0|gap=1|omit=2|verdict=GREEN
+  诊断·形态归属 keys = [shenyan]
+  诊断·卡 values = shenyan:{g.pubicHairSpread=[无]}
+  诊断·AppearanceAssembly.readings() = 1 条 → role=shenyan|src=FORM+CASTING|fields=13|height_cm=SINGLE|weight_kg=SINGLE|body_fat_pct=SINGLE|shoulder_ratio=SINGLE|arm_span_ratio=SINGLE|head_body_ratio=SINGLE|muscle_grade=SINGLE|skin.elasticity=SINGLE|skin.hair=SINGLE|genital.length_erect_mm=SINGLE|head_fraction=SINGLE|genital.flaccid=SINGLE|cast.g.pubic_hair_spread=SINGLE|conflict=0|unverified=0|gap=1|omit=2|verdict=GREEN
+  诊断·AppearanceReadingRuntime.receiptLines = [外观读数] role=shenyan|src=FORM+CASTING|fields=13|height_cm=SINGLE|weight_kg=SINGLE|body_fat_pct=SINGLE|shoulder_ratio=SINGLE|arm_span_ratio=SINGLE|head_body_ratio=SINGLE|muscle_grade=SINGLE|skin.elasticity=SINGLE|skin.hair=SINGLE|genital.length_erect_mm=SINGLE|head_fraction=SINGLE|genital.flaccid=SINGLE|cast.g.pubic_hair_spread=SINGLE|conflict=0|unverified=0|gap=1|omit=2|verdict=GREEN ／ [外观读数] role=shenyan|src=FORM+CASTING|fields=13|height_cm=SINGLE|weight_kg=SINGLE|body_fat_pct=SINGLE|shoulder_ratio=SINGLE|arm_span_ratio=SINGLE|head_body_ratio=SINGLE|muscle_grade=SINGLE|skin.elasticity=SINGLE|skin.hair=SINGLE|genital.length_erect_mm=SINGLE|head_fraction=SINGLE|genital.flaccid=SINGLE|cast.g.pubic_hair_spread=SINGLE|conflict=0|unverified=0|gap=1|omit=2|verdict=GREEN ／ [外观读数] role=shenyan|src=FORM+CASTING|fields=13|height_cm=SINGLE|weight_kg=SINGLE|body_fat_pct=SINGLE|shoulder_ratio=SINGLE|arm_span_ratio=SINGLE|head_body_ratio=SINGLE|muscle_grade=SINGLE|skin.elasticity=SINGLE|skin.hair=SINGLE|genital.length_erect_mm=SINGLE|head_fraction=SINGLE|genital.flaccid=SINGLE|cast.g.pubic_hair_spread=SINGLE|conflict=0|unverified=0|gap=1|omit=2|verdict=GREEN ／ [外观读数] role=shenyan|src=FORM+CASTING|fields=13|height_cm=SINGLE|weight_kg=SINGLE|body_fat_pct=SINGLE|shoulder_ratio=SINGLE|arm_span_ratio=SINGLE|head_body_ratio=SINGLE|muscle_grade=SINGLE|skin.elasticity=SINGLE|skin.hair=SINGLE|genital.length_erect_mm=SINGLE|head_fraction=SINGLE|genital.flaccid=SINGLE|cast.g.pubic_hair_spread=SINGLE|conflict=0|unverified=0|gap=1|omit=2|verdict=GREEN ／ [外观读数] role=shenyan|src=FORM+CASTING|fields=13|height_cm=SINGLE|weight_kg=SINGLE|body_fat_pct=SINGLE|shoulder_ratio=SINGLE|arm_span_ratio=SINGLE|head_body_ratio=SINGLE|muscle_grade=SINGLE|skin.elasticity=SINGLE|skin.hair=SINGLE|genital.length_erect_mm=SINGLE|head_fraction=SINGLE|genital.flaccid=SINGLE|cast.g.pubic_hair_spread=SINGLE|conflict=0|unverified=0|gap=1|omit=2|verdict=GREEN
+
+════════ ⑤⑥ 三场景：738 尾部拼出来的真实字符串 ════════（线程 Instr: androidx.test.runner.AndroidJUnitRunner）
+── 场景「寒冷搬重物＋粗布衣」 用户输入：腊月的风里，他扛着两袋水泥上坡，粗布褂子的肩缝磨着肩头，停下来时出汗不止。用一百五十字写这一小段。
+   触发决策 calibrate=true level=L1 命中部位=[] 风格=NEUTRAL
+   注入条数 = 11
+   [1] [身体] 176cm · 体脂25% · 肌肉档3 · 肩峰宽40.0cm · 胸/腰:30.0/26.4cm · 腹型/骨架/臀围:未接入
+   [2] [状态] turgor:未接入 · 出汗:未接入 · 心率档:未接入 · 疲劳:未接入（658已合·档源与turgor各挂单）
+   [3] [词档] 根部/柱身/阴茎缝/龟头/龟头冠/冠状沟/系带/尿道口/包皮/阴囊/睾丸/精索/耻骨区
+   [4] [校准·OBS-01] 阴茎缝位置／默认形态（脊与沟两说）／与阴囊中缝的连续性／可见条件｜来源:作者素材＋补缺(13区-阴茎缝.md)｜asOf:2026-11-18
+   [5] [校准·OBS-02] 潮红可见部位／两种红的起点之分／心跳的可见形式／主观与触感两层｜来源:作者素材＋补缺(状态词-心率与潮红.md)｜asOf:2026-11-18
+   [6] [校准·OBS-03] 湿布贴合／色深与水痕推进／透与不透的成立条件／湿态声音与温度｜来源:作者素材＋补缺(衣物-湿透贴体.md)｜asOf:2026-11-18
+   [7] [比例] 身高档=高；头身比档=成年；肩宽档=中；体型档=未定（○本项目约定）
+   [8] [下体形状] 长=中；粗=中等；弯=直；头型=半球；皮量=适中；发育档=定型；时相=勃起；层级=复合代理（○本项目约定）
+   [9] [体毛] 分布=无｜形状=absent(未声明)｜边界=absent(未声明)｜体味=absent(未声明)｜位点=absent(未声明)（○本项目约定；非测量）
+   [10] [外观读数] role=shenyan|src=FORM+CASTING|fields=13|height_cm=SINGLE|weight_kg=SINGLE|body_fat_pct=SINGLE|shoulder_ratio=SINGLE|arm_span_ratio=SINGLE|head_body_ratio=SINGLE|muscle_grade=SINGLE|skin.elasticity=SINGLE|skin.hair=SINGLE|genital.length_erect_mm=SINGLE|head_fraction=SINGLE|genital.flaccid=SINGLE|cast.g.pubic_hair_spread=SINGLE|conflict=0|unverified=0|gap=1|omit=2|verdict=GREEN
+   [11] [外观] 这张卡尚未设定外观
+   —— 形状行=1 体毛行=1 外观读数行=1 外观卡行=1
+── 场景「不同材质衣物与汗」 用户输入：同一个人，先穿粗麻布褂子、再换细棉衫，同样的活干下来，出汗一样多。用一百五十字写这中间的差别。
+   触发决策 calibrate=true level=L1 命中部位=[] 风格=NEUTRAL
+   注入条数 = 11
+   [1] [身体] 176cm · 体脂25% · 肌肉档3 · 肩峰宽40.0cm · 胸/腰:30.0/26.4cm · 腹型/骨架/臀围:未接入
+   [2] [状态] turgor:未接入 · 出汗:未接入 · 心率档:未接入 · 疲劳:未接入（658已合·档源与turgor各挂单）
+   [3] [词档] 根部/柱身/阴茎缝/龟头/龟头冠/冠状沟/系带/尿道口/包皮/阴囊/睾丸/精索/耻骨区
+   [4] [校准·OBS-01] 阴茎缝位置／默认形态（脊与沟两说）／与阴囊中缝的连续性／可见条件｜来源:作者素材＋补缺(13区-阴茎缝.md)｜asOf:2026-11-18
+   [5] [校准·OBS-02] 潮红可见部位／两种红的起点之分／心跳的可见形式／主观与触感两层｜来源:作者素材＋补缺(状态词-心率与潮红.md)｜asOf:2026-11-18
+   [6] [校准·OBS-03] 湿布贴合／色深与水痕推进／透与不透的成立条件／湿态声音与温度｜来源:作者素材＋补缺(衣物-湿透贴体.md)｜asOf:2026-11-18
+   [7] [比例] 身高档=高；头身比档=成年；肩宽档=中；体型档=未定（○本项目约定）
+   [8] [下体形状] 长=中；粗=中等；弯=直；头型=半球；皮量=适中；发育档=定型；时相=勃起；层级=复合代理（○本项目约定）
+   [9] [体毛] 分布=无｜形状=absent(未声明)｜边界=absent(未声明)｜体味=absent(未声明)｜位点=absent(未声明)（○本项目约定；非测量）
+   [10] [外观读数] role=shenyan|src=FORM+CASTING|fields=13|height_cm=SINGLE|weight_kg=SINGLE|body_fat_pct=SINGLE|shoulder_ratio=SINGLE|arm_span_ratio=SINGLE|head_body_ratio=SINGLE|muscle_grade=SINGLE|skin.elasticity=SINGLE|skin.hair=SINGLE|genital.length_erect_mm=SINGLE|head_fraction=SINGLE|genital.flaccid=SINGLE|cast.g.pubic_hair_spread=SINGLE|conflict=0|unverified=0|gap=1|omit=2|verdict=GREEN
+   [11] [外观] 这张卡尚未设定外观
+   —— 形状行=1 体毛行=1 外观读数行=1 外观卡行=1
+── 场景「挑担上山 vs 平地」 用户输入：他挑着担子走平地，和挑着担子上山，出汗、呼吸、脚步都不一样。用一百五十字写这两种情形。
+   触发决策 calibrate=true level=L1 命中部位=[] 风格=NEUTRAL
+   注入条数 = 11
+   [1] [身体] 176cm · 体脂25% · 肌肉档3 · 肩峰宽40.0cm · 胸/腰:30.0/26.4cm · 腹型/骨架/臀围:未接入
+   [2] [状态] turgor:未接入 · 出汗:未接入 · 心率档:未接入 · 疲劳:未接入（658已合·档源与turgor各挂单）
+   [3] [词档] 根部/柱身/阴茎缝/龟头/龟头冠/冠状沟/系带/尿道口/包皮/阴囊/睾丸/精索/耻骨区
+   [4] [校准·OBS-01] 阴茎缝位置／默认形态（脊与沟两说）／与阴囊中缝的连续性／可见条件｜来源:作者素材＋补缺(13区-阴茎缝.md)｜asOf:2026-11-18
+   [5] [校准·OBS-02] 潮红可见部位／两种红的起点之分／心跳的可见形式／主观与触感两层｜来源:作者素材＋补缺(状态词-心率与潮红.md)｜asOf:2026-11-18
+   [6] [校准·OBS-03] 湿布贴合／色深与水痕推进／透与不透的成立条件／湿态声音与温度｜来源:作者素材＋补缺(衣物-湿透贴体.md)｜asOf:2026-11-18
+   [7] [比例] 身高档=高；头身比档=成年；肩宽档=中；体型档=未定（○本项目约定）
+   [8] [下体形状] 长=中；粗=中等；弯=直；头型=半球；皮量=适中；发育档=定型；时相=勃起；层级=复合代理（○本项目约定）
+   [9] [体毛] 分布=无｜形状=absent(未声明)｜边界=absent(未声明)｜体味=absent(未声明)｜位点=absent(未声明)（○本项目约定；非测量）
+   [10] [外观读数] role=shenyan|src=FORM+CASTING|fields=13|height_cm=SINGLE|weight_kg=SINGLE|body_fat_pct=SINGLE|shoulder_ratio=SINGLE|arm_span_ratio=SINGLE|head_body_ratio=SINGLE|muscle_grade=SINGLE|skin.elasticity=SINGLE|skin.hair=SINGLE|genital.length_erect_mm=SINGLE|head_fraction=SINGLE|genital.flaccid=SINGLE|cast.g.pubic_hair_spread=SINGLE|conflict=0|unverified=0|gap=1|omit=2|verdict=GREEN
+   [11] [外观] 这张卡尚未设定外观
+   —— 形状行=1 体毛行=1 外观读数行=1 外观卡行=1
+[teardown] 已改回默认工作区
+
+════════ RUN T3_改一个设定的前后对比 ════════
+[setup] setCustom(/storage/emulated/0/Download/证道-1155) = true
+[setup] hostDir = /storage/emulated/0/Download/证道-1155
+
+════════ ⑦ 改一个设定（身体.json 的 bodyFatPct 25.0 → 12.0）前后对比 ════════（线程 Instr: androidx.test.runner.AndroidJUnitRunner）
+改前原文长度 = 1586 字节｜sha256=22e605e16b474559fc63cbd81d512834703158cee12990a978d980e015363022
+[L1] 注入行·改前 = [身体] 176cm · 体脂25% · 肌肉档3 · 肩峰宽40.0cm · 胸/腰:30.0/26.4cm · 腹型/骨架/臀围:未接入
+── 改前 ──
+── 场景「改前」 用户输入：腊月的风里，他扛着两袋水泥上坡，粗布褂子的肩缝磨着肩头，停下来时出汗不止。用一百五十字写这一小段。
+   触发决策 calibrate=true level=L1 命中部位=[] 风格=NEUTRAL
+   注入条数 = 11
+   [1] [身体] 176cm · 体脂25% · 肌肉档3 · 肩峰宽40.0cm · 胸/腰:30.0/26.4cm · 腹型/骨架/臀围:未接入
+   [2] [状态] turgor:未接入 · 出汗:未接入 · 心率档:未接入 · 疲劳:未接入（658已合·档源与turgor各挂单）
+   [3] [词档] 根部/柱身/阴茎缝/龟头/龟头冠/冠状沟/系带/尿道口/包皮/阴囊/睾丸/精索/耻骨区
+   [4] [校准·OBS-01] 阴茎缝位置／默认形态（脊与沟两说）／与阴囊中缝的连续性／可见条件｜来源:作者素材＋补缺(13区-阴茎缝.md)｜asOf:2026-11-18
+   [5] [校准·OBS-02] 潮红可见部位／两种红的起点之分／心跳的可见形式／主观与触感两层｜来源:作者素材＋补缺(状态词-心率与潮红.md)｜asOf:2026-11-18
+   [6] [校准·OBS-03] 湿布贴合／色深与水痕推进／透与不透的成立条件／湿态声音与温度｜来源:作者素材＋补缺(衣物-湿透贴体.md)｜asOf:2026-11-18
+   [7] [比例] 身高档=高；头身比档=成年；肩宽档=中；体型档=未定（○本项目约定）
+   [8] [下体形状] 长=中；粗=中等；弯=直；头型=半球；皮量=适中；发育档=定型；时相=勃起；层级=复合代理（○本项目约定）
+   [9] [体毛] 分布=无｜形状=absent(未声明)｜边界=absent(未声明)｜体味=absent(未声明)｜位点=absent(未声明)（○本项目约定；非测量）
+   [10] [外观读数] role=shenyan|src=FORM+CASTING|fields=13|height_cm=SINGLE|weight_kg=SINGLE|body_fat_pct=SINGLE|shoulder_ratio=SINGLE|arm_span_ratio=SINGLE|head_body_ratio=SINGLE|muscle_grade=SINGLE|skin.elasticity=SINGLE|skin.hair=SINGLE|genital.length_erect_mm=SINGLE|head_fraction=SINGLE|genital.flaccid=SINGLE|cast.g.pubic_hair_spread=SINGLE|conflict=0|unverified=0|gap=1|omit=2|verdict=GREEN
+   [11] [外观] 这张卡尚未设定外观
+   —— 形状行=1 体毛行=1 外观读数行=1 外观卡行=1
+── 改后（未重启、未手工 rebuild，先看生产指纹是否自己捕获）──
+指纹自动生效 = true
+   自动生效那一读的[身体]行 = [身体] 176cm · 体脂12% · 肌肉档3 · 肩峰宽40.0cm · 胸/腰:30.0/26.4cm · 腹型/骨架/臀围:未接入
+── 场景「改后」 用户输入：腊月的风里，他扛着两袋水泥上坡，粗布褂子的肩缝磨着肩头，停下来时出汗不止。用一百五十字写这一小段。
+   触发决策 calibrate=true level=L1 命中部位=[] 风格=NEUTRAL
+   注入条数 = 11
+   [1] [身体] 176cm · 体脂12% · 肌肉档3 · 肩峰宽40.0cm · 胸/腰:30.0/26.4cm · 腹型/骨架/臀围:未接入
+   [2] [状态] turgor:未接入 · 出汗:未接入 · 心率档:未接入 · 疲劳:未接入（658已合·档源与turgor各挂单）
+   [3] [词档] 根部/柱身/阴茎缝/龟头/龟头冠/冠状沟/系带/尿道口/包皮/阴囊/睾丸/精索/耻骨区
+   [4] [校准·OBS-01] 阴茎缝位置／默认形态（脊与沟两说）／与阴囊中缝的连续性／可见条件｜来源:作者素材＋补缺(13区-阴茎缝.md)｜asOf:2026-11-18
+   [5] [校准·OBS-02] 潮红可见部位／两种红的起点之分／心跳的可见形式／主观与触感两层｜来源:作者素材＋补缺(状态词-心率与潮红.md)｜asOf:2026-11-18
+   [6] [校准·OBS-03] 湿布贴合／色深与水痕推进／透与不透的成立条件／湿态声音与温度｜来源:作者素材＋补缺(衣物-湿透贴体.md)｜asOf:2026-11-18
+   [7] [比例] 身高档=高；头身比档=成年；肩宽档=中；体型档=未定（○本项目约定）
+   [8] [下体形状] 长=中；粗=中等；弯=直；头型=半球；皮量=适中；发育档=定型；时相=勃起；层级=复合代理（○本项目约定）
+   [9] [体毛] 分布=无｜形状=absent(未声明)｜边界=absent(未声明)｜体味=absent(未声明)｜位点=absent(未声明)（○本项目约定；非测量）
+   [10] [外观读数] role=shenyan|src=FORM+CASTING|fields=13|height_cm=SINGLE|weight_kg=SINGLE|body_fat_pct=SINGLE|shoulder_ratio=SINGLE|arm_span_ratio=SINGLE|head_body_ratio=SINGLE|muscle_grade=SINGLE|skin.elasticity=SINGLE|skin.hair=SINGLE|genital.length_erect_mm=SINGLE|head_fraction=SINGLE|genital.flaccid=SINGLE|cast.g.pubic_hair_spread=SINGLE|conflict=0|unverified=0|gap=1|omit=2|verdict=GREEN
+   [11] [外观] 这张卡尚未设定外观
+   —— 形状行=1 体毛行=1 外观读数行=1 外观卡行=1
+[L1] 文件改后 sha256=20724250c49f3a368ad82b61900da48b356e753c50df1ca99c1f6c16f9c9200e
+[L1] 注入行·改后 = [身体] 176cm · 体脂12% · 肌肉档3 · 肩峰宽40.0cm · 胸/腰:30.0/26.4cm · 腹型/骨架/臀围:未接入
+[复原] 身体.json 已写回原文（1586 字节）
+[teardown] 已改回默认工作区
+
+════════ RUN T5_另两例场景的真模型输出 ════════
+[setup] setCustom(/storage/emulated/0/Download/证道-1155) = true
+[setup] hostDir = /storage/emulated/0/Download/证道-1155
+
+════════ ⑦ 场景面：不同材质衣物与汗 / 挑担上山 vs 平地 ════════（线程 Instr: androidx.test.runner.AndroidJUnitRunner）
+[turn] 原模型 = nvidia/nemotron-3.5-super-vl:free → 临时换成 [CodeB]gemini-3.1-pro-preview（跑完复原）
+[turn] sessionId=3 title=1155取证·不同材质衣物与汗
+[turn] send 受理 = STARTED
+[turn] 240s 内库里没有出现 assistant 文本（本轮算未取到，不假称有）
+── 模型面「不同材质衣物与汗」回复（0 字）──
+
+   非空 = false｜提到「湿」= false｜提到「坡」或「山」= false
+[复原] 模型名已改回 nvidia/nemotron-3.5-super-vl:free
+!! 本段异常 AssertionError: 场景「不同材质衣物与汗」必须拿到非空回复
+   java.lang.AssertionError: 场景「不同材质衣物与汗」必须拿到非空回复
+   	at org.junit.Assert.fail(Assert.java:89)
+   	at org.junit.Assert.assertTrue(Assert.java:42)
+   	at com.example.zhengdao.baopu.state.e2e.E2EConsume1155InstrumentedTest.T5_另两例场景的真模型输出$lambda$27(E2EConsume1155InstrumentedTest.kt:360)
+   	at com.example.zhengdao.baopu.state.e2e.E2EConsume1155InstrumentedTest$$ExternalSyntheticLambda3.invoke(D8$$SyntheticClass:0)
+   	at com.example.zhengdao.baopu.state.e2e.E2EConsume1155InstrumentedTest.section(E2EConsume1155InstrumentedTest.kt:88)
+[teardown] 已改回默认工作区
+
+════════ RUN T1_设定文件与roleId来源 ════════
+[setup] setCustom(/storage/emulated/0/Download/证道-1155) = true
+[setup] hostDir = /storage/emulated/0/Download/证道-1155
+
+════════ ①② 文件落点与 roleId 来源（生产根） ════════（线程 Instr: androidx.test.runner.AndroidJUnitRunner）
+工作区根（生产返回值） = /storage/emulated/0/Download/证道-1155
+  抱朴记忆/校准/身体.json  exists=true  bytes=2030
+  抱朴记忆/校准/外观描述.json  exists=true  bytes=180
+  docs/facts/anatomy-zones.json  exists=true  bytes=8388
+  docs/facts/fact-slices.json  exists=true  bytes=12513
+  docs/facts/observable-index.json  exists=true  bytes=16263
+  docs/facts/variants.json  exists=true  bytes=7246
+CastingRuntime.currentCards() 条数 = 1
+  卡 roleId=shenyan profileId=shenyan isMain=true values={g.pubicHairSpread=[无]}
+[teardown] 已改回默认工作区
+
+════════ RUN T4_真实模型回复的前后对比 ════════
+[setup] setCustom(/storage/emulated/0/Download/证道-1155) = true
+[setup] hostDir = /storage/emulated/0/Download/证道-1155
+
+════════ ⑦ 输出面：真模型两轮（改前 / 改后） ════════（线程 Instr: androidx.test.runner.AndroidJUnitRunner）
+[turn] 原模型 = deepseek-flash → 临时换成 [CodeB]gemini-3.1-pro-preview（跑完复原）
+[L2] 上游 = https://api.deepseek.com/v1（host=api.deepseek.com path=/v1）
+[L2] 录音代理 base = http://127.0.0.1:42347/v1
+[L1] 文件改前 bytes=2030 sha256=22e605e16b474559fc63cbd81d512834703158cee12990a978d980e015363022
+[L1] 注入行·改前 = [身体] 176cm · 体脂25% · 肌肉档3 · 肩峰宽40.0cm · 胸/腰:30.0/26.4cm · 腹型/骨架/臀围:未接入
+[turn] sessionId=4 title=1186取证·改前
+[turn] send 受理 = STARTED
+[turn] 240s 内库里没有出现 assistant 文本（本轮算未取到，不假称有）
+── 改前回复（0 字）──
+[L3] REPLY_BEFORE_BEGIN
+
+[L3] REPLY_BEFORE_END
+[L1] 文件改后 sha256=20724250c49f3a368ad82b61900da48b356e753c50df1ca99c1f6c16f9c9200e
+[L1] 注入行·改后 = [身体] 176cm · 体脂12% · 肌肉档3 · 肩峰宽40.0cm · 胸/腰:30.0/26.4cm · 腹型/骨架/臀围:未接入
+[turn] sessionId=5 title=1186取证·改后
+[turn] send 受理 = STARTED
+[turn] 240s 内库里没有出现 assistant 文本（本轮算未取到，不假称有）
+── 改后回复（0 字）──
+[L3] REPLY_AFTER_BEGIN
+
+[L3] REPLY_AFTER_END
+[复原] 身体.json 已写回原文
+[复原] 录音代理已关；通道已改回 https://api.deepseek.com/v1 / deepseek-flash；代理异常=[]
+!! 本段异常 AssertionError: ⑦ 两轮都必须真拿到模型输出（空回复不算过）
+   java.lang.AssertionError: ⑦ 两轮都必须真拿到模型输出（空回复不算过）
+   	at org.junit.Assert.fail(Assert.java:89)
+   	at org.junit.Assert.assertTrue(Assert.java:42)
+   	at com.example.zhengdao.baopu.state.e2e.E2EConsume1155InstrumentedTest.T4_真实模型回复的前后对比$lambda$25(E2EConsume1155InstrumentedTest.kt:310)
+   	at com.example.zhengdao.baopu.state.e2e.E2EConsume1155InstrumentedTest$$ExternalSyntheticLambda11.invoke(D8$$SyntheticClass:0)
+   	at com.example.zhengdao.baopu.state.e2e.E2EConsume1155InstrumentedTest.section(E2EConsume1155InstrumentedTest.kt:88)
+[teardown] 已改回默认工作区
+
+════════ RUN T2_七跳主链与三场景真实字符串 ════════
+[setup] setCustom(/storage/emulated/0/Download/证道-1155) = true
+[setup] hostDir = /storage/emulated/0/Download/证道-1155
+
+════════ ③ BodyState 非空赋值点（生产装配层现算） ════════（线程 Instr: androidx.test.runner.AndroidJUnitRunner）
+BaopuRuntime.engine(ctx) = RunEngine
+CalibrationWiring.bodyLineProviders 条数 = 3（⑤ 的缝上挂了几个贡献者）
+治理只读摘要 = 身体已装配 · 状态:0/4项带真读数 · 词档13区
+BodyState != null；spec=176.0cm/70.5kg/25.0% 肌档3
+七档字段：长=2.0 粗=2.0 弯=0.0 头=1.0 皮=2.0 育=3.0 相=2.0
+
+════════ ④ 三个领域转换的真出口 ════════（线程 Instr: androidx.test.runner.AndroidJUnitRunner）
+867 形状块 = [下体形状] 长=中；粗=中等；弯=直；头型=半球；皮量=适中；发育档=定型；时相=勃起；层级=复合代理（○本项目约定）
+1010 体毛行 = [体毛] 分布=无｜形状=absent(未声明)｜边界=absent(未声明)｜体味=absent(未声明)｜位点=absent(未声明)（○本项目约定；非测量）
+1042 外观读数 = [外观读数] role=shenyan|src=FORM+CASTING|fields=13|height_cm=SINGLE|weight_kg=SINGLE|body_fat_pct=SINGLE|shoulder_ratio=SINGLE|arm_span_ratio=SINGLE|head_body_ratio=SINGLE|muscle_grade=SINGLE|skin.elasticity=SINGLE|skin.hair=SINGLE|genital.length_erect_mm=SINGLE|head_fraction=SINGLE|genital.flaccid=SINGLE|cast.g.pubic_hair_spread=SINGLE|conflict=0|unverified=0|gap=1|omit=2|verdict=GREEN
+  诊断·形态归属 keys = [shenyan]
+  诊断·卡 values = shenyan:{g.pubicHairSpread=[无]}
+  诊断·AppearanceAssembly.readings() = 1 条 → role=shenyan|src=FORM+CASTING|fields=13|height_cm=SINGLE|weight_kg=SINGLE|body_fat_pct=SINGLE|shoulder_ratio=SINGLE|arm_span_ratio=SINGLE|head_body_ratio=SINGLE|muscle_grade=SINGLE|skin.elasticity=SINGLE|skin.hair=SINGLE|genital.length_erect_mm=SINGLE|head_fraction=SINGLE|genital.flaccid=SINGLE|cast.g.pubic_hair_spread=SINGLE|conflict=0|unverified=0|gap=1|omit=2|verdict=GREEN
+  诊断·AppearanceReadingRuntime.receiptLines = [外观读数] role=shenyan|src=FORM+CASTING|fields=13|height_cm=SINGLE|weight_kg=SINGLE|body_fat_pct=SINGLE|shoulder_ratio=SINGLE|arm_span_ratio=SINGLE|head_body_ratio=SINGLE|muscle_grade=SINGLE|skin.elasticity=SINGLE|skin.hair=SINGLE|genital.length_erect_mm=SINGLE|head_fraction=SINGLE|genital.flaccid=SINGLE|cast.g.pubic_hair_spread=SINGLE|conflict=0|unverified=0|gap=1|omit=2|verdict=GREEN ／ [外观读数] role=shenyan|src=FORM+CASTING|fields=13|height_cm=SINGLE|weight_kg=SINGLE|body_fat_pct=SINGLE|shoulder_ratio=SINGLE|arm_span_ratio=SINGLE|head_body_ratio=SINGLE|muscle_grade=SINGLE|skin.elasticity=SINGLE|skin.hair=SINGLE|genital.length_erect_mm=SINGLE|head_fraction=SINGLE|genital.flaccid=SINGLE|cast.g.pubic_hair_spread=SINGLE|conflict=0|unverified=0|gap=1|omit=2|verdict=GREEN ／ [外观读数] role=shenyan|src=FORM+CASTING|fields=13|height_cm=SINGLE|weight_kg=SINGLE|body_fat_pct=SINGLE|shoulder_ratio=SINGLE|arm_span_ratio=SINGLE|head_body_ratio=SINGLE|muscle_grade=SINGLE|skin.elasticity=SINGLE|skin.hair=SINGLE|genital.length_erect_mm=SINGLE|head_fraction=SINGLE|genital.flaccid=SINGLE|cast.g.pubic_hair_spread=SINGLE|conflict=0|unverified=0|gap=1|omit=2|verdict=GREEN ／ [外观读数] role=shenyan|src=FORM+CASTING|fields=13|height_cm=SINGLE|weight_kg=SINGLE|body_fat_pct=SINGLE|shoulder_ratio=SINGLE|arm_span_ratio=SINGLE|head_body_ratio=SINGLE|muscle_grade=SINGLE|skin.elasticity=SINGLE|skin.hair=SINGLE|genital.length_erect_mm=SINGLE|head_fraction=SINGLE|genital.flaccid=SINGLE|cast.g.pubic_hair_spread=SINGLE|conflict=0|unverified=0|gap=1|omit=2|verdict=GREEN ／ [外观读数] role=shenyan|src=FORM+CASTING|fields=13|height_cm=SINGLE|weight_kg=SINGLE|body_fat_pct=SINGLE|shoulder_ratio=SINGLE|arm_span_ratio=SINGLE|head_body_ratio=SINGLE|muscle_grade=SINGLE|skin.elasticity=SINGLE|skin.hair=SINGLE|genital.length_erect_mm=SINGLE|head_fraction=SINGLE|genital.flaccid=SINGLE|cast.g.pubic_hair_spread=SINGLE|conflict=0|unverified=0|gap=1|omit=2|verdict=GREEN
+
+════════ ⑤⑥ 三场景：738 尾部拼出来的真实字符串 ════════（线程 Instr: androidx.test.runner.AndroidJUnitRunner）
+── 场景「寒冷搬重物＋粗布衣」 用户输入：腊月的风里，他扛着两袋水泥上坡，粗布褂子的肩缝磨着肩头，停下来时出汗不止。用一百五十字写这一小段。
+   触发决策 calibrate=true level=L1 命中部位=[] 风格=NEUTRAL
+   注入条数 = 11
+   [1] [身体] 176cm · 体脂25% · 肌肉档3 · 肩峰宽40.0cm · 胸/腰:30.0/26.4cm · 腹型/骨架/臀围:未接入
+   [2] [状态] turgor:未接入 · 出汗:未接入 · 心率档:未接入 · 疲劳:未接入（658已合·档源与turgor各挂单）
+   [3] [词档] 根部/柱身/阴茎缝/龟头/龟头冠/冠状沟/系带/尿道口/包皮/阴囊/睾丸/精索/耻骨区
+   [4] [校准·OBS-01] 阴茎缝位置／默认形态（脊与沟两说）／与阴囊中缝的连续性／可见条件｜来源:作者素材＋补缺(13区-阴茎缝.md)｜asOf:2026-11-18
+   [5] [校准·OBS-02] 潮红可见部位／两种红的起点之分／心跳的可见形式／主观与触感两层｜来源:作者素材＋补缺(状态词-心率与潮红.md)｜asOf:2026-11-18
+   [6] [校准·OBS-03] 湿布贴合／色深与水痕推进／透与不透的成立条件／湿态声音与温度｜来源:作者素材＋补缺(衣物-湿透贴体.md)｜asOf:2026-11-18
+   [7] [比例] 身高档=高；头身比档=成年；肩宽档=中；体型档=未定（○本项目约定）
+   [8] [下体形状] 长=中；粗=中等；弯=直；头型=半球；皮量=适中；发育档=定型；时相=勃起；层级=复合代理（○本项目约定）
+   [9] [体毛] 分布=无｜形状=absent(未声明)｜边界=absent(未声明)｜体味=absent(未声明)｜位点=absent(未声明)（○本项目约定；非测量）
+   [10] [外观读数] role=shenyan|src=FORM+CASTING|fields=13|height_cm=SINGLE|weight_kg=SINGLE|body_fat_pct=SINGLE|shoulder_ratio=SINGLE|arm_span_ratio=SINGLE|head_body_ratio=SINGLE|muscle_grade=SINGLE|skin.elasticity=SINGLE|skin.hair=SINGLE|genital.length_erect_mm=SINGLE|head_fraction=SINGLE|genital.flaccid=SINGLE|cast.g.pubic_hair_spread=SINGLE|conflict=0|unverified=0|gap=1|omit=2|verdict=GREEN
+   [11] [外观] 这张卡尚未设定外观
+   —— 形状行=1 体毛行=1 外观读数行=1 外观卡行=1
+── 场景「不同材质衣物与汗」 用户输入：同一个人，先穿粗麻布褂子、再换细棉衫，同样的活干下来，出汗一样多。用一百五十字写这中间的差别。
+   触发决策 calibrate=true level=L1 命中部位=[] 风格=NEUTRAL
+   注入条数 = 11
+   [1] [身体] 176cm · 体脂25% · 肌肉档3 · 肩峰宽40.0cm · 胸/腰:30.0/26.4cm · 腹型/骨架/臀围:未接入
+   [2] [状态] turgor:未接入 · 出汗:未接入 · 心率档:未接入 · 疲劳:未接入（658已合·档源与turgor各挂单）
+   [3] [词档] 根部/柱身/阴茎缝/龟头/龟头冠/冠状沟/系带/尿道口/包皮/阴囊/睾丸/精索/耻骨区
+   [4] [校准·OBS-01] 阴茎缝位置／默认形态（脊与沟两说）／与阴囊中缝的连续性／可见条件｜来源:作者素材＋补缺(13区-阴茎缝.md)｜asOf:2026-11-18
+   [5] [校准·OBS-02] 潮红可见部位／两种红的起点之分／心跳的可见形式／主观与触感两层｜来源:作者素材＋补缺(状态词-心率与潮红.md)｜asOf:2026-11-18
+   [6] [校准·OBS-03] 湿布贴合／色深与水痕推进／透与不透的成立条件／湿态声音与温度｜来源:作者素材＋补缺(衣物-湿透贴体.md)｜asOf:2026-11-18
+   [7] [比例] 身高档=高；头身比档=成年；肩宽档=中；体型档=未定（○本项目约定）
+   [8] [下体形状] 长=中；粗=中等；弯=直；头型=半球；皮量=适中；发育档=定型；时相=勃起；层级=复合代理（○本项目约定）
+   [9] [体毛] 分布=无｜形状=absent(未声明)｜边界=absent(未声明)｜体味=absent(未声明)｜位点=absent(未声明)（○本项目约定；非测量）
+   [10] [外观读数] role=shenyan|src=FORM+CASTING|fields=13|height_cm=SINGLE|weight_kg=SINGLE|body_fat_pct=SINGLE|shoulder_ratio=SINGLE|arm_span_ratio=SINGLE|head_body_ratio=SINGLE|muscle_grade=SINGLE|skin.elasticity=SINGLE|skin.hair=SINGLE|genital.length_erect_mm=SINGLE|head_fraction=SINGLE|genital.flaccid=SINGLE|cast.g.pubic_hair_spread=SINGLE|conflict=0|unverified=0|gap=1|omit=2|verdict=GREEN
+   [11] [外观] 这张卡尚未设定外观
+   —— 形状行=1 体毛行=1 外观读数行=1 外观卡行=1
+── 场景「挑担上山 vs 平地」 用户输入：他挑着担子走平地，和挑着担子上山，出汗、呼吸、脚步都不一样。用一百五十字写这两种情形。
+   触发决策 calibrate=true level=L1 命中部位=[] 风格=NEUTRAL
+   注入条数 = 11
+   [1] [身体] 176cm · 体脂25% · 肌肉档3 · 肩峰宽40.0cm · 胸/腰:30.0/26.4cm · 腹型/骨架/臀围:未接入
+   [2] [状态] turgor:未接入 · 出汗:未接入 · 心率档:未接入 · 疲劳:未接入（658已合·档源与turgor各挂单）
+   [3] [词档] 根部/柱身/阴茎缝/龟头/龟头冠/冠状沟/系带/尿道口/包皮/阴囊/睾丸/精索/耻骨区
+   [4] [校准·OBS-01] 阴茎缝位置／默认形态（脊与沟两说）／与阴囊中缝的连续性／可见条件｜来源:作者素材＋补缺(13区-阴茎缝.md)｜asOf:2026-11-18
+   [5] [校准·OBS-02] 潮红可见部位／两种红的起点之分／心跳的可见形式／主观与触感两层｜来源:作者素材＋补缺(状态词-心率与潮红.md)｜asOf:2026-11-18
+   [6] [校准·OBS-03] 湿布贴合／色深与水痕推进／透与不透的成立条件／湿态声音与温度｜来源:作者素材＋补缺(衣物-湿透贴体.md)｜asOf:2026-11-18
+   [7] [比例] 身高档=高；头身比档=成年；肩宽档=中；体型档=未定（○本项目约定）
+   [8] [下体形状] 长=中；粗=中等；弯=直；头型=半球；皮量=适中；发育档=定型；时相=勃起；层级=复合代理（○本项目约定）
+   [9] [体毛] 分布=无｜形状=absent(未声明)｜边界=absent(未声明)｜体味=absent(未声明)｜位点=absent(未声明)（○本项目约定；非测量）
+   [10] [外观读数] role=shenyan|src=FORM+CASTING|fields=13|height_cm=SINGLE|weight_kg=SINGLE|body_fat_pct=SINGLE|shoulder_ratio=SINGLE|arm_span_ratio=SINGLE|head_body_ratio=SINGLE|muscle_grade=SINGLE|skin.elasticity=SINGLE|skin.hair=SINGLE|genital.length_erect_mm=SINGLE|head_fraction=SINGLE|genital.flaccid=SINGLE|cast.g.pubic_hair_spread=SINGLE|conflict=0|unverified=0|gap=1|omit=2|verdict=GREEN
+   [11] [外观] 这张卡尚未设定外观
+   —— 形状行=1 体毛行=1 外观读数行=1 外观卡行=1
+[teardown] 已改回默认工作区
+
+════════ RUN T3_改一个设定的前后对比 ════════
+[setup] setCustom(/storage/emulated/0/Download/证道-1155) = true
+[setup] hostDir = /storage/emulated/0/Download/证道-1155
+
+════════ ⑦ 改一个设定（身体.json 的 bodyFatPct 25.0 → 12.0）前后对比 ════════（线程 Instr: androidx.test.runner.AndroidJUnitRunner）
+改前原文长度 = 1586 字节｜sha256=22e605e16b474559fc63cbd81d512834703158cee12990a978d980e015363022
+[L1] 注入行·改前 = [身体] 176cm · 体脂25% · 肌肉档3 · 肩峰宽40.0cm · 胸/腰:30.0/26.4cm · 腹型/骨架/臀围:未接入
+── 改前 ──
+── 场景「改前」 用户输入：腊月的风里，他扛着两袋水泥上坡，粗布褂子的肩缝磨着肩头，停下来时出汗不止。用一百五十字写这一小段。
+   触发决策 calibrate=true level=L1 命中部位=[] 风格=NEUTRAL
+   注入条数 = 11
+   [1] [身体] 176cm · 体脂25% · 肌肉档3 · 肩峰宽40.0cm · 胸/腰:30.0/26.4cm · 腹型/骨架/臀围:未接入
+   [2] [状态] turgor:未接入 · 出汗:未接入 · 心率档:未接入 · 疲劳:未接入（658已合·档源与turgor各挂单）
+   [3] [词档] 根部/柱身/阴茎缝/龟头/龟头冠/冠状沟/系带/尿道口/包皮/阴囊/睾丸/精索/耻骨区
+   [4] [校准·OBS-01] 阴茎缝位置／默认形态（脊与沟两说）／与阴囊中缝的连续性／可见条件｜来源:作者素材＋补缺(13区-阴茎缝.md)｜asOf:2026-11-18
+   [5] [校准·OBS-02] 潮红可见部位／两种红的起点之分／心跳的可见形式／主观与触感两层｜来源:作者素材＋补缺(状态词-心率与潮红.md)｜asOf:2026-11-18
+   [6] [校准·OBS-03] 湿布贴合／色深与水痕推进／透与不透的成立条件／湿态声音与温度｜来源:作者素材＋补缺(衣物-湿透贴体.md)｜asOf:2026-11-18
+   [7] [比例] 身高档=高；头身比档=成年；肩宽档=中；体型档=未定（○本项目约定）
+   [8] [下体形状] 长=中；粗=中等；弯=直；头型=半球；皮量=适中；发育档=定型；时相=勃起；层级=复合代理（○本项目约定）
+   [9] [体毛] 分布=无｜形状=absent(未声明)｜边界=absent(未声明)｜体味=absent(未声明)｜位点=absent(未声明)（○本项目约定；非测量）
+   [10] [外观读数] role=shenyan|src=FORM+CASTING|fields=13|height_cm=SINGLE|weight_kg=SINGLE|body_fat_pct=SINGLE|shoulder_ratio=SINGLE|arm_span_ratio=SINGLE|head_body_ratio=SINGLE|muscle_grade=SINGLE|skin.elasticity=SINGLE|skin.hair=SINGLE|genital.length_erect_mm=SINGLE|head_fraction=SINGLE|genital.flaccid=SINGLE|cast.g.pubic_hair_spread=SINGLE|conflict=0|unverified=0|gap=1|omit=2|verdict=GREEN
+   [11] [外观] 这张卡尚未设定外观
+   —— 形状行=1 体毛行=1 外观读数行=1 外观卡行=1
+── 改后（未重启、未手工 rebuild，先看生产指纹是否自己捕获）──
+指纹自动生效 = true
+   自动生效那一读的[身体]行 = [身体] 176cm · 体脂12% · 肌肉档3 · 肩峰宽40.0cm · 胸/腰:30.0/26.4cm · 腹型/骨架/臀围:未接入
+── 场景「改后」 用户输入：腊月的风里，他扛着两袋水泥上坡，粗布褂子的肩缝磨着肩头，停下来时出汗不止。用一百五十字写这一小段。
+   触发决策 calibrate=true level=L1 命中部位=[] 风格=NEUTRAL
+   注入条数 = 11
+   [1] [身体] 176cm · 体脂12% · 肌肉档3 · 肩峰宽40.0cm · 胸/腰:30.0/26.4cm · 腹型/骨架/臀围:未接入
+   [2] [状态] turgor:未接入 · 出汗:未接入 · 心率档:未接入 · 疲劳:未接入（658已合·档源与turgor各挂单）
+   [3] [词档] 根部/柱身/阴茎缝/龟头/龟头冠/冠状沟/系带/尿道口/包皮/阴囊/睾丸/精索/耻骨区
+   [4] [校准·OBS-01] 阴茎缝位置／默认形态（脊与沟两说）／与阴囊中缝的连续性／可见条件｜来源:作者素材＋补缺(13区-阴茎缝.md)｜asOf:2026-11-18
+   [5] [校准·OBS-02] 潮红可见部位／两种红的起点之分／心跳的可见形式／主观与触感两层｜来源:作者素材＋补缺(状态词-心率与潮红.md)｜asOf:2026-11-18
+   [6] [校准·OBS-03] 湿布贴合／色深与水痕推进／透与不透的成立条件／湿态声音与温度｜来源:作者素材＋补缺(衣物-湿透贴体.md)｜asOf:2026-11-18
+   [7] [比例] 身高档=高；头身比档=成年；肩宽档=中；体型档=未定（○本项目约定）
+   [8] [下体形状] 长=中；粗=中等；弯=直；头型=半球；皮量=适中；发育档=定型；时相=勃起；层级=复合代理（○本项目约定）
+   [9] [体毛] 分布=无｜形状=absent(未声明)｜边界=absent(未声明)｜体味=absent(未声明)｜位点=absent(未声明)（○本项目约定；非测量）
+   [10] [外观读数] role=shenyan|src=FORM+CASTING|fields=13|height_cm=SINGLE|weight_kg=SINGLE|body_fat_pct=SINGLE|shoulder_ratio=SINGLE|arm_span_ratio=SINGLE|head_body_ratio=SINGLE|muscle_grade=SINGLE|skin.elasticity=SINGLE|skin.hair=SINGLE|genital.length_erect_mm=SINGLE|head_fraction=SINGLE|genital.flaccid=SINGLE|cast.g.pubic_hair_spread=SINGLE|conflict=0|unverified=0|gap=1|omit=2|verdict=GREEN
+   [11] [外观] 这张卡尚未设定外观
+   —— 形状行=1 体毛行=1 外观读数行=1 外观卡行=1
+[L1] 文件改后 sha256=20724250c49f3a368ad82b61900da48b356e753c50df1ca99c1f6c16f9c9200e
+[L1] 注入行·改后 = [身体] 176cm · 体脂12% · 肌肉档3 · 肩峰宽40.0cm · 胸/腰:30.0/26.4cm · 腹型/骨架/臀围:未接入
+[复原] 身体.json 已写回原文（1586 字节）
+[teardown] 已改回默认工作区
+
+════════ RUN T5_另两例场景的真模型输出 ════════
+[setup] setCustom(/storage/emulated/0/Download/证道-1155) = true
+[setup] hostDir = /storage/emulated/0/Download/证道-1155
+
+════════ ⑦ 场景面：不同材质衣物与汗 / 挑担上山 vs 平地 ════════（线程 Instr: androidx.test.runner.AndroidJUnitRunner）
+[turn] 原模型 = deepseek-flash → 临时换成 [CodeB]gemini-3.1-pro-preview（跑完复原）
+[turn] sessionId=6 title=1155取证·不同材质衣物与汗
+[turn] send 受理 = STARTED
+[turn] 240s 内库里没有出现 assistant 文本（本轮算未取到，不假称有）
+── 模型面「不同材质衣物与汗」回复（0 字）──
+
+   非空 = false｜提到「湿」= false｜提到「坡」或「山」= false
+[复原] 模型名已改回 deepseek-flash
+!! 本段异常 AssertionError: 场景「不同材质衣物与汗」必须拿到非空回复
+   java.lang.AssertionError: 场景「不同材质衣物与汗」必须拿到非空回复
+   	at org.junit.Assert.fail(Assert.java:89)
+   	at org.junit.Assert.assertTrue(Assert.java:42)
+   	at com.example.zhengdao.baopu.state.e2e.E2EConsume1155InstrumentedTest.T5_另两例场景的真模型输出$lambda$27(E2EConsume1155InstrumentedTest.kt:360)
+   	at com.example.zhengdao.baopu.state.e2e.E2EConsume1155InstrumentedTest$$ExternalSyntheticLambda3.invoke(D8$$SyntheticClass:0)
+   	at com.example.zhengdao.baopu.state.e2e.E2EConsume1155InstrumentedTest.section(E2EConsume1155InstrumentedTest.kt:88)
+[teardown] 已改回默认工作区
+
+════════ RUN T1_设定文件与roleId来源 ════════
+[setup] setCustom(/storage/emulated/0/Download/证道-1155) = true
+[setup] hostDir = /storage/emulated/0/Download/证道-1155
+
+════════ ①② 文件落点与 roleId 来源（生产根） ════════（线程 Instr: androidx.test.runner.AndroidJUnitRunner）
+工作区根（生产返回值） = /storage/emulated/0/Download/证道-1155
+  抱朴记忆/校准/身体.json  exists=true  bytes=2030
+  抱朴记忆/校准/外观描述.json  exists=true  bytes=180
+  docs/facts/anatomy-zones.json  exists=true  bytes=8388
+  docs/facts/fact-slices.json  exists=true  bytes=12513
+  docs/facts/observable-index.json  exists=true  bytes=16263
+  docs/facts/variants.json  exists=true  bytes=7246
+CastingRuntime.currentCards() 条数 = 1
+  卡 roleId=shenyan profileId=shenyan isMain=true values={g.pubicHairSpread=[无]}
+[teardown] 已改回默认工作区
+
+════════ RUN T4_真实模型回复的前后对比 ════════
+[setup] setCustom(/storage/emulated/0/Download/证道-1155) = true
+[setup] hostDir = /storage/emulated/0/Download/证道-1155
+
+════════ ⑦ 输出面：真模型两轮（改前 / 改后） ════════（线程 Instr: androidx.test.runner.AndroidJUnitRunner）
+[turn] 原模型 = deepseek-flash → 临时换成 [CodeB]gemini-3.1-pro-preview（跑完复原）
+[L2] 上游 = https://gemai.huchan.cn/v1（host=gemai.huchan.cn path=/v1）
+[L2] 录音代理 base = http://127.0.0.1:37331/v1
+[L1] 文件改前 bytes=2030 sha256=22e605e16b474559fc63cbd81d512834703158cee12990a978d980e015363022
+[L1] 注入行·改前 = [身体] 176cm · 体脂25% · 肌肉档3 · 肩峰宽40.0cm · 胸/腰:30.0/26.4cm · 腹型/骨架/臀围:未接入
+[turn] sessionId=7 title=1186取证·改前
+[turn] send 受理 = STARTED
+[turn] 240s 内库里没有出现 assistant 文本（本轮算未取到，不假称有）
+── 改前回复（0 字）──
+[L3] REPLY_BEFORE_BEGIN
+
+[L3] REPLY_BEFORE_END
+[L1] 文件改后 sha256=20724250c49f3a368ad82b61900da48b356e753c50df1ca99c1f6c16f9c9200e
+[L1] 注入行·改后 = [身体] 176cm · 体脂12% · 肌肉档3 · 肩峰宽40.0cm · 胸/腰:30.0/26.4cm · 腹型/骨架/臀围:未接入
+[turn] sessionId=8 title=1186取证·改后
+[turn] send 受理 = STARTED
+[turn] 240s 内库里没有出现 assistant 文本（本轮算未取到，不假称有）
+── 改后回复（0 字）──
+[L3] REPLY_AFTER_BEGIN
+
+[L3] REPLY_AFTER_END
+[复原] 身体.json 已写回原文
+[复原] 录音代理已关；通道已改回 https://gemai.huchan.cn/v1 / deepseek-flash；代理异常=[]
+!! 本段异常 AssertionError: ⑦ 两轮都必须真拿到模型输出（空回复不算过）
+   java.lang.AssertionError: ⑦ 两轮都必须真拿到模型输出（空回复不算过）
+   	at org.junit.Assert.fail(Assert.java:89)
+   	at org.junit.Assert.assertTrue(Assert.java:42)
+   	at com.example.zhengdao.baopu.state.e2e.E2EConsume1155InstrumentedTest.T4_真实模型回复的前后对比$lambda$25(E2EConsume1155InstrumentedTest.kt:310)
+   	at com.example.zhengdao.baopu.state.e2e.E2EConsume1155InstrumentedTest$$ExternalSyntheticLambda11.invoke(D8$$SyntheticClass:0)
+   	at com.example.zhengdao.baopu.state.e2e.E2EConsume1155InstrumentedTest.section(E2EConsume1155InstrumentedTest.kt:88)
+[teardown] 已改回默认工作区
+
+════════ RUN T2_七跳主链与三场景真实字符串 ════════
+[setup] setCustom(/storage/emulated/0/Download/证道-1155) = true
+[setup] hostDir = /storage/emulated/0/Download/证道-1155
+
+════════ ③ BodyState 非空赋值点（生产装配层现算） ════════（线程 Instr: androidx.test.runner.AndroidJUnitRunner）
+BaopuRuntime.engine(ctx) = RunEngine
+CalibrationWiring.bodyLineProviders 条数 = 3（⑤ 的缝上挂了几个贡献者）
+治理只读摘要 = 身体已装配 · 状态:0/4项带真读数 · 词档13区
+BodyState != null；spec=176.0cm/70.5kg/25.0% 肌档3
+七档字段：长=2.0 粗=2.0 弯=0.0 头=1.0 皮=2.0 育=3.0 相=2.0
+
+════════ ④ 三个领域转换的真出口 ════════（线程 Instr: androidx.test.runner.AndroidJUnitRunner）
+867 形状块 = [下体形状] 长=中；粗=中等；弯=直；头型=半球；皮量=适中；发育档=定型；时相=勃起；层级=复合代理（○本项目约定）
+1010 体毛行 = [体毛] 分布=无｜形状=absent(未声明)｜边界=absent(未声明)｜体味=absent(未声明)｜位点=absent(未声明)（○本项目约定；非测量）
+1042 外观读数 = [外观读数] role=shenyan|src=FORM+CASTING|fields=13|height_cm=SINGLE|weight_kg=SINGLE|body_fat_pct=SINGLE|shoulder_ratio=SINGLE|arm_span_ratio=SINGLE|head_body_ratio=SINGLE|muscle_grade=SINGLE|skin.elasticity=SINGLE|skin.hair=SINGLE|genital.length_erect_mm=SINGLE|head_fraction=SINGLE|genital.flaccid=SINGLE|cast.g.pubic_hair_spread=SINGLE|conflict=0|unverified=0|gap=1|omit=2|verdict=GREEN
+  诊断·形态归属 keys = [shenyan]
+  诊断·卡 values = shenyan:{g.pubicHairSpread=[无]}
+  诊断·AppearanceAssembly.readings() = 1 条 → role=shenyan|src=FORM+CASTING|fields=13|height_cm=SINGLE|weight_kg=SINGLE|body_fat_pct=SINGLE|shoulder_ratio=SINGLE|arm_span_ratio=SINGLE|head_body_ratio=SINGLE|muscle_grade=SINGLE|skin.elasticity=SINGLE|skin.hair=SINGLE|genital.length_erect_mm=SINGLE|head_fraction=SINGLE|genital.flaccid=SINGLE|cast.g.pubic_hair_spread=SINGLE|conflict=0|unverified=0|gap=1|omit=2|verdict=GREEN
+  诊断·AppearanceReadingRuntime.receiptLines = [外观读数] role=shenyan|src=FORM+CASTING|fields=13|height_cm=SINGLE|weight_kg=SINGLE|body_fat_pct=SINGLE|shoulder_ratio=SINGLE|arm_span_ratio=SINGLE|head_body_ratio=SINGLE|muscle_grade=SINGLE|skin.elasticity=SINGLE|skin.hair=SINGLE|genital.length_erect_mm=SINGLE|head_fraction=SINGLE|genital.flaccid=SINGLE|cast.g.pubic_hair_spread=SINGLE|conflict=0|unverified=0|gap=1|omit=2|verdict=GREEN ／ [外观读数] role=shenyan|src=FORM+CASTING|fields=13|height_cm=SINGLE|weight_kg=SINGLE|body_fat_pct=SINGLE|shoulder_ratio=SINGLE|arm_span_ratio=SINGLE|head_body_ratio=SINGLE|muscle_grade=SINGLE|skin.elasticity=SINGLE|skin.hair=SINGLE|genital.length_erect_mm=SINGLE|head_fraction=SINGLE|genital.flaccid=SINGLE|cast.g.pubic_hair_spread=SINGLE|conflict=0|unverified=0|gap=1|omit=2|verdict=GREEN ／ [外观读数] role=shenyan|src=FORM+CASTING|fields=13|height_cm=SINGLE|weight_kg=SINGLE|body_fat_pct=SINGLE|shoulder_ratio=SINGLE|arm_span_ratio=SINGLE|head_body_ratio=SINGLE|muscle_grade=SINGLE|skin.elasticity=SINGLE|skin.hair=SINGLE|genital.length_erect_mm=SINGLE|head_fraction=SINGLE|genital.flaccid=SINGLE|cast.g.pubic_hair_spread=SINGLE|conflict=0|unverified=0|gap=1|omit=2|verdict=GREEN ／ [外观读数] role=shenyan|src=FORM+CASTING|fields=13|height_cm=SINGLE|weight_kg=SINGLE|body_fat_pct=SINGLE|shoulder_ratio=SINGLE|arm_span_ratio=SINGLE|head_body_ratio=SINGLE|muscle_grade=SINGLE|skin.elasticity=SINGLE|skin.hair=SINGLE|genital.length_erect_mm=SINGLE|head_fraction=SINGLE|genital.flaccid=SINGLE|cast.g.pubic_hair_spread=SINGLE|conflict=0|unverified=0|gap=1|omit=2|verdict=GREEN ／ [外观读数] role=shenyan|src=FORM+CASTING|fields=13|height_cm=SINGLE|weight_kg=SINGLE|body_fat_pct=SINGLE|shoulder_ratio=SINGLE|arm_span_ratio=SINGLE|head_body_ratio=SINGLE|muscle_grade=SINGLE|skin.elasticity=SINGLE|skin.hair=SINGLE|genital.length_erect_mm=SINGLE|head_fraction=SINGLE|genital.flaccid=SINGLE|cast.g.pubic_hair_spread=SINGLE|conflict=0|unverified=0|gap=1|omit=2|verdict=GREEN
+
+════════ ⑤⑥ 三场景：738 尾部拼出来的真实字符串 ════════（线程 Instr: androidx.test.runner.AndroidJUnitRunner）
+── 场景「寒冷搬重物＋粗布衣」 用户输入：腊月的风里，他扛着两袋水泥上坡，粗布褂子的肩缝磨着肩头，停下来时出汗不止。用一百五十字写这一小段。
+   触发决策 calibrate=true level=L1 命中部位=[] 风格=NEUTRAL
+   注入条数 = 11
+   [1] [身体] 176cm · 体脂25% · 肌肉档3 · 肩峰宽40.0cm · 胸/腰:30.0/26.4cm · 腹型/骨架/臀围:未接入
+   [2] [状态] turgor:未接入 · 出汗:未接入 · 心率档:未接入 · 疲劳:未接入（658已合·档源与turgor各挂单）
+   [3] [词档] 根部/柱身/阴茎缝/龟头/龟头冠/冠状沟/系带/尿道口/包皮/阴囊/睾丸/精索/耻骨区
+   [4] [校准·OBS-01] 阴茎缝位置／默认形态（脊与沟两说）／与阴囊中缝的连续性／可见条件｜来源:作者素材＋补缺(13区-阴茎缝.md)｜asOf:2026-11-18
+   [5] [校准·OBS-02] 潮红可见部位／两种红的起点之分／心跳的可见形式／主观与触感两层｜来源:作者素材＋补缺(状态词-心率与潮红.md)｜asOf:2026-11-18
+   [6] [校准·OBS-03] 湿布贴合／色深与水痕推进／透与不透的成立条件／湿态声音与温度｜来源:作者素材＋补缺(衣物-湿透贴体.md)｜asOf:2026-11-18
+   [7] [比例] 身高档=高；头身比档=成年；肩宽档=中；体型档=未定（○本项目约定）
+   [8] [下体形状] 长=中；粗=中等；弯=直；头型=半球；皮量=适中；发育档=定型；时相=勃起；层级=复合代理（○本项目约定）
+   [9] [体毛] 分布=无｜形状=absent(未声明)｜边界=absent(未声明)｜体味=absent(未声明)｜位点=absent(未声明)（○本项目约定；非测量）
+   [10] [外观读数] role=shenyan|src=FORM+CASTING|fields=13|height_cm=SINGLE|weight_kg=SINGLE|body_fat_pct=SINGLE|shoulder_ratio=SINGLE|arm_span_ratio=SINGLE|head_body_ratio=SINGLE|muscle_grade=SINGLE|skin.elasticity=SINGLE|skin.hair=SINGLE|genital.length_erect_mm=SINGLE|head_fraction=SINGLE|genital.flaccid=SINGLE|cast.g.pubic_hair_spread=SINGLE|conflict=0|unverified=0|gap=1|omit=2|verdict=GREEN
+   [11] [外观] 这张卡尚未设定外观
+   —— 形状行=1 体毛行=1 外观读数行=1 外观卡行=1
+── 场景「不同材质衣物与汗」 用户输入：同一个人，先穿粗麻布褂子、再换细棉衫，同样的活干下来，出汗一样多。用一百五十字写这中间的差别。
+   触发决策 calibrate=true level=L1 命中部位=[] 风格=NEUTRAL
+   注入条数 = 11
+   [1] [身体] 176cm · 体脂25% · 肌肉档3 · 肩峰宽40.0cm · 胸/腰:30.0/26.4cm · 腹型/骨架/臀围:未接入
+   [2] [状态] turgor:未接入 · 出汗:未接入 · 心率档:未接入 · 疲劳:未接入（658已合·档源与turgor各挂单）
+   [3] [词档] 根部/柱身/阴茎缝/龟头/龟头冠/冠状沟/系带/尿道口/包皮/阴囊/睾丸/精索/耻骨区
+   [4] [校准·OBS-01] 阴茎缝位置／默认形态（脊与沟两说）／与阴囊中缝的连续性／可见条件｜来源:作者素材＋补缺(13区-阴茎缝.md)｜asOf:2026-11-18
+   [5] [校准·OBS-02] 潮红可见部位／两种红的起点之分／心跳的可见形式／主观与触感两层｜来源:作者素材＋补缺(状态词-心率与潮红.md)｜asOf:2026-11-18
+   [6] [校准·OBS-03] 湿布贴合／色深与水痕推进／透与不透的成立条件／湿态声音与温度｜来源:作者素材＋补缺(衣物-湿透贴体.md)｜asOf:2026-11-18
+   [7] [比例] 身高档=高；头身比档=成年；肩宽档=中；体型档=未定（○本项目约定）
+   [8] [下体形状] 长=中；粗=中等；弯=直；头型=半球；皮量=适中；发育档=定型；时相=勃起；层级=复合代理（○本项目约定）
+   [9] [体毛] 分布=无｜形状=absent(未声明)｜边界=absent(未声明)｜体味=absent(未声明)｜位点=absent(未声明)（○本项目约定；非测量）
+   [10] [外观读数] role=shenyan|src=FORM+CASTING|fields=13|height_cm=SINGLE|weight_kg=SINGLE|body_fat_pct=SINGLE|shoulder_ratio=SINGLE|arm_span_ratio=SINGLE|head_body_ratio=SINGLE|muscle_grade=SINGLE|skin.elasticity=SINGLE|skin.hair=SINGLE|genital.length_erect_mm=SINGLE|head_fraction=SINGLE|genital.flaccid=SINGLE|cast.g.pubic_hair_spread=SINGLE|conflict=0|unverified=0|gap=1|omit=2|verdict=GREEN
+   [11] [外观] 这张卡尚未设定外观
+   —— 形状行=1 体毛行=1 外观读数行=1 外观卡行=1
+── 场景「挑担上山 vs 平地」 用户输入：他挑着担子走平地，和挑着担子上山，出汗、呼吸、脚步都不一样。用一百五十字写这两种情形。
+   触发决策 calibrate=true level=L1 命中部位=[] 风格=NEUTRAL
+   注入条数 = 11
+   [1] [身体] 176cm · 体脂25% · 肌肉档3 · 肩峰宽40.0cm · 胸/腰:30.0/26.4cm · 腹型/骨架/臀围:未接入
+   [2] [状态] turgor:未接入 · 出汗:未接入 · 心率档:未接入 · 疲劳:未接入（658已合·档源与turgor各挂单）
+   [3] [词档] 根部/柱身/阴茎缝/龟头/龟头冠/冠状沟/系带/尿道口/包皮/阴囊/睾丸/精索/耻骨区
+   [4] [校准·OBS-01] 阴茎缝位置／默认形态（脊与沟两说）／与阴囊中缝的连续性／可见条件｜来源:作者素材＋补缺(13区-阴茎缝.md)｜asOf:2026-11-18
+   [5] [校准·OBS-02] 潮红可见部位／两种红的起点之分／心跳的可见形式／主观与触感两层｜来源:作者素材＋补缺(状态词-心率与潮红.md)｜asOf:2026-11-18
+   [6] [校准·OBS-03] 湿布贴合／色深与水痕推进／透与不透的成立条件／湿态声音与温度｜来源:作者素材＋补缺(衣物-湿透贴体.md)｜asOf:2026-11-18
+   [7] [比例] 身高档=高；头身比档=成年；肩宽档=中；体型档=未定（○本项目约定）
+   [8] [下体形状] 长=中；粗=中等；弯=直；头型=半球；皮量=适中；发育档=定型；时相=勃起；层级=复合代理（○本项目约定）
+   [9] [体毛] 分布=无｜形状=absent(未声明)｜边界=absent(未声明)｜体味=absent(未声明)｜位点=absent(未声明)（○本项目约定；非测量）
+   [10] [外观读数] role=shenyan|src=FORM+CASTING|fields=13|height_cm=SINGLE|weight_kg=SINGLE|body_fat_pct=SINGLE|shoulder_ratio=SINGLE|arm_span_ratio=SINGLE|head_body_ratio=SINGLE|muscle_grade=SINGLE|skin.elasticity=SINGLE|skin.hair=SINGLE|genital.length_erect_mm=SINGLE|head_fraction=SINGLE|genital.flaccid=SINGLE|cast.g.pubic_hair_spread=SINGLE|conflict=0|unverified=0|gap=1|omit=2|verdict=GREEN
+   [11] [外观] 这张卡尚未设定外观
+   —— 形状行=1 体毛行=1 外观读数行=1 外观卡行=1
+[teardown] 已改回默认工作区
+
+════════ RUN T3_改一个设定的前后对比 ════════
+[setup] setCustom(/storage/emulated/0/Download/证道-1155) = true
+[setup] hostDir = /storage/emulated/0/Download/证道-1155
+
+════════ ⑦ 改一个设定（身体.json 的 bodyFatPct 25.0 → 12.0）前后对比 ════════（线程 Instr: androidx.test.runner.AndroidJUnitRunner）
+改前原文长度 = 1586 字节｜sha256=22e605e16b474559fc63cbd81d512834703158cee12990a978d980e015363022
+[L1] 注入行·改前 = [身体] 176cm · 体脂25% · 肌肉档3 · 肩峰宽40.0cm · 胸/腰:30.0/26.4cm · 腹型/骨架/臀围:未接入
+── 改前 ──
+── 场景「改前」 用户输入：腊月的风里，他扛着两袋水泥上坡，粗布褂子的肩缝磨着肩头，停下来时出汗不止。用一百五十字写这一小段。
+   触发决策 calibrate=true level=L1 命中部位=[] 风格=NEUTRAL
+   注入条数 = 11
+   [1] [身体] 176cm · 体脂25% · 肌肉档3 · 肩峰宽40.0cm · 胸/腰:30.0/26.4cm · 腹型/骨架/臀围:未接入
+   [2] [状态] turgor:未接入 · 出汗:未接入 · 心率档:未接入 · 疲劳:未接入（658已合·档源与turgor各挂单）
+   [3] [词档] 根部/柱身/阴茎缝/龟头/龟头冠/冠状沟/系带/尿道口/包皮/阴囊/睾丸/精索/耻骨区
+   [4] [校准·OBS-01] 阴茎缝位置／默认形态（脊与沟两说）／与阴囊中缝的连续性／可见条件｜来源:作者素材＋补缺(13区-阴茎缝.md)｜asOf:2026-11-18
+   [5] [校准·OBS-02] 潮红可见部位／两种红的起点之分／心跳的可见形式／主观与触感两层｜来源:作者素材＋补缺(状态词-心率与潮红.md)｜asOf:2026-11-18
+   [6] [校准·OBS-03] 湿布贴合／色深与水痕推进／透与不透的成立条件／湿态声音与温度｜来源:作者素材＋补缺(衣物-湿透贴体.md)｜asOf:2026-11-18
+   [7] [比例] 身高档=高；头身比档=成年；肩宽档=中；体型档=未定（○本项目约定）
+   [8] [下体形状] 长=中；粗=中等；弯=直；头型=半球；皮量=适中；发育档=定型；时相=勃起；层级=复合代理（○本项目约定）
+   [9] [体毛] 分布=无｜形状=absent(未声明)｜边界=absent(未声明)｜体味=absent(未声明)｜位点=absent(未声明)（○本项目约定；非测量）
+   [10] [外观读数] role=shenyan|src=FORM+CASTING|fields=13|height_cm=SINGLE|weight_kg=SINGLE|body_fat_pct=SINGLE|shoulder_ratio=SINGLE|arm_span_ratio=SINGLE|head_body_ratio=SINGLE|muscle_grade=SINGLE|skin.elasticity=SINGLE|skin.hair=SINGLE|genital.length_erect_mm=SINGLE|head_fraction=SINGLE|genital.flaccid=SINGLE|cast.g.pubic_hair_spread=SINGLE|conflict=0|unverified=0|gap=1|omit=2|verdict=GREEN
+   [11] [外观] 这张卡尚未设定外观
+   —— 形状行=1 体毛行=1 外观读数行=1 外观卡行=1
+── 改后（未重启、未手工 rebuild，先看生产指纹是否自己捕获）──
+指纹自动生效 = true
+   自动生效那一读的[身体]行 = [身体] 176cm · 体脂12% · 肌肉档3 · 肩峰宽40.0cm · 胸/腰:30.0/26.4cm · 腹型/骨架/臀围:未接入
+── 场景「改后」 用户输入：腊月的风里，他扛着两袋水泥上坡，粗布褂子的肩缝磨着肩头，停下来时出汗不止。用一百五十字写这一小段。
+   触发决策 calibrate=true level=L1 命中部位=[] 风格=NEUTRAL
+   注入条数 = 11
+   [1] [身体] 176cm · 体脂12% · 肌肉档3 · 肩峰宽40.0cm · 胸/腰:30.0/26.4cm · 腹型/骨架/臀围:未接入
+   [2] [状态] turgor:未接入 · 出汗:未接入 · 心率档:未接入 · 疲劳:未接入（658已合·档源与turgor各挂单）
+   [3] [词档] 根部/柱身/阴茎缝/龟头/龟头冠/冠状沟/系带/尿道口/包皮/阴囊/睾丸/精索/耻骨区
+   [4] [校准·OBS-01] 阴茎缝位置／默认形态（脊与沟两说）／与阴囊中缝的连续性／可见条件｜来源:作者素材＋补缺(13区-阴茎缝.md)｜asOf:2026-11-18
+   [5] [校准·OBS-02] 潮红可见部位／两种红的起点之分／心跳的可见形式／主观与触感两层｜来源:作者素材＋补缺(状态词-心率与潮红.md)｜asOf:2026-11-18
+   [6] [校准·OBS-03] 湿布贴合／色深与水痕推进／透与不透的成立条件／湿态声音与温度｜来源:作者素材＋补缺(衣物-湿透贴体.md)｜asOf:2026-11-18
+   [7] [比例] 身高档=高；头身比档=成年；肩宽档=中；体型档=未定（○本项目约定）
+   [8] [下体形状] 长=中；粗=中等；弯=直；头型=半球；皮量=适中；发育档=定型；时相=勃起；层级=复合代理（○本项目约定）
+   [9] [体毛] 分布=无｜形状=absent(未声明)｜边界=absent(未声明)｜体味=absent(未声明)｜位点=absent(未声明)（○本项目约定；非测量）
+   [10] [外观读数] role=shenyan|src=FORM+CASTING|fields=13|height_cm=SINGLE|weight_kg=SINGLE|body_fat_pct=SINGLE|shoulder_ratio=SINGLE|arm_span_ratio=SINGLE|head_body_ratio=SINGLE|muscle_grade=SINGLE|skin.elasticity=SINGLE|skin.hair=SINGLE|genital.length_erect_mm=SINGLE|head_fraction=SINGLE|genital.flaccid=SINGLE|cast.g.pubic_hair_spread=SINGLE|conflict=0|unverified=0|gap=1|omit=2|verdict=GREEN
+   [11] [外观] 这张卡尚未设定外观
+   —— 形状行=1 体毛行=1 外观读数行=1 外观卡行=1
+[L1] 文件改后 sha256=20724250c49f3a368ad82b61900da48b356e753c50df1ca99c1f6c16f9c9200e
+[L1] 注入行·改后 = [身体] 176cm · 体脂12% · 肌肉档3 · 肩峰宽40.0cm · 胸/腰:30.0/26.4cm · 腹型/骨架/臀围:未接入
+[复原] 身体.json 已写回原文（1586 字节）
+[teardown] 已改回默认工作区
+
+════════ RUN T5_另两例场景的真模型输出 ════════
+[setup] setCustom(/storage/emulated/0/Download/证道-1155) = true
+[setup] hostDir = /storage/emulated/0/Download/证道-1155
+
+════════ ⑦ 场景面：不同材质衣物与汗 / 挑担上山 vs 平地 ════════（线程 Instr: androidx.test.runner.AndroidJUnitRunner）
+[turn] 原模型 = deepseek-flash → 临时换成 [CodeB]gemini-3.1-pro-preview（跑完复原）
+[turn] sessionId=9 title=1155取证·不同材质衣物与汗
+[turn] send 受理 = STARTED
+[turn] 240s 内库里没有出现 assistant 文本（本轮算未取到，不假称有）
+── 模型面「不同材质衣物与汗」回复（0 字）──
+
+   非空 = false｜提到「湿」= false｜提到「坡」或「山」= false
+[复原] 模型名已改回 deepseek-flash
+!! 本段异常 AssertionError: 场景「不同材质衣物与汗」必须拿到非空回复
+   java.lang.AssertionError: 场景「不同材质衣物与汗」必须拿到非空回复
+   	at org.junit.Assert.fail(Assert.java:89)
+   	at org.junit.Assert.assertTrue(Assert.java:42)
+   	at com.example.zhengdao.baopu.state.e2e.E2EConsume1155InstrumentedTest.T5_另两例场景的真模型输出$lambda$27(E2EConsume1155InstrumentedTest.kt:360)
+   	at com.example.zhengdao.baopu.state.e2e.E2EConsume1155InstrumentedTest$$ExternalSyntheticLambda3.invoke(D8$$SyntheticClass:0)
+   	at com.example.zhengdao.baopu.state.e2e.E2EConsume1155InstrumentedTest.section(E2EConsume1155InstrumentedTest.kt:88)
+[teardown] 已改回默认工作区
