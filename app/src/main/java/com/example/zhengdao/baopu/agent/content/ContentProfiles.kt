@@ -86,13 +86,24 @@ internal object ContentProfileTable {
 internal object ContentPresentation {
 
     /**
+     * 第一千一百九十九批：创作档默认放行的**读数行**行头。
+     * 读数不等于设定资料/事实包：八行头照给，校准条目与事实条目仍走 ON_DEMAND 四词口令
+     * （1156 的按需口径不变）。三档定义、738 协议、判据一行未动。
+     */
+    private val CREATE_READOUT_HEADS = listOf(
+        "[身体]", "[状态]", "[词档]", "[比例]", "[下体形状]", "[体毛]", "[外观读数]", "[外观]",
+    )
+
+    /**
      * 注入裁剪。SCHEMA_ONLY 返回空表是有意的：工具档的「schema」已经在 tools 数组的
      * inputSchema 里，再灌 738 的事实/判据段落就是重复且偏向写作。
+     * ON_DEMAND 未命中口令时按 [CREATE_READOUT_HEADS] 逐行放行；命中口令仍全量照旧。
      */
     fun injection(mode: ContentMode, notes: List<String>, onDemand: Boolean): List<String> =
         when (ContentProfileTable.of(mode).injection) {
             InjectionPolicy.FULL -> notes
-            InjectionPolicy.ON_DEMAND -> if (onDemand) notes else emptyList()
+            InjectionPolicy.ON_DEMAND ->
+                if (onDemand) notes else notes.filter { note -> CREATE_READOUT_HEADS.any(note::startsWith) }
             InjectionPolicy.SCHEMA_ONLY -> emptyList()
         }
 
