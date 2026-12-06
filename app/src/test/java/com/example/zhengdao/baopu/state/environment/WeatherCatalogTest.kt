@@ -95,11 +95,13 @@ class WeatherCatalogTest {
     }
 
     @Test
-    fun `出口_CALM是常温无降水无灾种`() {
-        assertEquals(Temperature.MILD, WeatherSnapshot.CALM.temperature)
-        assertEquals(Precipitation.NONE, WeatherSnapshot.CALM.precipitation)
-        assertEquals(null, WeatherSnapshot.CALM.disaster)
-        assertEquals("无", WeatherSnapshot.CALM.disasterLabel())
+    fun `出口_常温无降水无灾种只在测试夹具里`() {
+        // 1203：这组值不再是生产默认快照（WeatherSnapshot.CALM 已删除），
+        // 只作为坏例子活在 src/test 的 FIXTURE_CALM 里。
+        assertEquals(Temperature.MILD, FIXTURE_CALM.temperature)
+        assertEquals(Precipitation.NONE, FIXTURE_CALM.precipitation)
+        assertEquals(null, FIXTURE_CALM.disaster)
+        assertEquals("无", FIXTURE_CALM.disasterLabel())
         assertEquals("[天候]", WeatherSnapshot.LINE_HEAD)
     }
 }

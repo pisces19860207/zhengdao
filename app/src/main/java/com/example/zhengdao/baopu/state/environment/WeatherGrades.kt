@@ -2,6 +2,8 @@
 // 可参考的官方资料清单见仓库根目录 PROVENANCE.md。
 //
 // 第一千一百四十四批 · 天候三维：气温／降水／灾种 —— 只给档＋一句体感／影响。
+// 第一千二百零三批 · 与 1187 同病同修：删掉「常温／无雨／灾种空」的默认组合，
+//   缺读数一律走 WeatherReading.Absent，注入行不出行或显式 absent。
 //
 // 三条硬口径（写死，机器可判）：
 // ① 只给档不给数值：档名与体感句里没有度数、没有雨量、没有概率。
@@ -52,6 +54,11 @@ internal object WeatherCodes {
     const val OVERRIDE_657: String = "WEATHER-OVERRIDE-657"
     /** R5 与 1142 同批命名风格不符。 */
     const val STYLE_MISMATCH: String = "WEATHER-STYLE-MISMATCH"
+    /** 1203 R1/F1：生产源码出现默认组合，或缺读数却出了档位行。 */
+    const val FIXTURE_IN_PROD: String = "WEATHER-FIXTURE-IN-PROD"
+    const val ABSENT_FILLED: String = "WEATHER-ABSENT-FILLED"
+    /** 1203 R3/F2：只有一维读数就敢当 Measured。 */
+    const val PARTIAL_MEASURED: String = "WEATHER-PARTIAL-MEASURED"
 
     /** 与红码一一对应的「过」码。 */
     const val OK_DIMS: String = "WEATHER-OK-DIMS"
@@ -61,11 +68,16 @@ internal object WeatherCodes {
     const val OK_NUMERIC: String = "WEATHER-OK-NUMERIC"
     const val OK_657: String = "WEATHER-OK-657"
     const val OK_STYLE: String = "WEATHER-OK-STYLE"
+    const val OK_ABSENT: String = "WEATHER-OK-ABSENT"
+    const val OK_READING: String = "WEATHER-OK-READING"
+    const val OK_NO_FIXTURE: String = "WEATHER-OK-NO-FIXTURE"
 
     val ALL: List<String> = listOf(
         DIM_MISSING, TEMP_NO_FEELS, TEMP_NO_AFTER, RAIN_NO_TRAVEL, RAIN_NO_LABOR,
         DISASTER_HAS_CAUSE, NUMERIC_LEAK, OVERRIDE_657, STYLE_MISMATCH,
+        FIXTURE_IN_PROD, ABSENT_FILLED, PARTIAL_MEASURED,
         OK_DIMS, OK_TEMP, OK_RAIN, OK_TAG, OK_NUMERIC, OK_657, OK_STYLE,
+        OK_ABSENT, OK_READING, OK_NO_FIXTURE,
     )
 }
 

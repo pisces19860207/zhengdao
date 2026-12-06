@@ -14,6 +14,11 @@
 // · R6 硬规七                → 顶层声明全 internal（源码闸 assert，非运行期判据）
 // · R7 首行 DONE             → 报告首行（docs 判据，非运行期判据）
 //
+// 第一千二百零三批 · 缺读数一律 absent（与 1187 同病同修）：
+// · R1 生产源码零默认组合    → WEATHER-FIXTURE-IN-PROD ／ OK 码 WEATHER-OK-NO-FIXTURE
+// · R2 缺读数不出档位行      → WEATHER-ABSENT-FILLED ／ OK 码 WEATHER-OK-ABSENT
+// · R3 缺一维不算 Measured   → WEATHER-PARTIAL-MEASURED ／ OK 码 WEATHER-OK-READING
+//
 // ⚠ R3 的扫描范围写死为「档名／体感／后果／通行／劳作／灾种标签」这张表；
 //   来源与日期是出处元数据，不进档位行——所以本包「零数值」可整行扫，不靠跳段取巧。
 package com.example.zhengdao.baopu.state.environment
@@ -263,6 +268,129 @@ internal object WeatherGuard {
         return out
     }
 
+    // ── 1203 缺读数一律 absent ───────────────────────────────────────────────
+
+    /**
+     * 「看起来正常」的那一对：常温＋无雨。取自唯一真相表（不另写第二份字面量），
+     * 第二个词由降水表的「无」拼出——别处说「无灾种」「无读数」不会被误咬。
+     */
+    val NORMAL_LOOKING: List<String> = listOf(
+        Temperature.MILD.label,
+        Precipitation.NONE.label + "雨",
+    )
+
+    /** 命中的「看起来正常」档名。 */
+    fun normalLookingHits(text: String): List<String> = NORMAL_LOOKING.filter { text.contains(it) }
+
+    /**
+     * 档位行的结构标记：只要气温或降水出了行，就已经在冒充「已测」。
+     * 用「气温=」「降水=」锚住，避免单独的「无」把 absent 行的「无读数」误咬。
+     */
+    fun gradeHits(text: String): List<String> {
+        val out = ArrayList<String>(2)
+        WeatherCatalog.TEMP_LABELS.filter { text.contains("气温=" + it) }.forEach { out += "气温=" + it }
+        WeatherCatalog.RAIN_LABELS.filter { text.contains("降水=" + it) }.forEach { out += "降水=" + it }
+        return out
+    }
+
+    /**
+     * R2／F1：缺读数时实际注入的行只许两种形态——空表（不出行），或一行显式 absent。
+     * 出现任何档位标记即红，且逐字点名命中项。
+     */
+    fun absentProblems(emitted: List<String>): List<WeatherFinding> {
+        val hits = emitted.flatMap { normalLookingHits(it) + gradeHits(it) }.distinct()
+        return if (hits.isEmpty()) {
+            listOf(WeatherFinding(WeatherVerdict.PASS, WeatherCodes.OK_ABSENT, "缺读数时没有出任何档位"))
+        } else {
+            listOf(
+                WeatherFinding(
+                    WeatherVerdict.RED, WeatherCodes.ABSENT_FILLED,
+                    "缺读数却出了「常温·无雨」这类档位（命中「" + hits.joinToString("、") + "」）",
+                ),
+            )
+        }
+    }
+
+    /**
+     * R3／F2：气温与降水必须两维齐。缺任何一维都不算 Measured——
+     * [WeatherReading.Measured] 的类型已经挡住，这里给装配层的可空入参再挡一道，
+     * 并让「只有温度没降水」这件事能被夹具直接喂出红。
+     */
+    fun partialProblems(temperature: Temperature?, precipitation: Precipitation?): List<WeatherFinding> {
+        val missing = ArrayList<String>(2)
+        if (temperature == null) missing += "气温"
+        if (precipitation == null) missing += "降水"
+        return if (missing.isEmpty()) {
+            listOf(
+                WeatherFinding(
+                    WeatherVerdict.PASS, WeatherCodes.OK_READING,
+                    "气温与降水两维齐，才谈得上一行档位",
+                ),
+            )
+        } else {
+            listOf(
+                WeatherFinding(
+                    WeatherVerdict.RED, WeatherCodes.PARTIAL_MEASURED,
+                    "缺维度不算 Measured：缺「" + missing.joinToString("、") + "」",
+                ),
+            )
+        }
+    }
+
+    /** 源码里出现整词 CALM 标识符（含 FIXTURE_CALM、WeatherSnapshot.CALM）。 */
+    fun calmHits(source: String): List<String> = CALM_TOKEN.findAll(source).map { it.value }.toList()
+
+    /** 全仓源码里对 `WeatherSnapshot.CALM` 的引用。 */
+    fun weatherCalmRefs(source: String): List<String> =
+        WEATHER_CALM_REF.findAll(source).map { it.value }.toList()
+
+    /**
+     * R1／F2：生产源码里不许有默认组合。两种写法都咬：
+     * · 整词 CALM 标识符；· 同一处 `WeatherSnapshot(` 构造同时给常温＋无降水。
+     * 判在构造实参上（括号配平），不判整行，表里那几行档名不会被误咬。
+     */
+    fun defaultComboProblems(source: String): List<WeatherFinding> {
+        val out = ArrayList<WeatherFinding>(2)
+        val hit = calmHits(source).firstOrNull()
+        if (hit != null) {
+            out += WeatherFinding(
+                WeatherVerdict.RED, WeatherCodes.FIXTURE_IN_PROD,
+                "生产源码里出现默认组合「" + hit + "」：缺读数走 absent，不给兜底值",
+            )
+        }
+        val filled = snapshotArgs(source).filter { args ->
+            args.contains(DEFAULT_TEMP) && args.contains(DEFAULT_RAIN)
+        }
+        if (filled.isNotEmpty()) {
+            out += WeatherFinding(
+                WeatherVerdict.RED, WeatherCodes.FIXTURE_IN_PROD,
+                "生产源码里按「常温＋无降水」构造了档位：那组值只许在测试夹具里",
+            )
+        }
+        return out
+    }
+
+    /** 源码里 `WeatherSnapshot(` 的实参原文（括号配平，跨行也算一处）。 */
+    fun snapshotArgs(source: String): List<String> {
+        val out = ArrayList<String>(2)
+        var i = source.indexOf(SNAPSHOT_CTOR)
+        while (i >= 0) {
+            val start = i + SNAPSHOT_CTOR.length
+            var j = start
+            var depth = 1
+            while (j < source.length && depth > 0) {
+                when (source[j]) {
+                    '(' -> depth++
+                    ')' -> depth--
+                }
+                j++
+            }
+            out += source.substring(start, if (depth == 0) j - 1 else source.length)
+            i = source.indexOf(SNAPSHOT_CTOR, j)
+        }
+        return out
+    }
+
     // ── 汇总 ────────────────────────────────────────────────────────────────
 
     /** 整张表摊平：档名＋体感/后果＋通行/劳作＋灾种标签，供 R3 整段扫。 */
@@ -310,4 +438,20 @@ internal object WeatherGuard {
 
     /** 类型声明名：enum class 与 class 都命中。用转义串，免得剥注释器失手。 */
     private val DECL = Regex("\\bclass\\s+([A-Za-z_]\\w*)")
+
+    /**
+     * 默认组合的标识符：任何整词 CALM（`CALM`／`FIXTURE_CALM`／`WeatherSnapshot.CALM`）。
+     * 拼接写——本文件要是被自己的扫描器咬住就没法当闸了（1187 教训）。
+     */
+    private val CALM_TOKEN = Regex("(?<![A-Za-z0-9])[A-Za-z0-9_]*CAL" + "M(?![A-Za-z0-9_])")
+
+    /** 全仓引用标记，同样拼接写。 */
+    private val WEATHER_CALM_REF = Regex("WeatherSnapshot\\." + "CAL" + "M\\b")
+
+    /** 常温＋无降水两枚枚举常量；拼接写，免得注释闸与自咬。 */
+    private val DEFAULT_TEMP = "Temperature." + "MILD"
+    private val DEFAULT_RAIN = "Precipitation." + "NONE"
+
+    /** 构造点标记。拼接写：本文件要是被自己的扫描器咬住就没法当闸了。 */
+    private const val SNAPSHOT_CTOR = "WeatherSnapshot" + "("
 }

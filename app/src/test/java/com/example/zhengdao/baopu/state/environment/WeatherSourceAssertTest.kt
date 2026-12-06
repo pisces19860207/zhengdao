@@ -41,7 +41,11 @@ class WeatherSourceAssertTest {
         val all = files.sumOf { path ->
             SrcRoots.find(path).readText().lines().count { TOP_DECL.containsMatchIn(it) }
         }
-        assertEquals("本批 12 个顶层声明（8 枚举/常量＋1 目录＋1 判据＋2 出口）", 12, all)
+        assertEquals(
+            "本批 14 个顶层声明（8 枚举/常量＋1 目录＋1 判据＋4 出口：Finding/Snapshot/Reading/Inject）",
+            14,
+            all,
+        )
     }
 
     @Test
@@ -116,9 +120,132 @@ class WeatherSourceAssertTest {
         assertEquals(listOf("Precipitation"), WeatherGuard.declaredNames(line))
     }
 
+    // ── 1203 · R1：生产源码零默认组合，src/main 零 WeatherSnapshot.CALM ──────
+
+    @Test
+    fun `R1_天候生产包逐文件零CALM标识符`() {
+        val sources = productionSources()
+        assertTrue("生产包一个文件都没扫到？", sources.size >= 4)
+        sources.forEach { (name, text) ->
+            val hits = WeatherGuard.calmHits(strip(text))
+            assertEquals(name + " 出现整词 CALM：" + hits, emptyList<String>(), hits)
+        }
+    }
+
+    @Test
+    fun `R1_全src_main零WeatherSnapshot点CALM引用`() {
+        val root = SrcRoots.javaRoots().first { it.isDirectory }
+        val refs = root.walkTopDown().filter { it.isFile && it.extension == "kt" }
+            .flatMap { WeatherGuard.weatherCalmRefs(strip(it.readText())) }.toList()
+        assertEquals("src/main 里还有默认快照引用", emptyList<String>(), refs)
+    }
+
+    @Test
+    fun `R1_真生产源码零默认组合构造`() {
+        val red = WeatherGuard.defaultComboProblems(code()).filter { it.verdict == WeatherVerdict.RED }
+        assertEquals("生产源码里出现默认组合：缺读数要走 absent", emptyList<String>(), red.map { it.code })
+    }
+
+    @Test
+    fun `R1_逐文件零默认组合_新增文件自动纳入`() {
+        productionSources().forEach { (name, text) ->
+            val red = WeatherGuard.defaultComboProblems(strip(text))
+                .filter { it.verdict == WeatherVerdict.RED }
+            assertEquals(name + " 里有默认组合：" + red.map { it.why }, emptyList<String>(), red.map { it.code })
+        }
+    }
+
+    @Test
+    fun `F2_生产源码出现CALM即红`() {
+        val bad = "internal val CALM: WeatherSnapshot? = null\n"
+        val red = WeatherGuard.defaultComboProblems(bad).filter { it.verdict == WeatherVerdict.RED }
+        assertEquals(1, red.size)
+        assertEquals(WeatherCodes.FIXTURE_IN_PROD, red.single().code)
+        assertTrue(
+            "红要挂在「生产源码里出现默认组合」这条码上，前缀逐字",
+            red.single().why.startsWith("生产源码里出现默认组合「CALM」"),
+        )
+    }
+
+    @Test
+    fun `F2_改名的兜底值也不许进生产`() {
+        val bad = "internal val FIXTURE_CALM: WeatherSnapshot? = null\n"
+        val red = WeatherGuard.defaultComboProblems(bad).filter { it.verdict == WeatherVerdict.RED }
+        assertEquals(1, red.size)
+        assertTrue(red.single().why.contains("FIXTURE_CALM"))
+        val ref = "val s = WeatherSnapshot." + "CALM\n"
+        assertEquals(1, WeatherGuard.defaultComboProblems(ref).count { it.verdict == WeatherVerdict.RED })
+    }
+
+    @Test
+    fun `F2_按默认两值构造即红_多行也咬`() {
+        val oneLine = "val s = WeatherSnapshot(Temperature.MILD, Precipitation.NONE, null)\n"
+        val multi = """
+            val s = WeatherSnapshot(
+                temperature = Temperature.MILD,
+                precipitation = Precipitation.NONE,
+                disaster = null,
+            )
+        """.trimIndent()
+        listOf(oneLine, multi).forEach { bad ->
+            val red = WeatherGuard.defaultComboProblems(bad).filter { it.verdict == WeatherVerdict.RED }
+            assertEquals("写法：" + bad.take(40), 1, red.size)
+            assertTrue(red.single().why.startsWith("生产源码里按「常温＋无降水」构造了档位"))
+        }
+    }
+
+    @Test
+    fun `F2_负例_别的值与单值构造都不红`() {
+        val other = "val s = WeatherSnapshot(Temperature.HOT, Precipitation.LIGHT, null)\n"
+        assertEquals(emptyList<WeatherFinding>(), WeatherGuard.defaultComboProblems(other))
+        val viaReading = "val s = WeatherSnapshot(reading.temperature, reading.precipitation, reading.disaster)\n"
+        assertEquals(emptyList<WeatherFinding>(), WeatherGuard.defaultComboProblems(viaReading))
+        assertEquals(emptyList<WeatherFinding>(), WeatherGuard.defaultComboProblems(WeatherGuard.catalogText()))
+    }
+
+    @Test
+    fun `1203_本包顶层声明全internal含sealed接口`() {
+        // 只核本批四个生产文件：environment 目录里的 657 老文件不在本单公开面口径内。
+        files.forEach { path ->
+            val tops = SrcRoots.find(path).readText().lines()
+                .filter { it.isNotBlank() && !it.first().isWhitespace() }
+                .filter { TOP_DECL.containsMatchIn(it) }
+            assertTrue(path + " 没有顶层声明？", tops.isNotEmpty())
+            tops.forEach { assertTrue("$path 有非 internal 顶层声明：$it", it.startsWith("internal ")) }
+        }
+        assertTrue(
+            "读数是两态 sealed interface",
+            strip(SrcRoots.find(dir + "WeatherSheet.kt").readText()).contains("internal sealed interface WeatherReading"),
+        )
+    }
+
+    @Test
+    fun `R5_1144档表与657三处一字未动`() {
+        assertEquals(
+            listOf("严寒", "冷", "凉", "常温", "热", "酷热"),
+            WeatherCatalog.TEMP_LABELS,
+        )
+        assertEquals(
+            listOf("无", "小雨", "中雨", "大雨", "暴雨", "雪"),
+            WeatherCatalog.RAIN_LABELS,
+        )
+        assertEquals(
+            listOf("旱", "涝", "霜冻", "冰雹", "大风", "蝗", "地震"),
+            WeatherCatalog.DISASTER_LABELS,
+        )
+        val sources = WeatherCatalog.W657_CANARY.keys.associateWith { SrcRoots.find(it).readText() }
+        assertEquals(listOf(WeatherCodes.OK_657), WeatherGuard.canary657(sources).map { it.code })
+    }
+
+    /** 生产包（main 侧 environment 目录）逐文件取正文；目录走查，新增文件自动纳入。 */
+    private fun productionSources(): List<Pair<String, String>> = SrcRoots.find(dir).listFiles().orEmpty()
+        .filter { it.isFile && it.name.endsWith(".kt") }
+        .sortedBy { it.name }
+        .map { it.name to it.readText() }
+
     companion object {
         /** 顶层声明行：class / enum class / object / const val / data class。 */
-        private val TOP_DECL = Regex("^(internal )?(data class|enum class|class|object|const val) ")
+        private val TOP_DECL = Regex("^(internal )?(sealed )?(data class|enum class|class|interface|object|const val) ")
 
         /** 剥注释：Kotlin 块注释可嵌套，字符串/字符字面量原样保留。 */
         private fun strip(src: String): String {
