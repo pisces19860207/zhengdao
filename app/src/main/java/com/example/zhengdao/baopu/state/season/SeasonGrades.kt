@@ -10,6 +10,9 @@
 // · 体毛轴 HairGrades.kt 改成 import 本包的 Season，不再自带定义；
 // · 只给档：四季四档，不挂任何日期／节气的具体日子（物候锚只给档，见 PhenologyCatalog）。
 // · 顶层声明全 internal ⇒ 公开面零变化（硬规七免登记）。
+//
+// 1195 修正 · 接线状态：共享维已建立、场景消费未完成（未接场景消费）。
+// 657 环境维与场景生成尚未引用本包；勿在注释或文档里声称季节已连到场景。
 package com.example.zhengdao.baopu.state.season
 
 /** 本单唯一来源口径。 */
