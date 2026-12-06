@@ -83,6 +83,100 @@ class NeedSourceAssertTest {
         assertEquals(emptyList<String>(), NeedGuard.declaredNames(inString).filter { it in NeedCatalog.FOREIGN_NAMES })
     }
 
+    // ── 1187 · R1：生产源码零默认组合（夹具 F2）──────────────────────────────
+
+    @Test
+    fun `R1_真生产源码零默认组合`() {
+        val findings = NeedGuard.defaultComboProblems(code())
+        assertEquals(
+            "生产源码里出现了默认组合：缺读数要走 absent",
+            emptyList<String>(),
+            findings.filter { it.verdict == NeedVerdict.RED }.map { it.code },
+        )
+    }
+
+    @Test
+    fun `R1_生产包里每个文件逐一零默认组合`() {
+        // 逐个文件扫，不靠 code() 那四行清单：以后有人在本包加第五个文件，这条照样盯得住。
+        val sources = productionSources()
+        assertTrue("生产包一个文件都没扫到？", sources.size >= 4)
+        sources.forEach { (name, text) ->
+            val red = NeedGuard.defaultComboProblems(stripComments(text)).filter { it.verdict == NeedVerdict.RED }
+            assertEquals(name + " 里有默认组合：" + red.map { it.why }, emptyList<String>(), red.map { it.code })
+        }
+    }
+
+    @Test
+    fun `F2_生产源码出现CALM即红`() {
+        // 坏例子：把那个兜底值写回生产（哪怕只是留个名字）。
+        val bad = "internal val CALM: NeedSnapshot? = NeedSnapshot(reading.hunger, reading.rest, reading.thermal)\n"
+        val red = NeedGuard.defaultComboProblems(bad).filter { it.verdict == NeedVerdict.RED }
+        assertEquals(1, red.size)
+        assertEquals(NeedCodes.FIXTURE_IN_PROD, red.single().code)
+        assertTrue(
+            "红要挂在「生产源码里出现默认组合」这条码上，前缀逐字",
+            red.single().why.startsWith("生产源码里出现默认组合「CALM」"),
+        )
+    }
+
+    @Test
+    fun `F2_改了名的兜底值也不许进生产`() {
+        // FIXTURE_CALM 只许活在 src/test：同名标识符出现在生产源码里，一样是默认组合。
+        val bad = "internal val FIXTURE_CALM: NeedSnapshot? = null\n"
+        val red = NeedGuard.defaultComboProblems(bad).filter { it.verdict == NeedVerdict.RED }
+        assertEquals(1, red.size)
+        assertTrue(red.single().why.contains("FIXTURE_CALM"))
+        // 引用点也算：装配层里写一句 NeedSnapshot.CALM 就够红。
+        val ref = "val s = NeedSnapshot." + "CALM\n"
+        assertEquals(1, NeedGuard.defaultComboProblems(ref).count { it.verdict == NeedVerdict.RED })
+    }
+
+    @Test
+    fun `F2_按默认三值构造即红_多行也咬`() {
+        val oneLine = "val s = NeedSnapshot(HungerTier.FULL, RecoverySpanTier.QUARTER, ThermalResponse.SHIVER)\n"
+        val multi = """
+            val s = NeedSnapshot(
+                hunger = HungerTier.FULL,
+                rest = RecoverySpanTier.QUARTER,
+                thermal = ThermalResponse.SHIVER,
+            )
+        """.trimIndent()
+        listOf(oneLine, multi).forEach { bad ->
+            val red = NeedGuard.defaultComboProblems(bad).filter { it.verdict == NeedVerdict.RED }
+            assertEquals("写法：" + bad.take(40), 1, red.size)
+            assertTrue(red.single().why.startsWith("生产源码里按「饱＋一刻钟＋打寒战」构造了档位"))
+        }
+    }
+
+    @Test
+    fun `F2_负例_别的三值与单值构造都不红`() {
+        val other = "val s = NeedSnapshot(HungerTier.STARVING, RecoverySpanTier.SEVERAL_DAYS, ThermalResponse.TREMBLE)\n"
+        assertEquals(emptyList<NeedFinding>(), NeedGuard.defaultComboProblems(other))
+        // 只给一维（另外两维来自读数）也必须放过：那正是 of() 的写法。
+        val partial = "val s = NeedSnapshot(reading.hunger, reading.rest, reading.thermal)\n"
+        assertEquals(emptyList<NeedFinding>(), NeedGuard.defaultComboProblems(partial))
+        // 表里那几行 HungerTier.FULL / RecoverySpanTier.QUARTER 不在同一处构造里，不许误咬。
+        assertEquals(emptyList<NeedFinding>(), NeedGuard.defaultComboProblems(NeedGuard.catalogText()))
+    }
+
+    @Test
+    fun `1187_本包顶层声明全internal`() {
+        // 「sealed interface」在旧 DECL_LINE 里匹配不上（那是个洞），这里按新正则重扫一遍。
+        productionSources().forEach { (name, text) ->
+            val tops = text.lines()
+                .filter { it.isNotBlank() && !it.first().isWhitespace() }
+                .filter { TOP_DECL.containsMatchIn(it) }
+            assertTrue(name + " 没有顶层声明？", tops.isNotEmpty())
+            tops.forEach { assertTrue("$name 有非 internal 顶层声明：$it", it.startsWith("internal ")) }
+        }
+    }
+
+    /** 生产包（main 侧 need 目录）逐文件取正文；目录走查，新增文件自动纳入。 */
+    private fun productionSources(): List<Pair<String, String>> = SrcRoots.find(dir).listFiles().orEmpty()
+        .filter { it.isFile && it.name.endsWith(".kt") }
+        .sortedBy { it.name }
+        .map { it.name to it.readText() }
+
     @Test
     fun `canary_730与658与impact的档位行一字未动`() {
         val thermo = SrcRoots.find("app/src/main/java/com/example/zhengdao/baopu/state/thermo/ThermoGrades.kt").readText()
@@ -159,6 +253,12 @@ class NeedSourceAssertTest {
         /** 顶层声明首行：允许带可见性修饰符，断言时再逐行要求是 internal。 */
         private val DECL_LINE = Regex(
             "^(public |internal |private |protected )?" +
+                "(enum class|object|data class|class|interface|fun|const val|val|var|typealias)\\b",
+        )
+
+        /** 1187 用：连 `sealed` 一起认（旧的 DECL_LINE 认不出 sealed interface／sealed class）。 */
+        private val TOP_DECL = Regex(
+            "^(public |internal |private |protected )?(sealed )?" +
                 "(enum class|object|data class|class|interface|fun|const val|val|var|typealias)\\b",
         )
     }

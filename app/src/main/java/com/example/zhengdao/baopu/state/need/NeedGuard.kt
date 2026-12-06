@@ -10,6 +10,8 @@
 // · R3 零数值                → NEED-NUMERIC-LEAK
 // · R4 与 730/658 不撞名      → NEED-DUP-NAME
 // · R5 饿与累可区分           → NEED-HUNGER-AS-TIRED
+// · 1187 R2／R3 缺读数          → NEED-ABSENT-FILLED ／ OK 码 NEED-OK-ABSENT
+// · 1187 R1 生产源码零默认组合  → NEED-FIXTURE-IN-PROD ／ OK 码 NEED-OK-NO-FIXTURE
 //
 // 单位字面量全部拼接写（"分" + "钟"），免得本文件自己被源码门禁咬住——658/805 的做法沿用。
 //
@@ -133,6 +135,44 @@ internal object NeedGuard {
         }
     }
 
+    // ── 1187 R2／R3 缺读数 ───────────────────────────────────────────────────
+    //
+    // 「看起来正常」的那一组档名：饱／一刻钟／打寒战。它**不是默认值**，是读数。
+    // 缺读数时这一组一个都不许出现——出现一个，就是拿兜底值冒充「已测」。
+
+    /**
+     * 那一组档名，**取自唯一真相表**（不另写第二份字面量）：
+     * 改了表，这把尺子跟着改，不会漏。
+     */
+    val NORMAL_LOOKING: List<String> = listOf(
+        HungerTier.FULL.label,
+        RecoverySpanTier.QUARTER.label,
+        ThermalResponse.SHIVER.label,
+    )
+
+    /** 命中的「看起来正常」档名。 */
+    fun normalLookingHits(text: String): List<String> = NORMAL_LOOKING.filter { text.contains(it) }
+
+    /**
+     * R2／R3（夹具 F1）：缺读数时**实际注入的行**，只许两种形态——
+     * 空表（不出行），或一行显式 absent。出现任何「看起来正常」的档名 ⇒ 红。
+     */
+    fun absentProblems(emitted: List<String>): List<NeedFinding> {
+        val hits = emitted.flatMap { normalLookingHits(it) }.distinct()
+        return if (hits.isEmpty()) {
+            listOf(
+                NeedFinding(NeedVerdict.PASS, NeedCodes.OK_ABSENT, "缺读数时没有出任何档名"),
+            )
+        } else {
+            listOf(
+                NeedFinding(
+                    NeedVerdict.RED, NeedCodes.ABSENT_FILLED,
+                    "缺读数却出了「看起来正常」的档名（命中「" + hits.joinToString("、") + "」）",
+                ),
+            )
+        }
+    }
+
     // ── R1／R4 源码形状 ──────────────────────────────────────────────────────
 
     /** 从一段 Kotlin 源码里抓顶层/嵌套的类型名（剥注释由调用方负责）。 */
@@ -160,8 +200,55 @@ internal object NeedGuard {
         return out
     }
 
-    // ── R2／R3／R5 表驱动读数 ────────────────────────────────────────────────
+    /**
+     * R1（夹具 F2）：生产源码里**不许有默认组合**。两种写法都咬：
+     * · 标识符里带 `CALM`（`val CALM`、`NeedSnapshot.CALM`、`FIXTURE_CALM` 都算）；
+     * · 同一处构造同时给出 饱＋一刻钟＋打寒战（改了名的兜底值，靠值也认得出来）。
+     *
+     * 判在**构造的实参**上（括号配平），不判整行：多行写法逃不掉，表里那几行
+     * `HungerTier.FULL`／`RecoverySpanTier.QUARTER` 也不会被误咬（它们不在同一处构造里）。
+     */
+    fun defaultComboProblems(source: String): List<NeedFinding> {
+        val out = ArrayList<NeedFinding>(2)
+        val hit = CALM_TOKEN.find(source)?.value
+        if (hit != null) {
+            out += NeedFinding(
+                NeedVerdict.RED, NeedCodes.FIXTURE_IN_PROD,
+                "生产源码里出现默认组合「" + hit + "」：缺读数走 absent，不给兜底值",
+            )
+        }
+        val filled = snapshotArgs(source).filter { args -> DEFAULT_TOKENS.all { args.contains(it) } }
+        if (filled.isNotEmpty()) {
+            out += NeedFinding(
+                NeedVerdict.RED, NeedCodes.FIXTURE_IN_PROD,
+                "生产源码里按「饱＋一刻钟＋打寒战」构造了档位：那组值只许在测试夹具里",
+            )
+        }
+        return out
+    }
 
+    /** 源码里 `NeedSnapshot(` 的实参原文（括号配平，跨行也算一处）。 */
+    fun snapshotArgs(source: String): List<String> {
+        val out = ArrayList<String>(2)
+        var i = source.indexOf(SNAPSHOT_CTOR)
+        while (i >= 0) {
+            val start = i + SNAPSHOT_CTOR.length
+            var j = start
+            var depth = 1
+            while (j < source.length && depth > 0) {
+                when (source[j]) {
+                    '(' -> depth++
+                    ')' -> depth--
+                }
+                j++
+            }
+            out += source.substring(start, if (depth == 0) j - 1 else source.length)
+            i = source.indexOf(SNAPSHOT_CTOR, j)
+        }
+        return out
+    }
+
+    // ── R2／R3／R5 表驱动读数 ────────────────────────────────────────────────
     /** 表里所有对外文本（档名、现象、歇回语义、危险说明）摊平，供 R3 整段扫。 */
     fun catalogText(): String = buildString {
         HungerTier.entries.forEach { tier ->
@@ -263,4 +350,20 @@ internal object NeedGuard {
 
     /** 类型声明名：`class X` 及 `enum class X` 都命中。用转义串（不用多行原串），免得剥注释器失手。 */
     private val DECL = Regex("\\bclass\\s+([A-Za-z_]\\w*)")
+
+    /**
+     * 默认组合的标识符：任何以 `CALM` 结尾的整词（`CALM`／`FIXTURE_CALM`／`NeedSnapshot.CALM`
+     * 都命中）。**拼接写**——本文件要是被自己的扫描器咬住就没法当闸了。
+     */
+    private val CALM_TOKEN = Regex("(?<![A-Za-z0-9])[A-Za-z0-9_]*CAL" + "M(?![A-Za-z0-9_])")
+
+    /** 那一组兜底值的三个枚举常量：同一处构造里出现三个，就是默认组合换了名字回来。 */
+    private val DEFAULT_TOKENS: List<String> = listOf(
+        "HungerTier.FULL",
+        "RecoverySpanTier.QUARTER",
+        "ThermalResponse.SHIVER",
+    )
+
+    /** 构造点标记。拼接写：本文件要是被自己的扫描器咬住就没法当闸了。 */
+    private const val SNAPSHOT_CTOR = "NeedSnapshot" + "("
 }

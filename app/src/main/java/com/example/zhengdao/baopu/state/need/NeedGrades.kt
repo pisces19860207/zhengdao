@@ -50,6 +50,10 @@ internal object NeedCodes {
     const val HUNGER_AS_TIRED: String = "NEED-HUNGER-AS-TIRED"
     /** 危险信号档未标注。 */
     const val DANGER_UNMARKED: String = "NEED-DANGER-UNMARKED"
+    /** 1187：缺读数却出了「看起来正常」的档名（饱／一刻钟／打寒战）。 */
+    const val ABSENT_FILLED: String = "NEED-ABSENT-FILLED"
+    /** 1187：生产源码里出现默认组合（CALM 标识符，或饱＋一刻钟＋打寒战同处构造）。 */
+    const val FIXTURE_IN_PROD: String = "NEED-FIXTURE-IN-PROD"
 
     /** 五条判据各自的「过」码：与红码一一对应，测试按码断言，不按「有红」笼统断言。 */
     const val OK_DIMS: String = "NEED-OK-DIMS"
@@ -59,11 +63,15 @@ internal object NeedCodes {
     const val OK_NAMES: String = "NEED-OK-NAMES"
     const val OK_HUNGER: String = "NEED-OK-HUNGER"
     const val OK_DANGER: String = "NEED-OK-DANGER"
+    const val OK_ABSENT: String = "NEED-OK-ABSENT"
+    const val OK_NO_FIXTURE: String = "NEED-OK-NO-FIXTURE"
 
     val ALL: List<String> = listOf(
         DIM_MISSING, TIER_NO_SIGN, RECOVERY_NO_SEMANTIC,
         NUMERIC_LEAK, DUP_NAME, HUNGER_AS_TIRED, DANGER_UNMARKED,
+        ABSENT_FILLED, FIXTURE_IN_PROD,
         OK_DIMS, OK_SIGNS, OK_RECOVERY, OK_NUMERIC, OK_NAMES, OK_HUNGER, OK_DANGER,
+        OK_ABSENT, OK_NO_FIXTURE,
     )
 }
 
