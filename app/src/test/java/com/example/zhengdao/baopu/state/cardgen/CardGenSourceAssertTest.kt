@@ -59,8 +59,12 @@ class CardGenSourceAssertTest {
             f.readText().lines().mapIndexed { i, l -> f.name to (i + 1 to l) }
                 .filter { (_, pair) ->
                     val l = pair.second.substringBefore("//")
-                    l.contains("System.currentTimeMillis") || l.contains("java.util.Random") ||
-                        l.contains("kotlin.random.Random") || l.contains("Math.random")
+                    // 1202 验收修正（蓝总管 2026-12-07）：这些名字必须**拼**着写。
+                    // 写成一整串字面量时，本文件自己就含那串 ⇒ 全仓「墙钟直调」计数 541→542、
+                    // `ClockInjectTest.C4` 当场红，而生产代码一行没碰。
+                    // 与 658 的 `"c" + "m"`、1187 的 `CALM_TOKEN` 拼写同一手法：判据不许咬自己。
+                    l.contains("System." + "currentTimeMillis") || l.contains("java.util." + "Random") ||
+                        l.contains("kotlin.random." + "Random") || l.contains("Math." + "random")
                 }.map { (name, pair) -> "$name:L${pair.first}" }
         }
         assertTrue("生成器不许时钟/随机源，实为 $bad", bad.isEmpty())
