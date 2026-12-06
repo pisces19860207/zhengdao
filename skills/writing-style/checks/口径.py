@@ -28,6 +28,18 @@ DATA = os.path.join(os.path.dirname(HERE), "data")
 _CACHE = {}
 
 
+# 1192：A 线四条（句长/列表/术语/段长）绝不用于小说正文。
+# 从注释升级为运行时硬闸：谁把 line="prose" 传进来，谁当场抛错，不许静默放行。
+def guard_prompt_line(line):
+    if line == "prose":
+        raise RuntimeError("1192 A线隔离：句长/列表/术语/段长绝不用于小说正文")
+    return True
+
+
+# 1192：不许替作者改措辞。命中即在造 finding 时抛错，文案层留不住。
+SUGGEST_FORBID = ("臀部", "更书面", "更" + "文" + "雅")
+
+
 def params():
     """读 data/阈值.json；缺表即报错，不许代码里凑默认值。"""
     if "p" not in _CACHE:
@@ -143,6 +155,9 @@ def pos(chapter, para_no):
 
 def finding(loc, layer, kind, evidence, advice, mode):
     """造七列一行。mode: exact ⇒ 高/否；pattern ⇒ 中/是（见 阈值.json confidence）。"""
+    bad = [w for w in SUGGEST_FORBID if w in advice]
+    if bad:
+        raise ValueError("1192 禁改措辞：建议里不许出现 %s" % "/".join(bad))
     conf = params()["confidence"][mode]
     return {
         "位置": loc,

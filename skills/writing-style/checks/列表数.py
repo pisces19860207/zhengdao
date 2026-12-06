@@ -6,7 +6,8 @@
 判据：一个连续列表块，**顶层项数 > 5 且该块没有任何二级分组** ⇒ finding `P3`。
 （有分组就由作者自己保证每组 ≤5，本 check 不替他数第二层。）
 
-用法：python 列表数.py --file 稿.md [--chapter 1] [--json]
+用法：python 列表数.py --file 稿.md [--line prompt] [--chapter 1] [--json]
+1192：正文线禁用（机器断言），只服务提示语。
 """
 import argparse
 import os
@@ -50,7 +51,8 @@ def top_count(items):
     return len([1 for w, _ in items if w == base])
 
 
-def check(text, chapter=1):
+def check(text, chapter=1, line="prompt"):
+    口径.guard_prompt_line(line)
     thr = 口径.params()["list"]["maxItems"]
     rows = []
     for para, items in blocks(text):
@@ -74,11 +76,12 @@ def readings(text):
 def main():
     ap = argparse.ArgumentParser(description="列表项数检查（零外部依赖）")
     ap.add_argument("--file")
+    ap.add_argument("--line", choices=["prompt", "prose"], default="prompt")
     ap.add_argument("--chapter", type=int, default=1)
     ap.add_argument("--json", action="store_true")
     a = ap.parse_args()
     text = 口径.read_text(a.file) if a.file else sys.stdin.read()
-    rows = check(text, a.chapter)
+    rows = check(text, a.chapter, a.line)
     if a.json:
         口径.dump({"check": "列表数", "rows": rows, "readings": readings(text)})
     else:

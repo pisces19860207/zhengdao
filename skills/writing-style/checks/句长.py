@@ -7,10 +7,10 @@
   · 三档＝961 N1 §〇.2 TH-2/3/4（短 ≤10／中 11–25／长 ≥26）
   · 提示语线 ≤25 字＝1070 H1
 
-两种线，产出不同，别混：
+1192 后只有一条线：
   --line prompt  提示语/对话输出：单句 > 25 字 ⇒ finding `H1`
-  --line prose   小说正文：只出读数（三档占比 + 超阈值句数 + 中位句长），**不判红**
-                 ——正文长句是合法写法（961 S7-01 判的是「连续同档 ≥5 段」，不是单句）
+  --line prose   小说正文：**禁用**，经 口径.guard_prompt_line 当场抛错（机器断言，不是注释）
+                 ——正文短句/碎句/长句都合法，连读数也不给
 
 用法：
   python 句长.py --file 稿.md --line prompt [--chapter 1] [--json]
@@ -67,13 +67,14 @@ def check_prompt(text, chapter=1):
 
 
 def check_prose(text, chapter=1):
-    """正文线：只出读数，零 finding（R4 不评好坏）。"""
-    return []
+    """1192：正文线禁用 A 线，连读数也不给（机器断言，不是注释）。"""
+    口径.guard_prompt_line("prose")
 
 
 def check(text, chapter=1, line="prompt"):
-    """分派：prompt 走 H1，prose 只读数。"""
-    return check_prompt(text, chapter) if line == "prompt" else check_prose(text, chapter)
+    """1192：只服务提示语；line=prose 当场抛错。"""
+    口径.guard_prompt_line(line)
+    return check_prompt(text, chapter)
 
 
 def main():
@@ -84,20 +85,13 @@ def main():
     ap.add_argument("--json", action="store_true")
     a = ap.parse_args()
     text = 口径.read_text(a.file) if a.file else sys.stdin.read()
-    if a.line == "prompt":
-        rows = check_prompt(text, a.chapter)
-        if a.json:
-            口径.dump({"check": "句长", "line": "prompt", "rows": rows, "readings": measure(text)})
-        else:
-            sys.stdout.write(口径.table(rows) + "\n")
-        return 1 if rows else 0
-    readings = measure(text)
+    口径.guard_prompt_line(a.line)
+    rows = check_prompt(text, a.chapter)
     if a.json:
-        口径.dump({"check": "句长", "line": "prose", "rows": [], "readings": readings})
+        口径.dump({"check": "句长", "line": "prompt", "rows": rows, "readings": measure(text)})
     else:
-        for k, v in readings.items():
-            sys.stdout.write("%s\t%s\n" % (k, v))
-    return 0
+        sys.stdout.write(口径.table(rows) + "\n")
+    return 1 if rows else 0
 
 
 if __name__ == "__main__":

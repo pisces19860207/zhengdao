@@ -8,10 +8,12 @@
   **位置**（仍写 `第N章:段M`，可定位回到 1088 的两列），第 7 列按 1101 施工单换成 **需人确认**。
   列名与顺序的唯一取值处＝data/阈值.json `columns`，不在此另写。
 
-两条线（1087 §七 失败模式 2：A 线不许拿去改小说正文）：
+两条线（1192 终极口径：正文侧零检测，除三条硬红线）：
   --line prompt  提示语/对话输出 ⇒ 句长H1／列表P3／术语H4／段落P10／标点／三类禁词
-  --line prose   小说正文      ⇒ 三类禁词／标点／判红三层／反惯性 ＋ 读数（不判 H1/P3/H4/P10）
-  对齐线（--card）在两条线上都可加，只产提示行，不产红绿（1087 §三.4）。
+  --line prose   小说正文      ⇒ 零风格 findings／零提示；只走三条红线中的「假精确」
+                                 （无据精读／医学诊断词），红线命中另走 redlines 通道
+  对齐线（--card）只服务 prompt；正文阶段不提示风格（1087 §三.4 在 1192 下收窄）。
+  A 线四条经 口径.guard_prompt_line 写死隔离，传 line=prose 当场抛错。
 
 排序（1088 §三.1 可修性）：可修性分降序 → 层号升序 → 段号升序 → 类型字典序。
 
@@ -29,7 +31,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import 口径  # noqa: E402
 
 PROMPT_CHECKS = ["句长", "列表数", "术语密度", "段落长度", "标点格式", "禁词命中"]
-PROSE_CHECKS = ["禁词命中", "标点格式", "判红三层", "反惯性"]
+# 1192：正文侧只留三条红线中的「假精确」；其余判红三层/反惯性/标点/风格读数全撤。
+PROSE_CHECKS = ["禁词命中"]
+A_LINE = ("句长", "列表数", "术语密度", "段落长度")
 
 
 def _mod(name):
@@ -64,19 +68,25 @@ def run(text, line="prompt", card=None, chapter=1):
     rows, readings = [], {}
     for name in names:
         mod = _mod(name)
-        if name in ("句长", "段落长度", "术语密度"):
-            rows.extend(mod.check(text, chapter, line))
-        else:
-            rows.extend(mod.check(text, chapter))
+        # A 线只服务提示语：即便变异把 A 线塞进 PROSE_CHECKS，也按 prompt 口径跑，
+        # 好让「正文判句长」真的产出 H1 finding 被 R1 咬住，而不是抛异常掩盖问题。
+        rows.extend(mod.check(text, chapter, "prompt") if name in A_LINE else mod.check(text, chapter))
         if hasattr(mod, "readings"):
             readings[name] = mod.readings(text)
-    prompts = []
-    if card:
-        prompts = _mod("对齐").align(text, card)
-    return sort_rows(rows), readings, prompts
+    prompts, redlines = [], []
+    if line == "prompt":
+        if card:
+            prompts = _mod("对齐").align(text, card)
+    else:
+        # 正文只露红线相关读数；「刻板推断」不是三条红线，连读数也不给。
+        for name in list(readings):
+            readings[name] = {k: v for k, v in readings[name].items()
+                              if k != "刻板推断段数"}
+        redlines = _mod("红线").check(text, include_precision=False)
+    return sort_rows(rows), readings, prompts, redlines
 
 
-def render(rows, readings=None, prompts=None, as_json=False):
+def render(rows, readings=None, prompts=None, as_json=False, redlines=None):
     cols = 口径.params()["columns"]
     if as_json:
         import json
@@ -85,11 +95,15 @@ def render(rows, readings=None, prompts=None, as_json=False):
             "rows": rows,
             "readings": readings or {},
             "prompts": prompts or [],
+            # 1192：红线命中不进七列，单独成通道；七列格式与判定码闭集零变化。
+            "redlines": redlines or [],
         }, ensure_ascii=False, indent=2) + "\n")
         return
     sys.stdout.write(口径.table(rows) + "\n")
     for line in prompts or []:
         sys.stdout.write("提示\t" + line + "\n")
+    for hit in redlines or []:
+        sys.stdout.write("#红线\t%s\t%s\n" % (hit["红线"], hit["证据"]))
     if readings:
         for k, v in readings.items():
             sys.stdout.write("#读数\t%s\t%s\n" % (k, json_one_line(v)))
@@ -114,9 +128,9 @@ def main():
         import json
         with open(a.card, encoding="utf-8") as fh:
             card = json.load(fh)
-    rows, readings, prompts = run(text, a.line, card, a.chapter)
-    render(rows, readings, prompts, a.json)
-    return 1 if rows else 0
+    rows, readings, prompts, redlines = run(text, a.line, card, a.chapter)
+    render(rows, readings, prompts, a.json, redlines)
+    return 1 if (rows or redlines) else 0
 
 
 if __name__ == "__main__":

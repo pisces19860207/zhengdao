@@ -5,9 +5,9 @@
 口径来源：1070 P10「单段 ≤120 汉字；超 120 必须分段（与 P1 双阈值：P1 管句数，P10 管字数）」。
 段定义取 961 N1 §〇.1（空行分隔）。
 
-两条线：
+1192 后只有一条线：
   --line prompt  提示语：单段 > 120 汉字 ⇒ finding `P10`
-  --line prose   小说正文：只出读数（段数／段长 P50／P90／超 120 段数），不判红
+  --line prose   小说正文：禁用，经 口径.guard_prompt_line 当场抛错（机器断言）
 
 用法：python 段落长度.py --file 稿.md [--line prompt|prose] [--chapter 1] [--json]
 """
@@ -24,8 +24,7 @@ def lengths(text):
 
 
 def check(text, chapter=1, line="prompt"):
-    if line == "prose":
-        return []
+    口径.guard_prompt_line(line)
     lim = 口径.params()["paragraph"]["promptMaxHan"]
     rows = []
     for pno, n in enumerate(lengths(text), 1):

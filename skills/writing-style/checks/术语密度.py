@@ -10,7 +10,8 @@
   2. 一个术语「有解释」＝紧跟「（…）」且括号内汉字 ≤25，或紧跟「也就是/即/意思是/就是说」+ ≤25 汉字；
   3. 两句号/问号/叹号之间的一串术语＝一个「连续段」；连续段 ≥2 且**最后一个术语无解释** ⇒ finding `H4`。
 
-用法：python 术语密度.py --file 稿.md [--line prompt|prose] [--chapter 1] [--json]
+用法：python 术语密度.py --file 稿.md [--line prompt] [--chapter 1] [--json]
+1192：正文线禁用（机器断言），只服务提示语。
 """
 import argparse
 import os
@@ -58,9 +59,8 @@ def _explained(text, end, cfg):
 
 
 def check(text, chapter=1, line="prompt"):
+    口径.guard_prompt_line(line)
     cfg = 口径.params()["term"]
-    if line == "prose":
-        return []
     hits = _terms(text)
     rows, runs = [], []
     cur = []
