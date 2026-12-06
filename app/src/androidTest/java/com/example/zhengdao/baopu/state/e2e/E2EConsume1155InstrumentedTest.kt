@@ -266,11 +266,11 @@ class E2EConsume1155InstrumentedTest {
             // 「环回 http 仅限本机测试」，换通道走的仍是同一条生产 API（switchChannel）。
             val upstreamHost = runCatching { URI(oldProvider.baseUrl).host }.getOrNull().orEmpty()
             val upstreamPath = runCatching { URI(oldProvider.baseUrl).path }.getOrNull().orEmpty()
-            say("[turn] 原模型 = $oldModel → 临时换成 $PROBE_MODEL（跑完复原）")
+            say("[turn] 原模型 = $oldModel → 取证模型 ${probeModel(oldModel)}（跑完复原）")
             say("[L2] 上游 = ${oldProvider.baseUrl}（host=$upstreamHost path=$upstreamPath）")
             val rec = ReqRecorder(upstreamHost, upstreamPath)
             say("[L2] 录音代理 base = ${rec.base}")
-            BaopuRuntime.switchChannel(ctx, "custom", key, rec.base, PROBE_MODEL, "openai_compat")
+            BaopuRuntime.switchChannel(ctx, "custom", key, rec.base, probeModel(oldModel), "openai_compat")
             try {
                 val engine = BaopuRuntime.engine(ctx)
                 val db = BaopuRuntime.db(ctx)
@@ -345,10 +345,12 @@ class E2EConsume1155InstrumentedTest {
     @Test
     fun T5_另两例场景的真模型输出() {
         section("⑦ 场景面：不同材质衣物与汗 / 挑担上山 vs 平地") {
-            val oldModel = BaopuRuntime.provider(ctx).model
+            val oldProvider = BaopuRuntime.provider(ctx)
+            val oldModel = oldProvider.model
+            val oldBase = oldProvider.baseUrl
             val key = com.example.zhengdao.baopu.ProviderPrefs.storedKey(ctx, "custom").orEmpty()
-            say("[turn] 原模型 = $oldModel → 临时换成 $PROBE_MODEL（跑完复原）")
-            BaopuRuntime.switchChannel(ctx, "custom", key, CUSTOM_BASE, PROBE_MODEL, "openai_compat")
+            say("[turn] 原模型 = $oldModel → 取证模型 ${probeModel(oldModel)}（跑完复原）")
+            BaopuRuntime.switchChannel(ctx, "custom", key, customBase(oldBase), probeModel(oldModel), "openai_compat")
             try {
                 val engine = BaopuRuntime.engine(ctx)
                 val db = BaopuRuntime.db(ctx)
@@ -360,7 +362,7 @@ class E2EConsume1155InstrumentedTest {
                     assertTrue("场景「$name」必须拿到非空回复", reply.isNotBlank())
                 }
             } finally {
-                BaopuRuntime.switchChannel(ctx, "custom", key, CUSTOM_BASE, oldModel, "openai_compat")
+                BaopuRuntime.switchChannel(ctx, "custom", key, oldBase, oldModel, "openai_compat")
                 say("[复原] 模型名已改回 $oldModel")
             }
         }
@@ -524,11 +526,24 @@ class E2EConsume1155InstrumentedTest {
         /** 一轮真模型最多等多久（思考型模型 + 代理网关，给足）。 */
         private const val TURN_WAIT_MS = 240_000L
 
-        /** 取证用的模型名：取自网关 /v1/models 现列（设置里那个已 503）。 */
-        private const val PROBE_MODEL = "[CodeB]gemini-3.1-pro-preview"
+        /**
+         * 取证用的模型名：默认取 app 当前配置的那个（真机上配好了就直接用），
+         * 要显式指定就 `-e probeModel <名字>`。
+         *
+         * 1186 复审：原值写死 `[CodeB]gemini-3.1-pro-preview` —— 那是 1155 那家网关当时
+         * /v1/models 里真有的一个；换到别家（DeepSeek 直连、别家中转）就查无此模型 ⇒
+         * 请求发出去、回复 0 字，看起来像「录音代理坏了」，其实是模型名不对。
+         */
+        private fun probeModel(fallback: String): String =
+            InstrumentationRegistry.getArguments().getString("probeModel")
+                ?.takeIf { it.isNotBlank() }
+                ?: fallback
 
-        /** 自定义通道的 base（与设置里那一格同值；T4 改用录音代理后由 oldProvider.baseUrl 复原）。 */
-        private const val CUSTOM_BASE = "https://gemai.huchan.cn/v1"
+        /** 自定义通道的 base：默认取 app 当前配置的那个（同 probeModel 的道理，别写死某一家网关）。 */
+        private fun customBase(fallback: String): String =
+            InstrumentationRegistry.getArguments().getString("customBase")
+                ?.takeIf { it.isNotBlank() }
+                ?: fallback
     }
 }
 
