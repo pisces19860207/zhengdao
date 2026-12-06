@@ -1,3 +1,9 @@
+// 2026-12-06（ci #2336 / #2388）：Maven Central 对 GitHub runner 的共享 IP 频繁回
+// `429 Too Many Requests`，一次拉不到就整步失败（Gradle 把仓库标成 disabled）。
+// Google 官方托管在 GCS 上的 Maven Central 镜像作为**首选**，mavenCentral() 留作兜底：
+// 镜像命中 ⇒ 不打 Central；个别镜像尚未同步的坐标 ⇒ 自动落到下一仓库。
+// 镜像地址来源：Google Cloud 文档的 maven-central 镜像口径
+// https://maven-central.storage-download.googleapis.com/maven2
 pluginManagement {
     repositories {
         google {
@@ -6,6 +12,11 @@ pluginManagement {
                 includeGroupByRegex("com\\.google.*")
                 includeGroupByRegex("androidx.*")
             }
+        }
+        // 先镜像后 Central（见文件头：429 的兜底口径）
+        maven {
+            name = "MavenCentralMirror"
+            url = uri("https://maven-central.storage-download.googleapis.com/maven2")
         }
         mavenCentral()
         gradlePluginPortal()
@@ -18,6 +29,11 @@ dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
         google()
+        // 先镜像后 Central（见文件头：429 的兜底口径）
+        maven {
+            name = "MavenCentralMirror"
+            url = uri("https://maven-central.storage-download.googleapis.com/maven2")
+        }
         mavenCentral()
     }
 }
