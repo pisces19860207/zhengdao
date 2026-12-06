@@ -1,0 +1,11 @@
+输入 = 帮我写一段小说开头
+内容档 = CREATE（会话设置创作档）｜onDemand = false（无四词口令）
+条数 = 8
+  [1] [身体] 176cm · 体脂25% · 肌肉档3 · 肩峰宽40.0cm · 胸/腰:30.0/26.4cm · 腹型/骨架/臀围:未接入
+  [2] [状态] turgor:未接入 · 出汗:未接入 · 心率档:未接入 · 疲劳:未接入（658已合·档源与turgor各挂单）
+  [3] [词档] 根部/柱身/阴茎缝/龟头/龟头冠/冠状沟/系带/尿道口/包皮/阴囊/睾丸/精索/耻骨区
+  [4] [比例] 身高档=高；头身比档=成年；肩宽档=中；体型档=未定（○本项目约定）
+  [5] [下体形状] 长=中；粗=中等；弯=直；头型=半球；皮量=适中；发育档=定型；时相=勃起；层级=复合代理（○本项目约定）
+  [6] [体毛] 分布=无｜形状=absent(未声明)｜边界=absent(未声明)｜体味=absent(未声明)｜位点=absent(未声明)（○本项目约定；非测量）
+  [7] [外观读数] role=shenyan|src=FORM+CASTING|fields=13|height_cm=SINGLE|weight_kg=SINGLE|body_fat_pct=SINGLE|shoulder_ratio=SINGLE|arm_span_ratio=SINGLE|head_body_ratio=SINGLE|muscle_grade=SINGLE|skin.elasticity=SINGLE|skin.hair=SINGLE|genital.length_erect_mm=SINGLE|head_fraction=SINGLE|genital.flaccid=SINGLE|cast.g.pubic_hair_spread=SINGLE|conflict=0|unverified=0|gap=1|omit=2|verdict=GREEN
+  [8] [外观] 这张卡尚未设定外观
