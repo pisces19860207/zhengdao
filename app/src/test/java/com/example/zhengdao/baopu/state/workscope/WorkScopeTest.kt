@@ -6,6 +6,9 @@
 //   R6 迁移需确认不删原文件 · R7 新作品零预填 · R8 硬规七（全 internal）。
 //   F1 A 读 B 角色⇒红 · F2 两书同名 hero 串身体⇒红 · F3 跨作品路径读通⇒红 ·
 //   F4 手改索引⇒红 · F5 迁移删原文件⇒红。
+// 第一千二百零四批 · R1 原子写（半截件不冒充）· R2 索引回执三态与真实结果一致 ·
+//   R3 checksum 改名且兼容旧名 mac · R4 安全边界写明。
+//   F1 中断留半截 JSON⇒红 · F2 无角色目录却称已重建⇒红 · F3 把校验值当作带密钥凭据⇒红。
 // 断言读「几条/哪一条/什么态」，不读 contains 恒真；判定函数一律喂坏例子。
 package com.example.zhengdao.baopu.state.workscope
 
@@ -157,10 +160,10 @@ class WorkScopeTest {
         val idx = File(File(ws(root, "书A"), WorkScopePaths.ROLE_DIR), WorkScopePaths.INDEX_NAME)
         val good = idx.readText(Charsets.UTF_8)
         assertTrue("改之前过", WorkScopeStore.verifyIndex(root, "书A"))
-        // 手改 1：改 mac。
-        idx.writeText(good.replace("\"mac\":\"", "\"mac\":\"x"), Charsets.UTF_8)
-        assertFalse("手改 mac ⇒ 红", WorkScopeStore.verifyIndex(root, "书A"))
-        // 手改 2：改 roleId（保留 mac）——角色集合与真目录对不上。
+        // 手改 1：改 checksum。
+        idx.writeText(good.replace("\"checksum\":\"", "\"checksum\":\"x"), Charsets.UTF_8)
+        assertFalse("手改 checksum ⇒ 红", WorkScopeStore.verifyIndex(root, "书A"))
+        // 手改 2：改 roleId（保留 checksum）——角色集合与真目录对不上。
         idx.writeText(good.replace("\"roleId\":\"hero\"", "\"roleId\":\"villain\""), Charsets.UTF_8)
         assertFalse("手改 roleId ⇒ 红", WorkScopeStore.verifyIndex(root, "书A"))
         // 手改 3：加一条假角色（锚点取 roles 数组结尾，逐字匹配）。
@@ -234,6 +237,100 @@ class WorkScopeTest {
         assertEquals(0, WorkScopeStore.actualEntries(root, "全新作品").size)
         assertNull("目录不存在 ⇒ 索引不造", WorkScopeStore.regenerateIndex(root, "全新作品"))
         assertFalse("无索引验签红", WorkScopeStore.verifyIndex(root, "全新作品"))
+    }
+
+    // ── 1204 R1 / F1：原子写，半截件不冒充 ─────────────────────────────
+
+    @Test
+    fun `R1_F1_回读不一致的半截件绝不替换目标`() {
+        val root = freshRoot("atomic-half")
+        val dir = File(root, WorkScopePaths.workDir("书A")).also { it.mkdirs() }
+        val target = File(dir, WorkScopePaths.SPEC_NAME)
+        val full = """{"characters":[{"roleId":"hero","values":{"face.shape":["鹅蛋"]}}]}"""
+        val truncated = full.substring(0, full.length / 2)
+        assertFalse("自检：截断确实产生不同文本", truncated == full)
+        // 负例：注入「只写前半截」，模拟写中断。读回不一致 ⇒ 不替换，目标不许出现半截 JSON。
+        val ok = WorkScopeStore.writeAtomic(target, full) { f, t ->
+            f.writeText(t.substring(0, t.length / 2), Charsets.UTF_8)
+        }
+        assertFalse("半截写必须失败", ok)
+        assertFalse("半截件绝不冒充目标", target.isFile)
+        assertEquals("失败只清自建临时件，不留垃圾", 0, dir.listFiles()?.count { it.name.endsWith(".tmp") } ?: 0)
+        // 正例：完整写 ⇒ 逐字一致。
+        assertTrue("整段写成功", WorkScopeStore.writeAtomic(target, full))
+        assertEquals("落盘逐字一致", full, target.readText(Charsets.UTF_8))
+    }
+
+    @Test
+    fun `R1_迁移走原子写且原文件零删`() {
+        val root = freshRoot("migrate-atomic")
+        val legacy = legacySpec(root, """{"characters":[]}""")
+        val r = WorkScopeStore.migrate(root, "书A", true)
+        assertTrue("迁移成功", r.ok)
+        val target = WorkScopeStore.specFile(root, "书A")!!
+        assertEquals("迁移落点逐字同旧档", legacy.readText(Charsets.UTF_8), target.readText(Charsets.UTF_8))
+        assertTrue("原文件仍在", legacy.isFile)
+        assertEquals("无残留临时件", 0, target.parentFile!!.listFiles()?.count { it.name.endsWith(".tmp") } ?: 0)
+    }
+
+    // ── 1204 R2 / F2：索引回执三态 ─────────────────────────────────────
+
+    @Test
+    fun `R2_F2_无角色目录回执不许说索引已重建`() {
+        val root = freshRoot("receipt-nodir")
+        legacySpec(root, """{"characters":[]}""")
+        val r = WorkScopeStore.migrate(root, "书A", true)
+        assertTrue("迁移本身成功", r.ok)
+        assertEquals("索引态＝无角色目录未生成", IndexRebuildState.NO_ROLE_DIR, r.indexState)
+        assertFalse("不许固定写已重建", r.reason.contains("索引已重建"))
+        assertTrue("回执要点名无角色目录", r.reason.contains("无角色目录"))
+        assertNull("不造索引文件", WorkScopeStore.indexFile(root, "书A"))
+    }
+
+    @Test
+    fun `R2_三态各有真实例且失败态可注入`() {
+        val root = freshRoot("receipt-3states")
+        File(File(ws(root, "书A"), WorkScopePaths.ROLE_DIR), "hero").also { it.mkdirs() }
+        // 失败态：目录在，但写盘被注入成半截 ⇒ FAILED，索引文件不出现。
+        val fail = WorkScopeStore.rebuildIndexReceipt(root, "书A") { f, t ->
+            f.writeText(t.substring(0, t.length / 2), Charsets.UTF_8)
+        }
+        assertEquals(IndexRebuildState.FAILED, fail.state)
+        assertNull("失败不给文本", fail.text)
+        assertTrue("理由点名写入失败", fail.detail.contains("写入失败"))
+        assertNull("失败不留索引", WorkScopeStore.indexFile(root, "书A"))
+        // 成功态：同一目录，正常写 ⇒ REBUILT 且验签过。
+        val ok = WorkScopeStore.rebuildIndexReceipt(root, "书A")
+        assertEquals(IndexRebuildState.REBUILT, ok.state)
+        assertNotNull(ok.text)
+        assertTrue("重建后验签过", WorkScopeStore.verifyIndex(root, "书A"))
+        // 无角色目录态：另一个作品，目录不存在。
+        assertEquals(
+            IndexRebuildState.NO_ROLE_DIR,
+            WorkScopeStore.rebuildIndexReceipt(root, "书B").state,
+        )
+    }
+
+    // ── 1204 R3 / F3：checksum 改名与旧名兼容 ──────────────────────────
+
+    @Test
+    fun `R3_新名checksum与旧名mac兼容读`() {
+        val root = freshRoot("checksum-compat")
+        roleBody(root, "书A", "hero", "A")
+        val text = WorkScopeStore.regenerateIndex(root, "书A")!!
+        assertTrue("新索引写 checksum 名", text.contains("\"checksum\":\""))
+        assertFalse("新索引不再写 mac 名", text.contains("\"mac\":\""))
+        val idx = File(File(ws(root, "书A"), WorkScopePaths.ROLE_DIR), WorkScopePaths.INDEX_NAME)
+        val parsed = WorkScopeIndex.parse(text)!!
+        assertEquals("纯函数新名可读", WorkScopeIndex.checksum("书A", parsed.roles), parsed.checksum)
+        // 兼容读旧名：字段名换回 mac、值不变，仍须验过。
+        val legacyText = text.replace("\"checksum\":\"", "\"mac\":\"")
+        idx.writeText(legacyText, Charsets.UTF_8)
+        assertTrue("旧名 mac 的索引仍验过", WorkScopeStore.verifyIndex(root, "书A"))
+        assertEquals("解析旧名拿到同一摘要", parsed.checksum, WorkScopeIndex.parse(legacyText)!!.checksum)
+        // 负例：旧名下把值改错仍须红。
+        idx.writeText(legacyText.replace("\"mac\":\"", "\"mac\":\"x"), Charsets.UTF_8)
+        assertFalse("旧名也防误改", WorkScopeStore.verifyIndex(root, "书A"))
     }
 
     // ── R8：硬规七（全 internal，顶层无 public） ────────────────────────

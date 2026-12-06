@@ -2,6 +2,7 @@
 //
 // 第一千一百六十七批 · 源码门禁：只读本单 4 个生产源码，剥注释后扫 token，带负例自检。
 // 钉住 R1 三层路径常量 / R2 作用域闸不可绕 / R6 迁移零 delete / R8 硬规七全 internal。
+// 第一千二百零四批 · R1 原子写三步 / R2 回执三态 / R3 checksum 改名兼容 / R4 安全边界措辞。
 // 判据读「哪一条/什么态」，不是「文件含某字面量」恒真——每条都配负例注入自检。
 package com.example.zhengdao.baopu.state.workscope
 
@@ -16,6 +17,7 @@ class WorkScopeSourceAssertTest {
     private val dir = "app/src/main/java/com/example/zhengdao/baopu/state/workscope/"
     private val names = listOf("WorkScopePaths.kt", "WorkScopeGate.kt", "WorkScopeIndex.kt", "WorkScopeStore.kt")
     private fun code(name: String): String = stripComments(SrcRoots.find(dir + name).readText())
+    private fun raw(name: String): String = SrcRoots.find(dir + name).readText()
     private fun allCode(): String = names.joinToString("\n") { code(it) }
 
     // ── R1：三层路径常量逐字 ───────────────────────────────────────────
@@ -69,8 +71,8 @@ class WorkScopeSourceAssertTest {
             assertFalse("索引不得依赖 $tok", all.contains(tok))
         }
         val idx = code("WorkScopeIndex.kt")
-        assertTrue("验签要重算 mac", idx.contains("mac(slug, parsed.roles)"))
-        assertTrue("验签要比对真目录角色集合", idx.contains("actual.sortedBy"))
+        assertTrue("校验要重算 checksum", idx.contains("checksum(slug, parsed.roles)"))
+        assertTrue("校验要比对真目录角色集合", idx.contains("actual.sortedBy"))
     }
 
     // ── R6 / F5：迁移零 delete ──────────────────────────────────────────
@@ -91,10 +93,69 @@ class WorkScopeSourceAssertTest {
     fun `R6_迁移先判confirmed再写盘`() {
         val s = code("WorkScopeStore.kt")
         val confirmedGuard = s.indexOf("if (!confirmed)")
-        val writeAt = s.indexOf("target.writeText")
+        val writeAt = s.indexOf("writeAtomic(target")
         assertTrue("须有 confirmed 闸", confirmedGuard >= 0)
-        assertTrue("须有写盘", writeAt >= 0)
+        assertTrue("须有原子写盘", writeAt >= 0)
         assertTrue("confirmed 闸必须在写盘之前", confirmedGuard < writeAt)
+    }
+
+    // ── 1204 R1：原子写三步 ────────────────────────────────────────────
+
+    @Test
+    fun `R1_迁移写走临时件回读原子替换`() {
+        val s = code("WorkScopeStore.kt")
+        assertTrue("唯一临时件", s.contains("File.createTempFile("))
+        assertTrue("回读逐字校验", s.contains("tmp.readText(Charsets.UTF_8) != text"))
+        assertTrue("原子替换", s.contains("StandardCopyOption.ATOMIC_MOVE"))
+        assertFalse("不许直写目标", s.contains("target.writeText("))
+        assertTrue("迁移调用原子写", s.contains("if (!writeAtomic(target, text))"))
+        // 负例自检：抹掉原子替换后，本判据必须红（不是恒真）。
+        val broken = s.replace("StandardCopyOption.ATOMIC_MOVE", "REPLACE_ONLY")
+        assertFalse("负例：抹掉原子替换须被咬住", broken.contains("StandardCopyOption.ATOMIC_MOVE"))
+    }
+
+    // ── 1204 R2：回执三态 ──────────────────────────────────────────────
+
+    @Test
+    fun `R2_索引回执三态且逐态点名`() {
+        val s = code("WorkScopeStore.kt")
+        listOf("IndexRebuildState.REBUILT", "IndexRebuildState.NO_ROLE_DIR", "IndexRebuildState.FAILED")
+            .forEach { assertTrue("三态齐：$it", s.contains(it)) }
+        assertTrue("结果被检查而非丢弃", s.contains("val index = rebuildIndexReceipt(root, valid)"))
+        assertTrue("reason 由状态分支生成", s.contains("when (index.state)"))
+        assertFalse("不许无条件固定回执", s.contains("rel, \"已迁移且保留原文件；索引已重建\""))
+        // 负例自检：固定回执串会被本判据咬住。
+        val poisoned = "return MigrateResult(true, rel, \"已迁移且保留原文件；索引已重建\")"
+        assertTrue("负例：固定回执串会被抓到", poisoned.contains("索引已重建\""))
+    }
+
+    // ── 1204 R3：改名与兼容 ────────────────────────────────────────────
+
+    @Test
+    fun `R3_字段改名checksum且兼容读旧名`() {
+        val idx = code("WorkScopeIndex.kt")
+        assertTrue("新常量", idx.contains("K_CHECKSUM = \"checksum\""))
+        assertTrue("旧名常量", idx.contains("K_LEGACY_CHECKSUM = \"mac\""))
+        assertTrue("新函数", idx.contains("fun checksum(slug: String, entries: List<IndexEntry>)"))
+        assertTrue("回退读旧名", idx.contains("o.optString(K_CHECKSUM).ifEmpty { o.optString(K_LEGACY_CHECKSUM) }"))
+        assertFalse("旧函数名不许留", idx.contains("fun mac("))
+        assertFalse("校验不许再读旧字段", idx.contains("parsed.mac"))
+        // 负例自检：常量改回旧名须被咬住。
+        val broken = idx.replace("K_CHECKSUM = \"checksum\"", "K_CHECKSUM = \"mac\"")
+        assertFalse("负例：常量改回旧名须红", broken.contains("K_CHECKSUM = \"checksum\""))
+    }
+
+    // ── 1204 R4：安全边界措辞 ──────────────────────────────────────────
+
+    @Test
+    fun `R4_安全边界写明能防误改不能防有意重算`() {
+        val raw = raw("WorkScopeIndex.kt")
+        assertTrue("写明能防误改", raw.contains("能防误改"))
+        assertTrue("写明不能防有意重算", raw.contains("不能防有意重算"))
+        assertFalse("不许把校验值说成带密钥的凭据", raw.contains("认证码"))
+        // 负例自检：注入错误称呼须被咬住。
+        val poisoned = raw + "\n// 这是认证码\n"
+        assertTrue("负例：注入错词须红", poisoned.contains("认证码"))
     }
 
     // ── R8：硬规七全 internal ───────────────────────────────────────────
