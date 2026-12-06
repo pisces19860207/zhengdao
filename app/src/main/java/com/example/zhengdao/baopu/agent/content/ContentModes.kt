@@ -33,6 +33,9 @@ internal enum class ContentSource(val cn: String) {
     CARD_DECLARATION("卡片声明"),
     TOOL_NAMESPACE("工具命名空间"),
     TEXT_FEATURE("文本特征"),
+
+    /** 1188 ②：一句里 CREATE 与 TOOL 同时出现 ⇒ 不猜，回退 WORK，回执点名「文本多意图」。 */
+    TEXT_MIXED("文本多意图"),
     WORKSPACE_PATH("工作区路径"),
     DEFAULT_WORK("默认 WORK"),
     ;
@@ -61,6 +64,9 @@ internal object ContentModeResolver {
     private val ON_DEMAND_MARKS = listOf("按设定", "带设定", "注入设定", "校准注入")
     private val CREATE_PATH = listOf("novel", "小说")
     private val TOOL_PATH = listOf("sheet", "表格", "query")
+
+    /** 1188 ① 否定前缀：紧贴关键词左侧出现 ⇒ 该词不计分（只在现有规则上加，不扩关键词表）。 */
+    private val NEGATION_PREFIXES = listOf("不用", "先不", "暂不", "不", "别")
 
     fun resolve(verdict: ModeVerdict, signals: ContentSignals): ContentDecision {
         if (verdict is ModeVerdict.Present) return from990(verdict)
@@ -104,15 +110,55 @@ internal object ContentModeResolver {
         return null
     }
 
+    /**
+     * 文本里命中的每个词 + 是否被否定前缀压住（1188 ①）。
+     *
+     * 词还是 [CREATE_TEXT] / [TOOL_TEXT] 那些，不新增关键词表；这里只回答「这次命中算不算数」。
+     */
+    fun textHits(text: String?): List<TextHit> {
+        if (text.isNullOrBlank()) return emptyList()
+        return (CREATE_TEXT + TOOL_TEXT).flatMap { word ->
+            occurrences(text, word).map { at -> TextHit(word, negated = isNegated(text, at)) }
+        }
+    }
+
+    /** 一次文本命中：被否定的词不计分（negated 标记只给回执与判据看）。 */
+    data class TextHit(val word: String, val negated: Boolean)
+
+    private fun occurrences(text: String, word: String): List<Int> {
+        val out = mutableListOf<Int>()
+        var from = 0
+        while (true) {
+            val at = text.indexOf(word, from)
+            if (at < 0) break
+            out += at
+            from = at + word.length
+        }
+        return out
+    }
+
+    private fun isNegated(text: String, at: Int): Boolean {
+        val left = text.substring(maxOf(0, at - 2), at)
+        return NEGATION_PREFIXES.any { left.endsWith(it) }
+    }
+
+    /**
+     * 文本只作辅助（1188 三条）：
+     * ① 被否定前缀压住的词不计分；② CREATE 与 TOOL 同时出现 ⇒ 不猜，回退 WORK；
+     * ③ 会话设置／卡片声明／工具命名空间已在 [resolve] 前两级返回，文本排在它们之后。
+     */
     private fun fromText(text: String?): ContentDecision? {
         if (text.isNullOrBlank()) return null
-        if (CREATE_TEXT.any { text.contains(it) }) {
-            return ContentDecision(ContentMode.CREATE, ContentSource.TEXT_FEATURE)
+        val hits = textHits(text).filterNot { it.negated }
+        if (hits.isEmpty()) return null
+        val create = hits.any { it.word in CREATE_TEXT }
+        val tool = hits.any { it.word in TOOL_TEXT }
+        return when {
+            create && tool -> ContentDecision(ContentMode.WORK, ContentSource.TEXT_MIXED)
+            create -> ContentDecision(ContentMode.CREATE, ContentSource.TEXT_FEATURE)
+            tool -> ContentDecision(ContentMode.TOOL, ContentSource.TEXT_FEATURE)
+            else -> null
         }
-        if (TOOL_TEXT.any { text.contains(it) }) {
-            return ContentDecision(ContentMode.TOOL, ContentSource.TEXT_FEATURE)
-        }
-        return null
     }
 
     private fun fromPath(path: String?): ContentDecision? {
