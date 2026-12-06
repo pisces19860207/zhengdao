@@ -206,19 +206,39 @@ data class Provider(
 
     init {
 
-        require(isPermittedBaseUrl(baseUrl)) {
+        // 第 1209 批：唯一例外是「未配置」哨兵（[UNCONFIGURED_ID]）—— 它存在的意义
+        // 就是"什么都别发出去"，baseUrl / model 留空是**故意**的：任何拿它拼 URL 的
+        // 调用方当场抛（fails fast），而不是打到别人家。若把这两条 require 也套到它身上，
+        // `Providers` 这个 object 一初始化就抛 ExceptionInInitializerError，
+        // 全仓每个碰到 Providers 的测试都会连带红（1208 交付时 166 条红的真因）。
+        // 其余每个 Provider（预设 / 自定义 / 测试夹具）照旧：https（或环回 http）＋ model 非空。
+        if (id != UNCONFIGURED_ID) {
 
-            "provider baseUrl 必须是 https（或环回 http，仅限本机测试）：$baseUrl"
+            require(isPermittedBaseUrl(baseUrl)) {
+
+                "provider baseUrl 必须是 https（或环回 http，仅限本机测试）：$baseUrl"
+
+            }
+
+            require(model.isNotBlank()) { "provider model 不能为空（id=$id）" }
 
         }
-
-        require(model.isNotBlank()) { "provider model 不能为空（id=$id）" }
 
     }
 
 
 
     companion object {
+
+        /**
+         * 「未配置」哨兵的 id（第 1209 批；第 1208 批只落了 id 字面量）。
+         *
+         * 抽成常量是为了让 [Provider.init] 能**精确**放行这一个哨兵——按字面量比较，
+         * 别的 Provider 就算 baseUrl 写错也照旧当场炸，闸门没有整体放松。
+         *
+         * `internal`：公开面零变化（硬规七无需登记）；它只是本模块内部的一条判据。
+         */
+        internal const val UNCONFIGURED_ID = "unconfigured"
 
         /**
 
@@ -545,7 +565,7 @@ object Providers {
      * baseUrl / model 留空串：任何拿它去发请求的调用方会**立刻失败**，而不是打到别人家。
      */
     val UNCONFIGURED = Provider(
-        id = "unconfigured",
+        id = Provider.UNCONFIGURED_ID,
         label = "未配置",
         protocol = LlmProtocol.OPENAI_COMPAT,
         baseUrl = "",
