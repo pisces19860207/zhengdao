@@ -72,4 +72,56 @@ class CommonUnitsSourceAssertTest {
         assertTrue("须真是 commonsense 包源码", "package com.example.zhengdao.baopu.science.units.commonsense" in code)
         assertTrue("须真有换算入口", "internal object CommonMeasure" in code)
     }
+
+    // ── 1194 复审②：钱票/工分用 Double 的风险只记录，不做定点重构 ────
+
+    @Test
+    fun `R3_货币Double风险有TODO与整数分定点说明`() {
+        val src = rawSource() // TODO 在注释里，必须扫原文，不能用剥过注释的 codeOf
+        assertTrue("钱票段须留 TODO(1194)", "TODO(1194)" in src)
+        assertTrue("TODO 须点明 Double 误差风险", "浮点误差" in src)
+        assertTrue("TODO 须给出将来方向：整数分", "整数分" in src)
+        assertTrue("TODO 须给出将来方向：定点数", "定点数" in src)
+        assertTrue("本批不许做定点重构", "不做定点重构" in src)
+    }
+
+    @Test
+    fun `R3_本批未引入定点类型_边界不扩工程`() {
+        val code = codeOf(rawSource())
+        assertTrue("不许引入 BigDecimal（定点重构属另单）", "BigDecimal" !in code)
+        assertTrue("不许引入 java.math（定点重构属另单）", "java.math" !in code)
+    }
+
+    // ── 1194 复审③：口径是「基础单位换算子集」，不许说成全表 ────────
+
+    @Test
+    fun `R4_源码口径写子集并列未纳入条目`() {
+        val src = rawSource()
+        assertTrue("源码头须写「基础单位换算子集已实现」", "基础单位换算子集已实现" in src)
+        for (item in listOf("一斗米", "水桶", "一节课", "半晌", "一炷香", "布票", "鸡蛋", "火柴")) {
+            assertTrue("源码头未纳入清单缺 $item", item in src)
+        }
+        assertTrue("源码头不许自称覆盖全表", "全表已机器化" !in src)
+    }
+
+    // ── 1194 复审①：两道有限性闸的源码存在性（行为断言在 CommonUnitsTest） ──
+
+    @Test
+    fun `R1_入口有限性闸真在convert内`() {
+        val code = codeOf(rawSource())
+        val body = code.substringAfter("fun convert(value: Double, from: CommonUnit, to: CommonUnit)")
+            .substringBefore("fun convert(value: Double, fromLabel: String, toLabel: String)")
+        assertTrue("入口须查 !value.isFinite()", "!value.isFinite()" in body)
+        assertTrue("入口须在 scale 之前拒收", body.indexOf("!value.isFinite()") < body.indexOf("scale("))
+    }
+
+    @Test
+    fun `R2_出口有限性闸真在Ok之前`() {
+        val code = codeOf(rawSource())
+        val body = code.substringAfter("fun convert(value: Double, from: CommonUnit, to: CommonUnit)")
+            .substringBefore("fun convert(value: Double, fromLabel: String, toLabel: String)")
+        assertTrue("出口须算 converted = scale(...)", "converted = scale(" in body)
+        assertTrue("出口须查 !converted.isFinite()", "!converted.isFinite()" in body)
+        assertTrue("出口闸须在 Ok 之前", body.indexOf("!converted.isFinite()") < body.indexOf("MeasureResult.Ok"))
+    }
 }

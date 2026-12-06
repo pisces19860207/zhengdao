@@ -154,4 +154,56 @@ class CommonUnitsTest {
             assertClose("同单位 ${u.label}", 3.25, ok(CommonMeasure.convert(3.25, u, u)))
         }
     }
+
+    // ── 1194 复审①：非有限值入口 / 溢出出口，一律不许 Ok ────────────
+
+    @Test
+    fun `B1_NaN入口返回非Ok`() {
+        val r = CommonMeasure.convert(Double.NaN, CommonUnit.LI, CommonUnit.METER)
+        assertTrue("NaN 不许包成 Ok，实得 $r", r !is MeasureResult.Ok)
+        assertEquals("non-finite-input", absentReason(r))
+    }
+
+    @Test
+    fun `B1_正无穷入口返回非Ok`() {
+        val r = CommonMeasure.convert(Double.POSITIVE_INFINITY, CommonUnit.LI, CommonUnit.METER)
+        assertTrue("Infinity 不许包成 Ok，实得 $r", r !is MeasureResult.Ok)
+        assertEquals("non-finite-input", absentReason(r))
+    }
+
+    @Test
+    fun `B1_负无穷入口返回非Ok`() {
+        val r = CommonMeasure.convert(Double.NEGATIVE_INFINITY, CommonUnit.LI, CommonUnit.METER)
+        assertTrue("-Infinity 不许包成 Ok，实得 $r", r !is MeasureResult.Ok)
+        assertEquals("non-finite-input", absentReason(r))
+    }
+
+    @Test
+    fun `B1_字符串入口也挡非有限值`() {
+        for (bad in listOf(Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY)) {
+            assertEquals(
+                "字符串入口 $bad 不许 Ok",
+                "non-finite-input",
+                absentReason(CommonMeasure.convert(bad, "里", "米")),
+            )
+        }
+    }
+
+    @Test
+    fun `B2_极大值溢出返回非Ok`() {
+        // 1 里 = 500 m；Double.MAX_VALUE × 500 × 100 必溢出 ⇒ 出口拦下，不许 Ok(Infinity)。
+        val r = CommonMeasure.convert(Double.MAX_VALUE, CommonUnit.LI, CommonUnit.CENTIMETER)
+        assertTrue("溢出不许包成 Ok，实得 $r", r !is MeasureResult.Ok)
+        assertEquals("overflow", absentReason(r))
+    }
+
+    @Test
+    fun `B2_极大值不溢出仍可换算_不误伤`() {
+        // 同单位不乘除、不溢出 ⇒ 仍须 Ok（防「见极大就一律拒」的过松判据）。
+        assertClose(
+            "MAX 同单位原样",
+            Double.MAX_VALUE,
+            ok(CommonMeasure.convert(Double.MAX_VALUE, CommonUnit.METER, CommonUnit.METER)),
+        )
+    }
 }

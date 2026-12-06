@@ -15,6 +15,11 @@
 // ⭐ 不猜：表里没有的单位 ⇒ `Absent("unknown-unit")`；量纲不同 ⇒ `Absent("dimension-mismatch")`。
 // 口语／旧制（一步 0.7 m 与 1.4 m）是**两个独立枚举项**，没有「默认步」——不许一个值通吃。
 //
+// 1194 复审补强（边界）：①入口与出口都查有限性，NaN/±Infinity/溢出一律 Absent，绝不包成 Ok；
+// ②钱票/工分仍用 Double，只留 TODO 记录误差风险（本批不做定点重构）；
+// ③口径是「**1132 的基础单位换算子集已实现**」——1132 表里一斗米/水桶/一节课/半晌/一炷香/
+// 布票/鸡蛋/火柴等**未纳入换算**（见 1194 交付报告），不许把本件说成覆盖全表。
+//
 // 零 android import：本包只依赖 Kotlin 标准库 + 981 同包 UnitSystem。
 package com.example.zhengdao.baopu.science.units.commonsense
 
@@ -92,6 +97,8 @@ internal enum class CommonUnit(
     MINUTE(CommonDimension.TIME, "分钟", UnitOrigin.METRIC, 60.0),
 
     // ── 钱票（§五） ──────────────────────────────────────────────
+    // TODO(1194): 钱票与工分的 base/换算仍用 Double，累加会产生浮点误差（账目类折算尤其敏感）。
+    // 将来单独立项改成**整数分**或**定点数**；本批只记录风险，不做定点重构、不改枚举口径。
     FEN_MONEY(CommonDimension.MONEY, "分钱", UnitOrigin.STATUTORY, 0.01),
     YUAN(CommonDimension.MONEY, "元", UnitOrigin.STATUTORY, 1.0),
 
@@ -109,12 +116,21 @@ internal enum class CommonUnit(
  */
 internal object CommonMeasure {
 
-    /** 类型化换算：表内单位之间。 */
+    /** 类型化换算：表内单位之间。入口/出口各查一次有限性，非法一律 Absent，绝不返回 Ok。 */
     fun convert(value: Double, from: CommonUnit, to: CommonUnit): MeasureResult {
+        // 1194 复审①·入口：NaN / Infinity / -Infinity 一律挡在门外，不许进 scale、更不许包成 Ok。
+        if (!value.isFinite()) {
+            return MeasureResult.Absent("non-finite-input")
+        }
         if (from.dimension != to.dimension) {
             return MeasureResult.Absent("dimension-mismatch")
         }
-        return MeasureResult.Ok(scale(value, from, to))
+        // 1194 复审①·出口：乘除溢出成 NaN / ±Infinity 的一律挡住，绝不包成 Ok。
+        val converted = scale(value, from, to)
+        if (!converted.isFinite()) {
+            return MeasureResult.Absent("overflow")
+        }
+        return MeasureResult.Ok(converted)
     }
 
     /** 字符串换算：标签不在表里 ⇒ `Absent("unknown-unit")`；不做任何近似。 */
