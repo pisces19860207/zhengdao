@@ -98,14 +98,18 @@ class ProviderSwitchTest {
     }
 
     @Test
-    fun 自定义通道缺一件就退回免费车道() {
+    fun 自定义通道缺一件就退回未配置() {
         val baseOnly = ProviderPrefs.resolve(
             channelId = ProviderPrefs.CHANNEL_CUSTOM,
             keyFor = { null },
             customBase = "https://api.deepseek.com/v1",
             customModel = "",
         )
-        assertEquals("缺 model 不许当成自定义通道", Providers.OPENROUTER_FREE.id, baseOnly.id)
+        assertEquals("缺 model 不许当成自定义通道", Providers.UNCONFIGURED.id, baseOnly.id)
+        // 第 1208/1209 批：退回的必须是「什么都没配」——空 baseUrl 与空 model 是**故意**的，
+        // 任何拿它拼 URL 的地方当场失败，而不是悄悄打到某一家（原先这里退回免费车道）。
+        assertEquals("退回未配置时不许带 baseUrl", "", baseOnly.baseUrl)
+        assertEquals("退回未配置时不许带 model", "", baseOnly.model)
 
         val plainHttp = ProviderPrefs.resolve(
             channelId = ProviderPrefs.CHANNEL_CUSTOM,
@@ -113,7 +117,8 @@ class ProviderSwitchTest {
             customBase = "http://example.com/v1",
             customModel = "m",
         )
-        assertEquals("明文 http 非环回不许放行", Providers.OPENROUTER_FREE.id, plainHttp.id)
+        assertEquals("明文 http 非环回不许放行", Providers.UNCONFIGURED.id, plainHttp.id)
+        assertEquals("退回未配置时不许带 baseUrl", "", plainHttp.baseUrl)
     }
 
     @Test
@@ -132,8 +137,11 @@ class ProviderSwitchTest {
     }
 
     @Test
-    fun 未知通道号_退回免费车道() {
+    fun 未知通道号_退回未配置() {
         val got = ProviderPrefs.resolve(channelId = "no-such-channel", keyFor = { "x" })
-        assertEquals(Providers.OPENROUTER_FREE.id, got.id)
+        // 出厂不许自带默认通道（1208）：认不出的 id 不再兜底到免费车道。
+        assertEquals(Providers.UNCONFIGURED.id, got.id)
+        assertEquals("", got.baseUrl)
+        assertEquals("", got.model)
     }
 }

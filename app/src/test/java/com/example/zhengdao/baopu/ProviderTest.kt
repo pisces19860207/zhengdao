@@ -137,6 +137,26 @@ class ProviderTest {
     }
 
     @Test
+    fun `未配置哨兵_空baseUrl空model_不进预设表_其余仍当场炸`() {
+        // 第 1208/1209 批：出厂不许自带默认通道。「未配置」是**哨兵**，不是预设。
+        val u = Providers.UNCONFIGURED
+        assertEquals("unconfigured", u.id)
+        assertEquals("", u.baseUrl)
+        assertEquals("", u.model)
+        assertEquals("", u.apiKey)
+        assertFalse("哨兵不许混进预设表", Providers.all().any { it.id == u.id })
+        assertNull("of() 不许把哨兵当预设解析出来", Providers.of("unconfigured"))
+        // 负例（1209 变异判据）：放行只针对**这一个 id**——同样的空 baseUrl / 空 model
+        // 换个 id 照样当场炸。没有这两条，把 Provider.init 的两条 require 整段删掉也全绿。
+        assertThrows(IllegalArgumentException::class.java) {
+            Provider("not-unconfigured", "x", LlmProtocol.OPENAI_COMPAT, "", "m")
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            Provider("not-unconfigured", "x", LlmProtocol.OPENAI_COMPAT, "https://ok.com/v1", "")
+        }
+    }
+
+    @Test
     fun `免费限额写在数据层_仓库不再有硬编码免费模型清单`() {
         // ①「免费限额 UI 明示」：数字是 ① 官方口径（2026-10-22 两处交叉核对），不编。
         val hint = Providers.FREE_QUOTA_HINT

@@ -172,7 +172,7 @@ class CustomProtocolTest {
     }
 
     @Test
-    fun 协议选择不绕过baseUrl校验_非法地址仍回免费车道() {
+    fun 协议选择不绕过baseUrl校验_非法地址仍回未配置() {
         val p = ProviderPrefs.resolve(
             channelId = ProviderPrefs.CHANNEL_CUSTOM,
             keyFor = { key },
@@ -180,7 +180,10 @@ class CustomProtocolTest {
             customModel = "claude-sonnet-4-5",
             customProtocol = ProviderPrefs.PROTOCOL_ANTHROPIC,
         )
-        assertEquals("明文 http 非环回：先过 URL 闸，协议选择不能把它放进来", Providers.OPENROUTER_FREE.id, p.id)
+        // 1208 起：回的不是免费车道，而是「未配置」（空 baseUrl / 空 model）。
+        assertEquals("明文 http 非环回：先过 URL 闸，协议选择不能把它放进来", Providers.UNCONFIGURED.id, p.id)
+        assertEquals("退回未配置时不许带 baseUrl", "", p.baseUrl)
+        assertEquals("退回未配置时不许带 model", "", p.model)
         assertEquals(LlmProtocol.OPENAI_COMPAT, p.protocol)
     }
 
