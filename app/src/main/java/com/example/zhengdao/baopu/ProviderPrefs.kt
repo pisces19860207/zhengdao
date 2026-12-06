@@ -87,7 +87,7 @@ internal object ProviderPrefs {
 
     /** 当前通道 id（UI 弹层初始选中态用；不算 provider 解析，不算第二入口）。 */
     fun currentChannelId(context: Context): String =
-        prefs(context).getString(KEY_CHANNEL, null) ?: Providers.OPENROUTER_FREE.id
+        prefs(context).getString(KEY_CHANNEL, null) ?: ""
 
     /**
      * 只翻「当前通道」选择位（第六十四批安全点切换的落点）。
@@ -386,11 +386,12 @@ internal object ProviderPrefs {
                         model = model,
                         apiKey = key,
                     )
-                }.getOrDefault(Providers.OPENROUTER_FREE)
+                }.getOrDefault(Providers.UNCONFIGURED)
             }
-            return Providers.OPENROUTER_FREE
+            return Providers.UNCONFIGURED
         }
-        val chosen = Providers.of(channelId ?: "") ?: Providers.OPENROUTER_FREE
+        // 第 1208 批（用户 2026-12-06）：没配置就是没配置 —— 不再兜底到 OPENROUTER_FREE。
+        val chosen = Providers.of(channelId ?: "") ?: return Providers.UNCONFIGURED
         val userKey = keyFor(chosen.id)?.trim().orEmpty()
         val withKey = if (userKey.isEmpty()) chosen else Providers.withUserKey(chosen, userKey)
         val picked = presetModelFor(chosen.id) ?: return withKey

@@ -530,6 +530,28 @@ object Providers {
 
      */
 
+    /**
+     * 「未配置」——出厂态：用户还没填任何通道。
+     *
+     * **不是预设**（不进 [all]）：它没有 baseUrl、没有 model、没有 key，
+     * 只是让「还没配」这件事在类型上显形，而不是悄悄兜底到某一家。
+     *
+     * 由来（第 1208 批，用户 2026-12-06 定）：
+     * 出厂不许自带默认模型与默认公司 —— 原先 [ProviderPrefs.resolve] 在没配置时
+     * 兜底到 [OPENROUTER_FREE]，等于出厂就把用户的请求指向 openrouter.ai、
+     * 还替用户选了一个 `nvidia/nemotron-3.5-super-vl:free`。
+     * 用户原话：「就不能默认模型还有公司，只能让用户自己填，尤其出厂就不能带这些东西」。
+     *
+     * baseUrl / model 留空串：任何拿它去发请求的调用方会**立刻失败**，而不是打到别人家。
+     */
+    val UNCONFIGURED = Provider(
+        id = "unconfigured",
+        label = "未配置",
+        protocol = LlmProtocol.OPENAI_COMPAT,
+        baseUrl = "",
+        model = "",
+    )
+
     fun all(): List<Provider> =
 
         listOf(OPENAI_COMPAT, DEEPSEEK, ANTHROPIC, GEMINI, OPENROUTER_FREE)
