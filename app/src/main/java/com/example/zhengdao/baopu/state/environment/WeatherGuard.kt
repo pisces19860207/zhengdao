@@ -18,7 +18,7 @@
 //   来源与日期是出处元数据，不进档位行——所以本包「零数值」可整行扫，不靠跳段取巧。
 package com.example.zhengdao.baopu.state.environment
 
-import com.example.zhengdao.baopu.state.bodyparts.BodyPartGuard
+import com.example.zhengdao.baopu.state.wording.WordingGate
 
 /** 五条运行期判据＋三条夹具的共同落点。 */
 internal object WeatherGuard {
@@ -52,11 +52,15 @@ internal object WeatherGuard {
         require(hits.isEmpty()) { "档位与影响只写档、不写读数（命中「" + hits.joinToString("、") + "」）" }
     }
 
-    /** 805 那把尺子（长度／面积／百分比／色号／判定词）：不另立第二套。 */
+    /**
+     * 805 那把尺子（长度／面积／百分比／色号／判定词）：不另立第二套。
+     * 真源在 state/wording/WordingGate——它零 import、纯字符串，天候包直接用它，
+     * 不必绕道 state/bodyparts（1144 打回选项①）。
+     */
     fun rejectShape(text: String) {
-        BodyPartGuard.rejectMeasures(text)
-        BodyPartGuard.rejectAbsoluteColor(text)
-        BodyPartGuard.rejectDiagnosis(text)
+        WordingGate.rejectMeasures(text)
+        WordingGate.rejectAbsoluteColor(text)
+        WordingGate.rejectDiagnosis(text)
     }
 
     // ── R2 每档一句 ──────────────────────────────────────────────────────────

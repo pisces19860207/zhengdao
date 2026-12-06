@@ -3,8 +3,8 @@
 //
 // 第一千一百四十四批 · 对外出口：一条判定（[WeatherFinding]）与一行天候（[WeatherSnapshot]）。
 //
-// 两道闸都过：805 的 [BodyPartGuard]（长度／面积／百分比／色号／判定词）＋
-// 本包零数值闸（[WeatherGuard.rejectNumeric]）。
+// 两道闸都过：805 的文字口径闸（长度／面积／百分比／色号／判定词，真源
+// [WordingGate]）＋本包零数值闸（[WeatherGuard.rejectNumeric]）。
 // 档位行里**不含来源与日期**——那两项是出处元数据，混进来就会让「零数值」被批号与日期顶掉。
 package com.example.zhengdao.baopu.state.environment
 

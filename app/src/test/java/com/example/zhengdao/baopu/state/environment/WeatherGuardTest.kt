@@ -1,6 +1,7 @@
 // 独立开发声明：本文件为本项目原创，不含对第三方源码的拷贝。
 package com.example.zhengdao.baopu.state.environment
 
+import com.example.zhengdao.baopu.state.wording.WordingGate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -180,6 +181,32 @@ class WeatherGuardTest {
         assertTrue("Temperature" in WeatherGuard.declaredNames("internal enum class Temperature("))
         // 嵌套块注释也要剥干净。
         assertEquals(emptyList<Any>(), WeatherGuard.declaredNames(TestStrip.strip("/* 外 /* 内 */ internal enum class Disaster( */")))
+    }
+
+    // ── 805 文字口径闸（真源 WordingGate）在天候出口上仍有牙 ────────────────────
+
+    @Test
+    fun `805_出口带长度单位或判定词即抛_干净出口不抛`() {
+        val ok = WeatherFinding(WeatherVerdict.PASS, WeatherCodes.OK_TEMP, "气温档只写体感与后果")
+        assertTrue("干净出口不该抛", ok.line().contains(WeatherCodes.OK_TEMP))
+
+        val measure = runCatching {
+            WeatherFinding(WeatherVerdict.PASS, WeatherCodes.OK_TEMP, "约三厘米")
+        }.exceptionOrNull()
+        assertTrue("带长度单位必须抛", measure is IllegalArgumentException)
+        assertTrue(
+            "消息须来自度量闸：${measure?.message}",
+            measure!!.message!!.startsWith(WordingGate.MEASURE_REJECT),
+        )
+
+        val diag = runCatching {
+            WeatherFinding(WeatherVerdict.PASS, WeatherCodes.OK_TEMP, "疑似异常")
+        }.exceptionOrNull()
+        assertTrue("带判定词必须抛", diag is IllegalArgumentException)
+        assertTrue(
+            "消息须来自判定词闸：${diag?.message}",
+            diag!!.message!!.startsWith(WordingGate.DIAGNOSIS_REJECT),
+        )
     }
 }
 
