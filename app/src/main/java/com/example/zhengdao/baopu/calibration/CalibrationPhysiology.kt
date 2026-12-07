@@ -14,6 +14,8 @@
 //   · 状态行可逐场变：每次现读 provider，不进指纹、不缓存。
 package com.example.zhengdao.baopu.calibration
 
+import com.example.zhengdao.baopu.state.need.NeedInject
+import com.example.zhengdao.baopu.state.need.NeedReading
 import com.example.zhengdao.baopu.state.physiology.LightPhysiologySolver
 import com.example.zhengdao.baopu.state.physiology.PhysioInputs
 import com.example.zhengdao.baopu.state.readback.BodyReadback
@@ -61,6 +63,33 @@ internal object CalibrationPhysiology {
     @Volatile
     var sceneProvider: (() -> PhysioScene?)? = null
 
+    /**
+     * 1225 · 三维需要读数的装配插入点（A#2：原来 `state.need` 在 src/main 零外部引用）。
+     * 生产端默认 null＝没有真源；真源接上后只喂这里，不改本文件、不改 722 三行格式。
+     */
+    @Volatile
+    var needProvider: (() -> NeedReading)? = null
+
+    /** 需要槽标签：饥·歇回·寒反应短写，守 722 的 90 字上限。 */
+    private const val NEED_SLOT_LABEL = "饥歇寒"
+
+    /**
+     * 1225 · 唯一消费者：把三维需要读数接进 [状态] 行的那一段。
+     *
+     * 出行与否走 1187 的唯一出口 [NeedInject.lines]：Measured ⇒ 有档名出行；
+     * Absent／无源 ⇒ 空表，只留「未接入」位，**不写「饱／一刻钟／打寒战」那组看起来正常的值**。
+     * 槽位恒在（与 722 其余四项同形），改的只是它有没有档名。
+     */
+    internal fun needStatusSlot(): String {
+        val reading = needProvider?.invoke()
+        val emitted = reading?.let { NeedInject.lines(it) }.orEmpty()
+        if (emitted.isEmpty()) return "$NEED_SLOT_LABEL:${ReadbackLines.UNWIRED}"
+        val measured = reading as? NeedReading.Measured
+            ?: return "$NEED_SLOT_LABEL:${ReadbackLines.UNWIRED}"
+        val tiers = listOf(measured.hunger.label, measured.rest.label, measured.thermal.label)
+        return "$NEED_SLOT_LABEL:" + tiers.joinToString("/")
+    }
+
     /** 现读状态行：读不到任何逐场档 ⇒ 722 的留位形状（话头按事实改写）。 */
     fun statusLine(): String {
         val have = solveReadings()
@@ -70,7 +99,10 @@ internal object CalibrationPhysiology {
                 out = out.replace("${key.label}:${ReadbackLines.UNWIRED}", "${key.label}:${r.value.trim()}")
             }
         }
-        return ReadbackLines.clip(out.replace(STALE_SUFFIX, suffixOf(have)))
+        // 1225：三维需要读数接进 [状态] 行。槽位恒在；Absent 只留位，不写"正常"。
+        val suffix = suffixOf(have)
+        val withNeed = out.replace(STALE_SUFFIX, "") + " · " + needStatusSlot() + suffix
+        return ReadbackLines.clip(withNeed)
     }
 
     /** 治理只读用：状态行现在拿到几条真读数（不改任何取行逻辑）。 */
