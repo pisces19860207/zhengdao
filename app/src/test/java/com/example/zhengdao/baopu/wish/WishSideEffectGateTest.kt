@@ -20,15 +20,19 @@ import java.io.File
 class WishSideEffectGateTest {
 
     private lateinit var workspaceRoot: File
+    // 2026-12-07（607 水位）：四类产物循环里反复 setUp()，只删最后一次会漏 3 个目录。
+    private val allRoots = mutableListOf<File>()
 
     @Before
     fun setUp() {
         workspaceRoot = File.createTempFile("zd-w510-se", "").let { it.delete(); it.mkdirs(); it }
+        allRoots += workspaceRoot
     }
 
     @After
     fun tearDown() {
-        workspaceRoot.deleteRecursively()
+        allRoots.forEach { it.deleteRecursively() }
+        allRoots.clear()
     }
 
     /** 一套「什么都不写真东西」的端口：只有落账是真的（writeDraft 记次数但不落盘）。 */

@@ -22,6 +22,8 @@ class WishSandboxIOTest {
 
     private lateinit var workspace: File
     private lateinit var cacheRoot: File
+    // 2026-12-07（607 水位）：persona() 每次现建 proj/glob，必须一起收（ci #2410 真因之一）。
+    private val personaDirs = mutableListOf<File>()
 
     @Before
     fun setUp() {
@@ -33,11 +35,17 @@ class WishSandboxIOTest {
     fun tearDown() {
         workspace.deleteRecursively()
         cacheRoot.deleteRecursively()
+        personaDirs.forEach { it.deleteRecursively() }
+        personaDirs.clear()
     }
 
     private fun tempDir(tag: String) = File.createTempFile(tag, "").let { it.delete(); it.mkdirs(); it }
 
-    private fun persona() = PersonaFiles(projectRoot = tempDir("zd-w516-proj"), globalRoot = tempDir("zd-w516-glob"))
+    private fun persona(): PersonaFiles {
+        val proj = tempDir("zd-w516-proj").also { personaDirs += it }
+        val glob = tempDir("zd-w516-glob").also { personaDirs += it }
+        return PersonaFiles(projectRoot = proj, globalRoot = glob)
+    }
 
     /** 技能资产读件：生产接 Context.assets，测试接仓库同一段字节（同一份文件）。 */
     private fun repoAsset(name: String): String? {

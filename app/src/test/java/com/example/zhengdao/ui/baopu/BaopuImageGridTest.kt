@@ -6,6 +6,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.After
 import org.junit.Test
 
 /**
@@ -34,6 +35,16 @@ import org.junit.Test
  * 本文件的宽度断言全部用这两个实测数字，不用"看起来差不多"的圆数。
  */
 class BaopuImageGridTest {
+
+    // 2026-12-07（607 水位）：原先只靠 deleteOnExit，测试进程不退出就永远不删
+    // （ci #2410 的 zd30-* 泄漏）；改成显式 @After 收口。
+    private val tempRoots = mutableListOf<File>()
+
+    @After
+    fun cleanTempRoots() {
+        tempRoots.forEach { it.deleteRecursively() }
+        tempRoots.clear()
+    }
 
     private fun repoFile(rel: String): File =
         File(rel).let { if (it.isFile) it else File("app/$rel") }
@@ -218,7 +229,7 @@ class BaopuImageGridTest {
     private fun tempRootWith(vararg rel: String): File {
         val root = File(System.getProperty("java.io.tmpdir"), "zd30-" + System.nanoTime())
         assertTrue("建不了临时工作区", root.mkdirs())
-        root.deleteOnExit()
+        tempRoots += root
         rel.forEach { r ->
             val f = File(root, r)
             f.parentFile?.mkdirs()

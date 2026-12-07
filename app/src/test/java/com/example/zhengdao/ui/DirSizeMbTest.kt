@@ -88,22 +88,26 @@ class DirSizeMbTest {
         File(outside, "big.bin").writeBytes(ByteArray(5 * 1024 * 1024))
 
         val d = scratch("withlink")
-        File(d, "keep.bin").writeBytes(ByteArray(1024 * 1024))
-        val linkOk = runCatching {
-            java.nio.file.Files.createSymbolicLink(
-                File(d, "link_to_outside").toPath(),
-                outside.toPath(),
-            )
-        }.isSuccess
+        try {
+            File(d, "keep.bin").writeBytes(ByteArray(1024 * 1024))
+            val linkOk = runCatching {
+                java.nio.file.Files.createSymbolicLink(
+                    File(d, "link_to_outside").toPath(),
+                    outside.toPath(),
+                )
+            }.isSuccess
 
-        // E-138：本机（Windows 非开发者模式）建不了软链。以前整段不跑却记成「通过」＝假绿，
-        // 改成显式跳过，让这条与 Rust 侧成对的回归锁的缺口在报告里可见。
-        TestAssume.symlinkUnsupported(linkOk)
+            // E-138：本机（Windows 非开发者模式）建不了软链。以前整段不跑却记成「通过」＝假绿，
+            // 改成显式跳过，让这条与 Rust 侧成对的回归锁的缺口在报告里可见。
+            // 2026-12-07（607 水位）：跳过是从这里 throw 的，清理必须放 finally——
+            // 否则 zd-dirsize-t-*-outside/withlink 两个目录会留在 build/tmp（ci #2410）。
+            TestAssume.symlinkUnsupported(linkOk)
 
-        // 只应算到 keep.bin 的 1 MiB，不把 outside 的 5 MiB 带进来
-        assertEquals(1L, SystemInfoProvider.dirSizeMb(d))
-
-        d.deleteRecursively()
-        outside.deleteRecursively()
+            // 只应算到 keep.bin 的 1 MiB，不把 outside 的 5 MiB 带进来
+            assertEquals(1L, SystemInfoProvider.dirSizeMb(d))
+        } finally {
+            d.deleteRecursively()
+            outside.deleteRecursively()
+        }
     }
 }

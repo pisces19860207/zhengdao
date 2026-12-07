@@ -19,6 +19,9 @@ class WishDeliveryLedgerTest {
 
     private lateinit var workspace: File
     private lateinit var cacheRoot: File
+    // 2026-12-07（607 水位）：persona 的 proj/glob 是每次 ports() 现建的，
+    // 只删 workspace/cache 会把这些目录留在 build/tmp 里（ci #2410 实测超预算 23 个）。
+    private val personaDirs = mutableListOf<File>()
 
     @Before
     fun setUp() {
@@ -37,13 +40,21 @@ class WishDeliveryLedgerTest {
     fun tearDown() {
         workspace.deleteRecursively()
         cacheRoot.deleteRecursively()
+        personaDirs.forEach { it.deleteRecursively() }
+        personaDirs.clear()
     }
 
     private fun tempDir(tag: String) = File.createTempFile(tag, "").let { it.delete(); it.mkdirs(); it }
 
+    private fun persona(): PersonaFiles {
+        val proj = tempDir("zd-w516-dl-proj").also { personaDirs += it }
+        val glob = tempDir("zd-w516-dl-glob").also { personaDirs += it }
+        return PersonaFiles(projectRoot = proj, globalRoot = glob)
+    }
+
     private fun ports() = WishIOWiring.ports(
         workspace = workspace,
-        persona = PersonaFiles(projectRoot = tempDir("zd-w516-dl-proj"), globalRoot = tempDir("zd-w516-dl-glob")),
+        persona = persona(),
         cacheRoot = cacheRoot,
         readSkillAsset = { name ->
             val rel = "src/main/assets/baopu/skills/$name/SKILL.md"

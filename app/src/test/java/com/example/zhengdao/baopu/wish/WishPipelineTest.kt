@@ -17,6 +17,9 @@ import java.io.File
 class WishPipelineTest {
 
     private lateinit var root: File
+    // 2026-12-07（607 水位）：`四类产物都能走通流水` 在循环里反复 setUp()，
+    // 旧写法只删最后一次的 root（ci #2410 实测 zd-wish* 残留）。
+    private val allRoots = mutableListOf<File>()
     private var promoted = false
     private var rolledBack = false
     private var draftWritten = false
@@ -25,6 +28,7 @@ class WishPipelineTest {
     @Before
     fun setUp() {
         root = File.createTempFile("zd-wish", "").let { it.delete(); it.mkdirs(); it }
+        allRoots += root
         promoted = false
         rolledBack = false
         draftWritten = false
@@ -33,7 +37,8 @@ class WishPipelineTest {
 
     @After
     fun tearDown() {
-        root.deleteRecursively()
+        allRoots.forEach { it.deleteRecursively() }
+        allRoots.clear()
     }
 
     private fun happyPorts() = WishPorts(
