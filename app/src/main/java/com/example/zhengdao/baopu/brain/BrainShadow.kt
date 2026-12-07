@@ -19,6 +19,15 @@ package com.example.zhengdao.baopu.brain
 import java.io.File
 
 /**
+ * 第一千一百八十五批：轮末在内存留下的**本轮样本**，供第 4 读数源现取（零 IO、不读账本）。
+ *
+ * 每轮开跑先清空，只装这一轮真写成的那些物类；读源抛错/没跑影子 ⇒ 空表 ⇒ 出行 absent。
+ * 这里只留"已经算好的两相结果"，右相仍是 [runZone] 独立算的——不碰左相的推算函数。
+ */
+@Volatile
+internal var latestSamples: List<NeuralSample> = emptyList()
+
+/**
  * 喂给影子的一行"只读上下文"：物类 id、既有档、刺激档、本轮时长。
  *
  * 这四个字段全部来自调用方**已经算好**的读数——影子不自己推导代理档（否则就成了
@@ -65,7 +74,11 @@ internal object BrainShadow {
         feeds: List<ShadowFeed>,
         enabled: Boolean = ENABLED_DEFAULT,
     ): Int {
-        if (!enabled || feeds.isEmpty()) return 0
+        if (!enabled) return 0
+        // 1185：本轮样本只装这一轮真写成的物类；上一轮的不许串到这一轮的读数里。
+        // 先清空再判 feeds —— 本轮一个物类都没跑，读数层就该看见"缺"，而不是上一轮的残值。
+        latestSamples = emptyList()
+        if (feeds.isEmpty()) return 0
         val recorder = ShadowRecorder.under(globalRoot)
         return feeds.count { feed ->
             runCatching { recordOne(recorder, round, feed) }.getOrDefault(false)
@@ -105,6 +118,14 @@ internal object BrainShadow {
             proxyTier = feed.proxyTier,
             snnTier = shadow.turgorTier,
             spikeRate = shadow.spikeRate,
+        )
+        // 1185：账写成之后才留样本——读源只看见真落过账的轮次，缺一项就缺一项。
+        latestSamples = latestSamples + NeuralSample(
+            zone = feed.zoneId,
+            proxyTier = feed.proxyTier,
+            turgorTier = shadow.turgorTier,
+            adaptTier = shadow.adaptTier,
+            arousalTier = shadow.arousalTier,
         )
         return true
     }

@@ -17,6 +17,7 @@
 package com.example.zhengdao.baopu.inspect
 
 import android.content.Context
+import com.example.zhengdao.baopu.brain.BrainReadoutRuntime
 import com.example.zhengdao.baopu.brain.BrainShadow
 import com.example.zhengdao.baopu.habit.habitOnRunSettled
 import com.example.zhengdao.baopu.insula.insulaOnRunSettled
@@ -64,6 +65,15 @@ internal object TriggerWiring {
                 run = { root, round, feeds ->
                     BrainShadow.onRoundEnd(root, round, feeds, enabled = true)
                 },
+            )
+        }
+        // 第一千一百八十五批：类脑三档是第 4 个读数源。只往 738 尾部那条多贡献者出口注册，
+        // **不另开缝**；注册本身也是旁路，不参与 ran 计数，取不到读数时由读数层写 absent。
+        // 放在脑影守卫之后：829 的守卫锚点、实参顺序与"顶层"位置一个字都不动。
+        safe("神经读数") {
+            BrainReadoutRuntime.install()
+            com.example.zhengdao.baopu.calibration.CalibrationWiring.addBodyLine(
+                BrainReadoutRuntime.contributor,
             )
         }
         return ran
