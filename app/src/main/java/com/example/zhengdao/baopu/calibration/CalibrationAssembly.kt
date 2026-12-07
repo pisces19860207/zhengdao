@@ -127,9 +127,17 @@ internal object CalibrationAssembly {
         // 取不到 / 七档没写 ⇒ GenitalShapeFeed 返回 null ⇒ 空表 ⇒ 与没有本单逐字节一致
         // （不编默认身子这条纪律照旧：缺一档就整块不出，不拿中性档凑一行）。
         GenitalShapeRuntime.install({ GenitalShapeFeed.blockOf(current().state) })
-        // ② PhysiologyProvider 的缝在 CalibrationPhysiology.sceneProvider：658 已合入本基线，
-        //    但它的入参（六类逐场档位）在本单允许的数据源 660/665/719/711 里都没有 ⇒ 保持未绑，
-        //    状态行按事实留"未接入＋前置单"。真源单落地时只改这一行，装配层其余不动。
+        // ② PhysiologyProvider 的缝在 CalibrationPhysiology.sceneProvider ——【1236 明文决定·2026-12-07】
+        //    「本项目不提供逐场档位」：scene 恒 absent，生产端该缝恒 null，是有意决定，不是欠账。
+        //    理由（1236 已判，详见 1236-交付-2026-12-07.md）：
+        //      · 六类逐场档位＝环境温度/湿度/活动强度/时长/情绪/个体差异，是 658 求解器入参的形状；
+        //        658 已合入，但数据源 660（身体设定）/665/719/711 都不产出这六类逐场值；
+        //      · 卡（1207）只写不逐场变的身份体态，场景声明（1229 SceneSpec 五字段）无「逐场档」字段，
+        //        1229 契约 SceneState 四组（人物/环境/动作/结果）也没有它们的位置——要接就得另开一套，
+        //        违反 1229「不另开一套」口径；
+        //      · 658 自己禁拿合成基线当读数（档位必须带出处＋时点），无真源时编档＝编读数。
+        //    故状态行按事实留"未接入＋前置单"，resetForTest 之外生产零赋值（源码断言钉住）。
+        //    将来若真源出现，须先改 1229 的 SceneSpec/SceneState 立位置、再另单接入，不放宽本决定。
         CalibrationWiring.entryProvider = { zones -> entries(zones) }
         CalibrationWiring.notesObserver = { notes -> observe(notes) }
         // ③ FactsProvider：711 索引 / 719 事实片 / 723 变体的取数（只读原文，解析在 738 那侧复用）。
