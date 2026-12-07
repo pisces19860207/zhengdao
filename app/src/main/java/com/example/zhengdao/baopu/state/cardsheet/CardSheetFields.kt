@@ -53,7 +53,7 @@ private fun anchorWords(id: String): () -> List<String> = { AnchorFields.spec(id
 private fun anchorSubset(id: String, vararg keep: String): () -> List<String> =
     { AnchorFields.spec(id).words.filter { it in keep } }
 
-/** 1202 三轴的整轴取词（Axis 只作键，档名取回，不抄字面）。 */
+/** 1202 三轴的整轴取词（Axis 只作键；1222 起 AXIS_WORDS 本身取自 747，档名全程不抄字面）。 */
 private fun axisWords(axis: Axis): () -> List<String> = { AXIS_WORDS.getValue(axis) }
 
 /**
@@ -141,10 +141,10 @@ internal object SheetFields {
         add(number(SheetGroup.BODY, "girthThigh", "大腿围", "cm", "1201 §2.2④；>0 且有限"))
         add(number(SheetGroup.BODY, "girthArm", "臂围", "cm", "1201 §2.2④；>0 且有限"))
 
-        // ⑤ 封闭档——三轴逐字取 1202（本单不立第二套）；腹型无闭集；姿态引 805
-        add(closed(SheetGroup.BODY_CLOSURE, "frame", "骨架", "1202 CardGenTypes.kt:42-46（AXIS_WORDS·FRAME）", words = axisWords(Axis.FRAME)))
-        add(closed(SheetGroup.BODY_CLOSURE, "muscle", "肌肉", "1202 CardGenTypes.kt:42-46（AXIS_WORDS·MUSCLE）", words = axisWords(Axis.MUSCLE)))
-        add(closed(SheetGroup.BODY_CLOSURE, "fat", "体脂", "1202 CardGenTypes.kt:42-46（AXIS_WORDS·FAT）", words = axisWords(Axis.FAT)))
+        // ⑤ 封闭档——三轴经 1202 AXIS_WORDS 取 747 真源（本单不立第二套）；腹型无闭集；姿态引 805
+        add(closed(SheetGroup.BODY_CLOSURE, "frame", "骨架", "1202 AXIS_WORDS←747 AnchorFields.body.frame", words = axisWords(Axis.FRAME)))
+        add(closed(SheetGroup.BODY_CLOSURE, "muscle", "肌肉", "1202 AXIS_WORDS←747 AnchorFields.body.muscle", words = axisWords(Axis.MUSCLE)))
+        add(closed(SheetGroup.BODY_CLOSURE, "fat", "体脂", "1202 AXIS_WORDS←747 AnchorFields.body.fat", words = axisWords(Axis.FAT)))
         add(closed(SheetGroup.BODY_CLOSURE, "abdomen", "腹型", "1201 §2.2⑤：747 无此字段，先 absent，不新造档"))
         add(closed(SheetGroup.BODY_CLOSURE, "posture", "姿态", "BodyPartGrades.kt:36-40（805 三档）") { Posture.entries.map { it.label } })
 

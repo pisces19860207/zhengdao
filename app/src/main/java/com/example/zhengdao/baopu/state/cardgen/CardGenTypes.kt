@@ -7,10 +7,12 @@
 //
 // 三条结构纪律：
 //   ① 顶层声明全 internal ⇒ 公开面零变化（硬规七，978 先例，无需登记入口覆盖账）；
-//   ② 生成值只引用既有封闭档名（frame 窄中宽／muscle 无薄中厚／fat 低中高，
-//      取自 AnchorFields 既有档），本包一个新档都不造；
+//   ② 生成值只引用既有封闭档名：1222 起 AXIS_WORDS 经 AnchorFields.spec(axis.fieldId)
+//      从 747 真源逐轴取回（一次真实引用，不再抄字面），本包一个新档都不造；
 //   ③ 输出四态 sealed：拒绝／互斥／冲突两案／单卡——结构上造不出「折中半案」。
 package com.example.zhengdao.baopu.state.cardgen
+
+import com.example.zhengdao.baopu.state.anchor.AnchorFields
 
 /** 生成授权。只有 [GRANTED] 能生成；无授权一律拒，绝不静默补全。 */
 internal enum class GenAuthorization { GRANTED, NONE }
@@ -37,13 +39,11 @@ internal enum class Axis(val fieldId: String) {
     FRAME("body.frame"), MUSCLE("body.muscle"), FAT("body.fat");
 }
 
-/** 既有封闭档名，逐字取自 AnchorSpecTable 的 body.frame／body.muscle／body.fat 行。
+/** 既有封闭档名：1222 起不再抄字面，逐轴从 747 的 AnchorFields.spec 取回。
+ *  Axis.fieldId 即 747 字段 id（body.frame／body.muscle／body.fat）；档表的唯一真相仍在 747。
  *  声明在 [BodyLevels] 之前，避免顶层 `val` 初始化顺序造成的 NPE。 */
-internal val AXIS_WORDS: Map<Axis, List<String>> = mapOf(
-    Axis.FRAME to listOf("窄", "中", "宽"),
-    Axis.MUSCLE to listOf("无", "薄", "中", "厚"),
-    Axis.FAT to listOf("低", "中", "高"),
-)
+internal val AXIS_WORDS: Map<Axis, List<String>> =
+    Axis.entries.associateWith { axis -> AnchorFields.spec(axis.fieldId).words }
 
 /** 三轴档序：值即 [AXIS_WORDS] 的下标，不写绝对值、不写比率。 */
 internal data class BodyLevels(val frame: Int, val muscle: Int, val fat: Int) {
