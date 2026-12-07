@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>1221 · 悬浮卡 · 高保真稿</title>
+<style>
+:root{
+  --font-sans:"PingFang SC","Microsoft YaHei","Noto Sans SC",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --font-mono:ui-monospace,Consolas,"Courier New",monospace;
+  --fs-22:22px;--fs-17:17px;--fs-15:15px;--fs-13:13px;--fs-11:11px;--fs-10:10px;--fs-9:9px;
+  --r-8:8px;--r-10:10px;--r-12:12px;--r-16:16px;--r-24:24px;--r-pill:999px;
+  --bg:#EAF1FB;--bg-glow-a:#F7FBFF;--bg-glow-b:#E8F2FF;
+  --surface:#FFFFFF;--surface-glass:rgba(255,255,255,.94);--surface-soft:#F7FAFF;
+  --page:#F4F8FF;--page-2:#F0F4FB;
+  --primary:#1471FE;--primary-deep:#0B57D0;--primary-tint:#E8F1FF;--primary-tint-2:#D7E7FF;--on-primary:#FFFFFF;
+  --ink:#0B1038;--ink-2:#5A6785;--ink-3:#8C99B5;
+  --hair:#DCE6F7;--hair-2:#EEF3FB;--line:#CFE0FF;--line-strong:#C9DBF7;
+  --overlay:rgba(11,16,56,.08);
+  --shadow-xs:0 3px 10px rgba(20,60,140,.05);
+  --shadow-md:0 8px 24px rgba(20,60,140,.08);
+  --shadow-lg:0 18px 40px rgba(12,40,100,.16);
+  --shadow-phone:0 30px 70px rgba(12,40,100,.18);
+  --shadow-primary:0 6px 14px rgba(20,113,254,.24);
+  --focus-ring:0 0 0 3px rgba(20,113,254,.22);
+  --phone-bg:#F7FAFF;--phone-line:#BFD4F4;
+  --code-bg:#F2F5FA;--code-ink:#43527A;
+  --sheet-bg:rgba(255,255,255,.975);
+  --ease:cubic-bezier(.22,.8,.24,1);
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;font-family:var(--font-sans);color:var(--ink);overflow-x:hidden;
+  background:radial-gradient(120% 80% at 20% 0%,var(--bg-glow-a) 0%,var(--bg) 55%,var(--bg-glow-b) 100%);
+  -webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit}
+
+.stage{min-height:100%;display:flex;align-items:center;justify-content:center;gap:44px;padding:28px 24px}
+
+/* ── 画布旁注（在机身之外） ───────────────────────── */
+.notes{width:288px;flex:none}
+.notes h1{margin:0 0 6px;font-size:var(--fs-22);line-height:1.3;letter-spacing:.2px}
+.notes .sub{margin:0 0 18px;font-size:var(--fs-13);color:var(--ink-2);line-height:1.7}
+.how{list-style:none;margin:0 0 16px;padding:0;display:flex;flex-direction:column;gap:8px}
+.how li{background:var(--surface);border:1px solid var(--hair);border-radius:var(--r-12);
+  padding:10px 12px;font-size:var(--fs-13);line-height:1.6;color:var(--ink-2);box-shadow:var(--shadow-xs)}
+.how b{display:block;color:var(--ink);font-size:var(--fs-13);margin-bottom:2px}
+.how i{font-style:normal;color:var(--primary);font-weight:800;margin-right:6px}
+.tips{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px}
+.tips li{font-size:var(--fs-11);color:var(--ink-3);line-height:1.7;padding-left:12px;position:relative}
+.tips li::before{content:"";position:absolute;left:0;top:8px;width:4px;height:4px;border-radius:50%;background:var(--line-strong)}
+
+/* ── 机身 ─────────────────────────────────────────── */
+.phone{position:relative;flex:none;width:min(390px,100%);height:min(844px,calc(100dvh - 56px));min-height:600px;
+  border-radius:42px;background:var(--phone-bg);border:1px solid var(--phone-line);
+  box-shadow:var(--shadow-phone),inset 0 2px 0 var(--surface);overflow:hidden;overflow:clip;
+  display:flex;flex-direction:column;isolation:isolate}
+.status{flex:none;height:44px;display:flex;align-items:flex-end;justify-content:space-between;
+  padding:0 22px 6px;font-size:var(--fs-11);font-weight:700;color:var(--ink-2);letter-spacing:.4px}
+.status .sig{display:flex;align-items:flex-end;gap:3px}
+.status .sig i{display:block;width:3px;border-radius:1px;background:var(--ink-3)}
+.status .sig i:nth-child(1){height:4px}.status .sig i:nth-child(2){height:6px}
+.status .sig i:nth-child(3){height:8px}.status .sig i:nth-child(4){height:10px}
+.status .bat{width:22px;height:11px;border:1.5px solid var(--ink-3);border-radius:3px;position:relative;margin-left:5px}
+.status .bat::after{content:"";position:absolute;left:1.5px;top:1.5px;bottom:1.5px;width:11px;border-radius:1px;background:var(--ink-3)}
+.topbar{flex:none;padding:6px 22px 12px;border-bottom:1px solid var(--hair-2);text-align:center;
+  font-size:var(--fs-15);font-weight:800;letter-spacing:.6px;color:var(--ink)}
+
+.reader{flex:1;overflow-y:auto;padding:18px 22px 96px;scrollbar-width:none}
+.reader::-webkit-scrollbar{display:none}
+.kicker{display:inline-block;font-size:var(--fs-10);font-weight:800;color:var(--primary);
+  background:var(--primary-tint);border:1px solid var(--line);border-radius:var(--r-pill);padding:3px 9px;letter-spacing:.6px}
+.reader h2{margin:12px 0 14px;font-size:var(--fs-17);line-height:1.5;letter-spacing:.4px}
+.reader p{margin:0 0 14px;font-size:var(--fs-15);line-height:1.95;color:var(--ink);text-align:justify}
+.reader .tail{margin-top:18px;font-size:var(--fs-11);color:var(--ink-3);line-height:1.7}
+
+/* ── 幕布 ─────────────────────────────────────────── */
+.veil{position:absolute;inset:0;z-index:5;background:var(--overlay);opacity:0;pointer-events:none;transition:opacity .28s var(--ease)}
+.phone.open .veil{opacity:1;pointer-events:auto}
+
+/* ── FAB：静置时屏幕上唯一可点的东西 ───────────────── */
+.fab{position:absolute;right:18px;bottom:22px;z-index:8;width:56px;height:56px;padding:0;border:0;border-radius:50%;
+  background:var(--primary);color:var(--on-primary);cursor:pointer;display:grid;place-items:center;
+  box-shadow:var(--shadow-primary),var(--shadow-md);
+  transition:transform .34s var(--ease),background .18s,box-shadow .18s}
+.fab svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.fab:hover{background:var(--primary-deep)}
+.fab:active{box-shadow:var(--shadow-primary)}
+.fab:focus-visible{outline:0;box-shadow:var(--focus-ring),var(--shadow-primary)}
+.phone.open .fab{transform:translateY(calc(-1 * var(--lift,440px)))}
+.phone.dragging .fab,.phone.dragging .sheet{transition:none}
+
+/* ── 抽屉 ─────────────────────────────────────────── */
+.sheet{position:absolute;left:0;right:0;bottom:0;z-index:6;max-height:452px;
+  display:flex;flex-direction:column;overflow:hidden;
+  background:var(--sheet-bg);border-top:1px solid var(--line);border-radius:var(--r-24) var(--r-24) 0 0;
+  box-shadow:var(--shadow-lg);backdrop-filter:blur(14px);
+  transform:translateY(104%);visibility:hidden;
+  transition:transform .34s var(--ease),visibility 0s .34s}
+.phone.open .sheet{transform:translateY(0);visibility:visible;transition:transform .34s var(--ease),visibility 0s 0s}
+.sheet-top{flex:none;touch-action:none;padding:8px 14px 0}
+.sheet-grab{width:42px;height:4px;border-radius:var(--r-pill);background:var(--line-strong);margin:0 auto 10px}
+.seg{display:flex;background:var(--page-2);border-radius:var(--r-10);padding:3px;gap:3px}
+.seg button{flex:1;border:0;background:transparent;border-radius:var(--r-8);padding:8px 4px;
+  font-size:var(--fs-13);color:var(--ink-2);cursor:pointer;white-space:nowrap;transition:background .18s,color .18s}
+.seg button.on{background:var(--surface);color:var(--primary);font-weight:800;box-shadow:var(--shadow-xs)}
+.seg button:focus-visible{outline:0;box-shadow:var(--focus-ring)}
+.sheet-body{flex:1;overflow-y:auto;padding:14px 14px 18px;touch-action:pan-y;scrollbar-width:none}
+.sheet-body::-webkit-scrollbar{display:none}
+.sheet-body [hidden]{display:none}
+
+/* 人物 */
+.card{background:var(--surface);border:1px solid var(--hair);border-radius:var(--r-16);box-shadow:var(--shadow-xs);overflow:hidden}
+.card-hd{display:flex;align-items:center;gap:8px;padding:11px 14px 9px;border-bottom:1px solid var(--hair-2)}
+.card-hd .tag{font-size:var(--fs-11);font-weight:800;color:var(--primary);background:var(--primary-tint);
+  border:1px solid var(--line);border-radius:var(--r-pill);padding:2px 9px;letter-spacing:.6px}
+.card-hd .hd-note{font-size:var(--fs-11);color:var(--ink-3)}
+.lines{list-style:none;margin:0;padding:4px 14px 8px}
+.lines li{display:flex;gap:12px;align-items:baseline;padding:10px 0;border-bottom:1px dashed var(--hair-2)}
+.lines li:last-child{border-bottom:0}
+.lines .k{flex:none;width:44px;font-size:var(--fs-11);color:var(--ink-3);letter-spacing:.4px}
+.lines .v{flex:1;font-size:var(--fs-15);line-height:1.7;color:var(--ink)}
+
+/* 此刻 */
+.blk{margin:0 0 14px}
+.blk:last-child{margin-bottom:0}
+.blk-hd{font-size:var(--fs-11);font-weight:800;color:var(--ink-3);letter-spacing:1.2px;margin:0 0 8px;padding-left:8px;
+  border-left:2px solid var(--line-strong)}
+.cells{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
+.cell{background:var(--surface);border:1px solid var(--hair);border-radius:var(--r-12);padding:9px 6px 10px;text-align:center}
+.cell .k{display:block;font-size:var(--fs-10);color:var(--ink-3);margin-bottom:4px;white-space:nowrap}
+.cell .v{display:block;font-size:var(--fs-15);font-weight:800;color:var(--ink);line-height:1.3}
+.cell.miss{background:var(--surface-soft);border-style:dashed;border-color:var(--line-strong)}
+.cell.miss .v{color:var(--ink-3);font-weight:700;letter-spacing:1px}
+.legend{margin:8px 0 0;font-size:var(--fs-10);color:var(--ink-3);line-height:1.6}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{height:26px;padding:0 10px;border-radius:var(--r-12);background:var(--primary-tint);color:var(--primary);
+  border:1px solid var(--line);font-size:var(--fs-11);display:inline-flex;align-items:center;white-space:nowrap}
+.act{background:var(--surface);border:1px solid var(--hair);border-radius:var(--r-12);padding:11px 13px;
+  font-size:var(--fs-15);line-height:1.8;color:var(--ink)}
+
+/* 下体块：初始收起，不做常驻醒目位 */
+.fold{display:flex;align-items:center;gap:8px;width:100%;text-align:left;cursor:pointer;
+  background:var(--surface-soft);border:1px dashed var(--line-strong);border-radius:var(--r-12);padding:9px 12px}
+.fold:focus-visible{outline:0;box-shadow:var(--focus-ring)}
+.fold-k{flex:none;font-size:var(--fs-11);font-weight:800;color:var(--ink-2);letter-spacing:1.2px}
+.fold-hint{flex:1;min-width:0;font-size:var(--fs-10);color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fold-act{flex:none;font-size:var(--fs-10);color:var(--ink-3);background:var(--surface);
+  border:1px solid var(--hair);border-radius:var(--r-pill);padding:2px 9px}
+.fold-body{margin-top:7px;background:var(--surface);border:1px solid var(--hair);border-radius:var(--r-12);padding:3px 12px 9px}
+.kv{margin:0}
+.kv-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px dashed var(--hair-2)}
+.kv-row:last-child{border-bottom:0}
+.kv dt{font-size:var(--fs-11);color:var(--ink-3);letter-spacing:.4px}
+.kv dd{margin:0;display:flex;align-items:center;gap:6px;font-size:var(--fs-13);font-weight:700;color:var(--ink)}
+.kv dd.miss{color:var(--ink-3);letter-spacing:1px}
+.mini{font-size:var(--fs-11);font-weight:700;color:var(--ink-2);background:var(--page-2);
+  border:1px solid var(--hair);border-radius:var(--r-8);padding:2px 7px;white-space:nowrap}
+
+/* 原始行 */
+.raw-hd{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:9px}
+.raw-title{font-size:var(--fs-11);font-weight:800;color:var(--ink-2);letter-spacing:.4px}
+.raw-toggle{flex:none;border:1px solid var(--line);background:var(--primary-tint);color:var(--primary);
+  border-radius:var(--r-pill);padding:4px 12px;font-size:var(--fs-11);font-weight:800;cursor:pointer}
+.raw-toggle:focus-visible{outline:0;box-shadow:var(--focus-ring)}
+.raw-hint{margin:0;font-size:var(--fs-11);color:var(--ink-3);line-height:1.7}
+.raw{margin:0;background:var(--code-bg);border:1px solid var(--hair);border-radius:var(--r-10);
+  padding:11px 12px;font-family:var(--font-mono);font-size:var(--fs-11);line-height:1.85;color:var(--code-ink);
+  white-space:pre;overflow-x:auto;scrollbar-width:thin}
+
+@media (max-width:900px){.notes{display:none}.stage{padding:0;gap:0}}
+@media (max-width:540px){
+  .phone{width:100%;height:100dvh;min-height:0;border:0;border-radius:0;box-shadow:none}
+}
+@media (prefers-reduced-motion:reduce){
+  .sheet,.fab,.veil{transition:none}
+}
+</style>
+</head>
+<body>
+<div class="stage">
+
+  <aside class="notes">
+    <h1>1221 · 悬浮卡</h1>
+    <p class="sub">高保真稿：先看长什么样、点开后怎么走。</p>
+    <ul class="how">
+      <li><i>①</i><b>展开</b>点右下角人形图标，底部抽屉升起。</li>
+      <li><i>②</i><b>切页签</b>人物 / 此刻 / 原始行，三屏都能到。</li>
+      <li><i>③</i><b>收起</b>再点一次图标，或按住抽屉往下拖。</li>
+    </ul>
+    <ul class="tips">
+      <li>原始行初始是折叠的，点「展开」看逐字原文。</li>
+      <li>缺值一律显示 —，不拿别的词顶替。</li>
+      <li>「此刻」第四块「下体」初始收起，点开才给当前档；只给档位词，不给尺寸、不给图。</li>
+      <li>档名逐字取真源：时相 1121 · 皮量 867 · 湿润 730 · 体毛 1010 · 气味 1190（未落 Kotlin，故清洁行给 —）。</li>
+      <li>夹具：地址末尾加 <b>#minor</b> 打开未成年角色版本，下体块整块不渲染。</li>
+      <li>配色沿用 v5 蓝基座；单文件、无外链、双击可开。</li>
+      <li>屏内数据是假数据，只保证形状对齐。</li>
+    </ul>
+  </aside>
+
+  <main class="phone" id="phone">
+    <div class="status" aria-hidden="true">
+      <span>9:41</span>
+      <span class="sig"><i></i><i></i><i></i><i></i><span class="bat"></span></span>
+    </div>
+    <div class="topbar">第三卷 · 夜行</div>
+
+    <div class="reader">
+      <span class="kicker">正文示例</span>
+      <h2>冻土路上的一担柴</h2>
+      <p>他把担子往肩上又送了送，脚下是冻硬的土路，踩上去没什么声响。</p>
+      <p>天阴着，山里的光淡得只剩一层灰。风从坡下上来，先过耳朵，再过脖子。</p>
+      <p>他没停，只是把步子放得更沉些，一级一级往上磨。肩上的绳子勒进棉袄，他换了个肩，右边先落下去。</p>
+      <p>远处有人喊了一声，声音散得很开。他没应，抬手摸了一下后颈，接着往上走。</p>
+      <p class="tail">示例段落，只用来看形状。</p>
+    </div>
+
+    <div class="veil" id="veil"></div>
+
+    <button class="fab" id="fab" type="button" aria-expanded="false" aria-controls="sheet" aria-label="悬浮卡">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="12" cy="8.2" r="3.7"/>
+        <path d="M4.8 20.2c0-3.9 3.2-6.3 7.2-6.3s7.2 2.4 7.2 6.3"/>
+      </svg>
+    </button>
+
+    <section class="sheet" id="sheet" aria-label="悬浮卡" aria-hidden="true">
+      <div class="sheet-top" id="sheetTop">
+        <div class="sheet-grab"></div>
+        <div class="seg" role="tablist" aria-label="悬浮卡页签">
+          <button type="button" role="tab" id="tab1" class="on" aria-selected="true" aria-controls="panel1" tabindex="0">人物</button>
+          <button type="button" role="tab" id="tab2" aria-selected="false" aria-controls="panel2" tabindex="-1">此刻</button>
+          <button type="button" role="tab" id="tab3" aria-selected="false" aria-controls="panel3" tabindex="-1">原始行</button>
+        </div>
+      </div>
+
+      <div class="sheet-body" id="sheetBody">
+        <!-- ① 人物 -->
+        <div role="tabpanel" id="panel1" aria-labelledby="tab1">
+          <div class="card">
+            <div class="card-hd"><span class="tag">角色卡</span><span class="hd-note">摘要</span></div>
+            <ul class="lines">
+              <li><span class="k">体态</span><span class="v">中等个头，清瘦偏结实</span></li>
+              <li><span class="k">眉眼</span><span class="v">眉浓，眼角略下垂</span></li>
+              <li><span class="k">说话</span><span class="v">语速偏慢，带本地口音</span></li>
+              <li><span class="k">小动作</span><span class="v">想事情时爱摸后颈</span></li>
+              <li><span class="k">手</span><span class="v">指节粗，掌心有旧茧</span></li>
+              <li><span class="k">步子</span><span class="v">走路脚掌外侧先着地</span></li>
+            </ul>
+          </div>
+        </div>
+
+        <!-- ② 此刻 -->
+        <div role="tabpanel" id="panel2" aria-labelledby="tab2" hidden>
+          <div class="blk">
+            <p class="blk-hd">身体</p>
+            <div class="cells">
+              <div class="cell"><span class="k">出汗</span><span class="v">少</span></div>
+              <div class="cell"><span class="k">心率</span><span class="v">中</span></div>
+              <div class="cell"><span class="k">疲劳</span><span class="v">中</span></div>
+              <div class="cell miss"><span class="k">turgor</span><span class="v">—</span></div>
+            </div>
+            <p class="legend">— 表示这一刻没读到，不作推断。</p>
+          </div>
+          <div class="blk">
+            <p class="blk-hd">场景</p>
+            <div class="chips">
+              <span class="chip">冬</span>
+              <span class="chip">阴</span>
+              <span class="chip">山路</span>
+              <span class="chip">光照弱</span>
+              <span class="chip">传声开阔</span>
+            </div>
+          </div>
+          <div class="blk">
+            <p class="blk-hd">动作</p>
+            <div class="act">扛着上坡，腰背发紧，步子沉，肩一高一低</div>
+          </div>
+          <div class="blk" id="lowerBlock">
+            <button type="button" class="fold" id="lowerToggle" aria-expanded="false" aria-controls="lowerBody">
+              <span class="fold-k">下体</span>
+              <span class="fold-hint">点开才显示当前档</span>
+              <span class="fold-act" id="lowerAct">展开</span>
+            </button>
+            <div class="fold-body" id="lowerBody" hidden>
+              <dl class="kv">
+                <div class="kv-row"><dt>时相</dt><dd>疲软</dd></div>
+                <div class="kv-row"><dt>皮量</dt><dd>适中</dd></div>
+                <div class="kv-row"><dt>清洁</dt><dd class="miss">—</dd></div>
+                <div class="kv-row"><dt>湿润</dt><dd>微湿</dd></div>
+                <div class="kv-row"><dt>体毛</dt><dd><span class="mini">分布 中</span><span class="mini">形状 自然</span></dd></div>
+              </dl>
+              <p class="legend">只给当前档，不给尺寸；缺档显示 —。</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- ③ 原始行 -->
+        <div role="tabpanel" id="panel3" aria-labelledby="tab3" hidden>
+          <div class="raw-hd">
+            <span class="raw-title">记录 738 · 尾部 8 行</span>
+            <button type="button" class="raw-toggle" id="rawToggle" aria-expanded="false" aria-controls="raw">展开</button>
+          </div>
+          <p class="raw-hint" id="rawHint">初始是折叠的，点「展开」看逐字原文。</p>
+          <pre class="raw" id="raw" hidden>738 | 00:41:07 | scene | 冬 阴 山路 光弱 响开阔
+738 | 00:41:07 | body  | 汗=少 心=中 疲=中 turgor=&lt;空&gt;
+738 | 00:41:08 | act   | 扛上坡 腰背紧 步沉 肩高低
+738 | 00:41:08 | note  | 换肩一次，右肩先落
+738 | 00:41:09 | body  | 汗=少 心=中 疲=中 turgor=&lt;空&gt;
+738 | 00:41:10 | act   | 上坡放缓，停顿两次
+738 | 00:41:11 | scene | 光弱 响开阔 视野内无人
+738 | 00:41:12 | end   | 尾部止</pre>
+        </div>
+      </div>
+    </section>
+  </main>
+
+</div>
+
+<script>
+(function(){
+  var phone=document.getElementById('phone');
+  var fab=document.getElementById('fab');
+  var sheet=document.getElementById('sheet');
+  var sheetTop=document.getElementById('sheetTop');
+  var sheetBody=document.getElementById('sheetBody');
+  var veil=document.getElementById('veil');
+  var tabs=[].slice.call(sheet.querySelectorAll('[role=tab]'));
+  var panels=[].slice.call(sheet.querySelectorAll('[role=tabpanel]'));
+  var rawToggle=document.getElementById('rawToggle');
+  var raw=document.getElementById('raw');
+  var rawHint=document.getElementById('rawHint');
+  var lowerBlock=document.getElementById('lowerBlock');
+  var lowerToggle=document.getElementById('lowerToggle');
+  var lowerBody=document.getElementById('lowerBody');
+  var lowerAct=document.getElementById('lowerAct');
+
+  /* 夹具：角色未成年 ⇒ 下体块整块不渲染（不做开关，直接从 DOM 摘掉） */
+  if(/minor/i.test(location.hash)&&lowerBlock){
+    lowerBlock.parentNode.removeChild(lowerBlock);
+    lowerBlock=null;lowerToggle=null;lowerBody=null;lowerAct=null;
+  }
+
+  function measure(){
+    phone.style.setProperty('--lift',(sheet.offsetHeight+12)+'px');
+  }
+  function keepStill(){
+    phone.scrollTop=0;
+    sheet.scrollTop=0;
+  }
+  function open(){
+    measure();
+    phone.classList.add('open');
+    fab.setAttribute('aria-expanded','true');
+    sheet.setAttribute('aria-hidden','false');
+    keepStill();
+    var on=sheet.querySelector('[role=tab].on');
+    if(on){try{on.focus({preventScroll:true});}catch(err){on.focus();}}
+  }
+  function close(){
+    phone.classList.remove('open');
+    fab.setAttribute('aria-expanded','false');
+    sheet.setAttribute('aria-hidden','true');
+    clearDrag();
+    keepStill();
+    try{fab.focus({preventScroll:true});}catch(err){fab.focus();}
+  }
+  function toggle(){phone.classList.contains('open')?close():open();}
+
+  fab.addEventListener('click',toggle);
+  veil.addEventListener('click',close);
+  document.addEventListener('keydown',function(e){
+    if(e.key==='Escape'&&phone.classList.contains('open')){close();}
+  });
+
+  function select(i,focus){
+    tabs.forEach(function(t,idx){
+      var on=idx===i;
+      t.classList.toggle('on',on);
+      t.setAttribute('aria-selected',on?'true':'false');
+      t.tabIndex=on?0:-1;
+      panels[idx].hidden=!on;
+    });
+    sheetBody.scrollTop=0;
+    measure();
+    keepStill();
+    if(focus){try{tabs[i].focus({preventScroll:true});}catch(err){tabs[i].focus();}}
+  }
+  tabs.forEach(function(t,idx){
+    t.addEventListener('click',function(){select(idx,false);});
+    t.addEventListener('keydown',function(e){
+      if(e.key==='ArrowRight'||e.key==='ArrowLeft'){
+        e.preventDefault();
+        var n=e.key==='ArrowRight'?(idx+1)%tabs.length:(idx-1+tabs.length)%tabs.length;
+        select(n,true);
+      }
+    });
+  });
+
+  rawToggle.addEventListener('click',function(){
+    var on=rawToggle.getAttribute('aria-expanded')==='true';
+    rawToggle.setAttribute('aria-expanded',on?'false':'true');
+    rawToggle.textContent=on?'展开':'收起';
+    raw.hidden=on;
+    rawHint.hidden=!on;
+    measure();
+  });
+
+  if(lowerToggle){
+    lowerToggle.addEventListener('click',function(){
+      var on=lowerToggle.getAttribute('aria-expanded')==='true';
+      lowerToggle.setAttribute('aria-expanded',on?'false':'true');
+      lowerAct.textContent=on?'展开':'收起';
+      lowerBody.hidden=on;
+      measure();
+    });
+  }
+
+  /* 下滑收起：按住抽屉顶部往下拖；内容区滚动到顶时也可拖 */
+  var drag=null;
+  function clearDrag(){
+    sheet.style.transform='';
+    fab.style.transform='';
+    phone.classList.remove('dragging');
+    drag=null;
+  }
+  sheet.addEventListener('pointerdown',function(e){
+    if(!phone.classList.contains('open')){return;}
+    if(e.target.closest('button')){return;}
+    if(sheetBody.contains(e.target)&&sheetBody.scrollTop>0){return;}
+    drag={id:e.pointerId,y:e.clientY,dy:0,live:false};
+  });
+  sheet.addEventListener('pointermove',function(e){
+    if(!drag||e.pointerId!==drag.id){return;}
+    var dy=e.clientY-drag.y;
+    if(!drag.live){
+      if(Math.abs(dy)<6){return;}
+      drag.live=true;
+      phone.classList.add('dragging');
+      try{sheet.setPointerCapture(e.pointerId);}catch(err){}
+    }
+    drag.dy=Math.max(0,dy);
+    sheet.style.transform='translateY('+drag.dy+'px)';
+    fab.style.transform='translateY('+(-(sheet.offsetHeight+12-drag.dy))+'px)';
+  });
+  function endDrag(e){
+    if(!drag||(e&&e.pointerId!==drag.id)){return;}
+    var wasLive=drag.live,dy=drag.dy;
+    clearDrag();
+    if(wasLive&&dy>72){close();}
+  }
+  sheet.addEventListener('pointerup',endDrag);
+  sheet.addEventListener('pointercancel',endDrag);
+  sheetTop.addEventListener('touchmove',function(e){e.preventDefault();},{passive:false});
+
+  window.addEventListener('resize',function(){
+    if(phone.classList.contains('open')){measure();}
+  });
+})();
+</script>
+</body>
+</html>
