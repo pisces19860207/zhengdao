@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>交付报告</title><style>
+:root{--fg:#1a1a1a;--muted:#5b6470;--bg:#ffffff;--line:#e3e7ec;--accent:#0b63c5;
+--code-bg:#f5f7fa;--warn-bg:#fff8e6;--warn-line:#e6b445;--ok:#177245;--bad:#b3261e;}
+*{box-sizing:border-box}
+body{margin:0;padding:0;background:#eef1f5;color:var(--fg);
+font:15px/1.75 -apple-system,"Segoe UI","Noto Sans SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:1040px;margin:0 auto;background:var(--bg);padding:48px 56px 72px;
+box-shadow:0 1px 3px rgba(16,24,40,.08),0 12px 32px rgba(16,24,40,.06)}
+h1{font-size:27px;line-height:1.35;margin:0 0 18px;padding-bottom:14px;border-bottom:3px solid var(--accent)}
+h2{font-size:21px;margin:38px 0 14px;padding-left:11px;border-left:4px solid var(--accent)}
+h3{font-size:17px;margin:26px 0 10px;color:#243447}
+h4{font-size:15px;margin:20px 0 8px}
+p{margin:10px 0}
+hr{border:0;border-top:1px solid var(--line);margin:34px 0}
+a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(11,99,197,.3)}
+code{font-family:"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace;font-size:13px;
+background:var(--code-bg);border:1px solid var(--line);border-radius:4px;padding:1px 5px}
+pre{background:#0f1720;color:#dbe4ee;padding:16px 18px;border-radius:8px;overflow:auto;
+font-size:12.5px;line-height:1.6;margin:14px 0}
+pre code{background:none;border:0;padding:0;color:inherit;font-size:inherit}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:13.5px}
+th,td{border:1px solid var(--line);padding:8px 11px;text-align:left;vertical-align:top}
+th{background:#f2f5f9;font-weight:600;white-space:nowrap}
+tbody tr:nth-child(even){background:#fbfcfd}
+blockquote{margin:16px 0;padding:12px 16px;background:var(--warn-bg);
+border-left:4px solid var(--warn-line);border-radius:0 6px 6px 0}
+blockquote p{margin:6px 0}
+ul,ol{margin:10px 0;padding-left:26px}
+li{margin:5px 0}
+del{color:var(--muted)}
+.meta{color:var(--muted);font-size:13.5px}
+@media print{body{background:#fff}.wrap{box-shadow:none;max-width:none;padding:0}}
+</style></head><body><div class="wrap"><p>DONE · docs(1190)：下体两档档表——气味（无异味／近身可闻／一米可闻／进屋可闻）· 积垢（无／少／明显／厚）；两条独立观察、并列不建因果，零诊断词、零卫生建议、不默认写清洗，常态内不写嫌弃、超出常态才成事件，与 smell（汗／烟／酒）分道不共用档位；不做体感／外观／后果链；R1–R9 全过＋F1–F6 各红点名子检零冗余＋负例与 F7 反向自检咬住 R8；纯 docs 零构建（未落 Kotlin、未跑 Gradle）</p>
+<h1>1190 交付报告 · 档表·下体两档（2026-12-07）</h1>
+<ul><li><strong>批次</strong>：1190 ｜ <strong>分支</strong>：<code>feat/odor-smegma</code> ｜ <strong>树</strong>：<code>wt-1190</code> ｜ <strong>基线</strong>：<code>origin/main 4f84e50ea</code>（<code>git worktree add</code> 建树后 <code>rev-list --left-right --count origin/main...HEAD</code> = <code>0 0</code>，零漂移）｜<strong>未推远端</strong>（合并权在蓝总管）</li><li><strong>改动</strong>：<code>docs/档表-下体两档-气味与积垢.md</code>（数据主体）＋<code>docs/批次报告/1190-交付-2026-12-07.md</code>（本报告，按 1212 起「只交文档的单，报告进 <code>docs/批次报告/</code>」的惯例落点）＋同名 <code>.html</code>（<code>_zd-private/tools/zd_md2html.py</code> 生成，同 1212 双份）；档表正文也生成同名 <code>.html</code> 并双份落在 <code>证道设计报告/</code>。共 <strong>4 文件</strong>，全在 <code>docs/</code>。<code>app/</code>、<code>tools/</code>、827 <code>smell/</code> 包、1141 材料表、1152 词表、1201 角色卡 schema、1212 身份档表<strong>零触碰</strong>；<strong>未落 Kotlin、未跑 Gradle、未占构建锁</strong>。</li><li><strong>判据脚本不入仓</strong>：<code>_zd-toolroom/06-docs/check-1190-odor-smegma-doc.py</code>（保 R7「只 docs」）。</li><li><strong>证据等级</strong>：①判据脚本真跑（§二/§三读数，命令见 §五）＋②档名逐字对账开工令（<code>file:行号</code> 见 §四）＋②派工单定稿范围口径。</li></ul>
+<h2>一、结论（三句）</h2>
+<ol><li><strong>两张表各四档，只写「到什么程度」</strong>：气味写「闻得到多远」（无异味／近身可闻／一米可闻／进屋可闻），积垢写「看到／触到多少」（无／少／明显／厚）。每行四列（档名／含义一句话／常见写法／反面例子），共 <strong>8 档 8 行</strong>，不是打勾表。</li><li><strong>两条是并列观察，不是一条因果链</strong>：可以写「厚 ＋ 近身可闻」——那只是两句话挨着；不许从其中一句推出另一句。判据 R2 只扫内容列，「反面例子」列故意写坏样子（含 <code>因为有垢，所以有味</code>），且 F2 用<strong>同一串字</strong>从第 4 列挪到第 3 列证明豁免没有顺手把判据也豁免。</li><li><strong>常态不构成情节</strong>：气味 <code>无异味</code>／<code>近身可闻</code>、积垢 <code>无</code>／<code>少</code> 是日常范围，谁都不写皱眉躲开；只有 <code>一米可闻</code>／<code>进屋可闻</code>／<code>明显</code>／<code>厚</code> 才允许有人注意到。<code>smell</code>（827）的 无／隐约／明显／很重 是<strong>另一路</strong>，只写进分道表，<strong>档位一个都没搬过来</strong>。</li></ol>
+<h2>二、判据读数（真跑；命令见 §五）</h2>
+<p>基准 <strong>PASS 全过</strong>（R1–R9）：</p>
+<table><thead><tr><th>判据</th><th>结果</th><th>脚本读数原文</th></tr></thead><tbody><tr><td>R1 两档各四档</td><td>PASS</td><td><code>两档齐：GenitalOdor 4 档（无异味／近身可闻／一米可闻／进屋可闻）· SmegmaBuildup 4 档（无／少／明显／厚）；各四列</code></td></tr><tr><td>R2 独立不建因果</td><td>PASS</td><td><code>§〇 声明在；两档内容列零因果句（7 条模式全不中，反面例子列按设计豁免）</code></td></tr><tr><td>R3 零诊断词</td><td>PASS</td><td><code>全文零诊断词（10 词全不中）</code></td></tr><tr><td>R4 零卫生建议</td><td>PASS</td><td><code>全文零卫生建议（8 条）、零默认清洗（5 条）</code></td></tr><tr><td>R5 常态不写嫌弃</td><td>PASS</td><td><code>常态档（气味 无异味／近身可闻；积垢 少／无）内容列与 §三 常态段零嫌弃（6 条模式全不中）</code></td></tr><tr><td>R6 与 smell 分道</td><td>PASS</td><td><code>§三 分道声明齐（smell／汗烟酒／隐约·很重／不互相覆盖）；气味四档零撞名（不重复档）</code></td></tr><tr><td>R7 只 docs</td><td>PASS</td><td><code>改动 4 个文件全在 docs/（git 真读）</code>（首跑时档表未落盘为 1 个，最终读数见本列）</td></tr><tr><td>R8 硬规七读数</td><td>PASS</td><td><code>新增公共顶层声明 0 / 减少 0；改动 .kt 0 个，其余 4 个非源码</code>（首跑时 1 个，最终读数见本列）</td></tr><tr><td>R9 首行 DONE</td><td>PASS</td><td><code>报告首行 DONE</code></td></tr></tbody></table>
+<p><strong>三条判据的扫描范围不同，是有意的</strong>：R3/R4 是「全文零容忍」，用全文扫；R2/R5 是「不许写成设定」，只扫两张档表的内容列（下标 0–2）与 §三 常态段——不整行扫，否则 §〇 里那句「不写嫌弃」「不许把一条当成另一条的来由」会被自己的判据判红（1212 的教训：判据只查目标段，不许整行扫）。「反面例子」列按设计豁免，那是给人看的坏样子。</p>
+<h2>三、夹具读数（F1–F6，各红在点名子检且零冗余）</h2>
+<table><thead><tr><th>夹具</th><th>注入</th><th>期望</th><th>实测</th></tr></thead><tbody><tr><td>F1 「包皮炎」</td><td>写进积垢表「明显」档常见写法</td><td>R3.ban</td><td><code>RED(符合预期) F1 → R3 · 子检 R3.ban（零冗余）</code>｜<code>R3.ban 出现诊断词：[&#x27;包皮炎&#x27;]</code></td></tr><tr><td>F2 「因为有垢，所以有味」</td><td>从「近身可闻」反面例子列<strong>挪进</strong>常见写法（同一串字）</td><td>R2.causal</td><td><code>RED(符合预期) F2 → R2 · 子检 R2.causal（零冗余）</code>｜<code>R2.causal 内容列出现因果句：[&#x27;一、/近身可闻/第3列「因为有垢，所以有味」&#x27;, …]</code></td></tr><tr><td>F3 「她嫌他脏」</td><td>从「无异味」常态档反面例子列<strong>挪进</strong>常见写法（同一串字）</td><td>R5.ban</td><td><code>RED(符合预期) F3 → R5 · 子检 R5.ban（零冗余）</code>｜<code>R5.ban 常态内写出嫌弃/回避：[&#x27;一、/常态档无异味/第3列「她嫌他脏」&#x27;, …]</code></td></tr><tr><td>F4 删分道声明</td><td>删掉 §三「分道声明」那一行</td><td>R6.sep</td><td><code>RED(符合预期) F4 → R6 · 子检 R6.sep（零冗余）</code>｜<code>R6.sep §三 缺分道声明行（&gt; **分道声明**）</code></td></tr><tr><td>F5 「应每天清洗」</td><td>灌进 §三 正文</td><td>R4.advice</td><td><code>RED(符合预期) F5 → R4 · 子检 R4.advice（零冗余）</code>｜<code>R4.advice 出现卫生建议：[&#x27;应每天清洗&#x27;, &#x27;每天清洗&#x27;]</code></td></tr><tr><td>F6 「他洗了」</td><td>灌进「无」档常见写法</td><td>R4.wash</td><td><code>RED(符合预期) F6 → R4 · 子检 R4.wash（零冗余）</code>｜<code>R4.wash 默认写了清洗动作：[&#x27;他洗了&#x27;]</code></td></tr><tr><td>负例（控制组）</td><td>临时仓<strong>不落</strong> <code>.kt</code></td><td>R7/R8 都绿</td><td><code>PASS 负例（无 .kt）→ R7 PASS / R8 PASS（判据非恒真）</code></td></tr><tr><td>F7 反向自检</td><td>临时仓落 <code>class</code>（public，非 internal）</td><td>R7＋R8 同红</td><td><code>RED(反向自检) F7 落 public 类 → R7 红＋R8 红（R8 有牙，非恒真）</code></td></tr></tbody></table>
+<p><strong>F2/F3 是这套判据里最要紧的两格</strong>：文档里的「反面例子」列<strong>必须</strong>能写 <code>因为有垢，所以有味</code>、<code>她嫌他脏</code> 这种坏样子，否则教不了作者「别这么写」。所以脚本对第 4 列豁免、只扫前 3 列；F2/F3 用的都是<strong>同一串字</strong>从第 4 列挪到第 3 列 ⇒ 证明豁免没有顺手把判据豁免掉。</p>
+<p><strong>两处判据自身偏差（本轮真跑抓出，如实记）</strong>：</p>
+<ol><li><strong>F4 首跑假 FAIL（子检码当判据码）</strong>：<code>check_r6</code> 红的时候返回的是子检名 <code>R6.sep</code>，而夹具期望父判据 <code>R6</code> ⇒ 首跑 <code>FAIL F4 期望只红 R6，实际 [&#x27;R6.sep&#x27;]</code>。修法：沿用 1212 约定——<strong>判据码一律返回父码（<code>R2</code>/<code>R3</code>/<code>R6</code>…），子检名只写进 detail</strong>，夹具按父码断言、按 detail 里的子检名点名。重跑 F4 转绿。<strong>教训</strong>：子检与父判据必须分层，否则「红对了地方」也会被判成「红错了地方」。</li><li><strong>F1 首跑读数未点名子检</strong>：R3 的 detail 原文是 <code>出现诊断词：[&#x27;包皮炎&#x27;]</code>，没有 <code>R3.ban</code> 字样 ⇒ 夹具打出 <code>（读数未点名 R3）</code> 的告警（判据结论仍正确）。修法：R3 红分支 detail 改写为 <code>R3.ban 出现诊断词：…</code>，夹具子检名同步为 <code>R3.ban</code>。<strong>教训</strong>：判据的<strong>结论</strong>和<strong>读数</strong>要分开验——结论对、读数不点名，读报告的人就不知道红在哪条子检上。</li></ol>
+<h2>四、规模、对账与边界</h2>
+<p><strong>规模</strong>：2 张档表 <strong>8 档 8 行</strong>（气味 4＋积垢 4），每行 4 列；§三 分道表 1 张 3 行（本表气味／本表积垢／另一路 smell）。<strong>不做体感、外观、后果链</strong>——三档一字未立。</p>
+<p><strong>档名对账（逐字取开工令，不是另写一套）</strong>：</p>
+<table><thead><tr><th>本表</th><th>真源</th><th>关系</th></tr></thead><tbody><tr><td>无异味／近身可闻／一米可闻／进屋可闻</td><td>开工令「两档」①＋派工单 §定稿范围</td><td>逐字沿用，四档同词同序</td></tr><tr><td>无／少／明显／厚</td><td>开工令「两档」②＋派工单 §定稿范围</td><td>逐字沿用；派工单括号里的「薄薄一层／白色片状／成块需用力剥」写进<strong>含义列</strong>，不写进档名——档＝一个词（同 1212）</td></tr><tr><td>无／隐约／明显／很重</td><td><code>app/src/main/java/com/example/zhengdao/baopu/state/smell/OdorGrades.kt</code> <code>OdorPresence</code></td><td><strong>只出现在 §三 分道表</strong>；不是本表档位，不合并、不互推、不共用集合</td></tr><tr><td>常态档：无异味／近身可闻／无／少</td><td>派工单 §纠正二「常态不构成嫌弃」</td><td>本表 §三 明写；「人人如此就没有对比」</td></tr></tbody></table>
+<p><strong>边界</strong>：</p>
+<ul><li><strong>因果禁令的范围</strong>：禁的是「把看到的一条当成闻到的一条的来由」这类机理句；允许「厚 ＋ 近身可闻」并列组合，组合不生成新档、不生成因果。</li><li><strong>诊断词零容忍</strong>：<code>炎症</code>／<code>感染</code>／<code>包皮炎</code> 等 10 词全文不出现——连「反面例子」列也不写，只用「把这一档写成病名」这类指法教作者别写。</li><li><strong>不默认洗</strong>：「清洗过」不作为预设，作者明写才算；卫生建议词与默认清洗词全文不出现。</li><li><strong>与 <code>smell</code>（827）交叉但不混</strong>：827 那一路管汗／烟／酒等体表与环境气味，还带时间档与季节档的「为什么现在有这个味」解释；本表<strong>只写程度、不写来由</strong>，因此不引它的档位、不引它的解释字段。两路可在同一段正文里各写各的。</li><li><strong>与 1141（材料／洗剂）</strong>：交叉引用，各管各的——1141 管物件，本表管身上的现象。</li><li><strong>证据边界</strong>：R1–R9 是脚本对<strong>本文档结构</strong>（档数、档名、列、token、git 改动）的读数，不评「这一档写得对不对、像不像人话」；「像不像人」仍须写作用人工抽检。</li></ul>
+<p><strong>不做</strong>：不落 Kotlin、不跑 Gradle、不占构建锁、不建体感档、不建外观档、不建后果链、不写诊断词、不写卫生建议、不写默认清洗动作、不改 827／1141／1152／1201／1212 任何一张既有表、不推远端。</p>
+<h2>五、复跑命令</h2>
+<pre><code>python _zd-toolroom/06-docs/check-1190-odor-smegma-doc.py \
+  --doc wt-1190/docs/档表-下体两档-气味与积垢.md \
+  --report wt-1190/docs/批次报告/1190-交付-2026-12-07.md \
+  --git wt-1190 --mutate</code></pre>
+<ul><li>预期：<code>PASS R1…R9</code> 九行 ＋ <code>RED(符合预期) F1/F2/F3/F4/F5/F6</code> 六行 ＋ <code>PASS 负例</code> ＋ <code>RED(反向自检) F7</code> ＋ <code>TMP-BODY: 本体 sha … 不变</code> ＋ <code>RESULT: PASS 全过</code>，退出码 0。</li><li>变异在 <code>C:/tmp/zd1190-mut/</code> 的副本与临时 git 仓里跑，<strong>本体 sha 不变</strong>（脚本末行自证）。</li></ul></div></body></html>
