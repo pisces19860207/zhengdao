@@ -19,6 +19,8 @@ import com.example.zhengdao.baopu.state.bodyparts.GenitalShapeFeed
 import com.example.zhengdao.baopu.state.bodyparts.GenitalShapeRuntime
 import com.example.zhengdao.baopu.state.bodyparts.ProportionCatalog
 import com.example.zhengdao.baopu.state.bodyparts.ProportionRuntime
+import com.example.zhengdao.baopu.state.need.NeedCardSource
+import com.example.zhengdao.baopu.state.need.NeedReading
 import com.example.zhengdao.baopu.state.form.BodyState
 import com.example.zhengdao.baopu.state.form.FactRange
 import com.example.zhengdao.baopu.state.cardsheet.CardSheetTemplate
@@ -84,7 +86,11 @@ internal object CalibrationAssembly {
     /** 当前作品标识（trim 去空；非法值由 WorkScopeStore 的闸再拒一次）。 */
     fun scopeSlug(): String? = scopeProvider()?.trim()?.takeIf { it.isNotEmpty() }
 
-    /** 一次性把 738 的 provider 缝全部接到真源（重复调用只是重绑同一组闭包）。 */
+    /**
+     * 一次性把 738 的 provider 缝全部接到真源（重复调用只是重绑同一组闭包）。
+     * 1230：need 也走这里——install → wire → `needProvider = { needReading() }`，
+     * 与 readbackProvider／lexiconProvider 同一手法，生产端不再留 null。
+     */
     fun install(context: Context) {
         val app = context.applicationContext
         wire(
@@ -107,6 +113,9 @@ internal object CalibrationAssembly {
         CalibrationWiring.enabled = { CalibrationGovernance.on() }
         CalibrationWiring.lexiconProvider = { lexicon() }
         CalibrationWiring.readbackProvider = { lines() }
+        // 1230：need 真源——卡（1207/1200 的作用域与归属）→ NeedReading（1187 两态）→ NeedSnapshot。
+        // 缺卡／缺读数／越界都由 NeedCardSource 给 Absent，1225 的消费者原样只留「未接入」。
+        CalibrationPhysiology.needProvider = { needReading() }
         // 995：立绘比例块与 722 三行同源（660 的身高／头身比／肩峰宽／臂展），对外只给档。
         // 设定缺 ⇒ current().state 为 null ⇒ 块为 null ⇒ 空表 ⇒ 与没有本单逐字节一致；
         // 这里不做"缺了给默认身材"——那正是 774 判据② 要挡的。
@@ -146,6 +155,18 @@ internal object CalibrationAssembly {
         CalibrationWiring.variantProvider = { factsJson(VARIANTS_NAME) }
     }
 
+    /**
+     * 1230 · need 取数的唯一入口（被上面那条闭包现读，不进指纹、不缓存——状态逐场变）。
+     * 角色归属只认 `_index.json` 的显式名单；名单空或多人 ⇒ rid 为 null ⇒ Absent，
+     * 绝不拿某一个人的读数替另一个人认领（1200/1218 的归属纪律）。
+     */
+    private fun needReading(): NeedReading {
+        val root = workspaceProvider?.invoke()
+        val slug = scopeSlug()
+        val rid = if (slug == null) null else WorkScopeStore.roleIdsFromIndex(root, slug).singleOrNull()
+        return NeedCardSource.reading(root, slug, rid)
+    }
+
     /** 真源原文：文件不在/读不动 ⇒ 空串（解析端拿到空表，不编条目）。 */
     fun factsJson(name: String): String {
         val root = workspaceProvider?.invoke() ?: return ""
@@ -165,6 +186,7 @@ internal object CalibrationAssembly {
         ledgerProvider = null
         scopeProvider = { null }
         CalibrationPhysiology.sceneProvider = null
+        CalibrationPhysiology.needProvider = null
         ProportionRuntime.resetForTest()
         GenitalShapeRuntime.resetForTest()
         CalibrationGovernance.resetForTest()
