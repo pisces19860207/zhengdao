@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>1229 · 四层契约 P1</title><style>
+:root{--fg:#1a1a1a;--muted:#5b6470;--bg:#ffffff;--line:#e3e7ec;--accent:#0b63c5;
+--code-bg:#f5f7fa;--warn-bg:#fff8e6;--warn-line:#e6b445;--ok:#177245;--bad:#b3261e;}
+*{box-sizing:border-box}
+body{margin:0;padding:0;background:#eef1f5;color:var(--fg);
+font:15px/1.75 -apple-system,"Segoe UI","Noto Sans SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:1040px;margin:0 auto;background:var(--bg);padding:48px 56px 72px;
+box-shadow:0 1px 3px rgba(16,24,40,.08),0 12px 32px rgba(16,24,40,.06)}
+h1{font-size:27px;line-height:1.35;margin:0 0 18px;padding-bottom:14px;border-bottom:3px solid var(--accent)}
+h2{font-size:21px;margin:38px 0 14px;padding-left:11px;border-left:4px solid var(--accent)}
+h3{font-size:17px;margin:26px 0 10px;color:#243447}
+h4{font-size:15px;margin:20px 0 8px}
+p{margin:10px 0}
+hr{border:0;border-top:1px solid var(--line);margin:34px 0}
+a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(11,99,197,.3)}
+code{font-family:"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace;font-size:13px;
+background:var(--code-bg);border:1px solid var(--line);border-radius:4px;padding:1px 5px}
+pre{background:#0f1720;color:#dbe4ee;padding:16px 18px;border-radius:8px;overflow:auto;
+font-size:12.5px;line-height:1.6;margin:14px 0}
+pre code{background:none;border:0;padding:0;color:inherit;font-size:inherit}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:13.5px}
+th,td{border:1px solid var(--line);padding:8px 11px;text-align:left;vertical-align:top}
+th{background:#f2f5f9;font-weight:600;white-space:nowrap}
+tbody tr:nth-child(even){background:#fbfcfd}
+blockquote{margin:16px 0;padding:12px 16px;background:var(--warn-bg);
+border-left:4px solid var(--warn-line);border-radius:0 6px 6px 0}
+blockquote p{margin:6px 0}
+ul,ol{margin:10px 0;padding-left:26px}
+li{margin:5px 0}
+del{color:var(--muted)}
+.meta{color:var(--muted);font-size:13.5px}
+@media print{body{background:#fff}.wrap{box-shadow:none;max-width:none;padding:0}}
+</style></head><body><div class="wrap"><p>DONE · 1229 四层契约（P1）：三件接口 + 2 场景规则表；零接线、零代码、零 Gradle</p>
+<h1>1229 交付 · 四层整合批 P1 契约（只出契约，不动工）</h1>
+<blockquote><p>分支 <code>feat/four-layer-contract</code>｜树 <code>wt-1229</code>｜开工基线 <code>origin/main @ f0045c07a</code>（开工 fetch 后，HEAD＝开工基线） 交付前 rebase 至 <code>origin/main @ 034fdbb5d</code>（1231 纯文档审计单，与本单两份文件零交集、零生产代码改动）；判据 BASE 同步为 <code>034fdbb5d</code> 报告日期：2026-12-07｜派工单：<code>_zd-private/docs/派工单-第一千二百二十九批-四层整合批.md</code>＋开工令 依据：<code>_zd-private/docs/架构判断-2026-12-07-切法不对.md</code>（A 场景装配器 ＋ C 结构化注入行） <strong>本单范围：只出 P1 契约与分期；零代码改动、零 Gradle、不动 60 个 state 包。</strong> 证据等级：① 真跑（判据机＋变异脚本读数）／② <code>文件:行</code>（可逐条追）／③ 设计推断（凡标「拟」）。</p></blockquote>
+<hr>
+<h2>0. 十秒版结论</h2>
+<table><thead><tr><th>一句话</th><th>数字</th><th>打比方</th></tr></thead><tbody><tr><td>把「按知识切包」改成「按场景开口」——写一章一口气拿一束状态</td><td>4 层归属 · 3 件接口 · 2 张场景规则表</td><td>以前按抽屉找东西（开 60 个抽屉），现在按菜谱一次配齐一盘</td></tr><tr><td>「算」只放在世界模型；UI 只读结果，绝不自己算</td><td>世界模型 1 处算 · UI 0 处算</td><td>厨房算好菜端出来，客人只动筷子不进灶台</td></tr><tr><td>三件接口把「谁给什么」写死到字段级</td><td>SceneSpec 5 字段 · SceneState 4 组 · InjectionLine 3 字段</td><td>表格印好格子，撕不掉、也不许另画</td></tr><tr><td>每维都写「取不到怎么办」——缺就 absent，不补默认、不猜</td><td>2 场景 × 8 维 = 16 个缺值口径</td><td>空抽屉贴「无」，不塞假东西进去</td></tr><tr><td>本单不接线：生产代码一行没碰</td><td>生产调用 0 处 · 改动全在 docs</td><td>水管图纸画好了，阀门没开</td></tr></tbody></table>
+<hr>
+<h2>1. 四层归属表（R1）</h2>
+<blockquote><p>判据口径：四层齐；每层都写「负责什么 / 不负责什么」；<strong>任何一层都不得写「由 UI 自己算」</strong>——「算」只发生在世界模型。</p></blockquote>
+<table><thead><tr><th>层</th><th>负责什么</th><th>不负责什么</th></tr></thead><tbody><tr><td><strong>世界模型（含基础科学）</strong></td><td>装配器的「算」：按 <code>SceneSpec</code> 取卡（1207）、合成环境（657/1142/1195）、算通行／耐寒／体力／代价；产出结构化 <code>SceneState</code>，每项带 <code>source</code> 与 <code>absent</code></td><td>不认识会话／模式／FAB；不拼任何注入字符串；不直接写正文；不重造卡字段</td></tr><tr><td><strong>内核（几何／SNN／时间／环境）</strong></td><td>只提供<strong>纯函数</strong>：几何求解、SNN 推演、时间推进、环境求解（<code>EnvironmentSolver</code> 等）</td><td><strong>不认识「场景」</strong>：不接 <code>SceneSpec</code>、不产 <code>SceneState</code>、不做组合判定、不读卡、不进模型上下文</td></tr><tr><td><strong>运行时（BaopuRuntime／738／模式／会话）</strong></td><td>决定「注不注」（内容档／作品作用域）；接收 <code>SceneState</code> 产出结构化 <code>InjectionLine</code>；<strong>拼字符串只在最后一处</strong>（给模型看的那一刻）</td><td>不算状态、不合成环境、不算通行/耐寒/体力；不在多处各拼一份行文本；不改判定权</td></tr><tr><td><strong>APP（UI）</strong></td><td><strong>只读</strong> <code>SceneState</code> 与注入行；FAB（1221，形态归 1221，本单不重复定义）只读展示；页面按新结构重排（复 1173）</td><td><strong>不直接读 60 个 state 包</strong>；不算任何值、不补默认档、不写卡；不自己拼 <code>[身体] …</code> 行</td></tr></tbody></table>
+<p>四层之间的数据流是<strong>单向</strong>的（世界模型产 → 运行时注 → APP 读；内核被世界模型调）：</p>
+<pre><code>内核(纯函数) ──被调──▶ 世界模型(算) ──SceneState──▶ 运行时(结构化注入行) ──InjectionLine──▶ APP(只读)
+                                                        │
+                                                        └─最后一处─▶ [身体] … 文本进模型</code></pre>
+<ul><li><strong>责任红线</strong>：<code>SceneState</code> 里每一个值都是「算出来的结果」，来源只能是世界模型；UI 侧出现「由 UI 自己算」即为架构回退——这正是夹具 F1 要咬的点。</li><li><strong>内核不认识场景</strong>：内核可以有「坡度角」「气温档」「体力消耗函数」，但没有「赶路」「分地」这种场景名；场景名只活在 <code>SceneSpec</code> 和场景规则表里。</li><li><strong>拼字符串唯一处</strong>：<code>InjectionLine</code>（字段对象）→ <code>[身体] …</code>（文本）的转换全树只做一次，放在运行时最后一处；P2 落地时须保证现有 8 行文本逐字不变。</li></ul>
+<hr>
+<h2>2. 三件接口（字段级）（R2）</h2>
+<blockquote><p>三件接口的字段写死到「字段 / 类型 / 含义 / 缺值」四级格；P1 只定形状，不落 Kotlin、不接线。</p></blockquote>
+<h3>2.1 SceneSpec（输入 · 给世界模型）</h3>
+<table><thead><tr><th>字段</th><th>类型</th><th>含义</th><th>缺值口径</th></tr></thead><tbody><tr><td><code>work</code></td><td>String</td><td>作品标识（作用域锚点，走 1167 归一）</td><td>空 ⇒ 整单 <code>absent(REASON=NO_WORK)</code>，不猜作品</td></tr><tr><td><code>roleId</code></td><td>String</td><td>角色标识（卡 1207 的键）</td><td>空 ⇒ 人物组 <code>absent(NO_ROLE)</code>，环境组照算</td></tr><tr><td><code>timePoint</code></td><td>String?</td><td>时间点（章内时刻／季节锚）</td><td>空 ⇒ 环境组 <code>absent(NO_TIME)</code>，不默认「当下」</td></tr><tr><td><code>sceneType</code></td><td>enum</td><td>场景类型：<code>赶路</code>／<code>分地</code>／<code>夜访</code>／<code>洗澡</code>／<code>受伤</code>…（闭集，规则表驱动）</td><td>不在闭集 ⇒ <code>absent(UNKNOWN_SCENE)</code>，不套近似场景</td></tr><tr><td><code>declaredAbsent</code></td><td>List\&lt;String\&gt;</td><td>明示缺项（作者显式声明此刻没有的维度，如「不写天气」）</td><td>空表 ⇒ 无豁免；列出的维度强制 <code>absent(DECLARED)</code></td></tr></tbody></table>
+<h3>2.2 SceneState（输出 · 世界模型产）</h3>
+<blockquote><p>四组，每组每一项都必须带 <code>source</code> 与 <code>absent 原因</code>；有值写值＋source，没值写 absent＋原因，<strong>不许写默认值</strong>。</p></blockquote>
+<table><thead><tr><th>分组</th><th>含哪些项</th><th><code>source</code> 取值</th><th><code>absent</code> 原因（闭集）</th></tr></thead><tbody><tr><td><strong>人物</strong></td><td>身份／体型体态／外观／声音习惯（卡派生，走 1211 人话描述）</td><td><code>card(1207):&lt;组&gt;.&lt;字段&gt;</code>／<code>worldmodel(1211)</code></td><td><code>NO_CARD</code>／<code>NO_ROLE</code>／<code>NO_CONTEXT</code>／<code>DECLARED</code></td></tr><tr><td><strong>环境</strong></td><td>季节／天候／地形／光照／声音（合成）</td><td><code>env(657/1142/1195):&lt;档&gt;</code>＋<code>timePoint</code></td><td><code>NO_TIME</code>／<code>NO_ENV_SOURCE</code>／<code>CONFLICT</code>／<code>DECLARED</code></td></tr><tr><td><strong>动作</strong></td><td>此刻形态与动作（≤3 句人话，无数值无档位词，走 1211）</td><td><code>worldmodel(1211):&lt;情境&gt;</code></td><td><code>NO_CONTEXT</code>／<code>NO_CARD</code>／<code>DECLARED</code></td></tr><tr><td><strong>结果</strong></td><td>能／不能／代价（通行·耐寒·体力·代价，世界模型算）</td><td><code>worldmodel:&lt;规则id&gt;</code>＋输入项的 source</td><td><code>NO_INPUT</code>／<code>CONFLICT</code>／<code>DECLARED</code></td></tr></tbody></table>
+<ul><li>每一项的最小形状：<code>{ value | absent, source, reason? }</code>。<code>absent</code> 与 <code>value</code> 互斥；<code>source</code> 恒在（有值指明出处，缺值指名「查过哪里」）。</li><li><code>absent 原因</code> 是闭集，只取上表列明的值；不许自造「大概」「默认正常」。</li></ul>
+<h3>2.3 InjectionLine（运行时 · 结构化注入行）</h3>
+<table><thead><tr><th>字段</th><th>类型</th><th>含义</th><th>缺值口径</th></tr></thead><tbody><tr><td><code>kind</code></td><td>enum</td><td>行类别：<code>身体</code>／<code>状态</code>／<code>环境</code>／<code>动作</code>／<code>卡</code>／<code>神经</code></td><td>必须在闭集；否则丢弃并计数，不生成行</td></tr><tr><td><code>fields</code></td><td>Map\&lt;String,String\&gt;</td><td>结构化字段（键→值，值可为人话或档名）；<strong>不在这里拼行文本</strong></td><td>空 Map ⇒ 不出行</td></tr><tr><td><code>source</code></td><td>String</td><td>该行的来源 id（回指 <code>SceneState</code> 的 source 或 738 既有来源）</td><td>空 ⇒ 丢弃（承 738「缺来源即丢」）</td></tr></tbody></table>
+<ul><li><strong>渲染唯一处</strong>：<code>InjectionLine(kind, fields, source)</code> → <code>[身体] …</code> 文本，全树<strong>只做一次</strong>，位于运行时最后一处（给模型看的那一刻）。P2 落地时现有 8 行文本须逐字不变。</li><li>运行时按内容档／作品作用域决定「注不注」；本单只定对象形状，不实现渲染。</li></ul>
+<hr>
+<h2>3. 场景规则表（R3）</h2>
+<blockquote><p>声明式表（不是代码 if-else）：每个场景 × 每个维度一行，写明「取自哪里 / 怎么合成 / <strong>取不到怎么办</strong>」。缺一律 <code>absent</code>，不补默认、不猜。</p></blockquote>
+<table><thead><tr><th>场景</th><th>维度</th><th>取自</th><th>怎么合成</th><th>取不到怎么办</th></tr></thead><tbody><tr><td>冬天山路</td><td>人物·身份</td><td>卡(1207) identity</td><td>直接取卡身份项</td><td><code>absent(NO_CARD)</code>，不写默认姓名</td></tr><tr><td>冬天山路</td><td>人物·体态</td><td>1211 形态动作</td><td>世界模型按卡数值＋职业＋负重算人话</td><td><code>absent(NO_CONTEXT)</code>，不猜体格</td></tr><tr><td>冬天山路</td><td>环境·天候</td><td>1142/1195 天候档＋<code>timePoint</code></td><td>按时间点取档；多源冲突取 <code>CONFLICT</code></td><td><code>absent(NO_TIME/NO_ENV_SOURCE)</code>，不写「常温」</td></tr><tr><td>冬天山路</td><td>环境·地形</td><td>657 <code>EnvironmentSolver</code> 地形档</td><td>按场景「山路」取地形档</td><td><code>absent(NO_ENV_SOURCE)</code>，不默认平地</td></tr><tr><td>冬天山路</td><td>动作·赶路</td><td>1211 情境态（负重上坡）</td><td>世界模型按情境推人话动作</td><td><code>absent(NO_CONTEXT)</code>，不猜「在走路」</td></tr><tr><td>冬天山路</td><td>结果·通行</td><td>世界模型：地形×体力×负重</td><td>算「能/不能过」＋代价</td><td><code>absent(NO_INPUT)</code>，不写「能过」</td></tr><tr><td>冬天山路</td><td>结果·耐寒</td><td>世界模型：天候×衣物档×体脂</td><td>算耐寒档＋代价（非单调）</td><td><code>absent(NO_INPUT)</code>，不写「正常」</td></tr><tr><td>冬天山路</td><td>结果·体力代价</td><td>世界模型：坡度×负重</td><td>算消耗档</td><td><code>absent(NO_INPUT)</code>，不写具体数</td></tr><tr><td>生产队分地</td><td>人物·身份</td><td>卡(1207) identity＋职业</td><td>取卡身份＋职业项</td><td><code>absent(NO_ROLE/NO_CARD)</code>，不编职业</td></tr><tr><td>生产队分地</td><td>人物·体态</td><td>1211（职业修正：农民手/肩）</td><td>世界模型按职业算人话</td><td><code>absent(NO_CARD)</code>，不套山路体态</td></tr><tr><td>生产队分地</td><td>环境·季节</td><td>农时档(1142)＋<code>timePoint</code></td><td>按时间点取春分/秋分等档</td><td><code>absent(NO_TIME)</code>，不默认「春天」</td></tr><tr><td>生产队分地</td><td>环境·地形</td><td>657 地形档（田地）</td><td>按场景「分地」取田地档</td><td><code>absent(NO_ENV_SOURCE)</code>，不套山路</td></tr><tr><td>生产队分地</td><td>动作·分地劳作</td><td>1211 情境态（弯腰/扛）</td><td>世界模型按情境推人话</td><td><code>absent(NO_CONTEXT)</code>，不猜动作</td></tr><tr><td>生产队分地</td><td>结果·能否分到</td><td>世界模型：队里规则×人情</td><td>算「能/不能」＋代价</td><td><code>absent(NO_INPUT)</code>，不替读者决定</td></tr><tr><td>生产队分地</td><td>结果·体力代价</td><td>世界模型：劳作×时长</td><td>算消耗档</td><td><code>absent(NO_INPUT)</code>，不写具体数</td></tr><tr><td>生产队分地</td><td>结果·人情代价</td><td>世界模型：分地结果×邻里</td><td>算人情得失档</td><td><code>absent(NO_INPUT)</code>，不写判断词</td></tr></tbody></table>
+<ul><li>两场景共 16 行，每行「取不到怎么办」非空且给出闭集原因。</li><li>规则表是<strong>声明</strong>：P3 落地时世界模型逐行读表装配，不在代码里写 <code>if (scene == &quot;赶路&quot;)</code>。</li></ul>
+<hr>
+<h2>4. 对账表（R5）：各管哪块，不许重复定义</h2>
+<table><thead><tr><th>单号</th><th>它管什么</th><th>本单（1229）管什么</th><th>本单不许重复定义什么</th></tr></thead><tbody><tr><td><strong>1207</strong> 卡</td><td>卡十类 62 字段、空模板、只读 <code>loadSheet</code>；写卡权只在用户手填／1202 生成器</td><td>只把卡当 <code>SceneSpec</code> 的输入来源之一（<code>roleId</code> → 卡）</td><td>不重定义卡字段、不写卡、不碰十类 schema</td></tr><tr><td><strong>1211</strong> 形态动作</td><td>卡＋职业＋情境 → ≤3 句人话形态动作（无数值无档位词）；三类齐</td><td><code>SceneState.人物/动作</code> 只引用 1211 的产出</td><td>不重定义人话规则、不自己从数值推体态</td></tr><tr><td><strong>1221</strong> FAB 形态</td><td>FAB 圆钮／抽屉／三 tab／出现条件／只读约束——形态归 1221，本单不重复定义</td><td>APP 层只读 <code>SceneState</code> 与注入行；FAB 只是只读展示位</td><td>不定义 FAB 尺寸／抽屉／tab／出现条件；本单不碰 FAB 形态</td></tr><tr><td><strong>1225+1230</strong> need</td><td>把 need 三维读数接进 <code>[状态]</code> 行（1225 缝）并接真源（1230 读数）</td><td><code>SceneState.结果</code> 只引用其读数槽当输入之一</td><td>不重定义 need 档、不动 <code>CalibrationPhysiology</code>、不改 738 缝</td></tr><tr><td><strong>1156</strong> 事实</td><td>事实核验／来源清单与冲突表（1228 为索引）</td><td><code>source</code> 字段只引用事实账 id 作出处</td><td>不重造事实、不改事实账一个字、不自己判真伪</td></tr></tbody></table>
+<p>对账红线：本单是<strong>契约层</strong>，只定义「谁给什么」的三件接口和一张场景规则表；上表五单的既有定义一律<strong>引用不重述</strong>。</p>
+<hr>
+<h2>5. 分期（每期可独立验收）</h2>
+<table><thead><tr><th>期</th><th>范围</th><th>验收靠什么跑出来</th><th>本单状态</th></tr></thead><tbody><tr><td><strong>P1 契约</strong></td><td>三件接口 + 2 场景规则表 + 四层归属 + 对账 + 分期</td><td>判据机 R1–R8 全 PASS；F1–F3 各红点名；真变异读数（本单）</td><td>✅ 本单交付</td></tr><tr><td>P2 运行时</td><td>738 缝改结构化行；现有 8 行等价重写，行文本<strong>逐字不变</strong>给回归</td><td>8 行逐字 diff 为空＋注入行 schema 测试</td><td>⬜ 未动（下期）</td></tr><tr><td>P3 世界模型</td><td><code>SceneAssembler</code> 落地 2 场景（冬天山路／分地），读规则表装配</td><td>两场景各 8 维装配读数＋缺值口径测试</td><td>⬜ 未动（下期）</td></tr><tr><td>P4 APP</td><td>FAB（1221）读 <code>SceneState</code>；页面按新结构重排（复 1173）</td><td>UI 只读断言（不读 60 包）＋FAB 形态仍归 1221</td><td>⬜ 未动（下期）</td></tr></tbody></table>
+<blockquote><p><strong>本单只做 P1</strong>。P2–P4 是规划，不是本单改动。</p></blockquote>
+<hr>
+<h2>6. 判据表 R1–R8（真跑读数）</h2>
+<table><thead><tr><th>判据</th><th>要求</th><th>读数</th></tr></thead><tbody><tr><td>R1</td><td>四层归属表齐：四层各写负责/不负责；无「由 UI 自己算」</td><td>PASS</td></tr><tr><td>R2</td><td>三件接口字段级：SceneSpec 5 字段、SceneState 4 组、InjectionLine 3 字段＋渲染唯一处</td><td>PASS</td></tr><tr><td>R3</td><td>场景规则表 ≥2 场景且每维都有「取不到怎么办」</td><td>PASS</td></tr><tr><td>R4</td><td>不接线：生产 <code>.kt/.java</code> 零 diff；<code>SceneSpec</code>/<code>InjectionLine</code>/<code>SceneAssembler</code> 生产 0 命中</td><td>PASS</td></tr><tr><td>R5</td><td>与已有单对账无重复：1207/1211/1221/1225+1230/1156 齐；FAB 定义不重复</td><td>PASS</td></tr><tr><td>R6</td><td>只 docs：改动全在 <code>docs/</code></td><td>PASS</td></tr><tr><td>R7</td><td>硬规七：零 <code>.kt/.java/.xml/.gradle</code> 改动，公开面零变化</td><td>PASS</td></tr><tr><td>R8</td><td>首行 DONE</td><td>PASS</td></tr></tbody></table>
+<p>判据机：<code>zd1229_gate.py</code>（工作区根）；跑法 <code>python zd1229_gate.py</code>。<strong>8/8 PASS，RED 0。</strong></p>
+<h2>7. 夹具表 F1–F3（真跑变异，红点名）</h2>
+<table><thead><tr><th>夹具</th><th>注入什么</th><th>期望</th><th>真跑读数</th></tr></thead><tbody><tr><td>F1</td><td>往接口段塞「由 UI 自己算」</td><td>RED（R1）</td><td>BITE · 红在 R1</td></tr><tr><td>F2</td><td>真改 738 缝生产文件（加一行）</td><td>RED（R4）</td><td>BITE · 红在 R4／R6／R7</td></tr><tr><td>F3</td><td>往对账表塞一行「本单定义 FAB」</td><td>RED（R5）</td><td>BITE · 红在 R5</td></tr></tbody></table>
+<p>变异脚本：<code>zd1229_mut.py</code>（工作区根）；跑法 <code>python zd1229_mut.py</code>。 真跑读数：正例红 0；F1 咬 R1、F3 咬 R5、F2 咬 R4（连带 R6/R7——改生产 <code>.kt</code> 本就该同时被「只 docs」「硬规七」拦，R4 在列即算咬住）。 F2 真改盘后 <code>git checkout --</code> 还原，归一换行 sha256 前后一致（<code>7dbc9a66e98d…</code>），还原后正例复归零红。</p>
+<hr>
+<h2>8. 边界与未决</h2>
+<ul><li><strong>不动的</strong>：60 个 state 包一个不碰；738 缝／<code>CalibrationPhysiology</code> 不改；卡 schema（1207）不碰；FAB 形态（1221）不碰；事实账（1156/1228）不改。</li><li><strong>本单产出物</strong>：本报告 md + 同名 html 双份，全部落 <code>docs/</code>。判据机／变异脚本为验收工具，落工作区根（不进工作树 diff）。</li><li><strong>P2–P4 只是规划</strong>：落地须另立开工令，逐期验收；本单不替下期做决定。</li><li><strong>口径提醒</strong>：<code>SceneState</code> 一词在生产代码里已有 12 处命中，但全是历史注释／测试禁用词（660/834 的规划词，本体从未建），并非本单接线——R4 因此用「生产零 diff + 三个新接口名 0 命中」判定，不数 <code>SceneState</code>。</li></ul></div></body></html>
