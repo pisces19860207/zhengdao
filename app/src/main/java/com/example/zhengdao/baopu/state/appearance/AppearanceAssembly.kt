@@ -47,7 +47,7 @@ internal object AppearanceAssembly {
     // 1121 又在同一文件前面加了 17 行（GenitalShapeFeed 装配与那段注释）⇒ 这枚锚点
     // 从 230 再推到 231。1200 换取数口又加了 31 行 ⇒ 现落在 262；锚文未变，
     // 判据是「这段锚文在文件里恰一次」（行号只作人读的定位，漂移不再算红）。
-    IndexAnchor(AppearanceSource.FORM, BODY_HOLDER, 262, "CalibrationBodySource.loadState(root)"),
+    IndexAnchor(AppearanceSource.FORM, BODY_HOLDER, 252, "CalibrationBodySource.feed(root, null, null)"),
         IndexAnchor(AppearanceSource.CASTING, CARD_PORT, 39, "var cardSource:"),
         IndexAnchor(AppearanceSource.PORTRAIT, PORTRAIT_HOLDER, 124, "fun drafts(workspace: File)"),
     )

@@ -10,7 +10,8 @@
 // 三条硬口径：
 //   ① 零预填（R2）——空模板只有类键与 state，没有一个值、没有一个默认身高体重；
 //   ② 闭集（R3）——档字段只收既有表里的词；仓内无闭集的字段只许 absent；
-//   ③ 不接线（R5）——loadSheet 生产调用 0 处，逐字标注「未接线」。
+//   ③ 接线（R5，1200 第二步）——loadSheet 生产**唯一**调用在 calibration/CalibrationBodySource.feed；
+//      本包仍只读，写路一条都没加。门禁从「0 处」改成「唯一一处」。
 //
 // 顶层声明全 internal：公开面零变化（硬规七，R6）。
 package com.example.zhengdao.baopu.state.cardsheet
@@ -25,11 +26,12 @@ internal const val SHEET_AS_OF: String = "2026-12-06"
 internal const val SHEET_SCHEMA: String = "zd-character-card-v1"
 
 /**
- * 未接线声明（R5 的文本落点）。生产侧没有任何调用；源码门禁逐字核这句在
- * [CardSheetLoad] 里，改了它就得同时改门禁——防止「悄悄接上」或「悄悄删掉声明」。
+ * 接线声明（R5 的文本落点，1200 第二步改口径）。生产侧只允许**一个**调用点：
+ * `calibration/CalibrationBodySource.feed`；源码门禁逐字核这句在 [CardSheetLoad] 里，
+ * 并核生产全树除该文件外零调用——防止多开第二个读口或悄悄删掉声明。
  */
-internal const val SHEET_UNWIRED: String =
-    "未接线：loadSheet 只给测试与后续接线批，生产调用 0 处"
+internal const val SHEET_WIRING: String =
+    "已接线：生产唯一调用在 calibration/CalibrationBodySource.feed（只读、不缓存）"
 
 /** 十类。数量、名称、次序都不许改；加一类或减一类等同改 schema（1201 §2.1）。 */
 internal enum class SheetGroup(val key: String, val cn: String) {

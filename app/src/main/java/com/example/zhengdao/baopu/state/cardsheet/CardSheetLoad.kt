@@ -6,8 +6,8 @@
 // 只读的含义是**字面**的：本文件里没有 write／append／mkdir／rename／delete 任何一处，
 // 读不到就报 Missing，绝不在读的路上把目录或空卡建出来（F3 的反面：读不是写）。
 //
-// 不接线（R5）：生产代码里 loadSheet 调用 0 处，只给测试与后续接线批用；
-// 声明见 [SHEET_UNWIRED]，源码门禁逐字核。
+// 接线（R5，1200 第二步）：生产唯一调用在 calibration/CalibrationBodySource.feed；
+// 声明见 [SHEET_WIRING]，源码门禁逐字核「唯一一处」，多开第二个读口即红。
 //
 // 坏卡不抛：卡是数据，数据坏了要给出「红在哪条」，不是让调用方崩掉。
 package com.example.zhengdao.baopu.state.cardsheet

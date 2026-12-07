@@ -65,35 +65,43 @@ class CardSheetSourceAssertTest {
 
     // ── R5 不接线 ────────────────────────────────────────────────────────
 
+    private val allowedCall = "app/src/main/java/com/example/zhengdao/baopu/calibration/CalibrationBodySource.kt"
+
     private fun callSites(files: Map<String, String>): List<String> =
         files.filterKeys { !it.contains("/cardsheet/") }
             .filterValues { stripComments(it).contains("loadSheet(") }
             .keys.toList()
 
     @Test
-    fun `R5 生产调用 loadSheet 零处`() {
+    fun `R5 生产调用 loadSheet 唯一一处`() {
         val files = File(repoRoot(), mainDir).walkTopDown()
             .filter { it.isFile && it.name.endsWith(".kt") }
             .associate { it.path.replace('\\', '/') to it.readText() }
         val hits = callSites(files)
-        assertTrue("loadSheet 不许接进生产，实为 $hits", hits.isEmpty())
+        val extra = hits.filter { !it.endsWith(allowedCall) }
+        assertEquals("生产只许一个读口（卡优先在 CalibrationBodySource），多出 $extra", emptyList<String>(), extra)
+        assertTrue("允许的读口必须真的在：$hits", hits.any { it.endsWith(allowedCall) })
     }
 
     @Test
-    fun `R5 负例 接进别的包必须被咬住`() {
-        val fake = mapOf("/x/agent/Dispatch.kt" to "fun go() { CardSheetLoad.loadSheet(root, w, r) }")
-        assertEquals("接上就必须红", listOf("/x/agent/Dispatch.kt"), callSites(fake))
+    fun `R5 负例 第二个调用点必须被咬住`() {
+        val fake = mapOf(
+            "/x/$allowedCall" to "fun go() { CardSheetLoad.loadSheet(root, w, r) }",
+            "/x/agent/Dispatch.kt" to "fun go() { CardSheetLoad.loadSheet(root, w, r) }",
+        )
+        val extra = callSites(fake).filter { !it.endsWith(allowedCall) }
+        assertEquals("多开一个读口就必须红", listOf("/x/agent/Dispatch.kt"), extra)
         val pkg = mapOf("/x/cardsheet/CardSheetLoad.kt" to "fun loadSheet(root: File) {}")
         assertTrue("本包内声明不算接线", callSites(pkg).isEmpty())
     }
 
     @Test
-    fun `R5 未接线声明逐字在册`() {
+    fun `R5 接线声明逐字在册`() {
         val types = sourceFiles(pkgDir).getValue("CardSheetTypes.kt")
-        assertTrue("须有「未接线」声明", types.contains("未接线"))
-        assertTrue("声明须逐字在常量里", types.contains("SHEET_UNWIRED"))
+        assertTrue("须有「已接线」声明", types.contains("已接线"))
+        assertTrue("声明须逐字在常量里", types.contains("SHEET_WIRING"))
         val load = sourceFiles(pkgDir).getValue("CardSheetLoad.kt")
-        assertTrue("装载文件须引用未接线声明", load.contains("SHEET_UNWIRED"))
+        assertTrue("装载文件须引用接线声明", load.contains("SHEET_WIRING"))
     }
 
     // ── R4 只读 ──────────────────────────────────────────────────────────

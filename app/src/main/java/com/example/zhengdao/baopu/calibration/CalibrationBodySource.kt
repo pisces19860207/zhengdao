@@ -17,6 +17,9 @@ import com.example.zhengdao.baopu.state.bodyparts.LengthTier
 import com.example.zhengdao.baopu.state.bodyparts.PhaseTier
 import com.example.zhengdao.baopu.state.bodyparts.PubertyTier
 import com.example.zhengdao.baopu.state.bodyparts.SkinTier
+import com.example.zhengdao.baopu.state.cardsheet.CardSheetLoad
+import com.example.zhengdao.baopu.state.cardsheet.CharacterSheet
+import com.example.zhengdao.baopu.state.cardsheet.SheetLoadResult
 import com.example.zhengdao.baopu.state.form.BodyModel
 import com.example.zhengdao.baopu.state.form.BodyState
 import com.example.zhengdao.baopu.state.form.HumanBodySpec
@@ -264,39 +267,150 @@ internal object CalibrationBodySource {
 
     private fun Double.isPositive(): Boolean = isFinite() && this > 0.0
 
-    // ── 1200 · 取数换口（复用 1167 的现成件，不新造路径层）───────────────────
+    // ── 1200 第二步 · 卡优先（1207 CardSheetLoad），旧文件只作显式兼容回落 ─────
     //
-    // 上面的单参入口是「未归作品」旧路径，原样保留：出厂没有作品上下文、旧夹具与 1155 真机
-    // 都还靠它。带作用域的入口只在 slug 非空时走 WorkScopeStore.bodyFile(root, slug, roleId)
-    // ——1167 定义的「一人一文件」第一次有了生产读者；slug 空一律回旧路径，绝不扫 作品/。
+    // 三态口径（照 1207 的接口，不猜）：
+    //   Loaded  ⇒ 只用卡；卡缺身材数值 ⇒ CARD_INCOMPLETE（卡存在但还没填，不回退）
+    //   Missing ⇒ 兼容回落：先看作品域的角色身体文件，再看未归作品 校准/身体.json；
+    //             回落一律把 source 标成 legacy，读数里看得见，禁静默。
+    //   Invalid ⇒ 卡坏了，不回退；findings 的 code 原样带进 feed，读数里点名坏在哪条。
+    // 每次调用都现读（loadSheet 本身只读不缓存）；本层不持任何缓存。
 
-    /** 带作用域的设定文件：slug 非空经 bodyFile 过闸；slug 空 ⇒ 未归作品旧路径。 */
-    fun specFile(root: File?, slug: String?, roleId: String?): File? {
-        if (!slug.isNullOrBlank()) return WorkScopeStore.bodyFile(root, slug, roleId)
-        return specFile(root)
+    /** 这一具身子这轮从哪来。 */
+    internal enum class BodyOrigin { CARD, LEGACY, NONE, CARD_INCOMPLETE, CARD_INVALID }
+
+    /** 一次取数的完整结果：来源＋设定＋660 状态＋坏卡 code。 */
+    internal data class BodyFeed(
+        val origin: BodyOrigin,
+        val rel: String? = null,
+        val setting: BodySetting? = null,
+        val state: BodyState? = null,
+        val codes: List<String> = emptyList(),
+    ) {
+        /** 读数里可直接打出来的一格：卡／legacy／坏卡 code。 */
+        val sourceTag: String
+            get() = when (origin) {
+                BodyOrigin.CARD -> "card"
+                BodyOrigin.LEGACY -> "legacy"
+                BodyOrigin.CARD_INVALID -> "invalid"
+                BodyOrigin.CARD_INCOMPLETE -> "card-incomplete"
+                BodyOrigin.NONE -> "none"
+            }
     }
 
-    /** 带作用域读设定：作用域取不到 ⇒ null（不借旧路径串到别人的身子）。 */
-    fun readSetting(root: File?, slug: String?, roleId: String?): BodySetting? {
-        val file = specFile(root, slug, roleId) ?: return null
-        val text = runCatching { file.readText() }.getOrNull() ?: return null
-        return parseSetting(text)
+    /**
+     * 取数唯一入口。work/roleId 为空 ⇒ 未归作品旧路径（与第一版口径一致）；
+     * 有作品上下文 ⇒ 先 `CardSheetLoad.loadSheet(root, work, roleId)`，按三态处理。
+     */
+    fun feed(root: File?, work: String?, roleId: String?): BodyFeed {
+        if (root == null) return BodyFeed(BodyOrigin.NONE)
+        if (work.isNullOrBlank() || roleId.isNullOrBlank()) return legacyFeed(root, null, null)
+        val result = runCatching { CardSheetLoad.loadSheet(root, work, roleId) }.getOrElse {
+            return BodyFeed(BodyOrigin.CARD_INVALID, codes = listOf(CardSheetLoad.CODE_UNREADABLE))
+        }
+        return when (result) {
+            is SheetLoadResult.Loaded -> {
+                val setting = settingFromCard(result.sheet)
+                if (setting == null) {
+                    BodyFeed(BodyOrigin.CARD_INCOMPLETE, rel = result.rel)
+                } else {
+                    BodyFeed(BodyOrigin.CARD, result.rel, setting, stateOf(root, setting))
+                }
+            }
+            is SheetLoadResult.Missing -> legacyFeed(root, work, roleId)
+            is SheetLoadResult.Invalid -> BodyFeed(
+                BodyOrigin.CARD_INVALID,
+                rel = result.rel,
+                codes = result.reds.map { it.code }.distinct(),
+            )
+        }
     }
 
-    /** 带作用域真装配：660 口径表共用同一份，换的只有「这具身子是谁的」这一个取数口。 */
-    fun loadState(root: File?, slug: String?, roleId: String?): BodyState? {
-        val setting = readSetting(root, slug, roleId) ?: return null
+    /** 兼容回落：作品域角色身体 → 未归作品旧文件；两者都标 legacy，绝不冒充卡。 */
+    private fun legacyFeed(root: File?, work: String?, roleId: String?): BodyFeed {
+        val scoped = if (work != null && roleId != null) WorkScopeStore.bodyFile(root, work, roleId) else null
+        val file = scoped ?: specFile(root) ?: return BodyFeed(BodyOrigin.NONE)
+        val text = runCatching { file.readText() }.getOrNull() ?: return BodyFeed(BodyOrigin.NONE)
+        val parsed = parseSetting(text) ?: return BodyFeed(BodyOrigin.NONE, rel = file.path)
+        // source 只写 legacy：读数是哪条路来的，必须一眼看见（F6 的反面）。
+        val setting = parsed.copy(source = "legacy")
+        return BodyFeed(BodyOrigin.LEGACY, file.path, setting, stateOf(root, setting))
+    }
+
+    /** 卡 → 660 设定。卡里没有的（肌肉 1–5、分区色值）不猜、不补默认。 */
+    private fun settingFromCard(sheet: CharacterSheet): BodySetting? {
+        val body = sheet.body
+        val height = body.of("heightCm").firstOrNull()?.toDoubleOrNull()
+        val weight = body.of("weightKg").firstOrNull()?.toDoubleOrNull()
+        val fat = body.of("bodyFatPct").firstOrNull()?.toDoubleOrNull()
+        if (height == null || weight == null || fat == null) return null
+        if (!(height.isPositive() && weight.isPositive() && fat.isPositive())) return null
+        val asOf = sheet.meta.asOf?.takeIf { it.isNotBlank() } ?: AS_OF_UNRECORDED
+        val source = "card:${sheet.meta.writer ?: WRITER_UNRECORDED}"
+        val shoulder = body.of("shoulderRatio").firstOrNull()?.toDoubleOrNull()
+            ?.takeIf { it.isPositive() }
+            ?.let { runCatching { Override(it, source, asOf) }.getOrNull() }
+        val spec = HumanBodySpec(
+            heightCm = height!!, weightKg = weight!!, bodyFatPct = fat!!,
+            shoulderRatio = shoulder, skin = SkinSpec(),
+        )
+        return BodySetting(spec, source, asOf, genitalFromCard(sheet, source, asOf))
+    }
+
+    /** 七轴：全有才收（与 1121 同一条「全收或全不收」）；档名查不到 ⇒ 整段 null。 */
+    private fun genitalFromCard(sheet: CharacterSheet, source: String, asOf: String): GenitalTierSetting? {
+        val g = sheet.genital
+        val labels = listOf("length", "girth", "curve", "glans", "skin", "puberty", "phase")
+            .map { g.of(it).firstOrNull() }
+        if (labels.any { it.isNullOrBlank() }) return null
+        return runCatching {
+            GenitalTierSetting(
+                length = LENGTH_TIERS.getValue(labels[0]!!),
+                girth = GIRTH_TIERS.getValue(labels[1]!!),
+                curve = CURVE_TIERS.getValue(labels[2]!!),
+                glans = GLANS_TIERS.getValue(labels[3]!!),
+                skin = SKIN_TIERS.getValue(labels[4]!!),
+                puberty = PUBERTY_TIERS.getValue(labels[5]!!),
+                phase = PHASE_TIERS.getValue(labels[6]!!),
+                source = source,
+                asOf = asOf,
+            )
+        }.getOrNull()
+    }
+
+    /** 660 真装配：口径表共用；卡只有基础肤色、没有分区色值 ⇒ 660 会拒（不补默认色）。 */
+    private fun stateOf(root: File?, setting: BodySetting): BodyState? {
         val facts = factsRoot(root) ?: return null
         val state = runCatching { BodyModel.load(setting.spec, facts) }.getOrNull() ?: return null
         return state.withGenitalTiers(setting.genital)
     }
 
-    /** 带作用域降级原因：只给治理只读看，不进注入文本。 */
-    fun degradeReason(root: File?, slug: String?, roleId: String?): String = when {
-        specFile(root, slug, roleId) == null -> "无 660 设定文件"
-        readSetting(root, slug, roleId) == null -> "设定缺项或缺来源"
-        factsRoot(root) == null -> "缺 docs/facts 口径表"
-        loadState(root, slug, roleId) == null -> "660 可行域拒收"
-        else -> ""
+    /** 带作用域读设定：卡优先；卡 Missing 才回 legacy（source 已标）。 */
+    fun readSetting(root: File?, work: String?, roleId: String?): BodySetting? =
+        feed(root, work, roleId).setting
+
+    /** 带作用域真装配：与 [feed] 同一次判定，读数不另走一套。 */
+    fun loadState(root: File?, work: String?, roleId: String?): BodyState? =
+        feed(root, work, roleId).state
+
+    /** 带作用域降级原因：坏卡把 code 原样带出，不吞。 */
+    fun degradeReason(root: File?, work: String?, roleId: String?): String {
+        val f = feed(root, work, roleId)
+        return when (f.origin) {
+            BodyOrigin.NONE -> "无 660 设定文件"
+            BodyOrigin.CARD_INVALID -> "角色卡不合格：${f.codes.joinToString(",")}"
+            BodyOrigin.CARD_INCOMPLETE -> "角色卡缺身材数值（还没填）"
+            BodyOrigin.CARD -> if (f.state == null) "660 拒收（卡无分区色值，不补默认色）" else ""
+            BodyOrigin.LEGACY -> if (f.state == null) "660 可行域拒收" else ""
+        }
     }
+
+    /** 带作用域的设定文件（兼容旧读口）：slug 非空经 bodyFile 过闸；slug 空 ⇒ 未归作品旧路径。 */
+    fun specFile(root: File?, slug: String?, roleId: String?): File? {
+        if (!slug.isNullOrBlank()) return WorkScopeStore.bodyFile(root, slug, roleId)
+        return specFile(root)
+    }
+
+    private const val AS_OF_UNRECORDED = "卡未记日期"
+    private const val WRITER_UNRECORDED = "未署"
 }

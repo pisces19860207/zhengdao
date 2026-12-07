@@ -21,8 +21,10 @@ import com.example.zhengdao.baopu.state.bodyparts.ProportionCatalog
 import com.example.zhengdao.baopu.state.bodyparts.ProportionRuntime
 import com.example.zhengdao.baopu.state.form.BodyState
 import com.example.zhengdao.baopu.state.form.FactRange
+import com.example.zhengdao.baopu.state.cardsheet.CardSheetTemplate
 import com.example.zhengdao.baopu.state.form.GenitalZone
 import com.example.zhengdao.baopu.state.readback.BodyReadback
+import com.example.zhengdao.baopu.state.workscope.WorkScopeIndex
 import com.example.zhengdao.baopu.state.workscope.WorkScopeStore
 import com.example.zhengdao.baopu.state.readback.ReadbackLines
 import java.io.File
@@ -247,23 +249,39 @@ internal object CalibrationAssembly {
 
     private fun build(root: File?, stamp: String): Snapshot {
         val slug = scopeSlug()
-        // 显式映射：名单只从 _index.json 来，逐 roleId 走 bodyFile；不在名单里的角色取不到身子。
-        val scopedFiles = if (slug == null) emptyMap() else WorkScopeStore.bodyFilesFromIndex(root, slug)
+        val legacy = if (slug == null) CalibrationBodySource.feed(root, null, null) else null
+        // 名单只从 _index.json 来；逐 roleId 现读卡（卡优先，Missing 才回 legacy 并标 source）。
+        val roles = if (slug == null) emptyList() else WorkScopeStore.roleIdsFromIndex(root, slug)
+        val feeds = LinkedHashMap<String, CalibrationBodySource.BodyFeed>()
+        roles.forEach { rid -> feeds[rid] = CalibrationBodySource.feed(root, slug, rid) }
         val states = LinkedHashMap<String, BodyState>()
-        scopedFiles.keys.forEach { rid ->
-            CalibrationBodySource.loadState(root, slug, rid)?.let { states[rid] = it }
-        }
-        val scopedSetting = scopedFiles.keys.firstOrNull()?.let { CalibrationBodySource.readSetting(root, slug, it) }
+        feeds.forEach { (rid, f) -> f.state?.let { states[rid] = it } }
         return Snapshot(
             fingerprint = stamp,
-            setting = if (slug == null) CalibrationBodySource.readSetting(root) else scopedSetting,
+            setting = if (slug == null) legacy?.setting else feeds.values.firstNotNullOfOrNull { it.setting },
             // 无作用域走未归作品旧路径；有作用域时只有名单恰一个才出全局 [身体] 行——
             // 多男主各取各的在 states 里，全局行不替任何一个人认领（不串值）。
-            state = if (slug == null) CalibrationBodySource.loadState(root) else states.values.singleOrNull(),
+            state = if (slug == null) legacy?.state else states.values.singleOrNull(),
             states = states,
             zones = if (root == null) emptyList() else runCatching { AnatomyZones.load(root) }.getOrDefault(emptyList()),
             halted = haltFileOf(root)?.let { CalibrationGovernance.sealOk(it) } == true,
         )
+    }
+
+    /**
+     * 治理只读的一行来源账：来源／落点／坏卡 code。读数里必须能看见「是不是回落」。
+     * 无作用域 ⇒ 未归作品旧路径；有作用域但索引无人 ⇒ 明确 none，不冒充 legacy。
+     */
+    fun bodyFeedLine(): String {
+        val root = workspaceProvider?.invoke()
+        val slug = scopeSlug()
+        if (slug != null && WorkScopeStore.roleIdsFromIndex(root, slug).isEmpty()) {
+            return "来源=none｜角色索引为空"
+        }
+        val rid = if (slug == null) null else WorkScopeStore.roleIdsFromIndex(root, slug).firstOrNull()
+        val f = CalibrationBodySource.feed(root, slug, rid)
+        val codes = if (f.codes.isEmpty()) "" else "｜codes=${f.codes.joinToString(",")}"
+        return "来源=${f.sourceTag}｜落点=${f.rel ?: "-"}$codes"
     }
 
     /**
@@ -281,8 +299,19 @@ internal object CalibrationAssembly {
         if (root == null) return NO_ROOT
         val parts = ArrayList<String>()
         CalibrationBodySource.specFile(root)?.let { parts += stampOf(it) }
-        // 作用域内改任一角色身体文件都要让指纹重建（与旧路径的热生效同一条规矩）。
-        scopeSlug()?.let { slug -> WorkScopeStore.bodyFilesFromIndex(root, slug).values.forEach { parts += stampOf(it) } }
+        // 卡是人手改的文件：指纹取内容 sha（不是只看 mtime），改一个字也重建；
+        // 卡不存在时才退到身体文件的时间戳（兼容回落路径同样要热生效）。
+        scopeSlug()?.let { slug ->
+            WorkScopeStore.roleIdsFromIndex(root, slug).forEach { rid ->
+                val card = runCatching { CardSheetTemplate.cardFile(root, slug, rid) }.getOrNull()
+                if (card?.isFile == true) {
+                    val text = runCatching { card.readText() }.getOrNull().orEmpty()
+                    parts += "card:$rid:${WorkScopeIndex.sha256(text)}"
+                } else {
+                    WorkScopeStore.bodyFile(root, slug, rid)?.let { parts += stampOf(it) }
+                }
+            }
+        }
         File(root, CALIB_DIR).listFiles()?.sortedBy { it.name }?.forEach { parts += stampOf(it) }
         File(root, FACTS_DIR).listFiles()?.sortedBy { it.name }?.forEach { parts += stampOf(it) }
         return parts.joinToString("|")
@@ -313,8 +342,12 @@ internal object CalibrationAssembly {
     /** 治理只读摘要：只有原因与计数，不含任何身体数值。 */
     fun statusLineSummary(): String {
         val s = current()
-        val body = if (s.state == null) "身体$UNSET（${CalibrationBodySource.degradeReason(workspaceProvider?.invoke())}）"
-        else "身体已装配"
+        val root = workspaceProvider?.invoke()
+        val slug = scopeSlug()
+        val rid = if (slug == null) null else WorkScopeStore.roleIdsFromIndex(root, slug).firstOrNull()
+        val why = if (slug != null && rid == null) "角色索引为空"
+        else CalibrationBodySource.degradeReason(root, slug, rid)
+        val body = if (s.state == null) "身体$UNSET（$why；${bodyFeedLine()}）" else "身体已装配"
         val phys = "状态:${CalibrationPhysiology.wiredCount()}/4项带真读数"
         val zones = if (s.zones.isEmpty()) ReadbackLines.UNWIRED else "${s.zones.size}区"
         val gate = if (s.halted) " · 应急关闭中" else ""
@@ -323,7 +356,7 @@ internal object CalibrationAssembly {
 
     /**
      * 一千零九十五批定义、一千二百批改归属口径：形态源索引由 `_index.json` **显式指认**，
-     * 不再靠「角色恰一个」推。名单里两个男主就出两条，各取各的 `身体.json`；
+     * 不再靠「角色恰一个」推。名单里两个男主就出两条，各取各的卡（卡 Missing 才回落到 legacy）；
      * 无作用域（未归作品旧路径）时没有身份映射 ⇒ 空表——缺源由 1042 明说理由，
      * 绝不拿单例身材充数，更不把 A 的身子挂到 B 身上。
      */

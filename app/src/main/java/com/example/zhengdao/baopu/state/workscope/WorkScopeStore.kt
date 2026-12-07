@@ -205,17 +205,25 @@ internal object WorkScopeStore {
      */
     fun bodyFilesFromIndex(root: File?, slug: String?): Map<String, File> {
         val valid = WorkScopePaths.validSlug(slug) ?: return emptyMap()
-        if (root == null) return emptyMap()
-        val file = indexFile(root, valid) ?: return emptyMap()
-        val text = runCatching { file.readText(Charsets.UTF_8) }.getOrNull() ?: return emptyMap()
-        val index = WorkScopeIndex.parse(text) ?: return emptyMap()
-        if (index.mac != WorkScopeIndex.mac(valid, index.roles)) return emptyMap()
         val out = LinkedHashMap<String, File>()
-        index.roles.forEach { entry ->
-            val rid = WorkScopePaths.validRoleId(entry.roleId) ?: return@forEach
-            val body = bodyFile(root, valid, rid) ?: return@forEach
-            out[rid] = body
+        roleIdsFromIndex(root, valid).forEach { rid ->
+            bodyFile(root, valid, rid)?.let { out[rid] = it }
         }
         return out
+    }
+
+    /**
+     * 一千二百批第二步 · 角色名单：只认 `_index.json` 的 roles[]（checksum 对不上 ⇒ 空表）。
+     * 与 [bodyFilesFromIndex] 分开：卡优先之后，角色**不必**先有 `身体.json` 才算在册——
+     * 卡本身就是这一轮的身子来源，缺身体文件不等于缺角色（缺谁由读取层逐角色报）。
+     */
+    fun roleIdsFromIndex(root: File?, slug: String?): List<String> {
+        val valid = WorkScopePaths.validSlug(slug) ?: return emptyList()
+        if (root == null) return emptyList()
+        val file = indexFile(root, valid) ?: return emptyList()
+        val text = runCatching { file.readText(Charsets.UTF_8) }.getOrNull() ?: return emptyList()
+        val index = WorkScopeIndex.parse(text) ?: return emptyList()
+        if (index.checksum != WorkScopeIndex.checksum(valid, index.roles)) return emptyList()
+        return index.roles.mapNotNull { WorkScopePaths.validRoleId(it.roleId) }.distinct().sorted()
     }
 }

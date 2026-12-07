@@ -59,7 +59,8 @@ class WorkScopeBodyFeedTest {
         val source = stripped("app/src/main/java/com/example/zhengdao/baopu/calibration/CalibrationBodySource.kt")
         assertTrue("取数必须真的过 WorkScopeStore.bodyFile", source.contains("WorkScopeStore.bodyFile(root, slug, roleId)"))
         assertTrue("须有带作用域的 specFile 入口", source.contains("fun specFile(root: File?, slug: String?, roleId: String?)"))
-        assertTrue("须有带作用域的 loadState 入口", source.contains("fun loadState(root: File?, slug: String?, roleId: String?)"))
+        assertTrue("须有带作用域的 loadState 入口", source.contains("fun loadState(root: File?, work: String?, roleId: String?)"))
+        assertTrue("取数须先走 1207 卡", source.contains("CardSheetLoad.loadSheet(root, work, roleId)"))
 
         val runtime = stripped("app/src/main/java/com/example/zhengdao/baopu/BaopuRuntime.kt")
         val cardCall = callBlock(runtime, "CastingCardSource.cards(")
@@ -120,7 +121,7 @@ class WorkScopeBodyFeedTest {
     fun F3_靠size等于1推归属必被咬住() {
         val code = stripped("app/src/main/java/com/example/zhengdao/baopu/calibration/CalibrationAssembly.kt")
         assertFalse("不许再靠 ids.size == 1 猜归属", Regex("ids\\.size\\s*==\\s*1").containsMatchIn(code))
-        assertTrue("归属须读 _index.json 名单", code.contains("WorkScopeStore.bodyFilesFromIndex(root, slug)"))
+        assertTrue("归属须读 _index.json 名单", code.contains("WorkScopeStore.roleIdsFromIndex(root, slug)"))
         // 负例自检：注入老写法，这道闸必须红。
         assertTrue("负例：老写法必须被咬住", Regex("ids\\.size\\s*==\\s*1").containsMatchIn("if (ids.size == 1) return x"))
     }
