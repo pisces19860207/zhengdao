@@ -313,11 +313,12 @@ input{font:inherit;color:inherit}
 
     <ul class="how">
       <li><i>①</i><b>出厂状态</b>顶部写死「未配置」；不预选任何服务商。</li>
-      <li><i>②</i><b>服务商</b>只列官方 endpoint，每行给名称 / 域名 / 协议。</li>
+      <li><i>②</i><b>服务商</b>只列官方 endpoint，每行给名称 / 域名 / 协议；末尾一项「自定义（OpenAI 兼容）」。</li>
       <li><i>③</i><b>Key 与模型</b>两格初始都空；Key 是密码框，可粘贴。</li>
       <li><i>④</i><b>测试连接</b>三态：未测 / 成功 / 失败（失败必写人话原因）。</li>
       <li><i>⑤</i><b>保存后</b>顶部变「已配置 · 服务商 · 模型」。</li>
       <li><i>⑥</i><b>作品与角色</b>三类作品可辨；男主卡可多张；无卡就写「尚未建立角色卡」。</li>
+      <li><i>⑦</i><b>自定义</b>选中后多出「接口地址」＋「模型名」两框；不预填、不猜协议；地址非 https 或连不上，测试连接直接给原因。</li>
     </ul>
 
     <div class="demo">
@@ -341,6 +342,7 @@ input{font:inherit;color:inherit}
       <li><b>纪律③ 失败要显式</b>：失败一定写原因，不许只转圈。</li>
       <li><b>纪律④ 缺就是缺</b>：无卡写「尚未建立角色卡」，零身体数据。</li>
       <li><b>纪律⑤ 不弹不打断</b>：全页零弹层、零提示条；无评分、无健康度。</li>
+      <li><b>自定义纪律</b>：不预填地址与模型名、不猜协议；地址不合法或不可达必给原因；该项永不标「国内可直连」。</li>
       <li><b>夹具</b>：F1 默认选中／F2 Key 预填／F3 失败只转圈／F4 无卡显示身高 —— 本稿四处都不成立。</li>
       <li>配色沿用 v5 蓝基座；单文件、无外链、双击可开。</li>
     </ul>
@@ -383,12 +385,31 @@ input{font:inherit;color:inherit}
             <button type="button" class="f-btn" id="keyEye">显示</button>
           </span>
         </label>
-        <label class="field">
-          <span class="f-k">模型 <span class="f-note">不预置 · 你填什么就用什么</span></span>
-          <span class="f-box">
-            <input id="model" type="text" autocomplete="off" spellcheck="false" placeholder="先选服务商，再填模型名">
-          </span>
-        </label>
+        <div id="modelField">
+          <label class="field">
+            <span class="f-k">模型 <span class="f-note">不预置 · 你填什么就用什么</span></span>
+            <span class="f-box">
+              <input id="model" type="text" autocomplete="off" spellcheck="false" placeholder="先选服务商，再填模型名">
+            </span>
+          </label>
+        </div>
+
+        <div id="customBox" hidden>
+          <h3 class="sec">自定义接口 <span class="sec-note">协议固定 OpenAI 兼容 · 不猜</span></h3>
+          <label class="field">
+            <span class="f-k">接口地址 <span class="f-note">必须 https · 不预填</span></span>
+            <span class="f-box">
+              <input id="ep" type="text" autocomplete="off" spellcheck="false" placeholder="https://your-host/v1">
+            </span>
+          </label>
+          <label class="field">
+            <span class="f-k">模型名 <span class="f-note">不预填 · 不替你猜</span></span>
+            <span class="f-box">
+              <input id="cmodel" type="text" autocomplete="off" spellcheck="false" placeholder="填这个接口认的模型名">
+            </span>
+          </label>
+          <p class="hint" id="customHint">地址不是 https、或连不上，测试连接会直接写原因，不会静默通过。</p>
+        </div>
 
         <h3 class="sec">测试连接 <span class="sec-note">三态：未测 / 成功 / 失败给原因</span></h3>
         <div class="test">
@@ -521,6 +542,16 @@ input{font:inherit;color:inherit}
     </section>
 
     <section class="rail-card">
+      <h2>自定义（OpenAI 兼容）· 失败原因</h2>
+      <p class="rail-note">选中后才出「接口地址」＋「模型名」两框；两框都不预填，协议不猜。</p>
+      <div class="samp bad"><span class="s-t">连接失败 · 还没填接口地址</span><span class="s-d">自定义通道要先给接口地址；协议固定为 OpenAI 兼容，不用你选。</span></div>
+      <div class="samp bad"><span class="s-t">连接失败 · 接口地址不合法</span><span class="s-d">接口地址必须以 https:// 开头。这条不是 https，没有发出去。</span></div>
+      <div class="samp bad"><span class="s-t">连接失败 · 接口地址不合法</span><span class="s-d">https:// 后面没写出主机名，检查一下地址有没有写全。</span></div>
+      <div class="samp bad"><span class="s-t">连接失败 · 域名不可达</span><span class="s-d">没连上 your-host。检查网络或代理后重试。</span></div>
+      <div class="samp miss"><span class="s-t">不标「国内可直连」</span><span class="s-d">自定义项永不挂这个标记；这个标记只给官方 endpoint 里的 DeepSeek。</span></div>
+    </section>
+
+    <section class="rail-card">
       <h2>角色行 · 两种样张</h2>
       <p class="rail-note">有卡只报名与来源；无卡不补任何身体数据。</p>
       <div class="samp"><span class="s-t">沈砚 · 有卡 · 手填</span><span class="s-d">卡里有什么就显示什么；本稿不展示身体数值。</span></div>
@@ -534,7 +565,7 @@ input{font:inherit;color:inherit}
       <div class="samp"><span class="s-t">seed 可见 · 可重掷</span><span class="s-d">同一个 seed 逐字生成同一张卡。</span></div>
       <div class="samp"><span class="s-t">落卡即冻结</span><span class="s-d">落卡后标「已冻结」，重掷不再改动这张卡。</span></div>
       <div class="samp"><span class="s-t">冲突给两案</span><span class="s-d">书生 + 魁梧：职业案与形容案并列，不折中。</span></div>
-      <p class="src-note">服务商清单与顺序依据：仓内 <b>Providers.all()</b> 的五条官方 endpoint；顺序按派工单「国内可直连优先」把 DeepSeek 排前。本批未做网络实测。</p>
+      <p class="src-note">服务商清单与顺序依据：仓内 <b>Providers.all()</b> 的五条官方 endpoint；顺序按派工单「国内可直连优先」把 DeepSeek 排前。本批未做网络实测。末尾「自定义（OpenAI 兼容）」不是官方 endpoint：接口地址与模型名都由你填，协议固定、不猜。</p>
     </section>
   </div>
 
@@ -548,7 +579,8 @@ input{font:inherit;color:inherit}
     {id:'openai',name:'OpenAI',host:'api.openai.com',path:'/v1',proto:'OpenAI 兼容',tag:''},
     {id:'anthropic',name:'Anthropic',host:'api.anthropic.com',path:'/v1',proto:'Anthropic',tag:''},
     {id:'gemini',name:'Google Gemini',host:'generativelanguage.googleapis.com',path:'/v1beta',proto:'Gemini 原生',tag:''},
-    {id:'openrouter',name:'OpenRouter',host:'openrouter.ai',path:'/api/v1',proto:'OpenAI 兼容',tag:''}
+    {id:'openrouter',name:'OpenRouter',host:'openrouter.ai',path:'/api/v1',proto:'OpenAI 兼容',tag:''},
+    {id:'custom',name:'自定义（OpenAI 兼容）',host:'',path:'',proto:'OpenAI 兼容',tag:'',custom:true}
   ];
   var WORKS=[
     {id:'yexing',name:'夜行',type:'小说',cls:'t-novel',roles:[
@@ -602,6 +634,7 @@ input{font:inherit;color:inherit}
   /* ── 节点 ───────────────────────────────────────── */
   var $=function(id){return document.getElementById(id);};
   var provs=$('provs'),provHint=$('provHint'),keyEl=$('key'),modelEl=$('model'),keyEye=$('keyEye');
+  var epEl=$('ep'),cmodelEl=$('cmodel'),customBox=$('customBox'),modelField=$('modelField');
   var testBtn=$('testBtn'),testOut=$('testOut'),toT=$('toT'),toD=$('toD');
   var saveBtn=$('saveBtn'),saveNote=$('saveNote'),nextBtn=$('nextBtn');
   var abTitle=$('abTitle'),abPill=$('abPill'),stateWord=$('stateWord');
@@ -626,6 +659,17 @@ input{font:inherit;color:inherit}
     for(var i=0;i<w.roles.length;i++){if(w.roles[i].id===rid)return w.roles[i];}
     return null;
   }
+  function isCustom(){return S.prov==='custom';}
+  function epHost(ep){
+    var m=/^https:\/\/([^\/?#\s]+)/i.exec(ep);
+    return m?m[1]:'';
+  }
+  function curHost(){
+    if(isCustom())return epHost(epEl.value.trim());
+    var p=prov(S.prov);return p?p.host:'';
+  }
+  function curName(){var p=prov(S.prov);return p?p.name:'';}
+  function curModel(){return isCustom()?cmodelEl.value.trim():modelEl.value.trim();}
   function axesOf(occ,adj){
     var base=OCC_AXES[occ]||['中','中','中'];
     var ed=ADJ_AXES[adj]||[null,null,null];
@@ -650,8 +694,9 @@ input{font:inherit;color:inherit}
       h+='<li><button type="button" class="prov" data-prov="'+p.id+'" data-picked="0" aria-pressed="false">'
         +'<span class="pv-name">'+esc(p.name)+'</span>'
         +'<span class="pv-proto">'+esc(p.proto)+'</span>'
-        +'<span class="pv-host">'+esc(p.host)+'</span>'
-        +(p.tag?'<span class="pv-tag">'+esc(p.tag)+'</span>':'<span class="pv-path">'+esc(p.path)+'</span>')
+        +'<span class="pv-host">'+esc(p.custom?'接口地址由你填 · 不预填':p.host)+'</span>'
+        +((p.tag&&!p.custom)?'<span class="pv-tag">'+esc(p.tag)+'</span>'
+          :'<span class="pv-path">'+esc(p.custom?'协议固定':p.path)+'</span>')
         +'</button></li>';
     }
     provs.innerHTML=h;
@@ -665,7 +710,11 @@ input{font:inherit;color:inherit}
     });
     if(S.prov){
       var p=prov(S.prov);
-      provHint.innerHTML='已选 <b>'+esc(p.name)+'</b> · '+esc(p.host)+' · '+esc(p.proto)+'。';
+      if(p.custom){
+        provHint.innerHTML='已选 <b>'+esc(p.name)+'</b> · 接口地址与模型名都由你填 · 协议固定为 OpenAI 兼容，不猜。';
+      }else{
+        provHint.innerHTML='已选 <b>'+esc(p.name)+'</b> · '+esc(p.host)+' · '+esc(p.proto)+'。';
+      }
     }else{
       provHint.textContent='还没选服务商。';
     }
@@ -674,7 +723,7 @@ input{font:inherit;color:inherit}
     if(S.saved&&S.prov){
       var p=prov(S.prov);
       abPill.className='pill ok';
-      abPill.textContent='已配置 · '+p.name+' · '+(modelEl.value.trim()||'（模型未填）');
+      abPill.textContent='已配置 · '+p.name+' · '+(curModel()||'（模型未填）');
       stateWord.textContent='已配置';
     }else{
       abPill.className='pill miss';
@@ -688,11 +737,11 @@ input{font:inherit;color:inherit}
       toT.textContent='未测';toD.textContent='还没点过「测试连接」。';
       testOut.innerHTML='<span class="to-t" id="toT">未测</span><span class="to-d" id="toD">还没点过「测试连接」。</span>';
     }else if(S.test==='testing'){
-      var host=S.prov?prov(S.prov).host:'服务商';
+      var host=curHost()||'服务商';
       testOut.innerHTML='<span class="to-t">测试中…</span><span class="to-bar"><i></i></span>'
         +'<span class="to-d">正在连 '+esc(host)+'，稍等一下。</span>';
     }else if(S.test==='ok'){
-      var host2=S.prov?prov(S.prov).host:'';
+      var host2=curHost();
       testOut.innerHTML='<span class="to-t">连接成功</span>'
         +'<span class="to-d">'+esc(host2)+' 返回 200，这把 Key 可用。</span>';
     }else{
@@ -703,7 +752,12 @@ input{font:inherit;color:inherit}
     var m=[];
     if(!S.prov)m.push('服务商');
     if(!keyEl.value.trim())m.push('Key');
-    if(!modelEl.value.trim())m.push('模型');
+    if(isCustom()){
+      if(!epEl.value.trim())m.push('接口地址');
+      if(!cmodelEl.value.trim())m.push('模型名');
+    }else{
+      if(!modelEl.value.trim())m.push('模型');
+    }
     return m;
   }
   function syncSave(){
@@ -836,6 +890,8 @@ input{font:inherit;color:inherit}
     var picked=[].slice.call(provs.querySelectorAll('.prov[data-picked="1"]')).length;
     var total=[].slice.call(provs.querySelectorAll('.prov')).length;
     var keyLen=keyEl.value.length, modelLen=modelEl.value.trim().length;
+    var epLen=epEl.value.trim().length, cmLen=cmodelEl.value.trim().length;
+    var customTag=provs.querySelectorAll('.prov[data-prov="custom"] .pv-tag').length;
     var noCard=0,rendered=0,digits=0;
     WORKS.forEach(function(w){w.roles.forEach(function(r){
       if(r.card!=='yes'){noCard++;
@@ -850,16 +906,19 @@ input{font:inherit;color:inherit}
     });});
     var ext=document.querySelectorAll('link[href],script[src],img[src],iframe[src],video[src],audio[src]').length;
     var testTxt=(S.test==='untested')?'未测':(S.test==='testing')?'测试中…'
-      :(S.test==='ok')?'成功':('失败 · '+S.testMsg.t);
+      :(S.test==='ok')?'成功':S.testMsg.t;
     var items=[
       ['R1','当前屏 <b>#'+esc(S.screen)+'</b>'+(S.sub?' · 二级 '+esc(S.sub):'')+'（#setup / #works 可切）'],
       ['R2','服务商已选 <b>'+picked+'</b> / '+total+(picked===0?' · 出厂态':' · 你点的或演示填的')],
-      ['R3','Key 字符 <b>'+keyLen+'</b> · 模型字符 <b>'+modelLen+'</b>'+((keyLen===0&&modelLen===0)?' · 出厂态':' · 非出厂态')],
+      ['R3','Key 字符 <b>'+keyLen+'</b> · 模型字符 <b>'+modelLen+'</b> · 接口地址 <b>'+epLen+'</b> · 模型名 <b>'+cmLen+'</b>'
+        +((keyLen===0&&modelLen===0&&epLen===0&&cmLen===0)?' · 出厂态':' · 非出厂态')],
       ['R4','测试连接：<b>'+esc(testTxt)+'</b>'],
       ['R5','无卡角色 <b>'+noCard+'</b> 位 · 已渲染 '+rendered+' 行内数字 <b>'+digits+'</b> 处'],
       ['R6','seed <b>'+SEEDS[S.gen.seedIdx]+'</b> · '+(S.gen.frozen?'<b>已冻结</b>':'未冻结')],
       ['R7','外链资源 <b>'+ext+'</b> 处（单文件离线）'],
-      ['R8','落点：工作区根 · 不进仓库代码']
+      ['R8','落点：工作区根 · 不进仓库代码'],
+      ['自定义',(customBox.hidden?'两框未出现（没选自定义）':'两框已出现：接口地址 / 模型名')
+        +' · 协议固定 OpenAI 兼容 · 自定义行「国内可直连」标记 <b>'+customTag+'</b> 处']
     ];
     var h='';
     for(var i=0;i<items.length;i++){
@@ -875,6 +934,9 @@ input{font:inherit;color:inherit}
     scrWorks.hidden=onSetup;
     abTitle.textContent=onSetup?'首次配置':'作品与角色';
     if(onSetup){
+      var custom=isCustom();
+      customBox.hidden=!custom;
+      modelField.hidden=custom;
       syncProvs();syncPill();syncTest();syncSave();
     }else{
       abPill.className='pill miss';
@@ -921,6 +983,8 @@ input{font:inherit;color:inherit}
   });
   keyEl.addEventListener('input',function(){S.saved=false;S.test='untested';syncPill();syncSave();renderRo();});
   modelEl.addEventListener('input',function(){S.saved=false;syncPill();syncSave();renderRo();});
+  epEl.addEventListener('input',function(){S.saved=false;S.test='untested';syncPill();syncTest();syncSave();renderRo();});
+  cmodelEl.addEventListener('input',function(){S.saved=false;syncPill();syncSave();renderRo();});
   keyEye.addEventListener('click',function(){
     var on=(keyEl.type==='password');
     keyEl.type=on?'text':'password';
@@ -940,19 +1004,40 @@ input{font:inherit;color:inherit}
       S.testMsg={t:'连接失败 · 还没填 Key',d:'服务商不认空 Key，先把 Key 粘进来。'};
       render();return;
     }
+    if(isCustom()){
+      var ep=epEl.value.trim();
+      if(!ep){
+        S.test='fail';
+        S.testMsg={t:'连接失败 · 还没填接口地址',
+          d:'自定义通道要先给接口地址；协议固定为 OpenAI 兼容，不用你选。'};
+        render();return;
+      }
+      if(!/^https:\/\//i.test(ep)){
+        S.test='fail';
+        S.testMsg={t:'连接失败 · 接口地址不合法',
+          d:'接口地址必须以 https:// 开头。这条不是 https，没有发出去。'};
+        render();return;
+      }
+      if(!epHost(ep)){
+        S.test='fail';
+        S.testMsg={t:'连接失败 · 接口地址不合法',
+          d:'https:// 后面没写出主机名，检查一下地址有没有写全。'};
+        render();return;
+      }
+    }
     S.test='testing';render();
     timer=setTimeout(function(){
-      var p=prov(S.prov);
+      var name=curName(),host=curHost();
       if(S.demoRes==='ok'){
         S.test='ok';
       }else if(S.demoRes==='401'){
         S.test='fail';
         S.testMsg={t:'连接失败 · 401 未授权',
-          d:'这把 Key 无效、已过期，或不属于 '+p.name+'。去服务商后台重新生成一把再试。'};
+          d:'这把 Key 无效、已过期，或不属于 '+name+'。去服务商后台重新生成一把再试。'};
       }else{
         S.test='fail';
         S.testMsg={t:'连接失败 · 域名不可达',
-          d:'没连上 '+p.host+'。检查网络或代理后重试。'};
+          d:'没连上 '+host+'。检查网络或代理后重试。'};
       }
       render();
     },620);
@@ -1045,12 +1130,14 @@ input{font:inherit;color:inherit}
     S.prov='deepseek';
     keyEl.value='demo-not-a-real-key';
     modelEl.value='demo-model';
+    epEl.value='';cmodelEl.value='';
     S.saved=false;S.test='untested';
     setHash('setup');apply('setup');
   });
   resetDemo.addEventListener('click',function(){
     S.prov=null;S.saved=false;S.test='untested';
-    keyEl.value='';modelEl.value='';keyEl.type='password';keyEye.textContent='显示';
+    keyEl.value='';modelEl.value='';epEl.value='';cmodelEl.value='';
+    keyEl.type='password';keyEye.textContent='显示';
     S.work=null;S.sub=null;
     S.gen={seedIdx:0,target:null,occ:null,adj:null,auth:false,proposal:null,two:null,frozen:false,landed:null};
     WORKS[0].roles[0].card='yes';WORKS[0].roles[0].src='手填';WORKS[0].roles[0].frozen=false;
