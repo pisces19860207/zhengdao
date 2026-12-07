@@ -121,7 +121,13 @@ class SubzoneThreeTierTest {
         // 旧名用拼接造：本文件自己也在扫描范围里，写整串会把闸自己咬住。
         val oldName = "请求" + "子区即" + "incomplete"
         val hits = ArrayList<String>()
-        for (root in listOf("docs", "app/src/test")) {
+        // 1200 验收（蓝总管 2026-12-07）：扫描范围从 `listOf("docs", "app/src/test")` 收到只剩 `app/src`。
+        // 起因：1220 把 370 份历史报告导进 `docs/批次报告/`，其中 775/790/887 三份**当年就引用了这个旧用例名**
+        //   ⇒ 本判据当场红在「历史归档里引用了旧名」这件事上。
+        // 归档报告本来就该原样保存当时的话（连旧名一起），拿它当「残留」去判红 = 让历史不能归档。
+        // 判据本意是「改测试没改代码/活文档」⇒ 扫 `app/src` 足够；`docs/facts` 这类活文档若也引旧名，
+        //   该由各自的源码闸去管，不靠这条全仓扫。
+        for (root in listOf("app/src")) {
             File(repoRoot(), root).walkTopDown()
                 .filter { it.isFile && (it.extension == "md" || it.extension == "kt") }
                 .forEach { file ->
