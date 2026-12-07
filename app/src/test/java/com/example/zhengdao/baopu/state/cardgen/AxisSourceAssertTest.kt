@@ -100,13 +100,13 @@ class AxisSourceAssertTest {
 
     @Test
     fun `R2 负例 多一个747没有的词必须红`() {
-        val anchor = anchorWords()
-        val bad = axisWords().toMutableMap()
+        // 负例用 pinned 自造坏观测，不依赖当前生产值——生产被变异时负例仍应绿，只有主判据红。
+        val bad = pinned.toMutableMap()
         bad[Axis.FRAME] = bad.getValue(Axis.FRAME) + "超纲档"
-        assertEquals("多一词须点名 FRAME，实为 ${mismatches(bad, anchor)}", listOf(Axis.FRAME), mismatches(bad, anchor))
-        val short = axisWords().toMutableMap()
+        assertEquals("多一词须点名 FRAME，实为 ${mismatches(bad, pinned)}", listOf(Axis.FRAME), mismatches(bad, pinned))
+        val short = pinned.toMutableMap()
         short[Axis.FAT] = short.getValue(Axis.FAT).dropLast(1)
-        assertEquals("少一词须点名 FAT", listOf(Axis.FAT), mismatches(short, anchor))
+        assertEquals("少一词须点名 FAT", listOf(Axis.FAT), mismatches(short, pinned))
     }
 
     // ── R3 747 删一个档词 ⇒ 本侧必红（F1 的判据）───────────────────────
@@ -139,9 +139,10 @@ class AxisSourceAssertTest {
 
     @Test
     fun `R4 负例 卡字段多一词与抄字面都必须红`() {
-        val bad = sheetWords().toMutableMap()
+        // 同上：负例自造，不拿可能被变异的 SheetFields 当基线。
+        val bad = pinned.toMutableMap()
         bad[Axis.FAT] = bad.getValue(Axis.FAT) + "表外档"
-        assertEquals("卡字段多词须点名 FAT", listOf(Axis.FAT), mismatches(bad, anchorWords()))
+        assertEquals("卡字段多词须点名 FAT", listOf(Axis.FAT), mismatches(bad, pinned))
         assertTrue("假字面须被咬住", axisLiteralLists("private fun x() = listOf(\"窄\", \"中\", \"宽\")").isNotEmpty())
     }
 
