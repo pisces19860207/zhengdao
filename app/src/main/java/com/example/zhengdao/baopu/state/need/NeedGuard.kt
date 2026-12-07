@@ -173,6 +173,38 @@ internal object NeedGuard {
         }
     }
 
+    // ── 1218 R3 档位映射不许夹取 ────────────────────────────────────────────
+    //
+    // 夹取把「读数坏了」装成「读数正常」：越界值被拉回端点档，NaN 被整数化后也落进档序。
+    // 本包只认两种写法——精确匹配，或 null。词表**拼接写**：本文件要是被自己的扫描器
+    // 咬住，就没法当闸了（1187 的 CALM 同法）。
+
+    private val CLAMP_TOKENS: List<String> = listOf(
+        "coerce" + "In",
+        "coerceAt" + "Least",
+        "coerceAt" + "Most",
+        "roundTo" + "Int",
+        "to" + "Int(",
+    )
+
+    /** 命中的夹取／洗值词（R3）。 */
+    fun clampHits(text: String): List<String> = CLAMP_TOKENS.filter { text.contains(it) }
+
+    /** R3（夹具 F1）：档位层出现夹取即红；一个都没有才给「过」码。 */
+    fun clampProblems(source: String): List<NeedFinding> {
+        val hits = clampHits(source).distinct()
+        return if (hits.isEmpty()) {
+            listOf(NeedFinding(NeedVerdict.PASS, NeedCodes.OK_NO_CLAMP, "档位映射零夹取"))
+        } else {
+            listOf(
+                NeedFinding(
+                    NeedVerdict.RED, NeedCodes.CLAMP_IN_GRADE,
+                    "档位映射出现夹取或整数化（命中「" + hits.joinToString("、") + "」）：越界即 absent，不夹",
+                ),
+            )
+        }
+    }
+
     // ── R1／R4 源码形状 ──────────────────────────────────────────────────────
 
     /** 从一段 Kotlin 源码里抓顶层/嵌套的类型名（剥注释由调用方负责）。 */

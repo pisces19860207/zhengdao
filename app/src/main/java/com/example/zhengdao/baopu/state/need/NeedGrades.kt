@@ -54,6 +54,8 @@ internal object NeedCodes {
     const val ABSENT_FILLED: String = "NEED-ABSENT-FILLED"
     /** 1187：生产源码里出现默认组合（CALM 标识符，或饱＋一刻钟＋打寒战同处构造）。 */
     const val FIXTURE_IN_PROD: String = "NEED-FIXTURE-IN-PROD"
+    /** 1218：档位映射里出现夹取或整数化（越界被拉回端点档、NaN 被洗成档序）。 */
+    const val CLAMP_IN_GRADE: String = "NEED-CLAMP-IN-GRADE"
 
     /** 五条判据各自的「过」码：与红码一一对应，测试按码断言，不按「有红」笼统断言。 */
     const val OK_DIMS: String = "NEED-OK-DIMS"
@@ -65,13 +67,14 @@ internal object NeedCodes {
     const val OK_DANGER: String = "NEED-OK-DANGER"
     const val OK_ABSENT: String = "NEED-OK-ABSENT"
     const val OK_NO_FIXTURE: String = "NEED-OK-NO-FIXTURE"
+    const val OK_NO_CLAMP: String = "NEED-OK-NO-CLAMP"
 
     val ALL: List<String> = listOf(
         DIM_MISSING, TIER_NO_SIGN, RECOVERY_NO_SEMANTIC,
         NUMERIC_LEAK, DUP_NAME, HUNGER_AS_TIRED, DANGER_UNMARKED,
-        ABSENT_FILLED, FIXTURE_IN_PROD,
+        ABSENT_FILLED, FIXTURE_IN_PROD, CLAMP_IN_GRADE,
         OK_DIMS, OK_SIGNS, OK_RECOVERY, OK_NUMERIC, OK_NAMES, OK_HUNGER, OK_DANGER,
-        OK_ABSENT, OK_NO_FIXTURE,
+        OK_ABSENT, OK_NO_FIXTURE, OK_NO_CLAMP,
     )
 }
 
@@ -101,7 +104,22 @@ internal enum class HungerTier(val level: Int, val label: String) {
         /** 规模锁：四档，多一少一都得改表与测试计数。 */
         const val COUNT: Int = 4
 
-        fun of(level: Int): HungerTier = entries.first { it.level == level.coerceIn(0, COUNT - 1) }
+        /**
+         * 档序 → 档（1218）。**只有精确落在 0..COUNT-1 上的整数才给档**，其余一律 null。
+         *
+         * 1145 的老写法是「先把入参拉回 0..COUNT-1，再按档序取档」。1218 把那道夹取铲掉：
+         * 夹取会把「读数坏了」装成「读数正常」——越界值被拉回端点档（负数 ⇒ 0 ⇒「饱」），
+         * NaN 被上游整数化后也是 0 ⇒「饱」。读者看到「他吃饱了」，而这一轮其实没测到。
+         *
+         * 入参写 [Number] 而不是 Int：NaN 在 Int 上根本不可表达；写成 Int，就等于把
+         * 「NaN 会不会被整数化洗成 0」留给调用方。这里只认箱内真是 Int 的值，
+         * 3.0 这种浮点也不认——要的是档序，不是「差不多等于 3」。
+         * null 就是 1187 两态里 absent 的那一侧：调用方要么不出档位，要么写显式 absent。
+         */
+        fun of(level: Number): HungerTier? {
+            val exact = level as? Int ?: return null
+            return entries.firstOrNull { it.level == exact }
+        }
     }
 }
 
@@ -120,7 +138,11 @@ internal enum class RecoverySpanTier(val level: Int, val label: String) {
     companion object {
         const val COUNT: Int = 4
 
-        fun of(level: Int): RecoverySpanTier = entries.first { it.level == level.coerceIn(0, COUNT - 1) }
+        /** 档序 → 档（1218）：越界／浮点／NaN 一律 null，不夹。语义同 [HungerTier.of]。 */
+        fun of(level: Number): RecoverySpanTier? {
+            val exact = level as? Int ?: return null
+            return entries.firstOrNull { it.level == exact }
+        }
     }
 }
 
@@ -141,7 +163,11 @@ internal enum class ThermalResponse(val level: Int, val label: String, val dange
     companion object {
         const val COUNT: Int = 5
 
-        fun of(level: Int): ThermalResponse = entries.first { it.level == level.coerceIn(0, COUNT - 1) }
+        /** 档序 → 档（1218）：越界／浮点／NaN 一律 null，不夹。语义同 [HungerTier.of]。 */
+        fun of(level: Number): ThermalResponse? {
+            val exact = level as? Int ?: return null
+            return entries.firstOrNull { it.level == exact }
+        }
 
         /** 危险信号档：恰好一档，改表即红（[NeedCatalog] 的 init 与 R2 判据都盯它）。 */
         val DANGER_TIERS: List<ThermalResponse> get() = entries.filter { it.danger }

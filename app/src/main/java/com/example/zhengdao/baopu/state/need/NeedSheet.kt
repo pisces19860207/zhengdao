@@ -110,6 +110,31 @@ internal sealed interface NeedReading {
         val rest: RecoverySpanTier,
         val thermal: ThermalResponse,
     ) : NeedReading
+
+    /**
+     * 三维档序 → 两态（1218）：**越界／浮点／NaN／缺测一律 [Absent]**，一个都不夹。
+     *
+     * 这是「读数 → 档位」的唯一转换口。三个枚举的 `of()` 越界时给 null，null 在这里变成
+     * **显式 absent**（点名是哪一维），而不是被上游拿默认组合顶上（1187 规则③）。
+     * why 只写维度与「越界／缺测」，**不写读数本身**——absent 行还要过零数值闸。
+     */
+    companion object {
+        fun fromLevels(hunger: Number?, rest: Number?, thermal: Number?): NeedReading {
+            val h = hunger?.let { HungerTier.of(it) }
+            val r = rest?.let { RecoverySpanTier.of(it) }
+            val t = thermal?.let { ThermalResponse.of(it) }
+            if (h != null && r != null && t != null) return Measured(h, r, t)
+            val fault = ArrayList<String>(3)
+            if (h == null) fault += faultOf("饿档", hunger)
+            if (r == null) fault += faultOf("歇回档", rest)
+            if (t == null) fault += faultOf("寒反应档", thermal)
+            return Absent("档位对不上档序：" + fault.joinToString("、"))
+        }
+
+        /** 缺测（null）与越界（给了值却不在档序上）分开说；理由里不带读数。 */
+        private fun faultOf(dim: String, raw: Number?): String =
+            if (raw == null) dim + "缺测" else dim + "越界"
+    }
 }
 
 /**

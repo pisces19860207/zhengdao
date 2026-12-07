@@ -177,6 +177,38 @@ class NeedSourceAssertTest {
         .sortedBy { it.name }
         .map { it.name to it.readText() }
 
+    // ── 1218 · R3：档位映射零夹取（源码断言）─────────────────────────────────
+
+    @Test
+    fun `R3_真生产源码零夹取`() {
+        val red = NeedGuard.clampProblems(code()).filter { it.verdict == NeedVerdict.RED }
+        assertEquals("档位映射里还有夹取：" + red.map { it.why }, emptyList<String>(), red.map { it.code })
+    }
+
+    @Test
+    fun `R3_夹取判据喂坏例子必红`() {
+        // 坏例子一：1145 的老写法（把入参拉回档序）。
+        val clamped = "fun of(level: Int): HungerTier = " +
+            "entries.first { it.level == level.coerceIn(0, COUNT - 1) }"
+        val red = NeedGuard.clampProblems(clamped)
+        assertEquals(1, red.size)
+        assertEquals(NeedCodes.CLAMP_IN_GRADE, red.single().code)
+        assertEquals(NeedVerdict.RED, red.single().verdict)
+        assertTrue(
+            "红要挂在「夹取或整数化」这条码上，前缀逐字",
+            red.single().why.startsWith("档位映射出现夹取或整数化"),
+        )
+        assertTrue(red.single().why.contains("coerceIn"))
+        // 坏例子二：把 NaN 洗成档序的整数化（同一族病，换了个写法）。
+        val red2 = NeedGuard.clampProblems("fun of(level: Number): Int = level.toInt()")
+        assertEquals(1, red2.size)
+        assertTrue(red2.single().why.contains("toInt("))
+        // 负例：本包现在的写法不许被误咬。
+        val good = "fun of(level: Number): HungerTier? { val exact = level as? Int ?: return null }"
+        assertEquals(NeedCodes.OK_NO_CLAMP, NeedGuard.clampProblems(good).single().code)
+        assertEquals(NeedVerdict.PASS, NeedGuard.clampProblems(good).single().verdict)
+    }
+
     @Test
     fun `canary_730与658与impact的档位行一字未动`() {
         val thermo = SrcRoots.find("app/src/main/java/com/example/zhengdao/baopu/state/thermo/ThermoGrades.kt").readText()
