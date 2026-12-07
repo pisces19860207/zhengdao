@@ -1,0 +1,1084 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>1235 · 配置与选择 · 高保真稿</title>
+<style>
+:root{
+  --font-sans:"PingFang SC","Microsoft YaHei","Noto Sans SC",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --font-mono:ui-monospace,Consolas,"Courier New",monospace;
+  --fs-22:22px;--fs-17:17px;--fs-15:15px;--fs-13:13px;--fs-11:11px;--fs-10:10px;--fs-9:9px;
+  --r-6:6px;--r-8:8px;--r-10:10px;--r-12:12px;--r-16:16px;--r-24:24px;--r-pill:999px;
+  --bg:#EAF1FB;--bg-glow-a:#F7FBFF;--bg-glow-b:#E8F2FF;
+  --surface:#FFFFFF;--surface-glass:rgba(255,255,255,.94);--surface-soft:#F7FAFF;
+  --page:#F4F8FF;--page-2:#F0F4FB;
+  --primary:#1471FE;--primary-deep:#0B57D0;--primary-tint:#E8F1FF;--primary-tint-2:#D7E7FF;--on-primary:#FFFFFF;
+  --ink:#0B1038;--ink-2:#5A6785;--ink-3:#8C99B5;
+  --hair:#DCE6F7;--hair-2:#EEF3FB;--line:#CFE0FF;--line-strong:#C9DBF7;
+  --success:#1FA97A;--success-bg:#EAF8F2;--success-line:#C9EEDF;--success-ink:#137A58;
+  --warn:#E39A3B;--warn-bg:#FFF4E6;--warn-line:#F3DDBD;--warn-ink:#9A641C;
+  --danger:#D94A3D;--danger-bg:#FFECEC;--danger-line:#F3CFCC;--danger-ink:#A33830;
+  --overlay:rgba(11,16,56,.08);
+  --shadow-xs:0 3px 10px rgba(20,60,140,.05);
+  --shadow-md:0 8px 24px rgba(20,60,140,.08);
+  --shadow-lg:0 18px 40px rgba(12,40,100,.16);
+  --shadow-phone:0 30px 70px rgba(12,40,100,.18);
+  --shadow-primary:0 6px 14px rgba(20,113,254,.24);
+  --focus-ring:0 0 0 3px rgba(20,113,254,.22);
+  --phone-bg:#F7FAFF;--phone-line:#BFD4F4;
+  --code-bg:#F2F5FA;--code-ink:#43527A;
+  --ease:cubic-bezier(.22,.8,.24,1);
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;font-family:var(--font-sans);color:var(--ink);overflow-x:hidden;
+  background:radial-gradient(120% 80% at 20% 0%,var(--bg-glow-a) 0%,var(--bg) 55%,var(--bg-glow-b) 100%);
+  -webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit}
+input{font:inherit;color:inherit}
+[hidden]{display:none}
+
+.stage{min-height:100%;display:flex;align-items:flex-start;justify-content:center;gap:30px;padding:26px 22px}
+
+/* ── 画布旁注（机身之外，不属产品界面） ───────────── */
+.notes{width:296px;flex:none;position:sticky;top:26px}
+.notes h1{margin:0 0 6px;font-size:var(--fs-22);line-height:1.3;letter-spacing:.2px}
+.notes .sub{margin:0 0 16px;font-size:var(--fs-13);color:var(--ink-2);line-height:1.7}
+.states{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px}
+.st{text-decoration:none;font-size:var(--fs-11);font-weight:700;color:var(--ink-2);
+  background:var(--surface);border:1px solid var(--hair);border-radius:var(--r-pill);padding:6px 11px;
+  white-space:nowrap;cursor:pointer;transition:background .18s,color .18s,border-color .18s}
+.st:hover{border-color:var(--line);color:var(--primary)}
+.st[data-on="1"]{background:var(--primary-tint);border-color:var(--line);color:var(--primary)}
+.st:focus-visible{outline:0;box-shadow:var(--focus-ring)}
+.st-lab{width:100%;font-size:var(--fs-10);font-weight:800;color:var(--ink-3);letter-spacing:1px;margin:2px 0 0}
+.how{list-style:none;margin:0 0 16px;padding:0;display:flex;flex-direction:column;gap:8px}
+.how li{background:var(--surface);border:1px solid var(--hair);border-radius:var(--r-12);
+  padding:10px 12px;font-size:var(--fs-13);line-height:1.6;color:var(--ink-2);box-shadow:var(--shadow-xs)}
+.how b{display:block;color:var(--ink);font-size:var(--fs-13);margin-bottom:2px}
+.how i{font-style:normal;color:var(--primary);font-weight:800;margin-right:6px}
+.demo{background:var(--surface-soft);border:1px dashed var(--line-strong);border-radius:var(--r-12);padding:11px 12px;margin:0 0 14px}
+.demo-k{margin:0 0 8px;font-size:var(--fs-10);font-weight:800;color:var(--ink-3);letter-spacing:1px}
+.demo-row{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}
+.demo-btn{border:1px solid var(--hair);background:var(--surface);color:var(--ink-2);border-radius:var(--r-pill);
+  padding:5px 11px;font-size:var(--fs-11);font-weight:700;cursor:pointer;white-space:nowrap;
+  transition:color .18s,border-color .18s,background .18s}
+.demo-btn:hover{color:var(--primary);border-color:var(--line)}
+.demo-btn[data-on="1"]{background:var(--primary-tint);border-color:var(--line);color:var(--primary)}
+.demo-btn:focus-visible{outline:0;box-shadow:var(--focus-ring)}
+.demo-note{margin:0;font-size:var(--fs-10);color:var(--ink-3);line-height:1.7}
+.tips{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px}
+.tips li{font-size:var(--fs-11);color:var(--ink-3);line-height:1.7;padding-left:12px;position:relative}
+.tips li::before{content:"";position:absolute;left:0;top:8px;width:4px;height:4px;border-radius:50%;background:var(--line-strong)}
+.tips b{color:var(--ink-2)}
+
+/* ── 机身 ─────────────────────────────────────────── */
+.phone{position:relative;flex:none;width:min(390px,100%);height:min(844px,calc(100dvh - 52px));min-height:620px;
+  border-radius:42px;background:var(--phone-bg);border:1px solid var(--phone-line);
+  box-shadow:var(--shadow-phone),inset 0 2px 0 var(--surface);overflow:hidden;overflow:clip;
+  display:flex;flex-direction:column;isolation:isolate}
+.status{flex:none;height:44px;display:flex;align-items:flex-end;justify-content:space-between;
+  padding:0 22px 6px;font-size:var(--fs-11);font-weight:700;color:var(--ink-2);letter-spacing:.4px}
+.status .sig{display:flex;align-items:flex-end;gap:3px}
+.status .sig i{display:block;width:3px;border-radius:1px;background:var(--ink-3)}
+.status .sig i:nth-child(1){height:4px}.status .sig i:nth-child(2){height:6px}
+.status .sig i:nth-child(3){height:8px}.status .sig i:nth-child(4){height:10px}
+.status .bat{width:22px;height:11px;border:1.5px solid var(--ink-3);border-radius:3px;position:relative;margin-left:5px}
+.status .bat::after{content:"";position:absolute;left:1.5px;top:1.5px;bottom:1.5px;width:11px;border-radius:1px;background:var(--ink-3)}
+
+.appbar{flex:none;display:flex;align-items:center;justify-content:space-between;gap:10px;
+  padding:4px 18px 11px;border-bottom:1px solid var(--hair-2)}
+.ab-title{font-size:var(--fs-17);font-weight:800;letter-spacing:.6px;white-space:nowrap}
+.pill{font-size:var(--fs-11);font-weight:800;border-radius:var(--r-pill);padding:4px 10px;letter-spacing:.4px;
+  border:1px solid var(--hair);background:var(--surface);color:var(--ink-2);max-width:230px;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pill.miss{background:var(--surface-soft);border-style:dashed;border-color:var(--line-strong);color:var(--ink-3)}
+.pill.ok{background:var(--success-bg);border-color:var(--success-line);color:var(--success-ink)}
+
+.screen{flex:1;min-height:0;overflow-y:auto;padding:14px 16px 22px;scrollbar-width:none}
+.screen::-webkit-scrollbar{display:none}
+
+.sec{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin:16px 0 8px;padding-left:8px;
+  border-left:2px solid var(--line-strong);font-size:var(--fs-11);font-weight:800;color:var(--ink-2);letter-spacing:1px}
+.sec:first-child{margin-top:2px}
+.sec-note{font-size:var(--fs-10);font-weight:700;color:var(--ink-3);letter-spacing:.2px}
+.hint{margin:8px 0 0;font-size:var(--fs-11);color:var(--ink-3);line-height:1.7}
+.hint b{color:var(--ink-2)}
+
+.card{background:var(--surface);border:1px solid var(--hair);border-radius:var(--r-16);box-shadow:var(--shadow-xs);padding:12px 14px}
+.card.miss{border-style:dashed;border-color:var(--line-strong);background:var(--surface-soft)}
+.card-hd{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px}
+.tag{font-size:var(--fs-10);font-weight:800;border-radius:var(--r-pill);padding:2px 9px;letter-spacing:.6px;
+  background:var(--primary-tint);border:1px solid var(--line);color:var(--primary);white-space:nowrap}
+.tag.miss{background:var(--surface);border-style:dashed;border-color:var(--line-strong);color:var(--ink-3)}
+.tag.ok{background:var(--success-bg);border-color:var(--success-line);color:var(--success-ink)}
+.state-word{font-size:var(--fs-15);font-weight:800;color:var(--ink)}
+.note{margin:0;font-size:var(--fs-13);line-height:1.75;color:var(--ink-2)}
+
+/* 服务商行：无任何默认高亮 */
+.provs{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:7px}
+.prov{width:100%;text-align:left;display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:center;
+  background:var(--surface);border:1px solid var(--hair);border-radius:var(--r-12);padding:10px 12px;
+  cursor:pointer;transition:border-color .18s,background .18s,box-shadow .18s}
+.prov:hover{border-color:var(--line)}
+.prov:focus-visible{outline:0;box-shadow:var(--focus-ring)}
+.prov[data-picked="1"]{border-color:var(--primary);background:var(--primary-tint);box-shadow:var(--shadow-xs)}
+.pv-name{font-size:var(--fs-15);font-weight:800;color:var(--ink);white-space:nowrap}
+.pv-proto{font-size:var(--fs-10);font-weight:700;color:var(--ink-2);background:var(--page-2);
+  border:1px solid var(--hair);border-radius:var(--r-6);padding:2px 7px;white-space:nowrap;justify-self:end}
+.pv-host{font-family:var(--font-mono);font-size:var(--fs-11);color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pv-tag{font-size:var(--fs-10);font-weight:700;color:var(--success-ink);background:var(--success-bg);
+  border:1px solid var(--success-line);border-radius:var(--r-6);padding:2px 7px;white-space:nowrap;justify-self:end}
+.pv-path{font-family:var(--font-mono);font-size:var(--fs-10);color:var(--ink-3);white-space:nowrap}
+
+/* 输入 */
+.field{display:block;margin:0 0 10px}
+.f-k{display:flex;align-items:baseline;gap:6px;margin-bottom:5px;font-size:var(--fs-11);font-weight:800;color:var(--ink-2);letter-spacing:.4px}
+.f-note{font-size:var(--fs-10);font-weight:700;color:var(--ink-3)}
+.f-box{display:flex;align-items:center;gap:6px;background:var(--surface);border:1px solid var(--hair);
+  border-radius:var(--r-12);padding:0 6px 0 12px;height:44px;transition:border-color .18s,box-shadow .18s}
+.f-box:focus-within{border-color:var(--primary);box-shadow:var(--focus-ring)}
+.f-box input{flex:1;min-width:0;border:0;outline:0;background:transparent;font-size:var(--fs-15);color:var(--ink)}
+.f-box input::placeholder{color:var(--ink-3)}
+.f-btn{flex:none;border:1px solid var(--hair);background:var(--surface-soft);color:var(--ink-2);
+  border-radius:var(--r-pill);padding:4px 10px;font-size:var(--fs-11);font-weight:700;cursor:pointer}
+.f-btn:focus-visible{outline:0;box-shadow:var(--focus-ring)}
+
+/* 测试连接 */
+.test{display:flex;flex-direction:column;gap:8px}
+.btn{border:1px solid var(--hair);background:var(--surface);color:var(--ink-2);border-radius:var(--r-12);
+  padding:10px 14px;font-size:var(--fs-15);font-weight:700;cursor:pointer;transition:background .18s,border-color .18s,color .18s}
+.btn:hover{border-color:var(--line);color:var(--primary)}
+.btn:focus-visible{outline:0;box-shadow:var(--focus-ring)}
+.btn-primary{background:var(--primary);border-color:var(--primary);color:var(--on-primary);box-shadow:var(--shadow-primary)}
+.btn-primary:hover{background:var(--primary-deep);border-color:var(--primary-deep);color:var(--on-primary)}
+.btn[disabled]{background:var(--page-2);border-color:var(--hair);color:var(--ink-3);box-shadow:none;cursor:not-allowed}
+.test-out{display:flex;flex-direction:column;gap:4px;border:1px solid var(--hair);border-radius:var(--r-12);
+  background:var(--surface);padding:10px 12px}
+.test-out .to-t{font-size:var(--fs-13);font-weight:800;color:var(--ink)}
+.test-out .to-d{font-size:var(--fs-13);line-height:1.7;color:var(--ink-2)}
+.test-out[data-state="untested"]{border-style:dashed;border-color:var(--line-strong);background:var(--surface-soft)}
+.test-out[data-state="untested"] .to-t{color:var(--ink-3)}
+.test-out[data-state="ok"]{border-color:var(--success-line);background:var(--success-bg)}
+.test-out[data-state="ok"] .to-t{color:var(--success-ink)}
+.test-out[data-state="fail"]{border-color:var(--danger-line);background:var(--danger-bg)}
+.test-out[data-state="fail"] .to-t{color:var(--danger-ink)}
+.test-out[data-state="testing"]{border-color:var(--line);background:var(--primary-tint)}
+.test-out[data-state="testing"] .to-t{color:var(--primary)}
+.to-bar{display:block;height:3px;border-radius:var(--r-pill);background:var(--primary-tint-2);overflow:hidden}
+.to-bar i{display:block;width:38%;height:100%;background:var(--primary);border-radius:var(--r-pill);
+  animation:slide 1.05s var(--ease) infinite}
+@keyframes slide{0%{transform:translateX(-100%)}100%{transform:translateX(280%)}}
+
+.save{margin-top:12px;display:flex;flex-direction:column;gap:7px}
+.save-note{margin:0;font-size:var(--fs-11);line-height:1.7;color:var(--ink-3)}
+.save-note b{color:var(--ink-2)}
+.next{margin-top:10px;width:100%}
+.ghost{border:1px solid var(--hair);background:var(--surface);color:var(--ink-2);
+  border-radius:var(--r-pill);padding:5px 13px;font-size:var(--fs-11);font-weight:700;cursor:pointer;
+  transition:color .18s,border-color .18s,background .18s}
+.ghost:hover{color:var(--primary);border-color:var(--line);background:var(--primary-tint)}
+.ghost:focus-visible{outline:0;box-shadow:var(--focus-ring)}
+
+/* 作品与角色 */
+.works{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.work{background:var(--surface);border:1px solid var(--hair);border-radius:var(--r-16);box-shadow:var(--shadow-xs);overflow:hidden}
+.work-btn{width:100%;text-align:left;display:flex;align-items:center;gap:10px;padding:11px 13px;border:0;background:transparent;cursor:pointer}
+.work-btn:focus-visible{outline:0;box-shadow:var(--focus-ring)}
+.w-ic{flex:none;width:34px;height:34px;border-radius:var(--r-10);display:grid;place-items:center;
+  background:var(--primary-tint);border:1px solid var(--line);color:var(--primary)}
+.w-ic svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.w-ic.t-script{background:var(--warn-bg);border-color:var(--warn-line);color:var(--warn-ink)}
+.w-ic.t-card{background:var(--success-bg);border-color:var(--success-line);color:var(--success-ink)}
+.w-main{flex:1;min-width:0}
+.w-name{display:block;font-size:var(--fs-15);font-weight:800;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.w-meta{display:block;margin-top:2px;font-size:var(--fs-11);color:var(--ink-3)}
+.w-type{flex:none;font-size:var(--fs-10);font-weight:800;border-radius:var(--r-6);padding:3px 8px;letter-spacing:.4px;
+  background:var(--primary-tint);border:1px solid var(--line);color:var(--primary);white-space:nowrap}
+.w-type.t-script{background:var(--warn-bg);border-color:var(--warn-line);color:var(--warn-ink)}
+.w-type.t-card{background:var(--success-bg);border-color:var(--success-line);color:var(--success-ink)}
+.w-caret{flex:none;font-size:var(--fs-11);color:var(--ink-3)}
+.work[data-open="1"]{border-color:var(--line)}
+.roles{border-top:1px solid var(--hair-2);padding:4px 13px 10px;background:var(--surface-soft)}
+.role{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:9px 0;border-bottom:1px dashed var(--hair-2)}
+.role:last-child{border-bottom:0}
+.r-name{font-size:var(--fs-15);font-weight:800;color:var(--ink)}
+.r-badge{font-size:var(--fs-10);font-weight:800;border-radius:var(--r-6);padding:2px 8px;white-space:nowrap}
+.r-badge.ok{background:var(--success-bg);border:1px solid var(--success-line);color:var(--success-ink)}
+.r-badge.miss{background:var(--surface);border:1px dashed var(--line-strong);color:var(--ink-3)}
+.r-src{font-size:var(--fs-11);color:var(--ink-2)}
+.r-none{width:100%;margin:0;font-size:var(--fs-13);line-height:1.7;color:var(--ink-2)}
+.r-zero{width:100%;margin:0;font-size:var(--fs-11);line-height:1.7;color:var(--ink-3)}
+.r-frozen{font-size:var(--fs-10);font-weight:800;border-radius:var(--r-6);padding:2px 8px;
+  background:var(--primary-tint);border:1px solid var(--line);color:var(--primary);white-space:nowrap}
+
+.entries{display:flex;gap:8px;margin-top:12px}
+.entry{flex:1;border:1px solid var(--line);background:var(--primary-tint);color:var(--primary);
+  border-radius:var(--r-12);padding:10px 8px;font-size:var(--fs-13);font-weight:800;cursor:pointer;
+  transition:background .18s,border-color .18s}
+.entry:hover{background:var(--primary-tint-2)}
+.entry:focus-visible{outline:0;box-shadow:var(--focus-ring)}
+
+/* 二级：手填新卡 / 生成器 */
+.sub-hd{display:flex;align-items:center;gap:10px;margin:0 0 10px}
+.sub-t{font-size:var(--fs-15);font-weight:800}
+.ten{list-style:none;margin:10px 0 0;padding:0;background:var(--surface);border:1px solid var(--hair);
+  border-radius:var(--r-16);box-shadow:var(--shadow-xs);overflow:hidden}
+.ten li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 13px;border-bottom:1px dashed var(--hair-2)}
+.ten li:last-child{border-bottom:0}
+.t-k{font-size:var(--fs-13);font-weight:700;color:var(--ink)}
+.t-v{font-size:var(--fs-11);font-weight:700;color:var(--ink-3);letter-spacing:1px}
+.seed{display:flex;align-items:center;gap:8px;background:var(--surface);border:1px solid var(--line);
+  border-radius:var(--r-12);padding:9px 12px}
+.seed-k{font-size:var(--fs-10);font-weight:800;color:var(--ink-3);letter-spacing:1px}
+.seed-v{font-family:var(--font-mono);font-size:var(--fs-15);font-weight:800;color:var(--ink)}
+.seed .ghost{margin-left:auto}
+.blk{margin:0 0 12px}
+.blk-hd{margin:0 0 7px;padding-left:8px;border-left:2px solid var(--line-strong);
+  font-size:var(--fs-11);font-weight:800;color:var(--ink-3);letter-spacing:1px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{height:28px;padding:0 10px;border-radius:var(--r-12);background:var(--surface);color:var(--ink-2);
+  border:1px solid var(--hair);font-size:var(--fs-11);display:inline-flex;align-items:center;white-space:nowrap;
+  cursor:pointer;transition:border-color .18s,background .18s,color .18s}
+.chip:hover{border-color:var(--line);color:var(--primary)}
+.chip[data-on="1"]{background:var(--primary-tint);border-color:var(--primary);color:var(--primary);font-weight:800}
+.chip:focus-visible{outline:0;box-shadow:var(--focus-ring)}
+.chip.static{cursor:default}
+.chip.static:hover{border-color:var(--hair);color:var(--ink-2)}
+.auth{width:100%;border:1px dashed var(--line-strong);background:var(--surface-soft);color:var(--ink-2);
+  border-radius:var(--r-12);padding:10px 12px;font-size:var(--fs-13);font-weight:700;cursor:pointer;text-align:left;
+  transition:border-color .18s,background .18s,color .18s}
+.auth[data-on="1"]{border-style:solid;border-color:var(--primary);background:var(--primary-tint);color:var(--primary)}
+.auth:focus-visible{outline:0;box-shadow:var(--focus-ring)}
+.result{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-16);box-shadow:var(--shadow-xs);padding:12px 13px;margin-top:10px}
+.result .cause{margin:9px 0 0;font-size:var(--fs-13);line-height:1.75;color:var(--ink-2)}
+.two{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.two-card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-12);padding:11px 12px}
+.two-hd{display:flex;align-items:center;gap:8px;margin-bottom:7px}
+.two-t{font-size:var(--fs-13);font-weight:800;color:var(--ink)}
+.frozen{display:inline-flex;align-items:center;gap:6px;font-size:var(--fs-11);font-weight:800;
+  background:var(--primary-tint);border:1px solid var(--line);color:var(--primary);
+  border-radius:var(--r-pill);padding:4px 11px}
+.land-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px}
+
+/* ── 右栏：验收读数与样张（画布外） ─────────────── */
+.rail-slot{flex:none;width:326px;position:sticky;top:26px;max-height:calc(100dvh - 52px);overflow-y:auto;scrollbar-width:none}
+.rail-slot::-webkit-scrollbar{display:none}
+.rail-card{background:var(--surface-glass);border:1px solid var(--hair);border-radius:var(--r-16);
+  box-shadow:var(--shadow-xs);padding:13px 14px;margin:0 0 12px}
+.rail-card h2{margin:0 0 3px;font-size:var(--fs-13);font-weight:800;letter-spacing:.4px}
+.rail-note{margin:0 0 10px;font-size:var(--fs-10);color:var(--ink-3);line-height:1.7}
+.ro{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.ro li{display:flex;gap:8px;align-items:baseline;font-size:var(--fs-11);line-height:1.6;color:var(--ink-2)}
+.ro .ro-k{flex:none;width:26px;font-weight:800;color:var(--primary)}
+.ro b{color:var(--ink)}
+.samp{border:1px solid var(--hair);border-radius:var(--r-12);background:var(--surface);padding:9px 11px;margin:0 0 7px}
+.samp:last-child{margin-bottom:0}
+.samp .s-t{display:block;font-size:var(--fs-11);font-weight:800;color:var(--ink);margin-bottom:3px}
+.samp .s-d{display:block;font-size:var(--fs-11);line-height:1.7;color:var(--ink-2)}
+.samp.miss{border-style:dashed;border-color:var(--line-strong);background:var(--surface-soft)}
+.samp.miss .s-t{color:var(--ink-3)}
+.samp.ok{border-color:var(--success-line);background:var(--success-bg)}
+.samp.ok .s-t{color:var(--success-ink)}
+.samp.bad{border-color:var(--danger-line);background:var(--danger-bg)}
+.samp.bad .s-t{color:var(--danger-ink)}
+.src-note{margin:9px 0 0;font-size:var(--fs-10);color:var(--ink-3);line-height:1.7}
+
+@media (max-width:1240px){.stage{gap:20px}.notes{width:262px}.rail-slot{width:290px}}
+@media (max-width:1060px){.notes{display:none}.stage{padding:14px;gap:18px}}
+@media (max-width:760px){.stage{flex-direction:column;align-items:center;gap:14px;padding:12px}.rail-slot{width:min(390px,100%);position:static;max-height:none}}
+@media (max-width:540px){.phone{width:100%;height:100dvh;min-height:0;border:0;border-radius:0;box-shadow:none}}
+@media (prefers-reduced-motion:reduce){.to-bar i{animation:none}.prov,.st,.chip,.btn,.entry{transition:none}}
+</style>
+</head>
+<body>
+<div class="stage">
+
+  <!-- ── 左：画布旁注 ─────────────────────────────── -->
+  <aside class="notes">
+    <h1>1235 · 配置与选择</h1>
+    <p class="sub">两屏高保真：首次配置（<b>#setup</b>）与作品与角色（<b>#works</b>）。屏内数据是假数据，只保证形状对齐。</p>
+
+    <div class="states" role="group" aria-label="屏切换">
+      <span class="st-lab">屏切换</span>
+      <a class="st" href="#setup" data-st="setup">屏 A · #setup</a>
+      <a class="st" href="#works" data-st="works">屏 B · #works</a>
+      <span class="st-lab">屏 B 演示态</span>
+      <a class="st" href="#works-open" data-st="works-open">#works-open</a>
+      <a class="st" href="#works-nocard" data-st="works-nocard">#works-nocard</a>
+      <a class="st" href="#works-manual" data-st="works-manual">#works-manual</a>
+      <a class="st" href="#works-gen" data-st="works-gen">#works-gen</a>
+    </div>
+
+    <ul class="how">
+      <li><i>①</i><b>出厂状态</b>顶部写死「未配置」；不预选任何服务商。</li>
+      <li><i>②</i><b>服务商</b>只列官方 endpoint，每行给名称 / 域名 / 协议。</li>
+      <li><i>③</i><b>Key 与模型</b>两格初始都空；Key 是密码框，可粘贴。</li>
+      <li><i>④</i><b>测试连接</b>三态：未测 / 成功 / 失败（失败必写人话原因）。</li>
+      <li><i>⑤</i><b>保存后</b>顶部变「已配置 · 服务商 · 模型」。</li>
+      <li><i>⑥</i><b>作品与角色</b>三类作品可辨；男主卡可多张；无卡就写「尚未建立角色卡」。</li>
+    </ul>
+
+    <div class="demo">
+      <p class="demo-k">演示（画布外 · 默认什么都不填）</p>
+      <div class="demo-row">
+        <button type="button" class="demo-btn" id="fillDemo">填入假 Key 与模型</button>
+        <button type="button" class="demo-btn" id="resetDemo">演示复位 · 回出厂态</button>
+      </div>
+      <p class="demo-k">测试连接的演示结果</p>
+      <div class="demo-row" id="demoResult">
+        <button type="button" class="demo-btn" data-res="ok" data-on="1">成功</button>
+        <button type="button" class="demo-btn" data-res="401" data-on="0">401 未授权</button>
+        <button type="button" class="demo-btn" data-res="dns" data-on="0">域名不可达</button>
+      </div>
+      <p class="demo-note">出厂态三件：未选服务商、Key 空、模型空。演示填入的是假数据，不是任何服务商的真实 Key。</p>
+    </div>
+
+    <ul class="tips">
+      <li><b>纪律① 不预选</b>：服务商行没有任何默认高亮；模型格空着等你填。</li>
+      <li><b>纪律② 不预置</b>：Key 与模型初始零字符。</li>
+      <li><b>纪律③ 失败要显式</b>：失败一定写原因，不许只转圈。</li>
+      <li><b>纪律④ 缺就是缺</b>：无卡写「尚未建立角色卡」，零身体数据。</li>
+      <li><b>纪律⑤ 不弹不打断</b>：全页零弹层、零提示条；无评分、无健康度。</li>
+      <li><b>夹具</b>：F1 默认选中／F2 Key 预填／F3 失败只转圈／F4 无卡显示身高 —— 本稿四处都不成立。</li>
+      <li>配色沿用 v5 蓝基座；单文件、无外链、双击可开。</li>
+    </ul>
+  </aside>
+
+  <!-- ── 中：机身 ─────────────────────────────────── -->
+  <main class="phone" id="phone">
+    <div class="status" aria-hidden="true">
+      <span>9:41</span>
+      <span class="sig"><i></i><i></i><i></i><i></i><span class="bat"></span></span>
+    </div>
+
+    <header class="appbar">
+      <span class="ab-title" id="abTitle">首次配置</span>
+      <span class="pill miss" id="abPill">未配置</span>
+    </header>
+
+    <div class="screen" id="screen">
+
+      <!-- 屏 A · 首次配置 -->
+      <section id="scrSetup" aria-label="首次配置">
+        <h3 class="sec">出厂状态</h3>
+        <div class="card miss">
+          <div class="card-hd">
+            <span class="tag miss">出厂</span>
+            <span class="state-word" id="stateWord">未配置</span>
+          </div>
+          <p class="note">出厂不带服务商、不带 Key、不带模型。下面每一项都要你自己选或填。</p>
+        </div>
+
+        <h3 class="sec">服务商 <span class="sec-note">官方 endpoint · 国内可直连排前</span></h3>
+        <ul class="provs" id="provs"></ul>
+        <p class="hint" id="provHint">还没选服务商。</p>
+
+        <h3 class="sec">你的 Key 与模型</h3>
+        <label class="field">
+          <span class="f-k">你的 API Key <span class="f-note">仅存本机 · 可粘贴</span></span>
+          <span class="f-box">
+            <input id="key" type="password" autocomplete="off" spellcheck="false" placeholder="粘贴你的 Key">
+            <button type="button" class="f-btn" id="keyEye">显示</button>
+          </span>
+        </label>
+        <label class="field">
+          <span class="f-k">模型 <span class="f-note">不预置 · 你填什么就用什么</span></span>
+          <span class="f-box">
+            <input id="model" type="text" autocomplete="off" spellcheck="false" placeholder="先选服务商，再填模型名">
+          </span>
+        </label>
+
+        <h3 class="sec">测试连接 <span class="sec-note">三态：未测 / 成功 / 失败给原因</span></h3>
+        <div class="test">
+          <button type="button" class="btn" id="testBtn">测试连接</button>
+          <div class="test-out" id="testOut" data-state="untested">
+            <span class="to-t" id="toT">未测</span>
+            <span class="to-d" id="toD">还没点过「测试连接」。</span>
+          </div>
+        </div>
+
+        <div class="save">
+          <button type="button" class="btn btn-primary" id="saveBtn" disabled>保存配置</button>
+          <p class="save-note" id="saveNote">还差：服务商 · Key · 模型</p>
+        </div>
+        <button type="button" class="btn next" id="nextBtn" hidden>下一步 · 选作品与角色</button>
+      </section>
+
+      <!-- 屏 B · 作品与角色 -->
+      <section id="scrWorks" aria-label="作品与角色" hidden>
+        <div id="worksMain">
+          <h3 class="sec">作品 <span class="sec-note">小说 / 剧本 / 文游卡 三类可辨</span></h3>
+          <ul class="works" id="works"></ul>
+          <p class="hint" id="workHint">点一个作品，展开它的角色。</p>
+
+          <h3 class="sec">角色卡入口</h3>
+          <div class="entries">
+            <button type="button" class="entry" id="toManual">手填新卡</button>
+            <button type="button" class="entry" id="toGen">生成器</button>
+          </div>
+          <p class="hint">两条路都只在你点了之后才动；不会自动替你建卡。</p>
+        </div>
+
+        <!-- 二级 · 手填新卡 -->
+        <div id="subManual" hidden>
+          <div class="sub-hd">
+            <button type="button" class="ghost" id="backManual">返回</button>
+            <span class="sub-t">手填新卡</span>
+          </div>
+          <div class="card miss">
+            <div class="card-hd"><span class="tag miss">空白卡</span><span class="state-word">十类全空</span></div>
+            <p class="note">不预填任何值：没有默认身高、没有默认体重、没有默认档位。填什么就是什么。</p>
+          </div>
+          <ul class="ten" id="tenList"></ul>
+          <div class="save">
+            <button type="button" class="btn btn-primary" disabled>保存这张卡</button>
+            <p class="save-note">十类都还没填，不能保存。</p>
+          </div>
+        </div>
+
+        <!-- 二级 · 生成器 -->
+        <div id="subGen" hidden>
+          <div class="sub-hd">
+            <button type="button" class="ghost" id="backGen">返回</button>
+            <span class="sub-t">生成器</span>
+          </div>
+          <div class="seed">
+            <span class="seed-k">seed</span>
+            <span class="seed-v" id="seedV">20261207</span>
+            <button type="button" class="ghost" id="reroll">重掷</button>
+          </div>
+          <p class="hint" id="seedHint">同一个 seed 逐字生成同一张卡；重掷换一个 seed。</p>
+
+          <div class="blk" style="margin-top:12px">
+            <p class="blk-hd">落卡到</p>
+            <div class="chips" id="genTargets"></div>
+          </div>
+          <div class="blk">
+            <p class="blk-hd">入口 A · 职业</p>
+            <div class="chips" id="genOcc"></div>
+          </div>
+          <div class="blk">
+            <p class="blk-hd">入口 B · 形容</p>
+            <div class="chips" id="genAdj"></div>
+          </div>
+          <div class="blk">
+            <button type="button" class="auth" id="authBtn" data-on="0">我授权生成这张卡（点了才算授权）</button>
+          </div>
+
+          <div class="save">
+            <button type="button" class="btn btn-primary" id="genBtn" disabled>生成</button>
+            <p class="save-note" id="genNote">还差：落卡目标 · 职业 · 形容 · 授权</p>
+          </div>
+
+          <div class="result" id="genResult" hidden>
+            <p class="blk-hd">提案</p>
+            <div class="chips" id="genAxes"></div>
+            <p class="cause" id="genCause"></p>
+            <div class="land-row">
+              <button type="button" class="btn btn-primary" id="landBtn">落卡</button>
+              <span class="frozen" id="frozenTag" hidden>已冻结</span>
+            </div>
+          </div>
+
+          <div class="two" id="genTwo" hidden>
+            <p class="hint" style="margin:0">职业与形容冲突：给两案，不折中。</p>
+            <div class="two-card">
+              <div class="two-hd"><span class="tag">职业案</span><span class="two-t" id="twoAT"></span></div>
+              <div class="chips" id="twoAAxes"></div>
+              <div class="land-row"><button type="button" class="ghost" data-land="a">落这一案</button></div>
+            </div>
+            <div class="two-card">
+              <div class="two-hd"><span class="tag">形容案</span><span class="two-t" id="twoBT"></span></div>
+              <div class="chips" id="twoBAxes"></div>
+              <div class="land-row"><button type="button" class="ghost" data-land="b">落这一案</button></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <!-- ── 右：验收读数与样张（画布外） ─────────────── -->
+  <div class="rail-slot">
+    <section class="rail-card">
+      <h2>验收读数</h2>
+      <p class="rail-note">画布外的旁注，不属于产品界面；随操作实时重算。</p>
+      <ul class="ro" id="ro"></ul>
+    </section>
+
+    <section class="rail-card">
+      <h2>测试连接 · 三态样张</h2>
+      <p class="rail-note">屏内三态同文；这里并排给全，不必填 Key 也能看齐。</p>
+      <div class="samp miss"><span class="s-t">未测</span><span class="s-d">还没点过「测试连接」。</span></div>
+      <div class="samp ok"><span class="s-t">连接成功</span><span class="s-d">api.deepseek.com 返回 200，这把 Key 可用。</span></div>
+      <div class="samp bad"><span class="s-t">连接失败 · 401 未授权</span><span class="s-d">这把 Key 无效、已过期，或不属于 DeepSeek。去服务商后台重新生成一把再试。</span></div>
+      <div class="samp bad"><span class="s-t">连接失败 · 域名不可达</span><span class="s-d">没连上 api.openai.com。检查网络或代理后重试。</span></div>
+      <div class="samp bad"><span class="s-t">连接失败 · 还没选服务商</span><span class="s-d">不知道该连哪一家，先在上面选一个。</span></div>
+      <div class="samp bad"><span class="s-t">连接失败 · 还没填 Key</span><span class="s-d">服务商不认空 Key，先把 Key 粘进来。</span></div>
+    </section>
+
+    <section class="rail-card">
+      <h2>角色行 · 两种样张</h2>
+      <p class="rail-note">有卡只报名与来源；无卡不补任何身体数据。</p>
+      <div class="samp"><span class="s-t">沈砚 · 有卡 · 手填</span><span class="s-d">卡里有什么就显示什么；本稿不展示身体数值。</span></div>
+      <div class="samp miss"><span class="s-t">陆迟 · 无卡</span><span class="s-d">尚未建立角色卡。不显示任何身体数据。</span></div>
+      <div class="samp"><span class="s-t">顾言 · 有卡 · 生成器 · 已冻结</span><span class="s-d">seed 20261207；落卡后不再重算。</span></div>
+    </section>
+
+    <section class="rail-card">
+      <h2>生成器 · seed 与冻结</h2>
+      <p class="rail-note">入口与档位取自 1202；两案规则按 1202 的文档例呈现。</p>
+      <div class="samp"><span class="s-t">seed 可见 · 可重掷</span><span class="s-d">同一个 seed 逐字生成同一张卡。</span></div>
+      <div class="samp"><span class="s-t">落卡即冻结</span><span class="s-d">落卡后标「已冻结」，重掷不再改动这张卡。</span></div>
+      <div class="samp"><span class="s-t">冲突给两案</span><span class="s-d">书生 + 魁梧：职业案与形容案并列，不折中。</span></div>
+      <p class="src-note">服务商清单与顺序依据：仓内 <b>Providers.all()</b> 的五条官方 endpoint；顺序按派工单「国内可直连优先」把 DeepSeek 排前。本批未做网络实测。</p>
+    </section>
+  </div>
+
+</div>
+
+<script>
+(function(){
+  /* ── 数据（假数据，只保证形状） ─────────────────── */
+  var PROVS=[
+    {id:'deepseek',name:'DeepSeek',host:'api.deepseek.com',path:'/v1',proto:'OpenAI 兼容',tag:'国内可直连'},
+    {id:'openai',name:'OpenAI',host:'api.openai.com',path:'/v1',proto:'OpenAI 兼容',tag:''},
+    {id:'anthropic',name:'Anthropic',host:'api.anthropic.com',path:'/v1',proto:'Anthropic',tag:''},
+    {id:'gemini',name:'Google Gemini',host:'generativelanguage.googleapis.com',path:'/v1beta',proto:'Gemini 原生',tag:''},
+    {id:'openrouter',name:'OpenRouter',host:'openrouter.ai',path:'/api/v1',proto:'OpenAI 兼容',tag:''}
+  ];
+  var WORKS=[
+    {id:'yexing',name:'夜行',type:'小说',cls:'t-novel',roles:[
+      {id:'shenyan',name:'沈砚',card:'yes',src:'手填',frozen:false},
+      {id:'luchi',name:'陆迟',card:'no'}
+    ]},
+    {id:'hean',name:'河岸',type:'剧本',cls:'t-script',roles:[
+      {id:'guyan',name:'顾言',card:'yes',src:'生成器 · seed 20261207',frozen:true}
+    ]},
+    {id:'wugang',name:'雾港',type:'文游卡',cls:'t-card',roles:[
+      {id:'cenye',name:'岑野',card:'no'},
+      {id:'cenchuan',name:'岑川',card:'no'}
+    ]}
+  ];
+  var TEN=['身份','面部','基础肤色与体表','体型','封闭档','下体七轴','体毛','衣物尺码','声音口吻','习惯动作'];
+  var OCC=['农民','士兵','工人','矿工','渔民','猎人','匠人','书生','干部','学生','脚夫'];
+  var ADJ=['强壮','壮实','结实','精瘦','魁梧','粗壮','精干','文弱','单薄','微胖','清瘦','硬朗'];
+  var SEEDS=['20261207','20261208','20261209','20261210'];
+  var OCC_AXES={
+    '农民':['中','厚','中'],'士兵':['宽','厚','低'],'工人':['中','中','中'],'矿工':['宽','厚','中'],
+    '渔民':['中','中','中'],'猎人':['中','中','低'],'匠人':['中','中','中'],'书生':['窄','薄','低'],
+    '干部':['中','薄','中'],'学生':['窄','薄','低'],'脚夫':['中','厚','低']
+  };
+  var ADJ_AXES={
+    '强壮':[null,'厚',null],'壮实':[null,'厚','中'],'结实':[null,'中',null],'精瘦':[null,'中','低'],
+    '魁梧':['宽','厚',null],'粗壮':['宽',null,'中'],'精干':[null,'中','低'],'文弱':['窄','薄',null],
+    '单薄':['窄','薄','低'],'微胖':[null,null,'高'],'清瘦':['窄',null,'低'],'硬朗':[null,'中','低']
+  };
+  var AXIS_NAMES=['骨架','肌肉','脂肪'];
+  var CAUSE={
+    '农民':'常年下地，骨架先长开，肉是后来攒的。',
+    '书生':'',
+    '脚夫':'常年挑担，肩背先练出来。',
+    '默认':'职业先给了倾向，形容是在这上面改的。'
+  };
+  var CONFLICT={'书生+魁梧':true};
+
+  /* ── 状态 ───────────────────────────────────────── */
+  var S={
+    screen:'setup',
+    prov:null,
+    test:'untested',
+    testMsg:'',
+    saved:false,
+    work:null,
+    sub:null,
+    demoRes:'ok',
+    gen:{seedIdx:0,target:null,occ:null,adj:null,auth:false,proposal:null,two:null,frozen:false,landed:null}
+  };
+
+  /* ── 节点 ───────────────────────────────────────── */
+  var $=function(id){return document.getElementById(id);};
+  var provs=$('provs'),provHint=$('provHint'),keyEl=$('key'),modelEl=$('model'),keyEye=$('keyEye');
+  var testBtn=$('testBtn'),testOut=$('testOut'),toT=$('toT'),toD=$('toD');
+  var saveBtn=$('saveBtn'),saveNote=$('saveNote'),nextBtn=$('nextBtn');
+  var abTitle=$('abTitle'),abPill=$('abPill'),stateWord=$('stateWord');
+  var scrSetup=$('scrSetup'),scrWorks=$('scrWorks'),worksMain=$('worksMain');
+  var worksEl=$('works'),workHint=$('workHint'),tenList=$('tenList');
+  var subManual=$('subManual'),subGen=$('subGen');
+  var genTargets=$('genTargets'),genOcc=$('genOcc'),genAdj=$('genAdj');
+  var authBtn=$('authBtn'),genBtn=$('genBtn'),genNote=$('genNote'),seedV=$('seedV'),seedHint=$('seedHint');
+  var genResult=$('genResult'),genAxes=$('genAxes'),genCause=$('genCause');
+  var landBtn=$('landBtn'),frozenTag=$('frozenTag'),genTwo=$('genTwo');
+  var twoAT=$('twoAT'),twoAAxes=$('twoAAxes'),twoBT=$('twoBT'),twoBAxes=$('twoBAxes');
+  var ro=$('ro'),stLinks=[].slice.call(document.querySelectorAll('.st'));
+  var demoResBox=$('demoResult'),fillDemo=$('fillDemo'),resetDemo=$('resetDemo');
+
+  /* ── 小工具 ─────────────────────────────────────── */
+  function esc(s){return String(s).replace(/[&<>"]/g,function(c){
+    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+  function prov(id){for(var i=0;i<PROVS.length;i++){if(PROVS[i].id===id)return PROVS[i];}return null;}
+  function work(id){for(var i=0;i<WORKS.length;i++){if(WORKS[i].id===id)return WORKS[i];}return null;}
+  function roleOf(wid,rid){
+    var w=work(wid);if(!w)return null;
+    for(var i=0;i<w.roles.length;i++){if(w.roles[i].id===rid)return w.roles[i];}
+    return null;
+  }
+  function axesOf(occ,adj){
+    var base=OCC_AXES[occ]||['中','中','中'];
+    var ed=ADJ_AXES[adj]||[null,null,null];
+    return [ed[0]||base[0],ed[1]||base[1],ed[2]||base[2]];
+  }
+  function axesChips(ax){
+    var h='';
+    for(var i=0;i<3;i++){h+='<span class="chip static">'+AXIS_NAMES[i]+' '+esc(ax[i])+'</span>';}
+    return h;
+  }
+  function icon(cls){
+    if(cls==='t-script'){return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h9l3 3v13H6z"/><path d="M9 9h6M9 13h6M9 17h4"/></svg>';}
+    if(cls==='t-card'){return '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="6" width="16" height="12" rx="2"/><path d="M8 10h5M8 14h8"/></svg>';}
+    return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h11a3 3 0 0 1 3 3v11H8a3 3 0 0 1-3-3z"/><path d="M9 9h7M9 13h7"/></svg>';
+  }
+
+  /* ── 屏 A ───────────────────────────────────────── */
+  function buildProvs(){
+    var h='';
+    for(var i=0;i<PROVS.length;i++){
+      var p=PROVS[i];
+      h+='<li><button type="button" class="prov" data-prov="'+p.id+'" data-picked="0" aria-pressed="false">'
+        +'<span class="pv-name">'+esc(p.name)+'</span>'
+        +'<span class="pv-proto">'+esc(p.proto)+'</span>'
+        +'<span class="pv-host">'+esc(p.host)+'</span>'
+        +(p.tag?'<span class="pv-tag">'+esc(p.tag)+'</span>':'<span class="pv-path">'+esc(p.path)+'</span>')
+        +'</button></li>';
+    }
+    provs.innerHTML=h;
+  }
+  function syncProvs(){
+    var btns=[].slice.call(provs.querySelectorAll('.prov'));
+    btns.forEach(function(b){
+      var on=(b.getAttribute('data-prov')===S.prov);
+      b.setAttribute('data-picked',on?'1':'0');
+      b.setAttribute('aria-pressed',on?'true':'false');
+    });
+    if(S.prov){
+      var p=prov(S.prov);
+      provHint.innerHTML='已选 <b>'+esc(p.name)+'</b> · '+esc(p.host)+' · '+esc(p.proto)+'。';
+    }else{
+      provHint.textContent='还没选服务商。';
+    }
+  }
+  function syncPill(){
+    if(S.saved&&S.prov){
+      var p=prov(S.prov);
+      abPill.className='pill ok';
+      abPill.textContent='已配置 · '+p.name+' · '+(modelEl.value.trim()||'（模型未填）');
+      stateWord.textContent='已配置';
+    }else{
+      abPill.className='pill miss';
+      abPill.textContent='未配置';
+      stateWord.textContent='未配置';
+    }
+  }
+  function syncTest(){
+    testOut.setAttribute('data-state',S.test);
+    if(S.test==='untested'){
+      toT.textContent='未测';toD.textContent='还没点过「测试连接」。';
+      testOut.innerHTML='<span class="to-t" id="toT">未测</span><span class="to-d" id="toD">还没点过「测试连接」。</span>';
+    }else if(S.test==='testing'){
+      var host=S.prov?prov(S.prov).host:'服务商';
+      testOut.innerHTML='<span class="to-t">测试中…</span><span class="to-bar"><i></i></span>'
+        +'<span class="to-d">正在连 '+esc(host)+'，稍等一下。</span>';
+    }else if(S.test==='ok'){
+      var host2=S.prov?prov(S.prov).host:'';
+      testOut.innerHTML='<span class="to-t">连接成功</span>'
+        +'<span class="to-d">'+esc(host2)+' 返回 200，这把 Key 可用。</span>';
+    }else{
+      testOut.innerHTML='<span class="to-t">'+esc(S.testMsg.t)+'</span><span class="to-d">'+esc(S.testMsg.d)+'</span>';
+    }
+  }
+  function missing(){
+    var m=[];
+    if(!S.prov)m.push('服务商');
+    if(!keyEl.value.trim())m.push('Key');
+    if(!modelEl.value.trim())m.push('模型');
+    return m;
+  }
+  function syncSave(){
+    var m=missing();
+    if(S.saved){
+      saveBtn.disabled=true;
+      saveBtn.textContent='已保存';
+      saveNote.innerHTML='已存到本机 · 未上传。<b>改配置</b>：直接改上面的格再存一次。';
+      nextBtn.hidden=false;
+      return;
+    }
+    nextBtn.hidden=true;
+    saveBtn.textContent='保存配置';
+    if(m.length){
+      saveBtn.disabled=true;
+      saveNote.innerHTML='还差：'+m.join(' · ')+'。';
+    }else{
+      saveBtn.disabled=false;
+      saveNote.innerHTML=(S.test==='ok')
+        ?'三项齐了，可以保存。'
+        :'三项齐了，可以保存。<b>还没测过连接</b>：保存后可能连不上。';
+    }
+  }
+
+  /* ── 屏 B ───────────────────────────────────────── */
+  function buildWorks(){
+    var h='';
+    for(var i=0;i<WORKS.length;i++){
+      var w=WORKS[i],open=(S.work===w.id);
+      h+='<li class="work" data-work="'+w.id+'" data-open="'+(open?'1':'0')+'">'
+        +'<button type="button" class="work-btn" data-work="'+w.id+'" aria-expanded="'+(open?'true':'false')+'">'
+        +'<span class="w-ic '+w.cls+'">'+icon(w.cls)+'</span>'
+        +'<span class="w-main"><span class="w-name">'+esc(w.name)+'</span>'
+        +'<span class="w-meta">男主 '+w.roles.length+' 位</span></span>'
+        +'<span class="w-type '+w.cls+'">'+esc(w.type)+'</span>'
+        +'<span class="w-caret">'+(open?'收起':'展开')+'</span>'
+        +'</button>';
+      if(open){
+        h+='<div class="roles">';
+        for(var j=0;j<w.roles.length;j++){
+          var r=w.roles[j];
+          h+='<div class="role" data-role="'+r.id+'" data-card="'+r.card+'">'
+            +'<span class="r-name">'+esc(r.name)+'</span>'
+            +'<span class="r-badge '+(r.card==='yes'?'ok':'miss')+'">'+(r.card==='yes'?'有卡':'无卡')+'</span>';
+          if(r.card==='yes'){
+            h+='<span class="r-src">'+esc(r.src||'手填')+'</span>';
+            if(r.frozen)h+='<span class="r-frozen">已冻结</span>';
+          }else{
+            h+='<p class="r-none">尚未建立角色卡</p>'
+              +'<p class="r-zero">不显示任何身体数据。</p>';
+          }
+          h+='</div>';
+        }
+        h+='</div>';
+      }
+      h+='</li>';
+    }
+    worksEl.innerHTML=h;
+    workHint.innerHTML=S.work
+      ?'已展开 <b>'+esc(work(S.work).name)+'</b>。点「手填新卡」或「生成器」给角色建卡。'
+      :'点一个作品，展开它的角色。';
+  }
+  function buildTen(){
+    var h='';
+    for(var i=0;i<TEN.length;i++){
+      h+='<li><span class="t-k">'+esc(TEN[i])+'</span><span class="t-v">未填</span></li>';
+    }
+    tenList.innerHTML=h;
+  }
+  function buildGen(){
+    var w=work(S.work)||WORKS[0];
+    var h='';
+    for(var i=0;i<w.roles.length;i++){
+      var r=w.roles[i];
+      h+='<button type="button" class="chip" data-target="'+r.id+'" data-on="'+(S.gen.target===r.id?'1':'0')+'">'
+        +esc(r.name)+(r.card==='yes'?' · 有卡':' · 无卡')+'</button>';
+    }
+    genTargets.innerHTML=h;
+    h='';
+    for(i=0;i<OCC.length;i++){
+      h+='<button type="button" class="chip" data-occ="'+OCC[i]+'" data-on="'+(S.gen.occ===OCC[i]?'1':'0')+'">'+esc(OCC[i])+'</button>';
+    }
+    genOcc.innerHTML=h;
+    h='';
+    for(i=0;i<ADJ.length;i++){
+      h+='<button type="button" class="chip" data-adj="'+ADJ[i]+'" data-on="'+(S.gen.adj===ADJ[i]?'1':'0')+'">'+esc(ADJ[i])+'</button>';
+    }
+    genAdj.innerHTML=h;
+
+    seedV.textContent=SEEDS[S.gen.seedIdx];
+    authBtn.setAttribute('data-on',S.gen.auth?'1':'0');
+    authBtn.textContent=S.gen.auth?'已授权生成这张卡（再点一次收回）':'我授权生成这张卡（点了才算授权）';
+
+    var miss=[];
+    if(!S.gen.target)miss.push('落卡目标');
+    if(!S.gen.occ)miss.push('职业');
+    if(!S.gen.adj)miss.push('形容');
+    if(!S.gen.auth)miss.push('授权');
+    genBtn.disabled=miss.length>0||S.gen.frozen;
+    genNote.innerHTML=S.gen.frozen
+      ?'这张卡<b>已冻结</b>：重掷与再生成都不会改动它。'
+      :(miss.length?'还差：'+miss.join(' · ')+'。':'可以生成。');
+
+    if(S.gen.two){
+      genResult.hidden=true;
+      genTwo.hidden=false;
+      twoAT.textContent=S.gen.occ+'（职业倾向）';
+      twoAAxes.innerHTML=axesChips(OCC_AXES[S.gen.occ]);
+      twoBT.textContent=S.gen.occ+' + '+S.gen.adj;
+      twoBAxes.innerHTML=axesChips(axesOf(S.gen.occ,S.gen.adj));
+    }else if(S.gen.proposal){
+      genTwo.hidden=true;
+      genResult.hidden=false;
+      genAxes.innerHTML=axesChips(S.gen.proposal.axes);
+      genCause.textContent='成因：'+S.gen.proposal.cause;
+      landBtn.hidden=S.gen.frozen;
+      frozenTag.hidden=!S.gen.frozen;
+      frozenTag.textContent='已冻结';
+    }else{
+      genTwo.hidden=true;
+      genResult.hidden=true;
+    }
+    seedHint.textContent=S.gen.frozen
+      ? 'seed '+SEEDS[S.gen.seedIdx]+' 已落卡冻结；重掷只换 seed，不会改动这张卡。'
+      : '同一个 seed 逐字生成同一张卡；重掷换一个 seed。';
+  }
+
+  /* ── 右栏读数 ───────────────────────────────────── */
+  function renderRo(){
+    var picked=[].slice.call(provs.querySelectorAll('.prov[data-picked="1"]')).length;
+    var total=[].slice.call(provs.querySelectorAll('.prov')).length;
+    var keyLen=keyEl.value.length, modelLen=modelEl.value.trim().length;
+    var noCard=0,rendered=0,digits=0;
+    WORKS.forEach(function(w){w.roles.forEach(function(r){
+      if(r.card!=='yes'){noCard++;
+        var el=worksEl.querySelector('.role[data-role="'+r.id+'"]');
+        if(el){
+          rendered++;
+          var txt=el.textContent||'';
+          var m=txt.match(/\d/g);
+          if(m){digits+=m.length;}
+        }
+      }
+    });});
+    var ext=document.querySelectorAll('link[href],script[src],img[src],iframe[src],video[src],audio[src]').length;
+    var testTxt=(S.test==='untested')?'未测':(S.test==='testing')?'测试中…'
+      :(S.test==='ok')?'成功':('失败 · '+S.testMsg.t);
+    var items=[
+      ['R1','当前屏 <b>#'+esc(S.screen)+'</b>'+(S.sub?' · 二级 '+esc(S.sub):'')+'（#setup / #works 可切）'],
+      ['R2','服务商已选 <b>'+picked+'</b> / '+total+(picked===0?' · 出厂态':' · 你点的或演示填的')],
+      ['R3','Key 字符 <b>'+keyLen+'</b> · 模型字符 <b>'+modelLen+'</b>'+((keyLen===0&&modelLen===0)?' · 出厂态':' · 非出厂态')],
+      ['R4','测试连接：<b>'+esc(testTxt)+'</b>'],
+      ['R5','无卡角色 <b>'+noCard+'</b> 位 · 已渲染 '+rendered+' 行内数字 <b>'+digits+'</b> 处'],
+      ['R6','seed <b>'+SEEDS[S.gen.seedIdx]+'</b> · '+(S.gen.frozen?'<b>已冻结</b>':'未冻结')],
+      ['R7','外链资源 <b>'+ext+'</b> 处（单文件离线）'],
+      ['R8','落点：工作区根 · 不进仓库代码']
+    ];
+    var h='';
+    for(var i=0;i<items.length;i++){
+      h+='<li><span class="ro-k">'+items[i][0]+'</span><span class="ro-v">'+items[i][1]+'</span></li>';
+    }
+    ro.innerHTML=h;
+  }
+
+  /* ── 渲染 ───────────────────────────────────────── */
+  function render(){
+    var onSetup=(S.screen==='setup');
+    scrSetup.hidden=!onSetup;
+    scrWorks.hidden=onSetup;
+    abTitle.textContent=onSetup?'首次配置':'作品与角色';
+    if(onSetup){
+      syncProvs();syncPill();syncTest();syncSave();
+    }else{
+      abPill.className='pill miss';
+      abPill.textContent=S.work?('已选 · '+work(S.work).name):'未选作品';
+      buildWorks();
+      worksMain.hidden=!!S.sub;
+      subManual.hidden=(S.sub!=='manual');
+      subGen.hidden=(S.sub!=='gen');
+      if(S.sub==='gen')buildGen();
+    }
+    stLinks.forEach(function(a){
+      a.setAttribute('data-on',a.getAttribute('data-st')===S.screen?'1':'0');
+    });
+    [].slice.call(demoResBox.querySelectorAll('.demo-btn')).forEach(function(b){
+      b.setAttribute('data-on',b.getAttribute('data-res')===S.demoRes?'1':'0');
+    });
+    renderRo();
+  }
+
+  /* ── 路由 ───────────────────────────────────────── */
+  function readHash(){
+    var h=(location.hash||'').replace(/^#/,'').toLowerCase();
+    var ok=['setup','works','works-open','works-nocard','works-manual','works-gen'];
+    return ok.indexOf(h)>=0?h:'setup';
+  }
+  function apply(h){
+    S.sub=null;
+    if(h==='setup'){S.screen='setup';}
+    else if(h==='works'){S.screen='works';S.work=null;}
+    else if(h==='works-open'){S.screen='works';S.work='yexing';}
+    else if(h==='works-nocard'){S.screen='works';S.work='wugang';}
+    else if(h==='works-manual'){S.screen='works';S.work=S.work||'yexing';S.sub='manual';}
+    else if(h==='works-gen'){S.screen='works';S.work=S.work||'yexing';S.sub='gen';}
+    render();
+  }
+  function setHash(h){try{history.replaceState(null,'','#'+h);}catch(err){location.hash=h;}}
+
+  /* ── 屏 A 交互 ─────────────────────────────────── */
+  provs.addEventListener('click',function(e){
+    var b=e.target.closest('.prov');if(!b)return;
+    S.prov=b.getAttribute('data-prov');
+    S.saved=false;S.test='untested';
+    render();
+  });
+  keyEl.addEventListener('input',function(){S.saved=false;S.test='untested';syncPill();syncSave();renderRo();});
+  modelEl.addEventListener('input',function(){S.saved=false;syncPill();syncSave();renderRo();});
+  keyEye.addEventListener('click',function(){
+    var on=(keyEl.type==='password');
+    keyEl.type=on?'text':'password';
+    keyEye.textContent=on?'隐藏':'显示';
+  });
+  var timer=null;
+  testBtn.addEventListener('click',function(){
+    if(S.test==='testing')return;
+    clearTimeout(timer);
+    if(!S.prov){
+      S.test='fail';
+      S.testMsg={t:'连接失败 · 还没选服务商',d:'不知道该连哪一家，先在上面选一个。'};
+      render();return;
+    }
+    if(!keyEl.value.trim()){
+      S.test='fail';
+      S.testMsg={t:'连接失败 · 还没填 Key',d:'服务商不认空 Key，先把 Key 粘进来。'};
+      render();return;
+    }
+    S.test='testing';render();
+    timer=setTimeout(function(){
+      var p=prov(S.prov);
+      if(S.demoRes==='ok'){
+        S.test='ok';
+      }else if(S.demoRes==='401'){
+        S.test='fail';
+        S.testMsg={t:'连接失败 · 401 未授权',
+          d:'这把 Key 无效、已过期，或不属于 '+p.name+'。去服务商后台重新生成一把再试。'};
+      }else{
+        S.test='fail';
+        S.testMsg={t:'连接失败 · 域名不可达',
+          d:'没连上 '+p.host+'。检查网络或代理后重试。'};
+      }
+      render();
+    },620);
+  });
+  saveBtn.addEventListener('click',function(){
+    if(missing().length)return;
+    S.saved=true;render();
+  });
+  nextBtn.addEventListener('click',function(){setHash('works');apply('works');});
+
+  /* ── 屏 B 交互 ─────────────────────────────────── */
+  worksEl.addEventListener('click',function(e){
+    var b=e.target.closest('.work-btn');if(!b)return;
+    var id=b.getAttribute('data-work');
+    S.work=(S.work===id)?null:id;
+    S.sub=null;
+    render();
+  });
+  $('toManual').addEventListener('click',function(){S.sub='manual';render();});
+  $('toGen').addEventListener('click',function(){S.sub='gen';render();});
+  $('backManual').addEventListener('click',function(){S.sub=null;render();});
+  $('backGen').addEventListener('click',function(){S.sub=null;render();});
+  genTargets.addEventListener('click',function(e){
+    var b=e.target.closest('.chip');if(!b)return;
+    S.gen.target=b.getAttribute('data-target');
+    S.gen.proposal=null;S.gen.two=null;
+    render();
+  });
+  genOcc.addEventListener('click',function(e){
+    var b=e.target.closest('.chip');if(!b)return;
+    S.gen.occ=b.getAttribute('data-occ');
+    S.gen.proposal=null;S.gen.two=null;
+    render();
+  });
+  genAdj.addEventListener('click',function(e){
+    var b=e.target.closest('.chip');if(!b)return;
+    S.gen.adj=b.getAttribute('data-adj');
+    S.gen.proposal=null;S.gen.two=null;
+    render();
+  });
+  authBtn.addEventListener('click',function(){
+    S.gen.auth=!S.gen.auth;
+    S.gen.proposal=null;S.gen.two=null;
+    render();
+  });
+  $('reroll').addEventListener('click',function(){
+    if(S.gen.frozen)return;
+    S.gen.seedIdx=(S.gen.seedIdx+1)%SEEDS.length;
+    S.gen.proposal=null;S.gen.two=null;
+    render();
+  });
+  genBtn.addEventListener('click',function(){
+    if(!S.gen.target||!S.gen.occ||!S.gen.adj||!S.gen.auth||S.gen.frozen)return;
+    var key=S.gen.occ+'+'+S.gen.adj;
+    if(CONFLICT[key]){
+      S.gen.two=true;S.gen.proposal=null;
+    }else{
+      S.gen.two=null;
+      S.gen.proposal={
+        axes:axesOf(S.gen.occ,S.gen.adj),
+        cause:CAUSE[S.gen.occ]||CAUSE['默认']
+      };
+    }
+    render();
+  });
+  function land(axes,label){
+    var w=work(S.work);if(!w)return;
+    var r=roleOf(S.work,S.gen.target);if(!r)return;
+    r.card='yes';
+    r.src='生成器 · seed '+SEEDS[S.gen.seedIdx]+' · '+label;
+    r.frozen=true;
+    S.gen.frozen=true;
+    S.gen.proposal={axes:axes,cause:CAUSE[S.gen.occ]||CAUSE['默认']};
+    S.gen.two=null;
+    render();
+  }
+  landBtn.addEventListener('click',function(){
+    if(!S.gen.proposal)return;
+    land(S.gen.proposal.axes,S.gen.occ+' + '+S.gen.adj);
+  });
+  genTwo.addEventListener('click',function(e){
+    var b=e.target.closest('[data-land]');if(!b)return;
+    var which=b.getAttribute('data-land');
+    if(which==='a')land(OCC_AXES[S.gen.occ],'职业案');
+    else land(axesOf(S.gen.occ,S.gen.adj),'形容案');
+  });
+
+  /* ── 演示（画布外） ─────────────────────────────── */
+  fillDemo.addEventListener('click',function(){
+    S.prov='deepseek';
+    keyEl.value='demo-not-a-real-key';
+    modelEl.value='demo-model';
+    S.saved=false;S.test='untested';
+    setHash('setup');apply('setup');
+  });
+  resetDemo.addEventListener('click',function(){
+    S.prov=null;S.saved=false;S.test='untested';
+    keyEl.value='';modelEl.value='';keyEl.type='password';keyEye.textContent='显示';
+    S.work=null;S.sub=null;
+    S.gen={seedIdx:0,target:null,occ:null,adj:null,auth:false,proposal:null,two:null,frozen:false,landed:null};
+    WORKS[0].roles[0].card='yes';WORKS[0].roles[0].src='手填';WORKS[0].roles[0].frozen=false;
+    WORKS[0].roles[1].card='no';WORKS[0].roles[1].src='';WORKS[0].roles[1].frozen=false;
+    WORKS[1].roles[0].card='yes';WORKS[1].roles[0].src='生成器 · seed 20261207';WORKS[1].roles[0].frozen=true;
+    WORKS[2].roles[0].card='no';WORKS[2].roles[1].card='no';
+    setHash('setup');apply('setup');
+  });
+  demoResBox.addEventListener('click',function(e){
+    var b=e.target.closest('.demo-btn');if(!b)return;
+    S.demoRes=b.getAttribute('data-res');
+    render();
+  });
+
+  /* ── 屏切换 ─────────────────────────────────────── */
+  stLinks.forEach(function(a){
+    a.addEventListener('click',function(e){
+      e.preventDefault();
+      var h=a.getAttribute('data-st');
+      setHash(h);apply(h);
+    });
+  });
+  window.addEventListener('hashchange',function(){apply(readHash());});
+
+  /* ── 启动 ───────────────────────────────────────── */
+  buildProvs();buildTen();
+  apply(readHash());
+})();
+</script>
+</body>
+</html>
