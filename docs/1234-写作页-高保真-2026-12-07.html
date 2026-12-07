@@ -1,0 +1,721 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>1234 · 写作页 · 高保真稿</title>
+<style>
+:root{
+  --font-sans:"PingFang SC","Microsoft YaHei","Noto Sans SC",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --font-mono:ui-monospace,Consolas,"Courier New",monospace;
+  --fs-22:22px;--fs-17:17px;--fs-15:15px;--fs-13:13px;--fs-11:11px;--fs-10:10px;--fs-9:9px;
+  --r-8:8px;--r-10:10px;--r-12:12px;--r-16:16px;--r-24:24px;--r-pill:999px;
+  --bg:#EAF1FB;--bg-glow-a:#F7FBFF;--bg-glow-b:#E8F2FF;
+  --surface:#FFFFFF;--surface-glass:rgba(255,255,255,.94);--surface-soft:#F7FAFF;
+  --page:#F4F8FF;--page-2:#F0F4FB;
+  --primary:#1471FE;--primary-deep:#0B57D0;--primary-tint:#E8F1FF;--primary-tint-2:#D7E7FF;--on-primary:#FFFFFF;
+  --ink:#0B1038;--ink-2:#5A6785;--ink-3:#8C99B5;
+  --hair:#DCE6F7;--hair-2:#EEF3FB;--line:#CFE0FF;--line-strong:#C9DBF7;
+  --overlay:rgba(11,16,56,.08);
+  --shadow-xs:0 3px 10px rgba(20,60,140,.05);
+  --shadow-md:0 8px 24px rgba(20,60,140,.08);
+  --shadow-lg:0 18px 40px rgba(12,40,100,.16);
+  --shadow-phone:0 30px 70px rgba(12,40,100,.18);
+  --shadow-primary:0 6px 14px rgba(20,113,254,.24);
+  --focus-ring:0 0 0 3px rgba(20,113,254,.22);
+  --phone-bg:#F7FAFF;--phone-line:#BFD4F4;
+  --code-bg:#F2F5FA;--code-ink:#43527A;
+  --sheet-bg:rgba(255,255,255,.975);
+  --ease:cubic-bezier(.22,.8,.24,1);
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;font-family:var(--font-sans);color:var(--ink);overflow-x:hidden;
+  background:radial-gradient(120% 80% at 20% 0%,var(--bg-glow-a) 0%,var(--bg) 55%,var(--bg-glow-b) 100%);
+  -webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit}
+[hidden]{display:none}
+
+.stage{min-height:100%;display:flex;align-items:center;justify-content:center;gap:44px;padding:28px 24px}
+
+/* ── 画布旁注（在机身之外） ───────────────────────── */
+.notes{width:288px;flex:none}
+.notes h1{margin:0 0 6px;font-size:var(--fs-22);line-height:1.3;letter-spacing:.2px}
+.notes .sub{margin:0 0 18px;font-size:var(--fs-13);color:var(--ink-2);line-height:1.7}
+.how{list-style:none;margin:0 0 16px;padding:0;display:flex;flex-direction:column;gap:8px}
+.how li{background:var(--surface);border:1px solid var(--hair);border-radius:var(--r-12);
+  padding:10px 12px;font-size:var(--fs-13);line-height:1.6;color:var(--ink-2);box-shadow:var(--shadow-xs)}
+.how b{display:block;color:var(--ink);font-size:var(--fs-13);margin-bottom:2px}
+.how i{font-style:normal;color:var(--primary);font-weight:800;margin-right:6px}
+.states{display:flex;gap:6px;margin:0 0 10px}
+.st{flex:1;text-align:center;text-decoration:none;font-size:var(--fs-11);font-weight:700;color:var(--ink-2);
+  background:var(--surface);border:1px solid var(--hair);border-radius:var(--r-pill);padding:6px 4px;
+  white-space:nowrap;transition:background .18s,color .18s,border-color .18s}
+.st:hover{border-color:var(--line);color:var(--primary)}
+.st.on{background:var(--primary-tint);border-color:var(--line);color:var(--primary)}
+.st:focus-visible{outline:0;box-shadow:var(--focus-ring)}
+.readout{margin:0 0 8px;font-size:var(--fs-11);color:var(--ink-3);line-height:1.7}
+.readout b{color:var(--ink-2)}
+.reset{display:block;width:100%;margin:0 0 16px;border:1px dashed var(--line-strong);background:var(--surface-soft);
+  color:var(--ink-2);border-radius:var(--r-12);padding:8px 10px;font-size:var(--fs-11);cursor:pointer;
+  transition:color .18s,border-color .18s}
+.reset:hover{color:var(--primary);border-color:var(--line)}
+.reset:focus-visible{outline:0;box-shadow:var(--focus-ring)}
+.tips{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px}
+.tips li{font-size:var(--fs-11);color:var(--ink-3);line-height:1.7;padding-left:12px;position:relative}
+.tips li::before{content:"";position:absolute;left:0;top:8px;width:4px;height:4px;border-radius:50%;background:var(--line-strong)}
+
+/* ── 机身 ─────────────────────────────────────────── */
+.phone{position:relative;flex:none;width:min(390px,100%);height:min(844px,calc(100dvh - 56px));min-height:600px;
+  border-radius:42px;background:var(--phone-bg);border:1px solid var(--phone-line);
+  box-shadow:var(--shadow-phone),inset 0 2px 0 var(--surface);overflow:hidden;overflow:clip;
+  display:flex;flex-direction:column;isolation:isolate}
+.status{flex:none;height:44px;display:flex;align-items:flex-end;justify-content:space-between;
+  padding:0 22px 6px;font-size:var(--fs-11);font-weight:700;color:var(--ink-2);letter-spacing:.4px}
+.status .sig{display:flex;align-items:flex-end;gap:3px}
+.status .sig i{display:block;width:3px;border-radius:1px;background:var(--ink-3)}
+.status .sig i:nth-child(1){height:4px}.status .sig i:nth-child(2){height:6px}
+.status .sig i:nth-child(3){height:8px}.status .sig i:nth-child(4){height:10px}
+.status .bat{width:22px;height:11px;border:1.5px solid var(--ink-3);border-radius:3px;position:relative;margin-left:5px}
+.status .bat::after{content:"";position:absolute;left:1.5px;top:1.5px;bottom:1.5px;width:11px;border-radius:1px;background:var(--ink-3)}
+
+/* ── ① 顶部：作品名 / 男主名 / 当前档 ─────────────── */
+.topbar{flex:none;display:flex;align-items:flex-start;justify-content:space-between;gap:10px;
+  padding:6px 22px 12px;border-bottom:1px solid var(--hair-2)}
+.tb{min-width:0}
+.tb-a{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.work{font-size:var(--fs-17);font-weight:800;letter-spacing:.6px;color:var(--ink);white-space:nowrap}
+.mode{font-size:var(--fs-10);font-weight:800;color:var(--primary);background:var(--primary-tint);
+  border:1px solid var(--line);border-radius:var(--r-pill);padding:2px 8px;letter-spacing:.6px;white-space:nowrap}
+.tb-b{display:flex;align-items:center;flex-wrap:wrap;gap:3px 6px;font-size:var(--fs-11);color:var(--ink-3)}
+.tb-b .v{font-size:var(--fs-13);font-weight:700;color:var(--ink);white-space:nowrap}
+.tb-b .sep{width:3px;height:3px;border-radius:50%;background:var(--line-strong);margin:0 3px}
+.ask{flex:none;margin-top:3px;border:1px solid var(--hair);background:transparent;color:var(--ink-3);
+  border-radius:var(--r-pill);padding:4px 10px;font-size:var(--fs-11);cursor:pointer;white-space:nowrap;
+  transition:color .18s,border-color .18s,background .18s}
+.ask:hover{color:var(--primary);border-color:var(--line);background:var(--primary-tint)}
+.ask:focus-visible{outline:0;box-shadow:var(--focus-ring)}
+.ask[aria-expanded="true"]{color:var(--primary);border-color:var(--line);background:var(--primary-tint)}
+
+/* ── ② 正文区 ─────────────────────────────────────── */
+.writer{flex:1;min-height:0;overflow-y:auto;padding:14px 22px 96px;scrollbar-width:none}
+.writer::-webkit-scrollbar{display:none}
+
+/* ── ③ 章纲提醒卡：在正文上方占位，不压正文 ───────── */
+.outline{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-16);
+  box-shadow:var(--shadow-xs);padding:12px 14px;margin:0 0 14px;transition:opacity .2s var(--ease)}
+.outline.gone{opacity:0;pointer-events:none}
+.outline-hd{display:flex;align-items:center;gap:8px;margin-bottom:7px}
+.outline-tag{font-size:var(--fs-10);font-weight:800;color:var(--primary);background:var(--primary-tint);
+  border:1px solid var(--line);border-radius:var(--r-pill);padding:2px 9px;letter-spacing:.6px}
+.outline-note{font-size:var(--fs-10);color:var(--ink-3)}
+.outline p{margin:0 0 10px;font-size:var(--fs-13);line-height:1.8;color:var(--ink-2)}
+.outline-act{display:flex;justify-content:flex-end}
+.ghost{border:1px solid var(--hair);background:var(--surface);color:var(--ink-2);
+  border-radius:var(--r-pill);padding:4px 14px;font-size:var(--fs-11);font-weight:700;cursor:pointer;
+  transition:color .18s,border-color .18s,background .18s}
+.ghost:hover{color:var(--primary);border-color:var(--line);background:var(--primary-tint)}
+.ghost:focus-visible{outline:0;box-shadow:var(--focus-ring)}
+
+.body-wrap{border-left:2px solid var(--hair-2);padding-left:12px;transition:border-color .18s}
+.body-wrap:focus-within{border-left-color:var(--primary-tint-2)}
+.body{min-height:320px;outline:0;font-size:var(--fs-15);line-height:1.95;color:var(--ink);
+  text-align:justify;word-break:break-word;caret-color:var(--primary)}
+.body p,.body div{margin:0 0 14px}
+.body p:last-child,.body div:last-child{margin-bottom:0}
+.body:empty::before{content:attr(data-placeholder);color:var(--ink-3)}
+
+/* ── 幕布 ─────────────────────────────────────────── */
+.veil{position:absolute;inset:0;z-index:5;background:var(--overlay);opacity:0;pointer-events:none;transition:opacity .28s var(--ease)}
+.phone.open .veil{opacity:1;pointer-events:auto}
+
+/* ── ④ FAB：与 1221 同一个图标、同一个位置 ────────── */
+.fab{position:absolute;right:18px;bottom:22px;z-index:8;width:56px;height:56px;padding:0;border:0;border-radius:50%;
+  background:var(--primary);color:var(--on-primary);cursor:pointer;display:grid;place-items:center;
+  box-shadow:var(--shadow-primary),var(--shadow-md);
+  transition:transform .34s var(--ease),background .18s,box-shadow .18s}
+.fab svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.fab:hover{background:var(--primary-deep)}
+.fab:active{box-shadow:var(--shadow-primary)}
+.fab:focus-visible{outline:0;box-shadow:var(--focus-ring),var(--shadow-primary)}
+.phone.open .fab{transform:translateY(calc(-1 * var(--lift,440px)))}
+.phone.dragging .fab,.phone.dragging .sheet{transition:none}
+
+/* ── 抽屉（1221 原样复用） ────────────────────────── */
+.sheet{position:absolute;left:0;right:0;bottom:0;z-index:6;max-height:452px;
+  display:flex;flex-direction:column;overflow:hidden;
+  background:var(--sheet-bg);border-top:1px solid var(--line);border-radius:var(--r-24) var(--r-24) 0 0;
+  box-shadow:var(--shadow-lg);backdrop-filter:blur(14px);
+  transform:translateY(104%);visibility:hidden;
+  transition:transform .34s var(--ease),visibility 0s .34s}
+.phone.open .sheet{transform:translateY(0);visibility:visible;transition:transform .34s var(--ease),visibility 0s 0s}
+.sheet-top{flex:none;touch-action:none;padding:8px 14px 0}
+.sheet-grab{width:42px;height:4px;border-radius:var(--r-pill);background:var(--line-strong);margin:0 auto 10px}
+.seg{display:flex;background:var(--page-2);border-radius:var(--r-10);padding:3px;gap:3px}
+.seg button{flex:1;border:0;background:transparent;border-radius:var(--r-8);padding:8px 4px;
+  font-size:var(--fs-13);color:var(--ink-2);cursor:pointer;white-space:nowrap;transition:background .18s,color .18s}
+.seg button.on{background:var(--surface);color:var(--primary);font-weight:800;box-shadow:var(--shadow-xs)}
+.seg button:focus-visible{outline:0;box-shadow:var(--focus-ring)}
+.sheet-body{flex:1;overflow-y:auto;padding:14px 14px 18px;touch-action:pan-y;scrollbar-width:none}
+.sheet-body::-webkit-scrollbar{display:none}
+
+/* 人物 */
+.card{background:var(--surface);border:1px solid var(--hair);border-radius:var(--r-16);box-shadow:var(--shadow-xs);overflow:hidden}
+.card-hd{display:flex;align-items:center;gap:8px;padding:11px 14px 9px;border-bottom:1px solid var(--hair-2)}
+.card-hd .tag{font-size:var(--fs-11);font-weight:800;color:var(--primary);background:var(--primary-tint);
+  border:1px solid var(--line);border-radius:var(--r-pill);padding:2px 9px;letter-spacing:.6px}
+.card-hd .hd-note{font-size:var(--fs-11);color:var(--ink-3)}
+.lines{list-style:none;margin:0;padding:4px 14px 8px}
+.lines li{display:flex;gap:12px;align-items:baseline;padding:10px 0;border-bottom:1px dashed var(--hair-2)}
+.lines li:last-child{border-bottom:0}
+.lines .k{flex:none;width:44px;font-size:var(--fs-11);color:var(--ink-3);letter-spacing:.4px}
+.lines .v{flex:1;font-size:var(--fs-15);line-height:1.7;color:var(--ink)}
+
+/* 此刻 */
+.blk{margin:0 0 14px}
+.blk:last-child{margin-bottom:0}
+.blk-hd{font-size:var(--fs-11);font-weight:800;color:var(--ink-3);letter-spacing:1.2px;margin:0 0 8px;padding-left:8px;
+  border-left:2px solid var(--line-strong)}
+.cells{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
+.cell{background:var(--surface);border:1px solid var(--hair);border-radius:var(--r-12);padding:9px 6px 10px;text-align:center}
+.cell .k{display:block;font-size:var(--fs-10);color:var(--ink-3);margin-bottom:4px;white-space:nowrap}
+.cell .v{display:block;font-size:var(--fs-15);font-weight:800;color:var(--ink);line-height:1.3}
+.cell.miss{background:var(--surface-soft);border-style:dashed;border-color:var(--line-strong)}
+.cell.miss .v{color:var(--ink-3);font-weight:700;letter-spacing:1px}
+.legend{margin:8px 0 0;font-size:var(--fs-10);color:var(--ink-3);line-height:1.6}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{height:26px;padding:0 10px;border-radius:var(--r-12);background:var(--primary-tint);color:var(--primary);
+  border:1px solid var(--line);font-size:var(--fs-11);display:inline-flex;align-items:center;white-space:nowrap}
+.act{background:var(--surface);border:1px solid var(--hair);border-radius:var(--r-12);padding:11px 13px;
+  font-size:var(--fs-15);line-height:1.8;color:var(--ink)}
+
+/* 下体块：初始收起，不做常驻醒目位 */
+.fold{display:flex;align-items:center;gap:8px;width:100%;text-align:left;cursor:pointer;
+  background:var(--surface-soft);border:1px dashed var(--line-strong);border-radius:var(--r-12);padding:9px 12px}
+.fold:focus-visible{outline:0;box-shadow:var(--focus-ring)}
+.fold-k{flex:none;font-size:var(--fs-11);font-weight:800;color:var(--ink-2);letter-spacing:1.2px}
+.fold-hint{flex:1;min-width:0;font-size:var(--fs-10);color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fold-act{flex:none;font-size:var(--fs-10);color:var(--ink-3);background:var(--surface);
+  border:1px solid var(--hair);border-radius:var(--r-pill);padding:2px 9px}
+.fold-body{margin-top:7px;background:var(--surface);border:1px solid var(--hair);border-radius:var(--r-12);padding:3px 12px 9px}
+.kv{margin:0}
+.kv-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px dashed var(--hair-2)}
+.kv-row:last-child{border-bottom:0}
+.kv dt{font-size:var(--fs-11);color:var(--ink-3);letter-spacing:.4px}
+.kv dd{margin:0;display:flex;align-items:center;gap:6px;font-size:var(--fs-13);font-weight:700;color:var(--ink)}
+.kv dd.miss{color:var(--ink-3);letter-spacing:1px}
+.mini{font-size:var(--fs-11);font-weight:700;color:var(--ink-2);background:var(--page-2);
+  border:1px solid var(--hair);border-radius:var(--r-8);padding:2px 7px;white-space:nowrap}
+
+/* 原始行 */
+.raw-hd{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:9px}
+.raw-title{font-size:var(--fs-11);font-weight:800;color:var(--ink-2);letter-spacing:.4px}
+.raw-toggle{flex:none;border:1px solid var(--line);background:var(--primary-tint);color:var(--primary);
+  border-radius:var(--r-pill);padding:4px 12px;font-size:var(--fs-11);font-weight:800;cursor:pointer}
+.raw-toggle:focus-visible{outline:0;box-shadow:var(--focus-ring)}
+.raw-hint{margin:0;font-size:var(--fs-11);color:var(--ink-3);line-height:1.7}
+.raw{margin:0;background:var(--code-bg);border:1px solid var(--hair);border-radius:var(--r-10);
+  padding:11px 12px;font-family:var(--font-mono);font-size:var(--fs-11);line-height:1.85;color:var(--code-ink);
+  white-space:pre;overflow-x:auto;scrollbar-width:thin}
+
+/* ── ⑤ 事实建议侧栏：槽位常驻、内容默认不渲染 ─────── */
+.rail-slot{flex:none;width:300px}
+.rail{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-16);box-shadow:var(--shadow-md);
+  padding:14px;max-height:min(640px,calc(100dvh - 56px));overflow-y:auto;scrollbar-width:none}
+.rail::-webkit-scrollbar{display:none}
+.rail-hd{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px}
+.rail-title{font-size:var(--fs-13);font-weight:800;letter-spacing:.4px}
+.rail-hint{margin:0 0 12px;font-size:var(--fs-11);color:var(--ink-3);line-height:1.7}
+.facts{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.fact{background:var(--surface-soft);border:1px solid var(--hair);border-radius:var(--r-12);padding:11px 12px}
+.fact-t{margin:0 0 9px;font-size:var(--fs-13);line-height:1.8;color:var(--ink)}
+.fact-meta{display:flex;flex-wrap:wrap;gap:6px}
+.fact-meta .m{display:inline-flex;align-items:center;gap:5px;font-size:var(--fs-10);color:var(--ink-3);
+  background:var(--surface);border:1px solid var(--hair);border-radius:var(--r-8);padding:3px 8px;white-space:nowrap}
+.fact-meta .m b{color:var(--ink-2);font-weight:700}
+.rail-foot{margin:12px 0 0;font-size:var(--fs-10);color:var(--ink-3);line-height:1.7}
+.miss{color:var(--ink-3);letter-spacing:1px}
+
+@media (max-width:1180px){.stage{gap:24px}.notes{width:248px}.rail-slot{width:268px}}
+@media (max-width:1040px){.notes{display:none}.stage{padding:12px;gap:20px}}
+@media (max-width:740px){
+  .stage{flex-direction:column;align-items:center;gap:14px;padding:14px}
+  .rail-slot{width:min(390px,100%)}
+  .rail{max-height:none}
+}
+@media (max-width:540px){
+  .phone{width:100%;height:100dvh;min-height:0;border:0;border-radius:0;box-shadow:none}
+}
+@media (prefers-reduced-motion:reduce){
+  .sheet,.fab,.veil,.outline,.body-wrap,.ask,.ghost,.st{transition:none}
+}
+</style>
+</head>
+<body>
+<div class="stage">
+
+  <aside class="notes">
+    <h1>1234 · 写作页</h1>
+    <p class="sub">高保真稿：写作的时候，页面上只有你写的东西。</p>
+    <ul class="how">
+      <li><i>①</i><b>顶部</b>作品名 / 男主名 / 当前档，一眼看完。</li>
+      <li><i>②</i><b>正文</b>点进去就能打字，光标不会被别的东西抢走。</li>
+      <li><i>③</i><b>章纲提醒</b>进页出现一次，点「忽略」后本页不再出现。</li>
+      <li><i>④</i><b>右下图标</b>点开就是 1221 那张悬浮卡，图标与位置照旧。</li>
+      <li><i>⑤</i><b>问事实</b>灰字低调入口，点了才在机身右侧出侧栏。</li>
+    </ul>
+    <div class="states" role="group" aria-label="状态切换">
+      <a class="st" href="#default" data-st="default">#default</a>
+      <a class="st" href="#writing" data-st="writing">#writing</a>
+      <a class="st" href="#askfact" data-st="askfact">#askfact</a>
+    </div>
+    <p class="readout" id="readout">章纲提醒：<b>—</b></p>
+    <button type="button" class="reset" id="reset">演示复位 · 清除「已看过」</button>
+    <ul class="tips">
+      <li>全页零提示条、零自动弹层；自动出现的东西一个都没有。</li>
+      <li>正文区不被遮住：提醒卡在正文上方占位，侧栏在机身之外，底部留白避开图标。</li>
+      <li>章纲提醒只出现一次：点「忽略」或离开 #default 之后，刷新也不重现。</li>
+      <li>事实建议默认零存在感：按钮是灰字，侧栏不点不渲染。</li>
+      <li>缺值一律显示 —，不拿别的词顶替；全页没有评分、健康度、美丑这类打分。</li>
+      <li>正文示例里没有任何数字。</li>
+      <li>抽屉内容与 1221 逐字一致（人物 / 此刻 / 原始行）。</li>
+      <li>屏内数据是假数据，只保证形状对齐；配色沿用 v5 蓝基座，单文件、无外链、双击可开。</li>
+    </ul>
+  </aside>
+
+  <main class="phone" id="phone">
+    <div class="status" aria-hidden="true">
+      <span>9:41</span>
+      <span class="sig"><i></i><i></i><i></i><i></i><span class="bat"></span></span>
+    </div>
+
+    <header class="topbar">
+      <div class="tb">
+        <div class="tb-a">
+          <span class="work">夜行</span>
+          <span class="mode">创作</span>
+        </div>
+        <div class="tb-b">
+          <span>男主</span><span class="v">沈砚</span>
+          <span class="sep"></span>
+          <span>当前档</span><span class="v">深度</span>
+        </div>
+      </div>
+      <button type="button" class="ask" id="ask" aria-expanded="false" aria-controls="rail">问事实</button>
+    </header>
+
+    <div class="writer" id="writer">
+      <section class="outline" id="outline" aria-label="章纲提醒">
+        <div class="outline-hd">
+          <span class="outline-tag">章纲提醒</span>
+          <span class="outline-note">只出现一次</span>
+        </div>
+        <p>本章要点：上坡途中换一次肩；远处有人喊他，他没应。写完这两处再往下走。</p>
+        <div class="outline-act">
+          <button type="button" class="ghost" id="dismiss">忽略</button>
+        </div>
+      </section>
+
+      <div class="body-wrap">
+        <div class="body" id="body" contenteditable="true" role="textbox" aria-multiline="true"
+             aria-label="正文" data-placeholder="在这里写……"></div>
+      </div>
+    </div>
+
+    <div class="veil" id="veil"></div>
+
+    <button class="fab" id="fab" type="button" aria-expanded="false" aria-controls="sheet" aria-label="悬浮卡">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="12" cy="8.2" r="3.7"/>
+        <path d="M4.8 20.2c0-3.9 3.2-6.3 7.2-6.3s7.2 2.4 7.2 6.3"/>
+      </svg>
+    </button>
+
+    <section class="sheet" id="sheet" aria-label="悬浮卡" aria-hidden="true">
+      <div class="sheet-top" id="sheetTop">
+        <div class="sheet-grab"></div>
+        <div class="seg" role="tablist" aria-label="悬浮卡页签">
+          <button type="button" role="tab" id="tab1" class="on" aria-selected="true" aria-controls="panel1" tabindex="0">人物</button>
+          <button type="button" role="tab" id="tab2" aria-selected="false" aria-controls="panel2" tabindex="-1">此刻</button>
+          <button type="button" role="tab" id="tab3" aria-selected="false" aria-controls="panel3" tabindex="-1">原始行</button>
+        </div>
+      </div>
+
+      <div class="sheet-body" id="sheetBody">
+        <!-- ① 人物 -->
+        <div role="tabpanel" id="panel1" aria-labelledby="tab1">
+          <div class="card">
+            <div class="card-hd"><span class="tag">角色卡</span><span class="hd-note">摘要</span></div>
+            <ul class="lines">
+              <li><span class="k">体态</span><span class="v">中等个头，清瘦偏结实</span></li>
+              <li><span class="k">眉眼</span><span class="v">眉浓，眼角略下垂</span></li>
+              <li><span class="k">说话</span><span class="v">语速偏慢，带本地口音</span></li>
+              <li><span class="k">小动作</span><span class="v">想事情时爱摸后颈</span></li>
+              <li><span class="k">手</span><span class="v">指节粗，掌心有旧茧</span></li>
+              <li><span class="k">步子</span><span class="v">走路脚掌外侧先着地</span></li>
+            </ul>
+          </div>
+        </div>
+
+        <!-- ② 此刻 -->
+        <div role="tabpanel" id="panel2" aria-labelledby="tab2" hidden>
+          <div class="blk">
+            <p class="blk-hd">身体</p>
+            <div class="cells">
+              <div class="cell"><span class="k">出汗</span><span class="v">少</span></div>
+              <div class="cell"><span class="k">心率</span><span class="v">中</span></div>
+              <div class="cell"><span class="k">疲劳</span><span class="v">中</span></div>
+              <div class="cell miss"><span class="k">turgor</span><span class="v">—</span></div>
+            </div>
+            <p class="legend">— 表示这一刻没读到，不作推断。</p>
+          </div>
+          <div class="blk">
+            <p class="blk-hd">场景</p>
+            <div class="chips">
+              <span class="chip">冬</span>
+              <span class="chip">阴</span>
+              <span class="chip">山路</span>
+              <span class="chip">光照弱</span>
+              <span class="chip">传声开阔</span>
+            </div>
+          </div>
+          <div class="blk">
+            <p class="blk-hd">动作</p>
+            <div class="act">扛着上坡，腰背发紧，步子沉，肩一高一低</div>
+          </div>
+          <div class="blk" id="lowerBlock">
+            <button type="button" class="fold" id="lowerToggle" aria-expanded="false" aria-controls="lowerBody">
+              <span class="fold-k">下体</span>
+              <span class="fold-hint">点开才显示当前档</span>
+              <span class="fold-act" id="lowerAct">展开</span>
+            </button>
+            <div class="fold-body" id="lowerBody" hidden>
+              <dl class="kv">
+                <div class="kv-row"><dt>时相</dt><dd>疲软</dd></div>
+                <div class="kv-row"><dt>皮量</dt><dd>适中</dd></div>
+                <div class="kv-row"><dt>清洁</dt><dd class="miss">—</dd></div>
+                <div class="kv-row"><dt>湿润</dt><dd>微湿</dd></div>
+                <div class="kv-row"><dt>体毛</dt><dd><span class="mini">分布 中</span><span class="mini">形状 自然</span></dd></div>
+              </dl>
+              <p class="legend">只给当前档，不给尺寸；缺档显示 —。</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- ③ 原始行 -->
+        <div role="tabpanel" id="panel3" aria-labelledby="tab3" hidden>
+          <div class="raw-hd">
+            <span class="raw-title">记录 738 · 尾部 8 行</span>
+            <button type="button" class="raw-toggle" id="rawToggle" aria-expanded="false" aria-controls="raw">展开</button>
+          </div>
+          <p class="raw-hint" id="rawHint">初始是折叠的，点「展开」看逐字原文。</p>
+          <pre class="raw" id="raw" hidden>738 | 00:41:07 | scene | 冬 阴 山路 光弱 响开阔
+738 | 00:41:07 | body  | 汗=少 心=中 疲=中 turgor=&lt;空&gt;
+738 | 00:41:08 | act   | 扛上坡 腰背紧 步沉 肩高低
+738 | 00:41:08 | note  | 换肩一次，右肩先落
+738 | 00:41:09 | body  | 汗=少 心=中 疲=中 turgor=&lt;空&gt;
+738 | 00:41:10 | act   | 上坡放缓，停顿两次
+738 | 00:41:11 | scene | 光弱 响开阔 视野内无人
+738 | 00:41:12 | end   | 尾部止</pre>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div class="rail-slot">
+    <aside class="rail" id="rail" aria-label="事实建议" hidden>
+      <div class="rail-hd">
+        <span class="rail-title">事实建议</span>
+        <button type="button" class="ghost" id="railClose">收起</button>
+      </div>
+      <p class="rail-hint">你点了才给；不点不出。</p>
+      <ul class="facts">
+        <li class="fact">
+          <p class="fact-t">冻土在持续低温下表层硬化，脚步落地的声音会明显变闷。</p>
+          <div class="fact-meta">
+            <span class="m">出处 <b>《冻土工程手册》</b></span>
+            <span class="m">年份 <b>2011</b></span>
+          </div>
+        </li>
+        <li class="fact">
+          <p class="fact-t">挑担换肩时，重心先落在先落的一侧，步子会跟着变沉。</p>
+          <div class="fact-meta">
+            <span class="m">出处 <b>《山地挑运口述记录》</b></span>
+            <span class="m">年份 <b>1998</b></span>
+          </div>
+        </li>
+        <li class="fact">
+          <p class="fact-t">阴天山间以散射光为主，物体的阴影边界会变软。</p>
+          <div class="fact-meta">
+            <span class="m">出处 <b>《山地气象观测笔记》</b></span>
+            <span class="m">年份 <b>2006</b></span>
+          </div>
+        </li>
+      </ul>
+      <p class="rail-foot">页码 <span class="miss">—</span>　示例稿未取页码，缺值一律显示 —。</p>
+    </aside>
+  </div>
+
+</div>
+
+<script>
+(function(){
+  var phone=document.getElementById('phone');
+  var fab=document.getElementById('fab');
+  var sheet=document.getElementById('sheet');
+  var sheetTop=document.getElementById('sheetTop');
+  var sheetBody=document.getElementById('sheetBody');
+  var veil=document.getElementById('veil');
+  var tabs=[].slice.call(sheet.querySelectorAll('[role=tab]'));
+  var panels=[].slice.call(sheet.querySelectorAll('[role=tabpanel]'));
+  var rawToggle=document.getElementById('rawToggle');
+  var raw=document.getElementById('raw');
+  var rawHint=document.getElementById('rawHint');
+  var lowerToggle=document.getElementById('lowerToggle');
+  var lowerBody=document.getElementById('lowerBody');
+  var lowerAct=document.getElementById('lowerAct');
+
+  var outline=document.getElementById('outline');
+  var dismiss=document.getElementById('dismiss');
+  var body=document.getElementById('body');
+  var ask=document.getElementById('ask');
+  var rail=document.getElementById('rail');
+  var railClose=document.getElementById('railClose');
+  var readout=document.getElementById('readout');
+  var reset=document.getElementById('reset');
+  var stLinks=[].slice.call(document.querySelectorAll('.st'));
+
+  /* ── 抽屉：与 1221 同一套行为 ─────────────────── */
+  function measure(){
+    phone.style.setProperty('--lift',(sheet.offsetHeight+12)+'px');
+  }
+  function keepStill(){
+    phone.scrollTop=0;
+    sheet.scrollTop=0;
+  }
+  function open(){
+    measure();
+    phone.classList.add('open');
+    fab.setAttribute('aria-expanded','true');
+    sheet.setAttribute('aria-hidden','false');
+    keepStill();
+    var on=sheet.querySelector('[role=tab].on');
+    if(on){try{on.focus({preventScroll:true});}catch(err){on.focus();}}
+  }
+  function close(){
+    phone.classList.remove('open');
+    fab.setAttribute('aria-expanded','false');
+    sheet.setAttribute('aria-hidden','true');
+    clearDrag();
+    keepStill();
+    try{fab.focus({preventScroll:true});}catch(err){fab.focus();}
+  }
+  function toggle(){phone.classList.contains('open')?close():open();}
+
+  fab.addEventListener('click',toggle);
+  veil.addEventListener('click',close);
+  document.addEventListener('keydown',function(e){
+    if(e.key==='Escape'&&phone.classList.contains('open')){close();}
+  });
+
+  function select(i,focus){
+    tabs.forEach(function(t,idx){
+      var on=idx===i;
+      t.classList.toggle('on',on);
+      t.setAttribute('aria-selected',on?'true':'false');
+      t.tabIndex=on?0:-1;
+      panels[idx].hidden=!on;
+    });
+    sheetBody.scrollTop=0;
+    measure();
+    keepStill();
+    if(focus){try{tabs[i].focus({preventScroll:true});}catch(err){tabs[i].focus();}}
+  }
+  tabs.forEach(function(t,idx){
+    t.addEventListener('click',function(){select(idx,false);});
+    t.addEventListener('keydown',function(e){
+      if(e.key==='ArrowRight'||e.key==='ArrowLeft'){
+        e.preventDefault();
+        var n=e.key==='ArrowRight'?(idx+1)%tabs.length:(idx-1+tabs.length)%tabs.length;
+        select(n,true);
+      }
+    });
+  });
+
+  rawToggle.addEventListener('click',function(){
+    var on=rawToggle.getAttribute('aria-expanded')==='true';
+    rawToggle.setAttribute('aria-expanded',on?'false':'true');
+    rawToggle.textContent=on?'展开':'收起';
+    raw.hidden=on;
+    rawHint.hidden=!on;
+    measure();
+  });
+
+  lowerToggle.addEventListener('click',function(){
+    var on=lowerToggle.getAttribute('aria-expanded')==='true';
+    lowerToggle.setAttribute('aria-expanded',on?'false':'true');
+    lowerAct.textContent=on?'展开':'收起';
+    lowerBody.hidden=on;
+    measure();
+  });
+
+  /* 下滑收起：按住抽屉顶部往下拖；内容区滚动到顶时也可拖 */
+  var drag=null;
+  function clearDrag(){
+    sheet.style.transform='';
+    fab.style.transform='';
+    phone.classList.remove('dragging');
+    drag=null;
+  }
+  sheet.addEventListener('pointerdown',function(e){
+    if(!phone.classList.contains('open')){return;}
+    if(e.target.closest('button')){return;}
+    if(sheetBody.contains(e.target)&&sheetBody.scrollTop>0){return;}
+    drag={id:e.pointerId,y:e.clientY,dy:0,live:false};
+  });
+  sheet.addEventListener('pointermove',function(e){
+    if(!drag||e.pointerId!==drag.id){return;}
+    var dy=e.clientY-drag.y;
+    if(!drag.live){
+      if(Math.abs(dy)<6){return;}
+      drag.live=true;
+      phone.classList.add('dragging');
+      try{sheet.setPointerCapture(e.pointerId);}catch(err){}
+    }
+    drag.dy=Math.max(0,dy);
+    sheet.style.transform='translateY('+drag.dy+'px)';
+    fab.style.transform='translateY('+(-(sheet.offsetHeight+12-drag.dy))+'px)';
+  });
+  function endDrag(e){
+    if(!drag||(e&&e.pointerId!==drag.id)){return;}
+    var wasLive=drag.live,dy=drag.dy;
+    clearDrag();
+    if(wasLive&&dy>72){close();}
+  }
+  sheet.addEventListener('pointerup',endDrag);
+  sheet.addEventListener('pointercancel',endDrag);
+  sheetTop.addEventListener('touchmove',function(e){e.preventDefault();},{passive:false});
+
+  window.addEventListener('resize',function(){
+    if(phone.classList.contains('open')){measure();}
+  });
+
+  /* ── 写作页状态 ──────────────────────────────── */
+  var KEY='z1234-outline-seen';
+  var mem={seen:false};
+  var SAMPLE=
+    '<p>他把担子往肩上又送了送，脚下是冻硬的土路，踩上去没什么声响。</p>'+
+    '<p>天阴着，山里的光淡得只剩一层灰。风从坡下上来，先过耳朵，再过脖子。</p>'+
+    '<p>他没停，只是把步子放得更沉些，一级一级往上磨。肩上的绳子勒进棉袄，他换了个肩，右边先落下去。</p>'+
+    '<p>远处有人喊了一声，声音散得很开。他没应，抬手摸了一下后颈，接着往上走。</p>';
+  var cur='default';
+  var outlineOn=false;
+  var hideTimer=null;
+
+  function readHash(){
+    var h=(location.hash||'').replace(/^#/,'').toLowerCase();
+    return (h==='writing'||h==='askfact')?h:'default';
+  }
+  function seen(){
+    try{return sessionStorage.getItem(KEY)==='1';}catch(err){return mem.seen;}
+  }
+  function markSeen(){
+    mem.seen=true;
+    try{sessionStorage.setItem(KEY,'1');}catch(err){}
+  }
+  function clearSeen(){
+    mem.seen=false;
+    try{sessionStorage.removeItem(KEY);}catch(err){}
+  }
+  function setHash(s){
+    try{history.replaceState(null,'','#'+s);}catch(err){}
+  }
+  function hasText(){
+    return body.textContent.replace(/\s/g,'').length>0;
+  }
+  function showOutline(){
+    clearTimeout(hideTimer);
+    outline.classList.remove('gone');
+    outline.hidden=false;
+    outlineOn=true;
+  }
+  function hideOutline(animate){
+    clearTimeout(hideTimer);
+    outlineOn=false;
+    if(animate){
+      outline.classList.add('gone');
+      hideTimer=setTimeout(function(){outline.hidden=true;},220);
+    }else{
+      outline.classList.remove('gone');
+      outline.hidden=true;
+    }
+  }
+  function setRail(on){
+    rail.hidden=!on;
+    ask.setAttribute('aria-expanded',on?'true':'false');
+  }
+  function syncUI(){
+    stLinks.forEach(function(a){
+      a.classList.toggle('on',a.getAttribute('data-st')===cur);
+    });
+    readout.innerHTML='章纲提醒：<b>'+(outlineOn?'进页一次，可忽略':'已看过，不再出现')+'</b>';
+  }
+  function apply(state){
+    cur=state;
+    phone.setAttribute('data-state',state);
+    body.innerHTML=(state==='default')?'':SAMPLE;
+    if(state==='default'){
+      if(seen()){hideOutline(false);}else{showOutline();}
+      setRail(false);
+    }else{
+      markSeen();
+      hideOutline(false);
+      setRail(state==='askfact');
+    }
+    syncUI();
+  }
+
+  /* 章纲提醒：点「忽略」消失，本页不再出现；不弹任何提示 */
+  dismiss.addEventListener('click',function(){
+    markSeen();
+    hideOutline(true);
+    syncUI();
+    try{body.focus({preventScroll:true});}catch(err){body.focus();}
+  });
+
+  /* 事实建议：点了才出侧栏，默认不渲染 */
+  ask.addEventListener('click',function(){
+    var willOpen=rail.hidden;
+    setRail(willOpen);
+    cur=willOpen?'askfact':(hasText()?'writing':'default');
+    setHash(cur);
+    syncUI();
+  });
+  railClose.addEventListener('click',function(){
+    setRail(false);
+    cur=hasText()?'writing':'default';
+    setHash(cur);
+    syncUI();
+    try{ask.focus({preventScroll:true});}catch(err){ask.focus();}
+  });
+
+  stLinks.forEach(function(a){
+    a.addEventListener('click',function(e){
+      e.preventDefault();
+      var s=a.getAttribute('data-st');
+      setHash(s);
+      apply(s);
+    });
+  });
+  window.addEventListener('hashchange',function(){apply(readHash());});
+
+  reset.addEventListener('click',function(){
+    clearSeen();
+    apply(readHash());
+  });
+
+  apply(readHash());
+})();
+</script>
+</body>
+</html>
