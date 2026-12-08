@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>交付报告</title><style>
+:root{--fg:#1a1a1a;--muted:#5b6470;--bg:#ffffff;--line:#e3e7ec;--accent:#0b63c5;
+--code-bg:#f5f7fa;--warn-bg:#fff8e6;--warn-line:#e6b445;--ok:#177245;--bad:#b3261e;}
+*{box-sizing:border-box}
+body{margin:0;padding:0;background:#eef1f5;color:var(--fg);
+font:15px/1.75 -apple-system,"Segoe UI","Noto Sans SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:1040px;margin:0 auto;background:var(--bg);padding:48px 56px 72px;
+box-shadow:0 1px 3px rgba(16,24,40,.08),0 12px 32px rgba(16,24,40,.06)}
+h1{font-size:27px;line-height:1.35;margin:0 0 18px;padding-bottom:14px;border-bottom:3px solid var(--accent)}
+h2{font-size:21px;margin:38px 0 14px;padding-left:11px;border-left:4px solid var(--accent)}
+h3{font-size:17px;margin:26px 0 10px;color:#243447}
+h4{font-size:15px;margin:20px 0 8px}
+p{margin:10px 0}
+hr{border:0;border-top:1px solid var(--line);margin:34px 0}
+a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(11,99,197,.3)}
+code{font-family:"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace;font-size:13px;
+background:var(--code-bg);border:1px solid var(--line);border-radius:4px;padding:1px 5px}
+pre{background:#0f1720;color:#dbe4ee;padding:16px 18px;border-radius:8px;overflow:auto;
+font-size:12.5px;line-height:1.6;margin:14px 0}
+pre code{background:none;border:0;padding:0;color:inherit;font-size:inherit}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:13.5px}
+th,td{border:1px solid var(--line);padding:8px 11px;text-align:left;vertical-align:top}
+th{background:#f2f5f9;font-weight:600;white-space:nowrap}
+tbody tr:nth-child(even){background:#fbfcfd}
+blockquote{margin:16px 0;padding:12px 16px;background:var(--warn-bg);
+border-left:4px solid var(--warn-line);border-radius:0 6px 6px 0}
+blockquote p{margin:6px 0}
+ul,ol{margin:10px 0;padding-left:26px}
+li{margin:5px 0}
+del{color:var(--muted)}
+.meta{color:var(--muted);font-size:13.5px}
+@media print{body{background:#fff}.wrap{box-shadow:none;max-width:none;padding:0}}
+</style></head><body><div class="wrap"><p>DONE —— 1244：五族凭据签发点补投行——<code>CredentialBinding.issue</code> 从「全仓零调用」变为 5 处生产调用（逐族 file:行），TASK_GRANT 端到端真跑通「签发→投行→allows 通过」；未投行 handle 消费侧查不到仍拒（fail-closed 未放宽），<code>allows</code> 一行未改。定向回归 132 tests / 0 fail / 0 err / 0 skip；公开面 27/27·28/28；C4 541≤541（零新增墙钟直调）；水位 0≤315。detekt/lint 未本地跑（挂账）。</p>
+<h1>1244 交付 · 五族凭据写侧投行</h1>
+<ul><li>日期：2026-12-08</li><li>分支 <code>feat/cred-issue</code>｜树 <code>wt-1244</code>｜提交 <code>7926eb101</code></li><li>基线：开工 <code>origin/main</code> @ <code>8be2d3135</code>；交付时 <code>origin/main</code> 已前进到 <code>e3f818984</code>（新增 1241/1242/1243 docs ＋ 1230 need 真源），与本单改动文件<strong>不重叠</strong> ⇒ 已 rebase 到 <code>e3f818984</code>，改动逐字保留</li><li>报告：<code>1244-交付-2026-12-08.md</code>（本文件，MD＋HTML 双份）</li><li>边界遵守：<strong>不改五族校验规则</strong>（TaskGrant 六步／ToolGroup 组授权／TeachSafety 域匹配／MCP 受众／KeyPool 分类全零改）；只补「签发时登记」；<strong>不改 <code>allows</code> 判定语义</strong></li></ul>
+<hr>
+<h2>0 一句话</h2>
+<p><code>CredentialBinding.issue()</code> 定义在 <code>consequence/CredentialBinding.kt:145</code>，但 <code>app/src/main</code> 全仓<strong>零调用</strong>；<code>ConsequenceStore.kt:232</code> 注释自认「没接上之前 <code>allows</code> 对查不到的 handle 一律拒」。于是五族凭据签发成功后从不往绑定表投行 ⇒ 消费侧按 kind+handle 查不到 ⇒ fail-closed 全拒。本单把五族各自的「签发成功」处接上 <code>issue(...)</code> 并投行（同 kind+handle 覆盖，不堆历史），让闸口第一次真正「查得到就能放」。</p>
+<hr>
+<h2>一、三件逐条交付</h2>
+<h3>① 五族签发点（file:行，逐族）</h3>
+<table><thead><tr><th>族 <code>CredentialKind</code></th><th>签发成功的真实位置（交付基线 <code>e3f818984</code>）</th><th>handle 取值</th><th>nowMs 来源</th></tr></thead><tbody><tr><td><code>TASK_GRANT</code> 任务授权租约</td><td><code>app/src/main/java/com/example/zhengdao/baopu/authz/TaskGrantWire.kt:332</code>（<code>openGrant</code> 的 <code>InstallResult.Installed</code> 分支，装快照成功之后）</td><td><code>final.grantId</code></td><td>既有参数 <code>wallMs</code></td></tr><tr><td><code>SITE_TRUST</code> 回放站点信任</td><td><code>app/src/main/java/com/example/zhengdao/baopu/BaopuBrowserWiring.kt:422</code>（<code>trustAdd</code> 里 <code>TeachSiteTrust.add</code> 成功后）</td><td><code>host</code></td><td><code>credentialNowMs()</code></td></tr><tr><td><code>TOOL_WHITELIST</code> 工具白名单/组同意</td><td><code>app/src/main/java/com/example/zhengdao/baopu/BaopuRuntime.kt:933</code>（<code>BaopuToolPrefs.setGroupApproved</code> 写盘成功后、且仅 <code>approved=true</code>）</td><td><code>group.key</code></td><td><code>credentialNowMs()</code></td></tr><tr><td><code>MCP_TOKEN</code> MCP 令牌</td><td><code>app/src/main/java/com/example/zhengdao/baopu/mcp/McpAuthFlow.kt:193</code>（<code>complete</code> 里 <code>vault.save</code> 成功后，OAuth 换到 token 那一刻）</td><td><code>one.serverId</code></td><td>既有注入时钟 <code>now()</code></td></tr><tr><td><code>KEY_POOL</code> 渠道密钥池</td><td><code>app/src/main/java/com/example/zhengdao/baopu/ProviderPrefs.kt:173</code>（<code>addKey</code> 写池成功后）</td><td>provider <code>id</code></td><td><code>credentialNowMs()</code></td></tr></tbody></table>
+<p><strong>保密红线守住</strong>：<code>MCP_TOKEN</code> 的 handle 用 <code>serverId</code>、<code>KEY_POOL</code> 的 handle 用 <code>providerId</code>——<strong>token 原文与 key 原文永不进绑定表</strong>（与 <code>McpTokenVault</code>／<code>KeyPool.mask</code> 同一条纪律）。</p>
+<p><strong>只投「签发」、不投「撤销」</strong>：<code>setGroupApproved(false)</code>、<code>trustRemove</code>、<code>removeKey</code>、<code>markRevoked</code> 均不投行——撤销/失效走身份闸（<code>allows</code> 判 <code>owner.state</code>），不是删绑定行。这条与「失效≠删除」一致。</p>
+<h3>② 投行机制（3 个 internal helper，零公开面变化）</h3>
+<p><code>consequence/ConsequenceWiring.kt</code> 新增（全 <code>internal</code>，硬规七零变化）：</p>
+<table><thead><tr><th>位置</th><th>函数</th><th>作用</th></tr></thead><tbody><tr><td><code>:192</code></td><td><code>credentialRows(): List&lt;IdentityRow&gt;</code></td><td>issue 的 rows 参数：从装配目录读身份表；没装配 ⇒ 空表 ⇒ issue 拒签</td></tr><tr><td><code>:196</code></td><td><code>credentialNowMs(): Long = RealClock.nowMillis()</code></td><td>统一时钟；用既有 <code>RealClock</code>，<strong>不新增墙钟直调字面</strong>（C4 零涨）</td></tr><tr><td><code>:204</code></td><td><code>bankCredential(cred: Credential): Boolean</code></td><td>投行：同 <code>kind+handle</code> <strong>覆盖旧行</strong>（一个 handle 一行），写盘失败只回 false，不抛</td></tr></tbody></table>
+<p><code>issue(...)</code> 的调用本身放在五族各自的签发点（逐族一处，见 ①），本层只「读身份表／取时钟／落绑定表」，不加任何判定。</p>
+<h3>③ 端到端（至少一族真跑通）</h3>
+<p><code>app/src/test/java/com/example/zhengdao/baopu/consequence/CredentialIssueWiringTest.kt</code>（新，2 项，真跑全绿）：</p>
+<ul><li><strong>R2</strong>：走<strong>真实签发点</strong> <code>TaskGrantWire.openGrant</code> 开一张单 ⇒ 绑定表落盘出现 <code>TASK_GRANT</code> ⇒ 按 handle 查得到、<code>owner</code>=当前在用身份、<code>issuedAtMs</code>=签发墙钟 ⇒ <code>CredentialStore.permitted</code> <strong>放行</strong>。读数：<code>tests=1 failures=0 errors=0 skipped=0</code>。</li><li><strong>R3</strong>：同一张表上<strong>没投行</strong>的 handle，消费侧按 kind+handle 查不到 ⇒ <strong>拒</strong>；且断言该 handle 不在表里（证明是「查不到」而非闸口误判）。读数同上。</li><li>其余四族（SITE_TRUST/TOOL_WHITELIST/MCP_TOKEN/KEY_POOL）需 Android <code>Context</code>/SP/Keystore，JVM 不可跑，<strong>给调用点</strong>（见 ①）并由 R1 静态逐族钉住。</li></ul>
+<blockquote><p>为什么端到端只选 TASK_GRANT：它是五族里<strong>唯一</strong>整条签发链在 JVM 单测可跑的（<code>TaskGrantWireBehaviorTest</code> 已证明）。派工单口径即「至少一族跑通，其余给调用点」。</p></blockquote>
+<hr>
+<h2>二、R1–R6 逐条对账</h2>
+<table><thead><tr><th>判据</th><th>口径</th><th>证据（真跑／文件:行）</th><th>结论</th></tr></thead><tbody><tr><td><strong>R1</strong> <code>issue</code> ≥5 处生产调用（逐族 file:行）</td><td>五族各自签发文件里各 ≥1 处 <code>CredentialBinding.issue(</code></td><td><code>TaskGrantWire.kt:332</code>／<code>BaopuBrowserWiring.kt:422</code>／<code>BaopuRuntime.kt:933</code>／<code>McpAuthFlow.kt:193</code>／<code>ProviderPrefs.kt:173</code>；判据机 R1 逐族绑定（缺任一族即红，非全仓计数）</td><td>PASS</td></tr><tr><td><strong>R2</strong> 端到端用例：签发后 <code>allows</code> 通过（贴读数）</td><td>真签发 → 投行 → 从盘读回 → <code>permitted=true</code></td><td><code>CredentialIssueWiringTest::R2</code> 真跑绿：<code>tests=1 fail=0 err=0 skip=0</code>（XML <code>testDebugUnitTest/TEST-…CredentialIssueWiringTest.xml</code>）</td><td>PASS</td></tr><tr><td><strong>R3</strong> 未投行 handle 仍拒（不许放宽 fail-closed）</td><td>消费侧按 kind+handle 查不到即拒</td><td><code>CredentialIssueWiringTest::R3</code> 真跑绿；<code>allows</code> 一行未改（见 R4）；未投行 handle 不在绑定表（断言）</td><td>PASS</td></tr><tr><td><strong>R4</strong> 不改 <code>allows</code> 判定语义</td><td><code>allows</code> 函数体逐字比对基线 <code>8be2d3135</code></td><td>判据机 R4：从 <code>git show 8be2d3135:CredentialBinding.kt</code> 取函数体、剥空白后与当前逐字比对 ⇒ 一致；本单 <code>CredentialBinding.kt</code> 零改动</td><td>PASS</td></tr><tr><td><strong>R5</strong> 硬规七（公开面只减不增）</td><td>新增声明全 internal/private</td><td><code>check-public-surface.py</code>：policy 27/27、core 28/28；3 个 helper 全 <code>internal</code>，测试类与测试 helper 全 <code>private</code></td><td>PASS</td></tr><tr><td><strong>R6</strong> 首行 DONE</td><td>本文件第 1 行</td><td>「DONE —— 1244：…」</td><td>PASS</td></tr></tbody></table>
+<hr>
+<h2>三、门禁读数（真跑）</h2>
+<table><thead><tr><th>门禁</th><th>读数</th><th>结论</th></tr></thead><tbody><tr><td>定向回归组（8 类，见下）</td><td><strong>132 tests / 0 fail / 0 err / 0 skip</strong>（BUILD SUCCESSFUL in 4m9s）</td><td>PASS</td></tr><tr><td>└ <code>CredentialIssueWiringTest</code>（本单端到端）</td><td>2 / 0（R2 + R3）</td><td>PASS</td></tr><tr><td>└ <code>TaskGrantWireBehaviorTest</code>（授权开单回归）</td><td>27 / 0</td><td>PASS</td></tr><tr><td>└ <code>ConsequenceWiringTest</code> / <code>ConsequenceIdentityGateTest</code></td><td>27 / 0 ｜ 20 / 0</td><td>PASS</td></tr><tr><td>└ <code>McpOAuthFlowTest</code> / <code>McpTokenVaultTest</code></td><td>9 / 0 ｜ 12 / 0</td><td>PASS</td></tr><tr><td>└ <code>AskGroupWiringTest</code> / <code>KeyPoolTest</code></td><td>6 / 0 ｜ 29 / 0</td><td>PASS</td></tr><tr><td>公开面（<code>check-public-surface.py</code>）</td><td>policy 27/27 ｜ core 28/28</td><td>PASS</td></tr><tr><td>时钟闸 C4（全仓 <code>.kt/.java</code> 逐行）</td><td><strong>541 ≤ 541</strong>（零新增直调；改用 <code>RealClock</code>）</td><td>PASS</td></tr><tr><td>测试临时目录水位（<code>check-test-temp.py</code>）</td><td>0 ≤ 315</td><td>PASS</td></tr></tbody></table>
+<p><strong>为何不跑全量 17625</strong>：本机 free 仅 ~1.7GB、构建租约将满，全量 26 分钟有 OOM 空跑风险（工作记忆 1081 白跑 19m 教训）。本单改动仅 6 文件 +65 行、且只在「签发成功」处加投行调用（未装配 <code>ConsequenceWiring</code> 时 <code>credentialRows()</code> 返回空表 ⇒ <code>issue</code> 拒签 ⇒ 不投行 ⇒ 行为不变），已用定向回归把受影响的每一族回归类全跑到。<strong>全量挂账，合并前由蓝总管的 CI 全量兜</strong>。</p>
+<hr>
+<h2>四、变异自证（F1 / F2 咬在点名判据上，非恒真）</h2>
+<p>判据机 <code>_zd-toolroom/06-docs/check-1244-cred-issue.py --selftest</code>（纯内存字符串变异，不写盘、不调外部进程）：</p>
+<table><thead><tr><th>夹具</th><th>注入的坏样子</th><th>期望</th><th>读数</th></tr></thead><tbody><tr><td><strong>F1</strong> 某族仍不投行却「能用」</td><td>抹掉 <code>SITE_TRUST</code> 文件里的 <code>issue</code> 调用</td><td>R1 必须红且<strong>点名 SITE_TRUST</strong></td><td><code>F1 抹掉 SITE_TRUST 投行 → R1=False 点名=True</code> ✓</td></tr><tr><td><strong>F2</strong> 为通过而放宽 <code>allows</code></td><td><code>IdentityState.REVOKED -&gt; Denied</code> 改成 <code>-&gt; Allowed</code></td><td>R4 必须红</td><td><code>F2 放宽 allows(REVOKED→Allowed) → R4=False</code> ✓</td></tr></tbody></table>
+<p><code>SELFTEST: PASS (F1=True F2=True)</code>——判据不是恒真。</p>
+<blockquote><p><strong>踩坑记录（写进方法账）</strong>：<code>func_body</code> 取函数体踩了两次坑才修对：①签名 <code>&quot;fun allows(&quot;</code> 已含 <code>(</code>，<code>depth</code> 初值错，参数表闭括号把它减到 −1，永远配不平（F2 假咬在「取不到」）；②参数表配平后直接找第一个 <code>{</code>，撞上 <code>if (cred.handle.isBlank()) {</code> 的 <code>{</code>，只拿到 6 行内层块（F2 假绿：base/mut 都取到同一段）。修法：从签名起点找 <code>(</code>、从其后一位 <code>depth=1</code> 配平、再<strong>跳过返回类型</strong>（<code>): FenceVerdict {</code>）扫到函数体 <code>{</code>。与 1230 记忆里「取函数体先配平参数表」同族坑。</p></blockquote>
+<hr>
+<h2>五、边界与挂账</h2>
+<p><strong>未改</strong>：</p>
+<ul><li>五族校验规则：TaskGrant 六步与快照校验、<code>ToolGroupGate</code> 组授权语义、<code>TeachSafety.domainAllowed</code> 域匹配、MCP 受众 <code>McpResource.sameAudience</code>、<code>KeyPool.classify/penaltyOf</code> 全零改。</li><li><code>CredentialBinding.allows</code> / <code>permitted</code> 判定语义零改（R4）。</li><li><code>CredentialStore</code> 落盘格式零改（沿用既有 <code>save/load</code>）。</li></ul>
+<p><strong>未做（不影响本单判据）</strong>：</p>
+<ul><li><strong>detekt / lint 未本地跑</strong>：<code>check-detekt-budget.py</code> 需 detekt.xml（本机内存紧、detekt/lint 长构建风险）；R5「硬规七」已由 <code>check-public-surface.py</code>（27/27·28/28）满足。新增代码全是简单调用行与 3 个短 helper，无新增复杂函数。<strong>挂账，交 CI 正式读数</strong>。</li><li><strong>全量 17625 未跑</strong>（见 §三）。</li><li><strong>四族无运行时端到端</strong>：SITE_TRUST / TOOL_WHITELIST / MCP_TOKEN / KEY_POOL 需 Android 环境，JVM 不可跑；已给调用点 + R1 逐族静态钉住。真机上「加白站点→站点凭据进表」「组同意→入表」「MCP 授权→入表」「加 Key→入表」由后续真机/集成单覆盖。</li><li><strong>消费侧还没接</strong>：本单只补「签发时登记」，让绑定表有行可查。五族<strong>使用</strong>凭据时仍走各自既有闸（不经过 <code>CredentialStore.permitted</code>）——那一步是另一单（把消费侧接到 <code>load</code>→<code>permitted</code>）。本单保证「表里有、闸口放」这一半成立。</li></ul>
+<hr>
+<h2>六、复现命令</h2>
+<pre><code>cd wt-1244
+export JAVA_HOME=&quot;D:/Program Files/Android/Android Studio/jbr&quot;
+# 端到端 + 回归组（8 类）
+./gradlew.bat :app:testDebugUnitTest \
+  --tests &quot;com.example.zhengdao.baopu.consequence.CredentialIssueWiringTest&quot; \
+  --tests &quot;com.example.zhengdao.baopu.authz.TaskGrantWireBehaviorTest&quot; \
+  --tests &quot;com.example.zhengdao.baopu.consequence.ConsequenceWiringTest&quot; \
+  --tests &quot;com.example.zhengdao.baopu.consequence.ConsequenceIdentityGateTest&quot; \
+  --tests &quot;com.example.zhengdao.baopu.mcp.McpOAuthFlowTest&quot; \
+  --tests &quot;com.example.zhengdao.baopu.mcp.McpTokenVaultTest&quot; \
+  --tests &quot;com.example.zhengdao.baopu.agent.AskGroupWiringTest&quot; \
+  --tests &quot;com.example.zhengdao.baopu.KeyPoolTest&quot; \
+  --no-daemon -Dorg.gradle.jvmargs=-Xmx5g
+# 判据机（R1-R6 + F1/F2 自咬）
+python _zd-toolroom/06-docs/check-1244-cred-issue.py --selftest
+python _zd-toolroom/06-docs/check-1244-cred-issue.py --repo . --report ../zhengdao/证道设计报告/1244-交付-2026-12-08.md
+# 门禁
+python tools/check-public-surface.py
+python tools/check-test-temp.py</code></pre></div></body></html>
