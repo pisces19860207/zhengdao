@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>交付报告</title><style>
+:root{--fg:#1a1a1a;--muted:#5b6470;--bg:#ffffff;--line:#e3e7ec;--accent:#0b63c5;
+--code-bg:#f5f7fa;--warn-bg:#fff8e6;--warn-line:#e6b445;--ok:#177245;--bad:#b3261e;}
+*{box-sizing:border-box}
+body{margin:0;padding:0;background:#eef1f5;color:var(--fg);
+font:15px/1.75 -apple-system,"Segoe UI","Noto Sans SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:1040px;margin:0 auto;background:var(--bg);padding:48px 56px 72px;
+box-shadow:0 1px 3px rgba(16,24,40,.08),0 12px 32px rgba(16,24,40,.06)}
+h1{font-size:27px;line-height:1.35;margin:0 0 18px;padding-bottom:14px;border-bottom:3px solid var(--accent)}
+h2{font-size:21px;margin:38px 0 14px;padding-left:11px;border-left:4px solid var(--accent)}
+h3{font-size:17px;margin:26px 0 10px;color:#243447}
+h4{font-size:15px;margin:20px 0 8px}
+p{margin:10px 0}
+hr{border:0;border-top:1px solid var(--line);margin:34px 0}
+a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(11,99,197,.3)}
+code{font-family:"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace;font-size:13px;
+background:var(--code-bg);border:1px solid var(--line);border-radius:4px;padding:1px 5px}
+pre{background:#0f1720;color:#dbe4ee;padding:16px 18px;border-radius:8px;overflow:auto;
+font-size:12.5px;line-height:1.6;margin:14px 0}
+pre code{background:none;border:0;padding:0;color:inherit;font-size:inherit}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:13.5px}
+th,td{border:1px solid var(--line);padding:8px 11px;text-align:left;vertical-align:top}
+th{background:#f2f5f9;font-weight:600;white-space:nowrap}
+tbody tr:nth-child(even){background:#fbfcfd}
+blockquote{margin:16px 0;padding:12px 16px;background:var(--warn-bg);
+border-left:4px solid var(--warn-line);border-radius:0 6px 6px 0}
+blockquote p{margin:6px 0}
+ul,ol{margin:10px 0;padding-left:26px}
+li{margin:5px 0}
+del{color:var(--muted)}
+.meta{color:var(--muted);font-size:13.5px}
+@media print{body{background:#fff}.wrap{box-shadow:none;max-width:none;padding:0}}
+</style></head><body><div class="wrap"><p>DONE —— 1245：修掉「安全模式／未配置时点选模型保存即崩」。病根 <code>BaopuRuntime.kt:257</code>（基线）无条件 <code>engine(appCtx)</code>；加前置闸 <code>SafeModeSwitchGuard</code>（安全模式或未配置 ⇒ 不触达引擎、改走 629 装配失败页），正常态 617 同步重建语义逐字不变。用例：安全模式 + 未配置 ⇒ 保存不崩且失败页可达（不是静默吞）。全量 17625 tests / 0 fail / 0 err / 13 skip；新增两测试类 14 项全绿；F1/F2/617 三变异各咬点名判据；detekt 188/188、公开面 27/27·28/28、C4 541≤541、水位 0≤315。</p>
+<h1>1245 交付 · 安全模式换通道崩溃修复</h1>
+<ul><li>日期：2026-12-08</li><li>分支 <code>feat/safe-mode-save</code>｜树 <code>wt-1245</code></li><li>基线：<code>origin/main</code> @ <code>8be2d3135</code>（新建工作树时 fetch 所得）</li><li>报告：<code>1245-交付-2026-12-08.md</code>（本文件，MD + HTML 双份）</li><li>边界遵守：不改通道存储结构（<code>ProviderPrefs</code> 零改动）；不改装配失败页本身（<code>StartupRoot</code>/<code>StartupFailureScreen</code> 零改动）</li></ul>
+<hr>
+<h2>0 一句话</h2>
+<p>617 为了让「换通道」在点击回调里同步重建引擎，在 <code>switchChannel</code> 结尾加了 <code>engine(appCtx)</code>；629 在遗留里点名「安全模式下点选模型保存会撞同一条栈，不建议忘」。本单补上那一行前置判定：<strong>安全模式或未配置时不再触达引擎，而是显式把状态推进装配失败页</strong>，让用户看到错误页而不是闪退。</p>
+<hr>
+<h2>一、三件逐条交付</h2>
+<h3>① 会抛的准确位置（file:行）</h3>
+<table><thead><tr><th>口径</th><th>位置</th><th>说明</th></tr></thead><tbody><tr><td><strong>基线 <code>origin/main</code>（病根现场）</strong></td><td><code>app/src/main/java/com/example/zhengdao/baopu/BaopuRuntime.kt:257</code></td><td><code>switchChannel</code> 函数体内 <code>engine(appCtx)</code>，无条件调用</td></tr><tr><td>本单改动后</td><td>同文件 <code>:270</code></td><td>因插入 13 行前置判定而下移；该行本身逐字未改</td></tr><tr><td>触发链</td><td><code>:251 engineInstance = null</code> → <code>:270 engine(appCtx)</code> → <code>:1100 附近 build()</code></td><td>安全模式下实例已置空，重建撞 617 那条快照栈；未配置时 <code>UNCONFIGURED</code> base/model 空亦出错</td></tr></tbody></table>
+<p>读法：<code>BaopuRuntime.kt:240-258</code>（基线）里 <code>switchChannel</code> 存 SP → 置空 <code>engineInstance</code> → 无条件 <code>engine(appCtx)</code>。第 257 行就是那个「无条件」。</p>
+<h3>② 一行前置判定（实际是一个 Context-free 闸 + 一个早退）</h3>
+<p>生产改动（3 个文件，<code>git diff --stat</code>：3 files / +61）：</p>
+<table><thead><tr><th>文件</th><th>改动</th><th>作用</th></tr></thead><tbody><tr><td><code>baopu/SafeModeSwitchGuard.kt</code>（新）</td><td><code>skipEngine(safeMode, unconfigured)</code> + <code>reason(...)</code>，全 <code>internal</code> 纯函数</td><td>判定层：只吃两个布尔，不碰 Context/SP/引擎 ⇒ JVM 可测</td></tr><tr><td><code>baopu/BaopuRuntime.kt</code></td><td><code>switchChannel</code> 存 SP 后插入前置闸：命中 ⇒ <code>StartupGate.reportSwitchBlocked(...)</code> + <code>return</code></td><td>装配层薄壳：早退，<strong>不触达</strong> <code>engine(appCtx)</code>；正常态不进 if，617 语义原样</td></tr><tr><td><code>startup/StartupGate.kt</code></td><td>加 <code>isSafeMode()</code>、<code>reportSwitchBlocked()</code>、<code>ChannelSwitchBlocked</code> 异常</td><td>失败页层：复用 <code>Failed</code> 态链路，状态交给 <code>StartupRoot</code> 画错误页</td></tr><tr><td><code>startup/StartupAssembler.kt</code></td><td>加 <code>blockSwitch(failure)</code></td><td>状态机出口：显式进 <code>Failed</code>，不走 <code>runOnce</code>（attempts 不涨）</td></tr></tbody></table>
+<p>关键实现（<code>BaopuRuntime.kt:250-262</code>，改动后）：</p>
+<pre><code>val safeMode = StartupGate.isSafeMode()
+val unconfigured = provider(appCtx).id == Provider.UNCONFIGURED_ID
+if (SafeModeSwitchGuard.skipEngine(safeMode, unconfigured)) {
+    StartupGate.reportSwitchBlocked(appCtx, SafeModeSwitchGuard.reason(safeMode, unconfigured))
+    return                                   // ← 早退，下面 257/270 行的 engine() 不执行
+}
+synchronized(this) { engineInstance = null; engineRegistry = null }
+engine(appCtx)                               // ← 617 判据逐字保留（置空之后同步重建）</code></pre>
+<h3>③ 用例（安全模式 + 未配置 ⇒ 不崩 + 失败页可达）</h3>
+<p>两个新测试类、14 项：</p>
+<ul><li><code>SafeModeSwitchGuardTest</code>（8 项）：<code>skipEngine(true,true)=true</code> 且引擎调用计数 0（R2 不崩）；拦截后 <code>StartupAssembler.blockSwitch</code> ⇒ <code>routeOf=Failure</code>、失败现场类型 <code>ChannelSwitchBlocked</code>、attempts 不涨（R3）；四档真值表（R4）；F1/F2 行为夹具。</li><li><code>SafeModeSwitchGuardSourceTest</code>（6 项）：源码门禁 R1（判定/失败页调用都在 <code>engine(appCtx)</code> 之前）、R4（617 的 <code>engineInstance = null</code> → <code>engine(appCtx)</code> 顺序逐字在），自带 3 个负例变异与假 marker 自证。</li></ul>
+<hr>
+<h2>二、R1–R6 逐条对账</h2>
+<table><thead><tr><th>判据</th><th>口径</th><th>证据（真跑/文件:行）</th><th>结论</th></tr></thead><tbody><tr><td><strong>R1</strong> engine 调用有前置条件</td><td>源码断言：<code>skipEngine</code> 与 <code>reportSwitchBlocked</code> 都在 <code>engine(appCtx)</code> 之前</td><td><code>SafeModeSwitchGuardSourceTest.R1</code> 真跑绿；<code>BaopuRuntime.kt:253-262</code>；变异（删判定/改静默吞）均转红</td><td>PASS</td></tr><tr><td><strong>R2</strong> 用例复现不崩</td><td>行为：安全模式+未配置 ⇒ 早退、engine 调用数 0</td><td><code>SafeModeSwitchGuardTest</code> 8 项全绿，其中「前置闸拦下引擎重建」直接数 engine 调用</td><td>PASS</td></tr><tr><td><strong>R3</strong> 失败页仍可达</td><td>行为：<code>blockSwitch</code> ⇒ <code>Failed</code> ⇒ <code>routeOf=Failure</code>，带专用异常类型</td><td><code>拦截后显式进失败页</code> 项绿：<code>StartupRoute.Failure</code>、<code>ChannelSwitchBlocked</code>、attempts=0</td><td>PASS</td></tr><tr><td><strong>R4</strong> 不改 617 语义</td><td>源码：<code>engineInstance = null</code> 之后 <code>engine(appCtx)</code> 逐字在；正常态放行</td><td><code>SafeModeSwitchGuardSourceTest.R4</code> + <code>FirstLaunchSnapshotGateTest</code> 11 项全绿；四档真值表正常态 <code>skipEngine(false,false)=false</code></td><td>PASS</td></tr><tr><td><strong>R5</strong> 硬规七（公开面只减不增）</td><td>无新增顶层 public 声明；新文件全 internal</td><td><code>check-public-surface.py</code>：policy 27/27、core 28/28；新增 <code>SafeModeSwitchGuard</code> 为 <code>internal object</code></td><td>PASS</td></tr><tr><td><strong>R6</strong> 首行 DONE</td><td>本文件第 1 行</td><td>「DONE —— 1245：…」</td><td>PASS</td></tr></tbody></table>
+<hr>
+<h2>三、门禁读数（全量真跑）</h2>
+<table><thead><tr><th>门禁</th><th>读数</th><th>结论</th></tr></thead><tbody><tr><td>全量 JVM 单测（<code>:app:testDebugUnitTest</code>）</td><td><strong>17625 tests / 0 fail / 0 err / 13 skip</strong>（1593 classes）；BUILD SUCCESSFUL in 26m31s</td><td>PASS</td></tr><tr><td>目标两新类（第一轮定点跑）</td><td>14 tests / 0 fail（8 + 6）</td><td>PASS</td></tr><tr><td><code>FirstLaunchSnapshotGateTest</code>（617 判据）</td><td>11 tests / 0 fail</td><td>PASS</td></tr><tr><td><code>StartupAssemblerTest</code>（629 状态机）</td><td>11 tests / 0 fail</td><td>PASS</td></tr><tr><td><code>ClockInjectTest</code> C4 时钟闸</td><td>541 ≤ 541（零新增墙钟直调）</td><td>PASS</td></tr><tr><td>detekt 预算（<code>check-detekt-budget.py</code>）</td><td>188/188（CCM 总量未涨）；UI 冻结区 43/44</td><td>PASS</td></tr><tr><td>公开面（<code>check-public-surface.py</code>）</td><td>policy 27/27、core 28/28</td><td>PASS</td></tr><tr><td>测试临时目录水位（<code>check-test-temp.py</code>）</td><td>0 ≤ 315</td><td>PASS</td></tr></tbody></table>
+<blockquote><p>第一轮定点跑曾有 2 项失败（<code>SafeModeSwitchGuardSourceTest:79</code> 变异正则没匹配 CRLF、<code>SafeModeSwitchGuardTest:71</code> 断言写错异常类型），均为<strong>测试代码自身</strong>问题，已修（<code>\r?\n</code>、改用 <code>ChannelSwitchBlocked</code>）；修复后目标跑与全量跑均全绿。生产代码在两轮间只做了一处「零新增直调」优化（时钟复用 <code>facts().nowMillis</code>）。</p></blockquote>
+<hr>
+<h2>四、变异自证（F1 / F2 / 617 三变异都咬在点名判据上）</h2>
+<p>变异口径：纯内存字符串变异（不写盘、不调外部进程），在 <code>SafeModeSwitchGuardSourceTest</code> 内对读到的真源码做替换后重跑判据函数；行为夹具在 <code>SafeModeSwitchGuardTest</code> 内用坏闭包 monkeypatch。全量真跑中这些负例全部按预期转红（判据自身负例自检通过 = 判据不是恒真）。</p>
+<table><thead><tr><th>夹具</th><th>注入的坏样子</th><th>咬住的判据</th><th>读数</th></tr></thead><tbody><tr><td><strong>F1</strong> 安全模式保存仍崩</td><td>①源码：删掉整段前置判定 ⇒ 回到无条件 engine；②行为：<code>badSkip={_,_-&gt;false}</code> ⇒ 安全模式重建抛 617 栈</td><td>R1 <code>判据自身负例_删掉前置判定必红</code>；<code>F1夹具</code></td><td>两处均红在点名判据</td></tr><tr><td><strong>F2</strong> 把异常静默吞掉</td><td>①源码：<code>reportSwitchBlocked(</code> → 无页面调用；②行为：命中闸但只 return，状态停 Ready</td><td>R1 <code>判据自身负例_把早退改成静默吞必红_F2</code>；<code>F2夹具</code></td><td>两处均红在点名判据</td></tr><tr><td><strong>617 回归</strong></td><td><code>engine(appCtx)</code> → <code>engineIfBuilt()</code>（不触发装配）</td><td>R4 <code>判据自身负例_删掉同步重建必红_617</code></td><td>红在 R4</td></tr></tbody></table>
+<p><strong>踩坑记录（写进方法账）</strong>：</p>
+<ol><li><strong>CRLF 变异假红</strong>：工作树 <code>w/crlf</code>、库存 <code>i/lf</code>，Kotlin <code>readText()</code> 保留 <code>\r\n</code>，正则写 <code>\n</code> 匹配不上 ⇒ 变异根本没发生，负例&quot;该红却绿&quot;。改 <code>\r?\n</code> 后咬住。与 1230 变异脚本同类坑。</li><li><strong>注释里的 token 被数成直调</strong>：C4 口径是全仓逐行 <code>contains(token)</code>、不剥注释。我在新增 KDoc 里写了 <code>System.currentTimeMillis()</code> 字面 ⇒ 计数 541→542 红。改成&quot;墙钟直调（token 拆开写）&quot;描述后回到 541。新增代码一律不得在注释里写该 token 字面。</li><li><strong>注释里的 <code>engine(appCtx)</code> 抢先命中</strong>：源码门禁在函数体原文上 <code>indexOf</code> 会先撞到注释「不触达 engine(appCtx)」⇒ 判据错位。一律在 <code>CodeText.codeOnly</code> 空间做 token 定位（剥注释/字符串，保留长度与换行）。</li></ol>
+<hr>
+<h2>五、边界与挂账</h2>
+<ul><li><strong>未改</strong>：<code>ProviderPrefs</code>（通道存储结构）、<code>StartupRoot</code>/<code>StartupFailureScreen</code>（装配失败页本身）、617 的 <code>engineInstance = null</code> → <code>engine(appCtx)</code> 语义、629 的失败态闭集。</li><li><strong>未做（不影响本单判据）</strong>：真机点按验证（本机无连接设备；R2/R3 由 JVM 行为用例等价覆盖）。detekt/lint 的 CI 正式读数由蓝总管合并时统一取；本单本地 detekt 预算闸已绿。</li><li><strong>时钟零新增</strong>：<code>reportSwitchBlocked</code> 复用 <code>facts(app).nowMillis</code>（既有直调行），未给 C4 添行数。</li></ul>
+<hr>
+<h2>六、复现命令</h2>
+<pre><code>cd wt-1245
+# 目标两新类 + 617/629 判据类
+export JAVA_HOME=&quot;D:/Program Files/Android/Android Studio/jbr&quot;
+./gradlew.bat :app:testDebugUnitTest \
+  --tests &quot;com.example.zhengdao.baopu.SafeModeSwitchGuardTest&quot; \
+  --tests &quot;com.example.zhengdao.baopu.SafeModeSwitchGuardSourceTest&quot; \
+  --tests &quot;com.example.zhengdao.startup.StartupAssemblerTest&quot; \
+  --tests &quot;com.example.zhengdao.baopu.agent.FirstLaunchSnapshotGateTest&quot; \
+  --no-daemon -Dorg.gradle.jvmargs=-Xmx5g
+# 全量
+./gradlew.bat :app:testDebugUnitTest --no-daemon -Dorg.gradle.jvmargs=-Xmx5g
+# 门禁
+python tools/check-public-surface.py
+ZHENGDAO_ROOT=$PWD python tools/check-detekt-budget.py
+python tools/check-test-temp.py</code></pre></div></body></html>
