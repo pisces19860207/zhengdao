@@ -82,7 +82,7 @@ class WeatherCatalogTest {
         Temperature.entries.forEach { t ->
             Precipitation.entries.forEach { p ->
                 (listOf(null) + Disaster.entries).forEach { d ->
-                    val snap = WeatherSnapshot(t, p, d)
+                    val snap = WeatherSnapshot.of(WeatherReading.Measured(t, p, d))!!
                     val line = snap.line()
                     assertTrue(line, line.contains(t.label))
                     assertTrue(line, line.contains(p.label))

@@ -5,6 +5,8 @@
 // 第一千二百零三批 · 缺读数一律 absent（同 1187）：删掉「常温／无雨／灾种空」默认组合；
 //   [WeatherReading] 只有 Absent / Measured 两态，缺一维构造不出 Measured；
 //   注入只走 [WeatherInject]——有读数一行档位，没读数不出行或显式 absent。
+// 第一千二百二十三批 · 把 1203 的纪律焊死：快照构造器私有，全包只有 [WeatherSnapshot.of]
+//   一处能造快照；别处直接写构造器取快照 ⇒ 编译不过（含 src/test）。
 //
 // 两道闸都过：805 的文字口径闸（长度／面积／百分比／色号／判定词，真源
 // [WordingGate]）＋本包零数值闸（[WeatherGuard.rejectNumeric]）。
@@ -32,11 +34,12 @@ internal data class WeatherFinding(
 
 /**
  * 一行三维天候读数：气温档＋降水档＋灾种标签。
- * 三维都是闭集枚举，构造即合法；**只由 [WeatherReading.Measured] 产出**，对外只有 [line]。
+ * 三维都是闭集枚举；**只由 [WeatherReading.Measured] 经 [WeatherSnapshot.of] 产出**，
+ * 构造器私有（1223）：本包外、连 src/test 都无法直接构造，对外只有 [line]。
  * 灾种为 null 表示「确实没有灾种」，不是「没测到」——没测到走 [WeatherReading.Absent]。
  * 语义读法：热到哪一档 → 雨下到哪一档 → 挂了哪枚灾种标签（可与前两维组合）。
  */
-internal data class WeatherSnapshot(
+internal data class WeatherSnapshot private constructor(
     val temperature: Temperature,
     val precipitation: Precipitation,
     val disaster: Disaster? = null,
@@ -72,7 +75,7 @@ internal data class WeatherSnapshot(
         const val ABSENT_NOTE: String = "absent：本轮无读数，不出档位"
 
         /**
-         * 唯一允许的「读数 → 档位」转换（1203 R2）。
+         * 唯一允许的「读数 → 档位」转换（1203 R2／1223 R1）：全包仅此一处构造快照。
          *
          * 没测到 ⇒ **null**，绝不回退到「常温／无雨／灾种空」那组默认值——
          * 那不是读数，是把「未知」伪装成「已测」（1187 同病）。

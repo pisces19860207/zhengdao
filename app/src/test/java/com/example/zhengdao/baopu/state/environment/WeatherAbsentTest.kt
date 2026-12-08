@@ -14,11 +14,10 @@ import org.junit.Test
  * 「装配层拿不到读数时给这个」，是把未知伪装成已测；搬到这里只当坏例子喂判据。
  * 它在 main 里一出现，WeatherSourceAssertTest 就红。
  */
-internal val FIXTURE_CALM: WeatherSnapshot = WeatherSnapshot(
-    temperature = Temperature.MILD,
-    precipitation = Precipitation.NONE,
-    disaster = null,
-)
+// 1223：构造器私有后，测试夹具也只能走唯一工厂；这个「常温／无雨」仍只坏在 src/test。
+internal val FIXTURE_CALM: WeatherSnapshot = WeatherSnapshot.of(
+    WeatherReading.Measured(Temperature.MILD, Precipitation.NONE, null),
+)!!
 
 /**
  * 第一千二百零三批 · 缺读数一律 absent（R2／R3／R4）＋ F1／F2 两夹具。
