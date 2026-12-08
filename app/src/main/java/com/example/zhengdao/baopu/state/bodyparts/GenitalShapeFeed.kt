@@ -71,6 +71,11 @@ internal object GenitalShapeFeed {
      * 行号写死在表里，测试打开磁盘逐行核「第 N 行确实含这段锚文」——文件一漂就红，
      * 免得报告里的 `file:行` 变成三个月后没人敢信的历史快照。
      *
+     * 2026-12-08（ci #2432 / emit #583）：1236 在 `CalibrationAssembly.kt` 的 130-141 行补了决定注释，
+     * `genitalBodyRoles` 被顶到 391 行 ⇒ 本表这条当场红；按磁盘现状重钉 383 → 391（锚文一字未改）。
+     * 这不是第一次、也不会是最后一次：**上面那几行注释增删一行，下面的行号就该跟着改**——
+     * 红了先 `grep` 锚文定位、再改数字，别删判据。
+     *
      * 为什么是这五处：从「作者在 身体.json 写什么」到「738 尾部出一行」的整条链，
      * 每一段都只留一个点——写进门（JSON 段）、解析成档序、挂到 BodyState、按角色认归属、
      * 交给 738。少一处就是断链，多处一处就是双源。
@@ -97,7 +102,7 @@ internal object GenitalShapeFeed {
         Anchor(
             "按角色认归属（与 1095 同一份索引）",
             "app/src/main/java/com/example/zhengdao/baopu/calibration/CalibrationAssembly.kt",
-            383,
+            391,
             "fun genitalBodyRoles(roleIds: () -> Set<String>)",
         ),
         Anchor(
