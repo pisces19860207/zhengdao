@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>交付报告</title><style>
+:root{--fg:#1a1a1a;--muted:#5b6470;--bg:#ffffff;--line:#e3e7ec;--accent:#0b63c5;
+--code-bg:#f5f7fa;--warn-bg:#fff8e6;--warn-line:#e6b445;--ok:#177245;--bad:#b3261e;}
+*{box-sizing:border-box}
+body{margin:0;padding:0;background:#eef1f5;color:var(--fg);
+font:15px/1.75 -apple-system,"Segoe UI","Noto Sans SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:1040px;margin:0 auto;background:var(--bg);padding:48px 56px 72px;
+box-shadow:0 1px 3px rgba(16,24,40,.08),0 12px 32px rgba(16,24,40,.06)}
+h1{font-size:27px;line-height:1.35;margin:0 0 18px;padding-bottom:14px;border-bottom:3px solid var(--accent)}
+h2{font-size:21px;margin:38px 0 14px;padding-left:11px;border-left:4px solid var(--accent)}
+h3{font-size:17px;margin:26px 0 10px;color:#243447}
+h4{font-size:15px;margin:20px 0 8px}
+p{margin:10px 0}
+hr{border:0;border-top:1px solid var(--line);margin:34px 0}
+a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(11,99,197,.3)}
+code{font-family:"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace;font-size:13px;
+background:var(--code-bg);border:1px solid var(--line);border-radius:4px;padding:1px 5px}
+pre{background:#0f1720;color:#dbe4ee;padding:16px 18px;border-radius:8px;overflow:auto;
+font-size:12.5px;line-height:1.6;margin:14px 0}
+pre code{background:none;border:0;padding:0;color:inherit;font-size:inherit}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:13.5px}
+th,td{border:1px solid var(--line);padding:8px 11px;text-align:left;vertical-align:top}
+th{background:#f2f5f9;font-weight:600;white-space:nowrap}
+tbody tr:nth-child(even){background:#fbfcfd}
+blockquote{margin:16px 0;padding:12px 16px;background:var(--warn-bg);
+border-left:4px solid var(--warn-line);border-radius:0 6px 6px 0}
+blockquote p{margin:6px 0}
+ul,ol{margin:10px 0;padding-left:26px}
+li{margin:5px 0}
+del{color:var(--muted)}
+.meta{color:var(--muted);font-size:13.5px}
+@media print{body{background:#fff}.wrap{box-shadow:none;max-width:none;padding:0}}
+</style></head><body><div class="wrap"><p>DONE —— 1246 CI 入口覆盖闸接 <code>--strict</code>：<code>ci.yml:486</code> 从默认模式（写盘、只报不拦）改成只读自证；本地 <code>--strict</code> 绿（顶层公开面 1296／生产可达 1257，计数锁 4/4）；两件夹具都咬红（名册改旧一行 ⇒ <code>B/ProseExtractor 注册表陈旧</code>；计数改旧一行 ⇒ <code>盘中=1256 / 重算=1257</code>）且逐字节还原；R1–R6 全过、六变异全咬，脚本判定逻辑与生产源码零改动。</p>
+<h1>1246 · CI 入口覆盖接 --strict（2026-12-08）</h1>
+<h2>〇、病根与结论（证据等级①真跑＋②文件行号）</h2>
+<ul><li><code>ci.yml:486</code> 原来是 <code>python3 tools/check-entry-coverage.py</code>（默认模式）。脚本自述（<code>tools/check-entry-coverage.py:47,57,703-717</code>）：<strong>默认模式会写盘</strong>（<code>:720-721</code> 覆盖 <code>docs/entry-coverage.md</code> 与 <code>.json</code>），且<strong>只有 <code>--strict</code> 才只读自证、才判漂移</strong>——缺结论／陈旧注册／计数锁 4/4 全在 <code>--strict</code> 分支里。</li><li>1174 只在 <code>docs/</code> 做了一次账（提交 <code>53f4d04c0</code>），CI 仍走默认模式：产物被重算覆盖、漂移不拦 ⇒ 今天的绿可能是<strong>名册过期</strong>的绿。</li><li>本次只把 CI 那一步的参数改成 <code>--strict</code>，让 CI 每轮都拿<strong>盘上的计数</strong>和<strong>当场重算值</strong>对账。先补账？不需要——本地 <code>--strict</code> 已绿（见 §一）。</li></ul>
+<h2>一、① 本地 <code>--strict</code> 读数（原样贴出）</h2>
+<p>命令：<code>cd wt-1246 &amp;&amp; python tools/check-entry-coverage.py --strict</code></p>
+<pre><code>[entry-coverage] --strict（只读）：当场重算 顶层公开面 1296 ／ 生产可达 1257
+[entry-coverage] --strict：绿（计数锁 4/4 命中 ＋ 结论/注册全齐），未写任何文件
+EXIT=0</code></pre>
+<p>跑完 <code>git status --porcelain=v1 -uall</code> 为空 ⇒ 只读自证确未写盘。 基线：<code>origin/main</code> = <code>3fdd12ed1</code>；工作树 <code>wt-1246</code>，分支 <code>feat/ci-strict</code>。</p>
+<h2>二、② CI 改动（唯一一行）</h2>
+<pre><code>@@ -483,7 +483,7 @@ jobs:
+       - name: 入口覆盖清点（373 · 只报不拦）
+         if: always()
+         run: |
+-          python3 tools/check-entry-coverage.py
++          python3 tools/check-entry-coverage.py --strict
+           python3 tools/check-entry-coverage.py --selftest
+           echo &quot;NOT_WIRED（结论=接线）计数见上；详见 docs/entry-coverage.md&quot;</code></pre>
+<p>证据：<code>.github/workflows/ci.yml:486</code> 现为 <code>python3 tools/check-entry-coverage.py --strict</code>。 相对 <code>origin/main</code> 的 <code>git diff</code> 只有这一行；<code>tools/check-entry-coverage.py</code> 与 <code>tools/entry-coverage-conclusions.json</code>、<code>docs/entry-coverage.{md,json}</code> 全部逐字未动。</p>
+<p><strong>挂账（本次按边界不改）</strong>：<code>ci.yml:479-480</code> 的注释仍写「只报不拦……先观察一版」、<code>:483</code> 步骤名仍带「只报不拦」、<code>:488</code> 仍 echo「NOT_WIRED 计数见上」——<code>--strict</code> 下不再打印该计数。这些是注释/文案，不是参数；用户边界「只改 CI 参数」，故原样保留，留给后续单统一订正。<strong>CI 实际行为以 <code>ci.yml:486</code> 为准（会拦）。</strong></p>
+<h2>三、③ 夹具：名册改旧一行 ⇒ 红（本地模拟，已还原）</h2>
+<p>夹具脚本 <code>C:/tmp/1246_fixture.py</code>，读数为其原样输出（<code>C:/tmp/1246-fixture-readout.txt</code>）。</p>
+<p><strong>F1 名册陈旧</strong>：把 1174 做账前 <code>tools/entry-coverage-conclusions.json</code> 的 <code>B/ProseExtractor</code> 旧行插回现名册（该件 1148 已接成生产可达、1174 从 B 移入已接线存档），再跑 <code>--strict</code>：</p>
+<pre><code>===== F1 名册改旧一行：B/ProseExtractor（1174 前旧行） (exit=1) =====
+[entry-coverage] --strict（只读）：当场重算 顶层公开面 1296 ／ 生产可达 1257
+[entry-coverage] 问题：B/ProseExtractor 注册表陈旧（现扫描已无此项）
+[entry-coverage] --strict：1 条未决，退出 1（未写任何文件）</code></pre>
+<p><strong>F2 计数漂移</strong>（同类补强）：把 <code>docs/entry-coverage.md</code> 的「生产可达」从 1257 改回 1174 前的旧值 1256：</p>
+<pre><code>===== F2 计数改旧一行：md 生产可达 1257→1256 (exit=1) =====
+[entry-coverage] --strict（只读）：当场重算 顶层公开面 1296 ／ 生产可达 1257
+[entry-coverage] 问题：[计数锁] md 生产可达：盘中=1256 / 重算=1257 ⇒ 不一致
+[entry-coverage] 问题：[计数锁] 生产可达：md=1256 / json=1257 ⇒ 两份产物互相不一致
+[entry-coverage] --strict：2 条未决，退出 1（未写任何文件）</code></pre>
+<p><strong>F0 还原后复跑</strong>：</p>
+<pre><code>===== F0 还原后复跑（期望绿） (exit=0) =====
+[entry-coverage] --strict（只读）：当场重算 顶层公开面 1296 ／ 生产可达 1257
+[entry-coverage] --strict：绿（计数锁 4/4 命中 ＋ 结论/注册全齐），未写任何文件
+RESTORE sha reg=3e0c685d2ed05e46 md=ba8af5e10bb713e8
+SUMMARY F1 名册陈旧        exit=1 命中=True
+SUMMARY F2 计数漂移        exit=1 命中=True
+SUMMARY F0 还原后 exit=0 绿=True</code></pre>
+<p>还原前后 sha256 一致（名册 <code>3e0c685d…</code>、md <code>ba8af5e1…</code>）；夹具后 <code>git status</code> 只剩 <code>M .github/workflows/ci.yml</code>。</p>
+<h2>四、判据 R1–R6（判据机真跑）</h2>
+<p>判据机：<code>C:/tmp/1246_gate.py</code>（仓库外，不入提交）。基准与六变异输出见 §五。</p>
+<table><thead><tr><th>判据</th><th>口径</th><th>读数</th><th>结果</th></tr></thead><tbody><tr><td>R1</td><td><code>ci.yml</code> 用 <code>--strict</code>，且 file:行 可追</td><td><code>.github/workflows/ci.yml:486</code>；相对基线仅此一行变</td><td>PASS</td></tr><tr><td>R2</td><td>本地读数贴上（绿或红都贴）</td><td>§一原样贴：<code>1296/1257</code>＋退出 0</td><td>PASS</td></tr><tr><td>R3</td><td>夹具名册陈旧⇒红</td><td>§三 F1 <code>exit=1</code>、<code>B/ProseExtractor 注册表陈旧</code>；F2 计数锁红</td><td>PASS</td></tr><tr><td>R4</td><td>不改脚本判定逻辑</td><td><code>check-entry-coverage.py</code>／名册／两份产物与 <code>origin/main</code> 逐字节一致</td><td>PASS</td></tr><tr><td>R5</td><td>硬规七（公开面只减不增）</td><td>零 <code>.kt/.java/.xml/.gradle/.kts</code> 改动；<code>check-public-surface.py</code> → policy 27/27 ｜ core 28/28</td><td>PASS</td></tr><tr><td>R6</td><td>首行 DONE</td><td>本文首行 <code>DONE ——</code></td><td>PASS</td></tr></tbody></table>
+<h2>五、变异自检（六变异，每一只咬在对应判据上）</h2>
+<table><thead><tr><th>变异</th><th>做法（内存注入）</th><th>期望红</th><th>实测</th></tr></thead><tbody><tr><td>M1</td><td>抹掉 <code>ci.yml</code> 的 <code>--strict</code></td><td>R1</td><td>RED <code>R1</code></td></tr><tr><td>M2</td><td>报告删掉本地读数行</td><td>R2</td><td>RED <code>R2</code></td></tr><tr><td>M3</td><td>报告夹具段改成「绿」</td><td>R3</td><td>RED <code>R3</code></td></tr><tr><td>M4</td><td>注入 <code>tools/check-entry-coverage.py</code> 被改</td><td>R4</td><td>RED <code>R4</code></td></tr><tr><td>M5</td><td>注入改了一个 <code>.kt</code> 文件</td><td>R5</td><td>RED <code>R5</code></td></tr><tr><td>M6</td><td>报告首行改 <code>TODO</code></td><td>R6</td><td>RED <code>R6</code></td></tr></tbody></table>
+<p>基准六判据全 PASS；六变异各自只红目标判据、其余仍绿 ⇒ 判据不是恒真。</p>
+<h2>六、复现命令</h2>
+<pre><code>cd C:/Users/guoli/AndroidStudioProjects/wt-1246
+python tools/check-entry-coverage.py --strict          # 期望：绿 1296/1257，未写盘
+python tools/check-public-surface.py                   # policy 27/27 ｜ core 28/28
+python C:/tmp/1246_gate.py                             # R1–R6 全 PASS
+python C:/tmp/1246_gate.py --mut M1 ... --mut M6       # 六变异各红一条
+python C:/tmp/1246_fixture.py                          # 夹具三态（会临时改名册/产物，自动还原）
+grep -n &#x27;check-entry-coverage.py --strict&#x27; .github/workflows/ci.yml   # 486</code></pre>
+<h2>七、边界与证据等级</h2>
+<ul><li><strong>改动面</strong>：<code>.github/workflows/ci.yml</code> 一行参数 ＋ 本报告 MD/HTML。零脚本逻辑、零生产源码、零名册/产物改动。</li><li>本任务未跑 Gradle / JVM 单测（改动不含 Kotlin）；<code>--strict</code> 与公开面闸均为真跑，读数等级①。file:行 为等级②。挂账项为未做的注释订正（等级：本次不验）。</li><li><strong>CI 全链绿未验</strong>：改的是工作流定义，本地无法跑 GitHub Actions；以 <code>ci.yml:486</code> 的参数证据＋同命令本地真跑绿替代，等级②＋①，非「CI 已真绿」。</li></ul></div></body></html>

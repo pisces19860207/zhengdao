@@ -483,7 +483,7 @@ jobs:
       - name: 入口覆盖清点（373 · 只报不拦）
         if: always()
         run: |
-          python3 tools/check-entry-coverage.py
+          python3 tools/check-entry-coverage.py --strict
           python3 tools/check-entry-coverage.py --selftest
           echo "NOT_WIRED（结论=接线）计数见上；详见 docs/entry-coverage.md"
       - name: 上传入口覆盖报告（artifact · 14 天）
