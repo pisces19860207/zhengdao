@@ -247,6 +247,18 @@ internal object BaopuRuntime {
     ) {
         val appCtx = context.applicationContext
         ProviderPrefs.save(appCtx, channelId, apiKey, baseUrl, model, protocol)
+        // 1245：安全模式 / 未配置时，下面的同步 engine() 会撞 617 那条组合期栈（629 §六遗留）。
+        // 前置闸只吃两个布尔，真值从 StartupGate 与刚存好的 provider 取；命中就改走失败页并早退，
+        // **不触达** engine(appCtx)。正常态两档皆假 ⇒ 下面 617 的同步重建逐字不变（R4）。
+        val safeMode = com.example.zhengdao.startup.StartupGate.isSafeMode()
+        val unconfigured = provider(appCtx).id == Provider.UNCONFIGURED_ID
+        if (SafeModeSwitchGuard.skipEngine(safeMode, unconfigured)) {
+            com.example.zhengdao.startup.StartupGate.reportSwitchBlocked(
+                appCtx,
+                SafeModeSwitchGuard.reason(safeMode, unconfigured),
+            )
+            return
+        }
         synchronized(this) {
             engineInstance = null
             // 引擎重建 ⇒ 表也重建；旧表的引用不能再当成「引擎正在用的那张」。

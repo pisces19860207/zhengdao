@@ -96,6 +96,34 @@ internal object StartupGate {
     }
 
     /**
+     * 1245：当前是否在安全模式（供换通道前置闸只读判定；不触发装配、不改状态）。
+     *
+     * 安全模式下引擎实例恒为 null，任何同步 `engine()` 都会撞 617 那条组合期栈——
+     * 所以 [com.example.zhengdao.baopu.BaopuRuntime.switchChannel] 在重建前先问这一位。
+     */
+    internal fun isSafeMode(): Boolean = state is StartupState.SafeMode
+
+    /**
+     * 1245：换通道被前置闸拦下时，**显式进失败页**（不是静默吞、不是照常回主界面）。
+     *
+     * 与冷启失败共用同一条 `StartupFailure` → `StartupState.Failed` → `StartupRoot` 链路，
+     * 于是 `routeOf(state)` 仍是 [StartupRoute.Failure]，界面自然画错误页（三钮齐全）。
+     * 用专用异常类型 [ChannelSwitchBlocked]，错误页标题一眼能分清是「换通道被拦」而非装配炸。
+     *
+     * 时钟复用 [facts] 里那一行已经计过账的墙钟直调（`facts(app).nowMillis`）——C4 口径是
+     * 全仓逐行计数且上限 541，这里绝不能再添第二处墙钟直调（token 拆开写，免得注释也被数进去）。
+     */
+    internal fun reportSwitchBlocked(context: Context, reason: String) {
+        val app = context.applicationContext
+        val failure = StartupFailure.of(ChannelSwitchBlocked(reason), facts(app).nowMillis)
+        val machine = assembler ?: StartupAssembler(assemble = { assembleEngine(app) })
+            .also { assembler = it }
+        machine.blockSwitch(failure)
+        publish(app)
+        RunLog.log("启动：换通道被拦（$reason）——改走失败页，未触达引擎装配")
+    }
+
+    /**
      * 错误页／安全模式的"导出诊断"：**幂等**，已落过就直接给出同一份路径。
      *
      * 在调用线程上同步写（几 KB 的小文件，一次 `writeText`）——为它再起线程只会让
@@ -227,3 +255,11 @@ internal object StartupGate {
  * （"抱朴没能启动：InjectedAssemblyFailure"），一眼能分清"这是注入验的"还是"真坏了"。
  */
 internal class InjectedAssemblyFailure(message: String) : IllegalStateException(message)
+
+/**
+ * 1245：安全模式／未配置时换通道被拦截的异常。
+ *
+ * 单独一个类型而非复用 [InjectedAssemblyFailure]：错误页标题写的就是类型名，
+ * 一眼能分清「换通道被拦」与「冷启装配失败注入」两种现场。
+ */
+internal class ChannelSwitchBlocked(message: String) : IllegalStateException(message)

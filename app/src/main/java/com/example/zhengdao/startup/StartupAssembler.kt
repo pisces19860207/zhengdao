@@ -63,6 +63,19 @@ internal class StartupAssembler(
         return state
     }
 
+    /**
+     * 1245：换通道被前置闸拦下 ⇒ **显式进失败页**，不是静默吞（判据 R3）。
+     *
+     * 复用与装配失败同一条状态出口（[StartupState.Failed] ⇒ `routeOf` = Failure ⇒ 错误页），
+     * 但不走 [runOnce]：被拦时一次都不许装配（安全模式下装配会撞 617 那条栈），
+     * 所以 [attempts] 不涨——这也正是 F2「静默吞」与「改走失败页」的分界：
+     * 静默吞会停在 Ready/Idle，这里必然是 Failed 且失败现场带专用类型名。
+     */
+    fun blockSwitch(failure: StartupFailure): StartupState {
+        state = StartupState.Failed(failure)
+        return state
+    }
+
     private fun runOnce() {
         attempts++
         state = try {
