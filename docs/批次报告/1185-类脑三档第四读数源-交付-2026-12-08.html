@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>交付报告</title><style>
+:root{--fg:#1a1a1a;--muted:#5b6470;--bg:#ffffff;--line:#e3e7ec;--accent:#0b63c5;
+--code-bg:#f5f7fa;--warn-bg:#fff8e6;--warn-line:#e6b445;--ok:#177245;--bad:#b3261e;}
+*{box-sizing:border-box}
+body{margin:0;padding:0;background:#eef1f5;color:var(--fg);
+font:15px/1.75 -apple-system,"Segoe UI","Noto Sans SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:1040px;margin:0 auto;background:var(--bg);padding:48px 56px 72px;
+box-shadow:0 1px 3px rgba(16,24,40,.08),0 12px 32px rgba(16,24,40,.06)}
+h1{font-size:27px;line-height:1.35;margin:0 0 18px;padding-bottom:14px;border-bottom:3px solid var(--accent)}
+h2{font-size:21px;margin:38px 0 14px;padding-left:11px;border-left:4px solid var(--accent)}
+h3{font-size:17px;margin:26px 0 10px;color:#243447}
+h4{font-size:15px;margin:20px 0 8px}
+p{margin:10px 0}
+hr{border:0;border-top:1px solid var(--line);margin:34px 0}
+a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(11,99,197,.3)}
+code{font-family:"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace;font-size:13px;
+background:var(--code-bg);border:1px solid var(--line);border-radius:4px;padding:1px 5px}
+pre{background:#0f1720;color:#dbe4ee;padding:16px 18px;border-radius:8px;overflow:auto;
+font-size:12.5px;line-height:1.6;margin:14px 0}
+pre code{background:none;border:0;padding:0;color:inherit;font-size:inherit}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:13.5px}
+th,td{border:1px solid var(--line);padding:8px 11px;text-align:left;vertical-align:top}
+th{background:#f2f5f9;font-weight:600;white-space:nowrap}
+tbody tr:nth-child(even){background:#fbfcfd}
+blockquote{margin:16px 0;padding:12px 16px;background:var(--warn-bg);
+border-left:4px solid var(--warn-line);border-radius:0 6px 6px 0}
+blockquote p{margin:6px 0}
+ul,ol{margin:10px 0;padding-left:26px}
+li{margin:5px 0}
+del{color:var(--muted)}
+.meta{color:var(--muted);font-size:13.5px}
+@media print{body{background:#fff}.wrap{box-shadow:none;max-width:none;padding:0}}
+</style></head><body><div class="wrap"><p>DONE —— 1185：类脑三档作第 4 读数源，经 738 <code>addBodyLine</code> 注入 <code>[神经读数]</code> 一行；左右相互校三态（一致／不一致·待核／UNVERIFIABLE）只标待核、不判红；影子 <code>proxyTier vs snnTier</code> 差与本轮不一致率同行进读数。brain 包 82 tests / 0 fail / 0 err / 0 skip（含 788 既有门禁 10 条全绿）；F1/F2/F3 三变异各咬点名判据（F1 首轮<strong>没咬住</strong>，补强后才咬，见 §五）；公开面 policy 27/27、core 28/28；水位 0 ≤ 315。</p>
+<h1>1185 交付 · 类脑读数源与左右相互校</h1>
+<ul><li>日期：2026-12-08</li><li>分支 <code>feat/brain-readout</code>｜树 <code>wt-1185</code></li><li>基线：<code>origin/main @ f0045c07a</code>（开工与交付同一 commit，期间未变）</li><li>提交：<code>0129883c1</code>（本地，<strong>未推远端</strong>；按纪律只落支线，合并权在蓝总管／用户）</li><li>性质：改 Kotlin 源码（2 处改动 + 2 个新主文件 + 3 个新测试文件）</li><li>本报告双份：<code>zhengdao/证道设计报告/1185-交付-2026-12-08.md</code> / <code>.html</code>（gitignore，不入库）</li></ul>
+<h2>0 一句话</h2>
+<p>类脑那三档以前只进影子账本、没人用。这次把它接成<strong>第 4 个读数源</strong>：本轮收工时影子算出的三档，被渲染成一行 <code>[神经读数]</code>，挂在 738 那条<strong>已经存在的</strong>多贡献者出口上 —— 不新开缝、不改 738 一个字符。同一行里还写两件事：左右两相（几何／类脑）对得上不，以及本轮影子与代理档差了多少。</p>
+<p>做不到就写 <code>absent</code>，<strong>绝不用 0 档顶</strong>。</p>
+<h2>一、改了什么（读数）</h2>
+<table><thead><tr><th>文件</th><th>性质</th><th>行数</th><th>做什么</th></tr></thead><tbody><tr><td><code>brain/NeuralReadout.kt</code></td><td>新</td><td>+114</td><td>纯口径层：三档 → 一行、互校三态、影差、不一致率。无盘、无钟、无模型、无判定</td></tr><tr><td><code>brain/BrainReadoutRuntime.kt</code></td><td>新</td><td>+81</td><td>装配层：738 尾部要的 0..1 行贡献者；未装配零注入、读源抛错当没有</td></tr><tr><td><code>brain/BrainShadow.kt</code></td><td>改</td><td>+23/−1</td><td>轮末留本轮样本（先清空再判 feeds，不把上一轮的串进来）</td></tr><tr><td><code>inspect/TriggerWiring.kt</code></td><td>改</td><td>+10</td><td>脑影守卫<strong>之后</strong>加 <code>safe(&quot;神经读数&quot;)</code>，只做 install + addBodyLine</td></tr><tr><td><code>brain/NeuralReadoutTest.kt</code></td><td>新</td><td>+141</td><td>9 条：R2／R4／R5／R6 纯口径 + F1 夹具</td></tr><tr><td><code>brain/BrainReadoutRuntimeTest.kt</code></td><td>新</td><td>+160</td><td>7 条：R1／R2／R7 端到端（真 722 三行 + 真 738 + 真 addBodyLine）</td></tr><tr><td><code>brain/BrainReadoutSourceAssertTest.kt</code></td><td>新</td><td>+111</td><td>4 条：R3 源码断言 + R8 硬规七 + F2 夹具</td></tr></tbody></table>
+<p><strong>没动的</strong>：<code>MapToTier.kt</code>、<code>LifParams.kt</code>（1184 的 SNN 3:1 与 0–3 档口径，<code>git diff --quiet</code> 逐字节证明零改动）；660／867／1010 判定；<code>CalibrationWiring.kt</code> 一个字符（738 那条出口本来就在 <code>origin/main</code> 上，直接复用）。</p>
+<h2>二、一行长什么样（真样本）</h2>
+<p>R7 那条用例跑的是<strong>真 722 三行 + 真 738 管道 + 真 addBodyLine</strong>，当场打出来的本轮注入内容：</p>
+<pre><code>[身体] 170cm · 体脂18% · 肌肉档3 · 肩峰宽38.7cm · 胸/腰:28.7/25.2cm · 腹型/骨架/臀围:未接入
+[状态] turgor:未接入 · 出汗:未接入 · 心率档:未接入 · 疲劳:未接入（658未合）
+[词档] 根部/柱身/阴茎缝/龟头/龟头冠/冠状沟/系带/尿道口/包皮/阴囊/睾丸/精索/耻骨区
+[校准提醒] 词档行所列部位为正名；网文腔禁用默认词（如「一柱擎天」），一律按可观察特征写。
+[神经读数] turgor=2 adapt=1 arousal=3 互校=不一致(待核) 影差=+1 不一致率=1.00</code></pre>
+<p>三态三种样子（都是真跑出来的）：</p>
+<pre><code>[神经读数] turgor=2 adapt=1 arousal=3 互校=一致          影差=+0  不一致率=0.00
+[神经读数] turgor=3 adapt=2 arousal=1 互校=不一致(待核)  影差=+2  不一致率=1.00
+[神经读数] turgor=absent adapt=absent arousal=absent 互校=UNVERIFIABLE 影差=absent 不一致率=absent
+[神经读数] absent                                    ← 两相全空（裸 absent）</code></pre>
+<h2>三、R1–R9 逐条对账</h2>
+<table><thead><tr><th>判据</th><th>要求</th><th>怎么验的</th><th>读数</th><th>结论</th></tr></thead><tbody><tr><td><strong>R1</strong></td><td><code>[神经读数]</code> 出现在 738 尾部</td><td>端到端跑真 738 <code>notes(trigger)</code> 抓行；源码断言走的是 <code>addBodyLine</code> 而非新缝</td><td>见 §二，<code>[神经读数]</code> 是本轮 notes 最后一行；<code>R1_生产链路接的是addBodyLine不是新缝</code> 绿</td><td>✅</td></tr><tr><td><strong>R2</strong></td><td>缺读数 ⇒ absent，不造默认</td><td>两条路径都喂：①空表（早退）②有样本但缺档（逐档渲染）</td><td><code>[神经读数] absent</code>；缺档行 <code>turgor=absent</code>，不含任何 <code>=0</code></td><td>✅</td></tr><tr><td><strong>R3</strong></td><td>右相不 import 左相</td><td>源码断言：4 个右相文件剥注释后扫 <code>import</code></td><td><code>R3_右相四文件零左相import</code> 绿；反向 <code>R3_主值路径不许调MapToTier</code> 也绿</td><td>✅</td></tr><tr><td><strong>R4</strong></td><td>三态各有夹具</td><td>一致／待核／UNVERIFIABLE／裸 absent 四种样本各一条</td><td>4 条全绿，样本见 §二</td><td>✅</td></tr><tr><td><strong>R5</strong></td><td>不一致只标待核、不判红</td><td>枚举只有三态（<code>values().size == 3</code>）、无 <code>RED</code>；行内不许出现 RED／判红／verdict</td><td><code>R5_不一致不判红_F3夹具</code> 绿（含负例自检：一致行确实不带&quot;待核&quot;）</td><td>✅</td></tr><tr><td><strong>R6</strong></td><td>影差与不一致率进读数</td><td>两样本一不一致 ⇒ <code>影差=+1</code>／<code>不一致率=0.50</code>；缺一侧的样本不进分母</td><td>绿；全缺时是 <code>absent</code> 不是 <code>0.00</code></td><td>✅</td></tr><tr><td><strong>R7</strong></td><td>端到端抓到该行</td><td>真 722＋真 738 管道里 grep 到该行，且内存回执里也有</td><td>见 §二；<code>R7</code> 绿</td><td>✅</td></tr><tr><td><strong>R8</strong></td><td>硬规七（新文件零顶层 public）</td><td>源码断言：新文件顶层声明全 internal/private；仓库公开面门禁</td><td><code>R8</code> 绿；公开面 policy 27/27、core 28/28</td><td>✅</td></tr><tr><td><strong>R9</strong></td><td>报告首行 DONE</td><td>本文件第一行</td><td>—</td><td>✅</td></tr></tbody></table>
+<h2>四、门禁读数</h2>
+<table><thead><tr><th>闸</th><th>命令</th><th>读数</th></tr></thead><tbody><tr><td>brain 包单测</td><td><code>:app:testDebugUnitTest --tests &quot;…brain.*&quot;</code></td><td><strong>82 tests / 0 fail / 0 err / 0 skip</strong>（XML 逐文件统计）</td></tr><tr><td>788 既有源码门禁</td><td>同上（<code>BrainSourceAssertTest</code>）</td><td>10 条<strong>全绿</strong> —— 没被本单碰红</td></tr><tr><td>公开面</td><td><code>tools/check-public-surface.py</code></td><td>policy 27/27 ｜ core 28/28</td></tr><tr><td>测试临时目录水位</td><td><code>tools/check-test-temp.py</code></td><td>0 个 ≤ 315，PASS</td></tr><tr><td>detekt / lint</td><td><strong>本次未跑</strong></td><td>见 §六 挂账</td></tr></tbody></table>
+<h2>五、变异自证（三变异都咬了，且咬在点名判据上）</h2>
+<p>所有变异都落在 <code>NeuralReadout.kt</code> 同一个文件里 —— 一轮编译验三条，省两次全量编译。还原后用归一换行 sha256 核对：<code>35ef23236749e9c3</code> / <code>b6a9d79b8a30b1d1</code> / <code>8d9d1ade18c642e8</code> 三文件与基线<strong>逐字节相同</strong>。</p>
+<h3>第一轮：F1＋F2＋F3 同时注入 ⇒ 6 条红</h3>
+<table><thead><tr><th>变异</th><th>改了什么</th><th>咬红的用例</th></tr></thead><tbody><tr><td><strong>F2</strong> 右相调左相</td><td><code>NeuralReadout.kt</code> 加 <code>import com.example.zhengdao.baopu.state.form.BodyState</code></td><td><code>R3_右相四文件零左相import</code> ＋ <strong>788 既有的 <code>import只有标准库</code> 也独立红</strong></td></tr><tr><td><strong>F3</strong> 不一致判红</td><td><code>CrossState</code> 加 <code>RED</code> 态、<code>cross()</code> 不一致分支返回 RED、label 写「判红」</td><td><code>R5_不一致不判红_F3夹具</code>、<code>R4_三态夹具_不一致只标待核</code>、<code>R7_端到端_738尾部抓到神经读数行</code></td></tr><tr><td><strong>F1</strong> 缺读数出 0 档</td><td><code>tier()</code> 的 <code>else ABSENT</code> 改成 <code>else &quot;0&quot;</code></td><td><code>R4_三态夹具_右相不可用</code>；<strong>但 <code>F1</code> 夹具自己没红</strong> ↓</td></tr></tbody></table>
+<h3>⚠️ 第一轮抓出来的真缺陷：F1 夹具是假咬</h3>
+<p><code>F1_缺读数出0档必被咬住</code> 当时用的是 <code>NeuralReadout.line(emptyList())</code> —— <strong>空表走的是早退分支</strong>（<code>?: return &quot;$LINE_HEAD $ABSENT&quot;</code>），根本不经过 <code>tier()</code>。所以「把缺档改成 0」这个变异，它<strong>照样绿</strong>。</p>
+<p>这是「判定函数的测试必须喂坏例子」那条纪律踩的坑：喂的例子不咬，夹具就是摆设。</p>
+<p><strong>补强</strong>：F1 加路径 B —— 有样本但右相缺档（<code>sample(proxy=1, turgor=null)</code>），这才是真正会「补 0」的那条路；端到端 <code>R2</code> 也补同一条。补强后重跑干净代码仍是全绿（不是假红）。</p>
+<h3>第二轮：只注入 F1（补强后）⇒ 3 条红</h3>
+<table><thead><tr><th>咬红的用例</th><th>红在哪</th></tr></thead><tbody><tr><td><code>F1_缺读数出0档必被咬住</code></td><td><code>turgor=absent</code> 断言失败（实得 <code>turgor=0</code>）</td></tr><tr><td><code>R4_三态夹具_右相不可用</code></td><td>同上</td></tr><tr><td><code>R2_端到端_缺读数写absent不补0档</code></td><td>端到端也红 —— 纯口径与端到端<strong>两层都拦得住</strong></td></tr></tbody></table>
+<h2>六、边界与挂账</h2>
+<p><strong>边界（守住）</strong></p>
+<ul><li>1184 的 SNN 3:1 与 0–3 档口径：<code>MapToTier.kt</code>／<code>LifParams.kt</code> 零改动（逐字节证明）。</li><li>660／867／1010 判定未碰。</li><li>829 脑影守卫：锚点注释、<code>enabledProvider</code>/<code>run</code> 两个参数、<code>BrainShadow.onRoundEnd(root, round, feeds, enabled = true)</code> 一字未动；<code>onRunSettled</code> 的 <code>ran</code> 计数仍为 7（788 有硬断言钉着）。</li><li>852 的 <code>[外观]</code> 仍钉在末段：<code>[神经读数]</code> 走 <code>bodyLineProviders</code>，位置在 <code>castingProvider</code> 之前。</li></ul>
+<p><strong>挂账（下次接）</strong></p>
+<ol><li><strong>detekt／lint 本次未跑</strong>。原因：本机这两道闸同基座各约 20 分钟、冷启 1 小时 35 分，今晚时间已到。本单新增的判定函数都是纯函数、无新分支嵌套，圈复杂度风险低；但<strong>没有读数就不算过</strong>，下次交付前必须补跑并贴读数。</li><li><strong>读数是「上一轮」的</strong>。<code>onRoundEnd</code> 在收工时写样本，下一轮组装上下文时才被读到 —— 这与 714 六体读数同口径。若要「当轮即读」，需要把 addBodyLine 的求值时机提前，属另一单。</li><li><strong>生产侧仍无 feeds 生产者</strong>。<code>ShadowWiring.onRunSettled</code> 的 <code>feeds</code> 目前来自装配层，若仍为空，<code>[神经读数]</code> 会稳定输出 <code>absent</code> —— 这是<strong>正确的降级</strong>，不是故障；真读数要等物类读数生产者落地。</li><li><strong><code>latestSamples</code> 是进程级可变全局</strong>，多会话并发会互相覆盖（829 影子账本同款）。单活跃门保证同时只有一轮，风险可接受；若将来放宽并发，这里要改成按会话隔离。</li></ol>
+<h2>七、环境阻塞（下次省时间）</h2>
+<p>本次开工首轮构建<strong>挂了 45 分钟毫无输出</strong>，真因不是死锁：</p>
+<ul><li><code>settings.gradle.kts</code> 首选 <code>maven-central.storage-download.googleapis.com</code>，本机实测 <strong>1MB／17.4 秒（≈60 KB/s）</strong>，且会 <code>Connection reset</code>；</li><li>阿里云同文件 <strong>1MB／0.52 秒（≈2 MB/s）</strong>，快 33 倍。</li></ul>
+<p>处置：写了一份<strong>临时</strong> init 脚本 <code>C:/tmp/1185-init.gradle.kts</code>，用 <code>-I</code> 传入，<strong>仓库零改动</strong>。关键坑：<strong>只&quot;追加&quot;仓库没用</strong> —— 项目原有慢镜像仍排第一，Gradle 按顺序先试它、网络错误又不自动跳到下一个仓库；必须 <code>repositories.clear()</code> 再重建。</p>
+<p>另外 <code>--refresh-dependencies</code> 会把 artifact 与来源仓库的绑定解除，之前从 Google 下载的 <code>.pom</code> 会被记住来源，导致即使在前面加了镜像也仍去慢源。<strong>换源必须配 <code>--refresh-dependencies</code> 跑一次</strong>。</p>
+<p><code>C:/tmp/1185-init.gradle.kts</code> 交付后可直接删，不影响仓库。</p></div></body></html>
