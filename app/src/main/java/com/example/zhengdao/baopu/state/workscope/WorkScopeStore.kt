@@ -14,12 +14,21 @@
 //   ② 索引回执三态（成功 / 无角色目录未生成 / 失败），不再无条件写「索引已重建」；
 //   ③ 索引字段 mac 改名 checksum（公开规则算的摘要，兼容读旧名）。
 // 失败只清自建临时件；对 legacy/target 两个原文件零 delete / 零 renameTo。
+//
+// 第一千二百二十四批 · 迁移竞态封口：
+//   原来「先 target.exists() 再 writeAtomic(REPLACE_EXISTING)」只保证「不半截」，
+//   **不保证「不互相覆盖」**——两路迁移同时过闸 ⇒ 后者静默盖掉前者。
+//   改为目标级独占声明（CREATE_NEW／O_EXCL 口径，1175 同思路）：抢到才写，
+//   抢不到明确回「已存在，未覆盖」；不论成败都在 finally 归还声明。
+//   原子写三步（唯一临时件＋回读＋原子替换）一字未改，1204 的保证仍有效。
 // 顶层声明全 internal（硬规七）。
 package com.example.zhengdao.baopu.state.workscope
 
 import java.io.File
+import java.nio.channels.FileChannel
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
+import java.nio.file.StandardOpenOption
 
 /** 索引重建三态。只给状态与理由，不给身体内容。 */
 internal enum class IndexRebuildState { REBUILT, NO_ROLE_DIR, FAILED }
@@ -41,6 +50,9 @@ internal data class MigrateResult(
 
 /** 作用域读写入口。全 internal，公开面零变化。 */
 internal object WorkScopeStore {
+
+    /** 目标独占声明文件后缀（1224）：固定、可推算，不引入时钟与随机。 */
+    internal const val CLAIM_SUFFIX = ".claim"
 
     /** 设定文件；slug 空 ⇒ 未归作品旧路径（若存在）；域外/非法 ⇒ null。 */
     fun specFile(root: File?, slug: String?): File? {
@@ -119,6 +131,28 @@ internal object WorkScopeStore {
     }
 
     /**
+     * 目标独占声明（1224）：与 target 同目录的固定名字 `<target>.claim`，
+     * 用 `CREATE_NEW`（文件系统级 O_EXCL）一次原子抢占——抢不到就是目标已被别人占着，
+     * **不覆盖、不等待**。名字由 target 推出来，零时钟零随机（R5）。
+     */
+    internal fun claimTarget(target: File): Boolean {
+        val parent = target.parentFile ?: return false
+        // 抢锁要先有家：目录可能还没建（新作品），mkdirs 幂等且两线程同调无副作用。
+        if (!parent.isDirectory && !runCatching { parent.mkdirs() }.getOrDefault(false)) return false
+        val claim = File(parent, "." + target.name + CLAIM_SUFFIX)
+        return runCatching {
+            FileChannel.open(claim.toPath(), StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE).use { }
+            true
+        }.getOrDefault(false)
+    }
+
+    /** 归还独占声明：只删自己建的 `.claim` 文件，legacy / target / 临时件一概不碰。 */
+    internal fun releaseClaim(target: File) {
+        val parent = target.parentFile ?: return
+        runCatching { Files.deleteIfExists(File(parent, "." + target.name + CLAIM_SUFFIX).toPath()) }
+    }
+
+    /**
      * 索引重建三态：成功 / 无角色目录未生成 / 失败。
      * 目录不存在时不造目录（1167 R7 零预填语义不变），返回 NO_ROLE_DIR 而不是 FAILED。
      * [writeTemp] 仅测试注入用（模拟写失败），生产永远走默认整段写。
@@ -163,8 +197,15 @@ internal object WorkScopeStore {
     /**
      * 迁移（确认制）：未确认零写入且原文件不动；确认后把未归作品设定复制进作品域，
      * 立即重建索引；**原文件不删**——回退读口始终在。目标已存在 ⇒ 拒覆盖。
+     * 1224：exists 闸之后先用 CREATE_NEW 独占抢目标，抢不到明确回「未覆盖」；
+     * [beforeClaim] 仅并发夹具注入（让两线程在 exists 之后、抢锁之前汇合），生产永远走默认空实现。
      */
-    fun migrate(root: File?, slug: String?, confirmed: Boolean): MigrateResult {
+    fun migrate(
+        root: File?,
+        slug: String?,
+        confirmed: Boolean,
+        beforeClaim: () -> Unit = {},
+    ): MigrateResult {
         if (root == null) return MigrateResult(false, null, "无工作区根")
         if (!confirmed) return MigrateResult(false, null, "迁移需确认；未确认零写入，原文件不动")
         val valid = WorkScopePaths.validSlug(slug)
@@ -174,25 +215,34 @@ internal object WorkScopeStore {
         val rel = WorkScopePaths.specRel(valid)
         val target = File(root, rel)
         if (target.exists()) return MigrateResult(false, rel, "作品设定已存在，拒覆盖")
-        val text = runCatching { legacy.readText(Charsets.UTF_8) }.getOrNull()
-            ?: return MigrateResult(false, rel, "旧设定读不动")
-        if (runCatching { target.parentFile?.mkdirs() }.getOrNull() != true && target.parentFile?.isDirectory != true) {
-            return MigrateResult(false, rel, "作品目录建不出来")
+        beforeClaim()
+        if (!claimTarget(target)) return MigrateResult(false, rel, "目标已存在或被另一路迁移占用，未覆盖")
+        try {
+            // 双检：exists 闸在锁外，慢一拍的后来者可能「抢到锁时目标已被前一路写好」，
+            // 此时必须再判一次，绝不能用 REPLACE_EXISTING 把前一路静默盖掉。
+            if (target.exists()) return MigrateResult(false, rel, "目标已存在或被另一路迁移占用，未覆盖")
+            val text = runCatching { legacy.readText(Charsets.UTF_8) }.getOrNull()
+                ?: return MigrateResult(false, rel, "旧设定读不动")
+            if (runCatching { target.parentFile?.mkdirs() }.getOrNull() != true && target.parentFile?.isDirectory != true) {
+                return MigrateResult(false, rel, "作品目录建不出来")
+            }
+            if (!writeAtomic(target, text)) return MigrateResult(false, rel, "写入失败")
+            // 原文件不删：本函数对 legacy/target 零 delete / 零 renameTo；临时件失败清理只碰自建 .tmp。
+            val index = rebuildIndexReceipt(root, valid)
+            val indexNote = when (index.state) {
+                IndexRebuildState.REBUILT -> "索引已重建"
+                IndexRebuildState.NO_ROLE_DIR -> "索引未生成（无角色目录；新作品零预填，不是失败）"
+                IndexRebuildState.FAILED -> "索引重建失败（${index.detail}）"
+            }
+            return MigrateResult(
+                legacy.isFile && target.isFile,
+                rel,
+                "已迁移且保留原文件；$indexNote",
+                index.state,
+            )
+        } finally {
+            releaseClaim(target)
         }
-        if (!writeAtomic(target, text)) return MigrateResult(false, rel, "写入失败")
-        // 原文件不删：本函数对 legacy/target 零 delete / 零 renameTo；临时件失败清理只碰自建 .tmp。
-        val index = rebuildIndexReceipt(root, valid)
-        val indexNote = when (index.state) {
-            IndexRebuildState.REBUILT -> "索引已重建"
-            IndexRebuildState.NO_ROLE_DIR -> "索引未生成（无角色目录；新作品零预填，不是失败）"
-            IndexRebuildState.FAILED -> "索引重建失败（${index.detail}）"
-        }
-        return MigrateResult(
-            legacy.isFile && target.isFile,
-            rel,
-            "已迁移且保留原文件；$indexNote",
-            index.state,
-        )
     }
 
     /**
