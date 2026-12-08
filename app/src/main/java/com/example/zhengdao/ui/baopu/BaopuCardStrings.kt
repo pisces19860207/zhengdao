@@ -129,5 +129,13 @@ internal fun baopuCardString(key: String, res: Resources): String = when (key) {
     "baopu_citation_bad_ref_hint" -> res.getString(R.string.baopu_citation_bad_ref_hint)
     "baopu_citation_dangling_hint" -> res.getString(R.string.baopu_citation_dangling_hint)
 
+    // 1249 当前作品（设置页那一节；键落在 strings_baopu_cards.xml，
+    // 按「红线六 文案表与中英 strings 双向一致」必须在这里各留一行，否则加键忘表即红）
+    "baopu_workscope_card" -> res.getString(R.string.baopu_workscope_card)
+    "baopu_workscope_current" -> res.getString(R.string.baopu_workscope_current)
+    "baopu_workscope_none" -> res.getString(R.string.baopu_workscope_none)
+    "baopu_workscope_desc" -> res.getString(R.string.baopu_workscope_desc)
+    "baopu_workscope_empty" -> res.getString(R.string.baopu_workscope_empty)
+
     else -> key
 }

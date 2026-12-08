@@ -73,6 +73,9 @@ internal object GenitalShapeFeed {
      *
      * 2026-12-08（ci #2432 / emit #583）：1236 在 `CalibrationAssembly.kt` 的 130-141 行补了决定注释，
      * `genitalBodyRoles` 被顶到 391 行 ⇒ 本表这条当场红；按磁盘现状重钉 383 → 391（锚文一字未改）。
+     * 2026-12-08（1249）：`install` 里加了 4 行（把持久化的当前作品放回作用域缝），同一文件的两条
+     * 注入点一起下移 4 行 ⇒ 重钉 391 → 417、138 → 142（锚文一字未改；这次是**两条一起红**，
+     * 单测在第一条红处就抛，别只改先报的那一条）。
      * 这不是第一次、也不会是最后一次：**上面那几行注释增删一行，下面的行号就该跟着改**——
      * 红了先 `grep` 锚文定位、再改数字，别删判据。
      *
@@ -102,13 +105,13 @@ internal object GenitalShapeFeed {
         Anchor(
             "按角色认归属（与 1095 同一份索引）",
             "app/src/main/java/com/example/zhengdao/baopu/calibration/CalibrationAssembly.kt",
-            413,
+            417,
             "fun genitalBodyRoles(roleIds: () -> Set<String>)",
         ),
         Anchor(
             "交给 1103 的 738 尾部（1103 说的「只改这一个实参」）",
             "app/src/main/java/com/example/zhengdao/baopu/calibration/CalibrationAssembly.kt",
-            138,
+            142,
             "GenitalShapeRuntime.install({ GenitalShapeFeed.blockOf(current().state) })",
         ),
     )
