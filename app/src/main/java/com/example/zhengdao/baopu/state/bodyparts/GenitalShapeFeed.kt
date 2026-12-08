@@ -108,7 +108,7 @@ internal object GenitalShapeFeed {
         Anchor(
             "交给 1103 的 738 尾部（1103 说的「只改这一个实参」）",
             "app/src/main/java/com/example/zhengdao/baopu/calibration/CalibrationAssembly.kt",
-            129,
+            138,
             "GenitalShapeRuntime.install({ GenitalShapeFeed.blockOf(current().state) })",
         ),
     )
