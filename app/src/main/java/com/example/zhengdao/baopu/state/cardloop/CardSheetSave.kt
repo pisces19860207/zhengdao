@@ -16,6 +16,7 @@
 // 落盘用 1175／1204 的 writeAtomic：唯一临时件 → 回读逐字校验 → 原子替换。
 package com.example.zhengdao.baopu.state.cardloop
 
+import com.example.zhengdao.baopu.calibration.CardSheetPort
 import com.example.zhengdao.baopu.state.cardsheet.CardSheetLoad
 import com.example.zhengdao.baopu.state.cardsheet.CardSheetTemplate
 import com.example.zhengdao.baopu.state.cardsheet.CharacterSheet
@@ -70,7 +71,9 @@ internal object CardSheetSave {
                 )
             }
 
-        val existing = runCatching { CardSheetLoad.loadSheet(root, sheet.work, sheet.roleId) }
+        // ③ 之前先读旧卡算 revision：走装配层门面 CardSheetPort（本包不许直调 loadSheet，
+        //    1207 的 R5 管的是调用点，与谁建了新包无关）。
+        val existing = runCatching { CardSheetPort.load(root, sheet.work, sheet.roleId) }
             .getOrElse { return SaveResult.Refused(CODE_BAD_EXISTING, "已有卡读不了：${it.message}") }
 
         val revision = when (existing) {

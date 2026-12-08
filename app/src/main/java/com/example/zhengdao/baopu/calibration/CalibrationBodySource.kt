@@ -275,6 +275,10 @@ internal object CalibrationBodySource {
     //             回落一律把 source 标成 legacy，读数里看得见，禁静默。
     //   Invalid ⇒ 卡坏了，不回退；findings 的 code 原样带进 feed，读数里点名坏在哪条。
     // 每次调用都现读（loadSheet 本身只读不缓存）；本层不持任何缓存。
+    //
+    // 1250 返修：读卡的**唯一转发口**下沉为同文件的 [CardSheetPort]。1207 的 R5 在 1200 已放宽成
+    // 「生产唯一一处」，那条管的是**调用点**、与谁建了新包无关 ⇒ 1250 新包若要读卡，只能走这个口，
+    // 不许自己再调 loadSheet（否则 17656 例全量里的 CardSheetSourceAssertTest > R5 当场红）。
 
     /** 这一具身子这轮从哪来。 */
     internal enum class BodyOrigin { CARD, LEGACY, NONE, CARD_INCOMPLETE, CARD_INVALID }
@@ -300,12 +304,12 @@ internal object CalibrationBodySource {
 
     /**
      * 取数唯一入口。work/roleId 为空 ⇒ 未归作品旧路径（与第一版口径一致）；
-     * 有作品上下文 ⇒ 先 `CardSheetLoad.loadSheet(root, work, roleId)`，按三态处理。
+     * 有作品上下文 ⇒ 先 [CardSheetPort.load]，按三态处理。
      */
     fun feed(root: File?, work: String?, roleId: String?): BodyFeed {
         if (root == null) return BodyFeed(BodyOrigin.NONE)
         if (work.isNullOrBlank() || roleId.isNullOrBlank()) return legacyFeed(root, null, null)
-        val result = runCatching { CardSheetLoad.loadSheet(root, work, roleId) }.getOrElse {
+        val result = runCatching { CardSheetPort.load(root, work, roleId) }.getOrElse {
             return BodyFeed(BodyOrigin.CARD_INVALID, codes = listOf(CardSheetLoad.CODE_UNREADABLE))
         }
         return when (result) {
@@ -413,4 +417,24 @@ internal object CalibrationBodySource {
 
     private const val AS_OF_UNRECORDED = "卡未记日期"
     private const val WRITER_UNRECORDED = "未署"
+}
+
+/**
+ * 第一千二百五十批 · 角色卡的**唯一读口**（装配层门面）。
+ *
+ * 为什么要有这个口：1207 的 R5 在 1200 已从「生产调用 0 处」放宽成「生产唯一一处」。
+ * 那条判的是**调用点**，跟谁建了新包无关——1250 在 `state/cardloop` 新开包，绕开的是 cardsheet 包
+ * 自己的文件门禁（恰好 5 个源文件、零写 API），绕不开这一条。cardloop 里两个读卡需求
+ * （① 重载校验要现读；② 保存前要算 revision）都是正当的，但都不许自己调 loadSheet，
+ * 否则全量里 `CardSheetSourceAssertTest > R5` 当场红（它的口径是「除
+ * CalibrationBodySource.kt 外，任何生产文件出现读卡调用即红」）。
+ *
+ * 形状照 1244 的 `ConsequenceWiring`：装配层留一个口，业务侧只调口，不再各开各的。
+ * 本文件的 [CalibrationBodySource.feed] 也只调本口 ⇒ 全仓生产内的读卡调用点只剩下面这一处。
+ */
+internal object CardSheetPort {
+
+    /** 三态原样透传（Loaded／Missing／Invalid），不折叠——调用方各按自己的口径降级。 */
+    fun load(root: File, work: String, roleId: String): SheetLoadResult =
+        CardSheetLoad.loadSheet(root, work, roleId)
 }

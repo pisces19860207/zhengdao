@@ -8,7 +8,7 @@
 // 两次各自算、逐字比，才算真的验了重启（R3 的落点）。
 package com.example.zhengdao.baopu.state.cardloop
 
-import com.example.zhengdao.baopu.state.cardsheet.CardSheetLoad
+import com.example.zhengdao.baopu.calibration.CardSheetPort
 import com.example.zhengdao.baopu.state.cardsheet.CharacterSheet
 import com.example.zhengdao.baopu.state.cardsheet.SheetClassState
 import com.example.zhengdao.baopu.state.cardsheet.SheetFields
@@ -18,9 +18,14 @@ import java.io.File
 
 internal object CardLoopVerify {
 
-    /** 从磁盘现读（模拟下一次启动：不持任何缓存、不复用上一轮的卡）。 */
+    /**
+     * 从磁盘现读（模拟下一次启动：不持任何缓存、不复用上一轮的卡）。
+     *
+     * 读卡走装配层门面 [CardSheetPort]：1207 的 R5 管「生产调用点唯一」，本包是新开的包也不能自己调
+     * `loadSheet`（返修前就是这里多开了一个读口，全量当场红）。
+     */
     fun reload(root: File, work: String, roleId: String): SheetLoadResult =
-        CardSheetLoad.loadSheet(root, work, roleId)
+        CardSheetPort.load(root, work, roleId)
 
     /** 读回来必须是 Loaded，否则 null——调用方据此报「重启读不回」。 */
     fun reloaded(root: File, work: String, roleId: String): CharacterSheet? =

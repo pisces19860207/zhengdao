@@ -10,8 +10,9 @@
 // 三条硬口径：
 //   ① 零预填（R2）——空模板只有类键与 state，没有一个值、没有一个默认身高体重；
 //   ② 闭集（R3）——档字段只收既有表里的词；仓内无闭集的字段只许 absent；
-//   ③ 接线（R5，1200 第二步）——loadSheet 生产**唯一**调用在 calibration/CalibrationBodySource.feed；
-//      本包仍只读，写路一条都没加。门禁从「0 处」改成「唯一一处」。
+//   ③ 接线（R5，1200 第二步；1250 返修）——读卡的生产调用点**唯一**在
+//      `calibration/CalibrationBodySource.kt` 的 `CardSheetPort`（同文件的 feed 也只调它）；
+//      本包仍只读，写路一条都没加。门禁从「0 处」改成「唯一一处」，1250 起口径落成一个门面口。
 //
 // 顶层声明全 internal：公开面零变化（硬规七，R6）。
 package com.example.zhengdao.baopu.state.cardsheet

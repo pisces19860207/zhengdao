@@ -1,7 +1,8 @@
 // 独立开发声明：本文件为本项目原创，不含对第三方源码的拷贝。
 // 可参考的官方资料清单见仓库根目录 PROVENANCE.md。
 //
-// 第一千二百五十批 · 源码门禁：R1 表与源码对得上／R6 硬规七／写路只一处／R7 报告首行 DONE。
+// 第一千二百五十批 · 源码门禁：R1 表与源码对得上／R5 读卡只走门面口／R6 硬规七／
+// 写路只一处／R7 报告首行 DONE。
 //
 // 全部读磁盘真值、当场重算，每条判据都带负例自检（喂坏的必须红）。
 // 最要紧的一条是 R1 的证据判：映射表说「有人读」必须在那个锚点文件里找得到读点，
@@ -185,6 +186,53 @@ class CardLoopSourceAssertTest {
             writeTokens.filter { stripComments(text).contains(it) }.map { "$name:$it" }
         }
         assertTrue("别的文件写盘须红", hits.any { !it.startsWith("CardSheetSave.kt:") })
+    }
+
+    // ── R5 跨包：读卡只许走门面口（返修前漏的就是这一条）─────────────────────
+    //
+    // 1207 的 R5 在 1200 已从「生产调用 0 处」放宽成「生产唯一一处」，那条管的是**调用点**，
+    // 与谁建了新包无关。1250 首轮在 cardloop 里直接调了两次读卡（重载校验、算 revision），
+    // 本包的 50 例全绿、17656 例全量里 `CardSheetSourceAssertTest > R5` 当场红。
+    // 所以本包自己补一条：cardloop 一格都不许直调，只许走 calibration 的 CardSheetPort。
+
+    private val portFile = "app/src/main/java/com/example/zhengdao/baopu/calibration/CalibrationBodySource.kt"
+
+    private fun readCallFiles(files: Map<String, String>): List<String> =
+        files.filterKeys { !it.contains("/state/cardsheet/") }
+            .filterValues { stripComments(it).contains("loadSheet(") }
+            .keys.sorted()
+
+    private fun mainSources(): Map<String, String> =
+        File(repoRoot(), "app/src/main/java").walkTopDown()
+            .filter { it.isFile && it.name.endsWith(".kt") }
+            .associate { it.path.replace('\\', '/') to it.readText(Charsets.UTF_8) }
+
+    @Test
+    fun `R5 读卡只许走 CardSheetPort 门面`() {
+        val files = mainSources()
+        val hits = readCallFiles(files)
+        assertEquals("生产读卡调用点只许一处（门面口），实为 $hits", 1, hits.size)
+        assertTrue("唯一那处必须是门面口所在文件：$hits", hits.single().endsWith(portFile))
+        val port = stripComments(files.getValue(hits.single()))
+        assertTrue("门面口须真在（internal object CardSheetPort）", port.contains("internal object CardSheetPort"))
+        assertTrue("门面口须真转发到 1207", port.contains("CardSheetLoad.loadSheet(root, work, roleId)"))
+        val loop = sourceFiles(pkgDir).filterValues { stripComments(it).contains("loadSheet(") }
+        assertTrue("cardloop 不许直调读卡（须走 CardSheetPort），实为 ${loop.keys}", loop.isEmpty())
+        val viaPort = sourceFiles(pkgDir).values.count { stripComments(it).contains("CardSheetPort.load(") }
+        assertTrue("cardloop 须真的走门面口（否则本判据恒真），实为 $viaPort 处", viaPort >= 2)
+        println("[读数] R5 读卡调用文件 $hits｜cardloop 走口 $viaPort 处／直调 0 处")
+    }
+
+    @Test
+    fun `R5 负例 多开一个读口必须被咬住`() {
+        val fake = mapOf(
+            "/x/$portFile" to "internal object CardSheetPort { fun load() = CardSheetLoad.loadSheet(r, w, i) }",
+            "/x/app/src/main/java/com/example/zhengdao/baopu/state/cardloop/CardLoopVerify.kt" to
+                "fun r() = CardSheetLoad.loadSheet(r, w, i)",
+        )
+        val hits = readCallFiles(fake)
+        assertEquals("第二个读口必须被咬住：$hits", 2, hits.size)
+        assertTrue("多出来的那个应落在 cardloop", hits.any { !it.endsWith(portFile) && it.contains("/cardloop/") })
     }
 
     // ── R7 报告首行 DONE ─────────────────────────────────────────────────
