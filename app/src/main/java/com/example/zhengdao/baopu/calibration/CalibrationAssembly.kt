@@ -98,6 +98,10 @@ internal object CalibrationAssembly {
             { File(File(app.filesDir, LEDGER_DIR), LEDGER_NAME) },
             { BaopuRuntime.workScopeSlug },
         )
+        // 1249：把上次选中的作品放回运行时缝（SharedPreferences，App 私有）。
+        // 必须在 wire 之后：缝读的是 `BaopuRuntime.workScopeSlug` 这个变量，不是安装时的快照。
+        // 偏好缺失/坏值 ⇒ 归一成 null ⇒ 未归作品旧路径照读（R3），不猜一个作品顶上。
+        WorkScopeSelection.restore(app)
     }
 
     /**

@@ -106,4 +106,11 @@
     <string name="baopu_citation_bad_ref_hint">依据来源要写文件:行 或 URL+日期</string>
     <string name="baopu_citation_dangling_hint">依据指向的条目不存在：%1$s</string>
 
+    <!-- ── 第一千二百四十九批 · 当前作品（作品作用域的唯一用户入口）────────── -->
+    <string name="baopu_workscope_card">当前作品</string>
+    <string name="baopu_workscope_current">当前：%1$s</string>
+    <string name="baopu_workscope_none">未指定（未归作品）</string>
+    <string name="baopu_workscope_desc">选定后，身体／外观／需要读数只从这个作品取；未指定时读未归作品的旧路径。重启后保持上次选择。</string>
+    <string name="baopu_workscope_empty">还没有作品目录：抱朴记忆/作品/ 下为空。建好作品目录后回到这里就能选。</string>
+
 </resources>

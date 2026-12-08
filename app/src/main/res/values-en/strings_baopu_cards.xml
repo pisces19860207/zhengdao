@@ -99,4 +99,11 @@
     <string name="baopu_citation_bad_ref_hint">Citation needs file:line or URL+date</string>
     <string name="baopu_citation_dangling_hint">Cited item no longer exists: %1$s</string>
 
+    <!-- Batch 1249 · current work (the only user entry for the work scope) -->
+    <string name="baopu_workscope_card">Current work</string>
+    <string name="baopu_workscope_current">Current: %1$s</string>
+    <string name="baopu_workscope_none">Not specified (unassigned)</string>
+    <string name="baopu_workscope_desc">Once picked, body / appearance / need readings come from this work only; unassigned reads the old unassigned paths. The choice survives a restart.</string>
+    <string name="baopu_workscope_empty">No work folder yet: 抱朴记忆/作品/ is empty. Create one, then come back to pick it.</string>
+
 </resources>

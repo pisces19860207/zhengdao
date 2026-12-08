@@ -675,6 +675,12 @@ internal fun BaopuSettingsScreen(
                 }
             }
 
+            // ── 1249 · 当前作品（作品作用域的唯一用户入口）──
+            // 定位：选定后，身体／外观／需要读数只从这个作品取；未指定时读未归作品的旧路径。
+            // 决定权在人（显式点选、可清空），不按会话猜、不让模型裁决；重启后由 install 恢复。
+            Spacer(Modifier.height(12.dp))
+            BaopuWorkScopeSection()
+
             // ── 事件触发（第三百九十九批：手机侧"自己接活"）──
             // 定位：**源级开关**（派工单 §二①「每个触发源必须显式开启（默认全关），且可随时关」）。
             // 写口只有 TriggerSwitch.set 一处；关掉的源在 TriggerPass 里整个不存在——

@@ -1,0 +1,125 @@
+// 独立开发声明：本文件为本项目原创，不含对第三方源码的拷贝。
+//
+// 第一千二百四十九批 · 当前作品的唯一写入点（选择 → slug → 取数）。
+//
+// 病根（开工时已核）：`BaopuRuntime.workScopeSlug` 默认 null，`CalibrationAssembly` 只读它，
+// 全仓 `workScopeSlug =` 零写入点 ⇒ 作品隔离的管道与卡读取器都在，用户却没有「选中作品」的入口。
+//
+// 三条口径（本单的全部内容）：
+//   ① **决定权在人**（设置页点选，可清空）：显式、可撤销、留得住。
+//      不按会话猜——同一部作品在不同会话里必须读到同一具身子；也不让模型裁决（零模型裁决）。
+//   ② **一处写入**：`apply` 是本文件之外生产端唯一给 `BaopuRuntime.workScopeSlug` 赋值的地方，
+//      选择、清空、重启恢复三条路都走它，不另开第二个写口。
+//   ③ **选择即对账**：选完按磁盘重算该作品的 `_index.json`（卡优先、缺卡退身体文件）。
+//      1167 的机器索引在 1249 之前没有任何生产生成点 ⇒ 选了也读不到角色；对账补的正是这一环。
+//      目录一个都不造（新作品零预填，1167 R7 照旧）：作品目录不存在就什么都不写。
+//
+// 持久化：App 私有 SharedPreferences（`baopu_workscope` / `current_slug`），重启后由
+// `CalibrationAssembly.install` 调 `restore` 放回运行时缝 ⇒ **能保持，不需要每次重选**。
+//
+// 顶层声明全 internal（硬规七，公开面零变化）；1167 的目录结构与四个文件一字未改，
+// 本文件只读它的路径常量与归一闸。
+package com.example.zhengdao.baopu.calibration
+
+import android.content.Context
+import androidx.core.content.edit
+import com.example.zhengdao.baopu.BaopuRuntime
+import com.example.zhengdao.baopu.state.cardsheet.CardSheetTemplate
+import com.example.zhengdao.baopu.state.workscope.IndexEntry
+import com.example.zhengdao.baopu.state.workscope.WorkScopeIndex
+import com.example.zhengdao.baopu.state.workscope.WorkScopePaths
+import com.example.zhengdao.baopu.state.workscope.WorkScopeStore
+import java.io.File
+
+/** 当前作品的读写壳。全 internal，公开面零变化。 */
+internal object WorkScopeSelection {
+
+    /** App 私有偏好文件名（只存一个 slug，不存任何身体数据）。 */
+    const val PREFS: String = "baopu_workscope"
+
+    /** 偏好键：当前作品 slug。缺键＝未归作品（不是空串，空串与 null 在闸里等价）。 */
+    const val KEY: String = "current_slug"
+
+    /** 运行时缝现在是什么（装配层读的就是它）。 */
+    fun current(): String? = BaopuRuntime.workScopeSlug
+
+    /**
+     * 生产写入：用户点选 / 清空（设置页唯一入口）。
+     * 返回归一后的 slug；null＝未归作品（旧路径照读，读数里标 `source=legacy`）。
+     */
+    fun select(context: Context, raw: String?): String? {
+        val app = context.applicationContext
+        return apply(raw, BaopuRuntime.workspaceRoot(app)) { slug ->
+            app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putString(KEY, slug) }
+        }
+    }
+
+    /** 启动恢复：把持久化的 slug 放回运行时缝。坏值/空值一律当「未归作品」，不猜。 */
+    fun restore(context: Context): String? {
+        val app = context.applicationContext
+        val stored = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, null)
+        return apply(stored, null, persist = null)
+    }
+
+    /**
+     * 三条路共用的唯一写入函数。
+     *
+     * [persist] 为 null ⇒ 只改运行时（启动恢复走这条，不回头再写一遍偏好）；
+     * [root] 为 null ⇒ 不碰磁盘（恢复时由 `install` 已经接好的工作区缝负责取数）。
+     * 写 `BaopuRuntime.workScopeSlug` 这一行是**全仓唯一**的生产赋值点（R1）。
+     */
+    fun apply(raw: String?, root: File?, persist: ((String?) -> Unit)? = null): String? {
+        // 归一校验：空 / `..` / 斜杠 / 控制字符 / 超长 ⇒ null（未归作品），不折成别的名字。
+        val valid = WorkScopePaths.validSlug(raw)
+        BaopuRuntime.workScopeSlug = valid
+        persist?.invoke(valid)
+        if (valid != null && root != null) ensureIndex(root, valid)
+        // 指纹里含作品 slug 与卡摘要：换作品必须重建，不能拿上一个作品的快照顶。
+        CalibrationAssembly.rebuild()
+        return valid
+    }
+
+    /**
+     * 可选作品：`抱朴记忆/作品/` 下**名字本身就是合法 slug** 的目录（折叠后会改名的目录不列出，
+     * 免得列出来却读不到）。不造目录、不排序猜意图，按名字升序。
+     */
+    fun available(root: File?): List<String> {
+        if (root == null) return emptyList()
+        val base = File(root, WorkScopePaths.WORK_ROOT)
+        return base.listFiles()
+            ?.filter { it.isDirectory }
+            ?.map { it.name }
+            ?.filter { WorkScopePaths.validSlug(it) == it }
+            ?.sorted()
+            ?: emptyList()
+    }
+
+    /**
+     * 索引对账（机器索引的唯一生产生成点）：按磁盘重算 `_index.json`。
+     * 作品没有 角色/ 目录 ⇒ 直接返回，一个目录都不造（新作品零预填）。
+     */
+    private fun ensureIndex(root: File, slug: String) {
+        val roleRoot = File(root, WorkScopePaths.workDir(slug) + "/" + WorkScopePaths.ROLE_DIR)
+        if (!roleRoot.isDirectory) return
+        val text = WorkScopeIndex.render(slug, roster(roleRoot))
+        WorkScopeStore.writeAtomic(File(root, WorkScopePaths.indexRel(slug)), text)
+    }
+
+    /**
+     * 入册名单：**卡优先**（1207 的卡是这一轮的身子来源），缺卡才退 1167 的身体文件；
+     * 两样都没有的角色不认领（缺谁由读取层逐角色报，不拿别人的身子补）。
+     * 摘要仍走 1167 的公开规则（SHA-256），schema／字段名一字未改。
+     */
+    private fun roster(roleRoot: File): List<IndexEntry> {
+        val out = ArrayList<IndexEntry>()
+        roleRoot.listFiles()?.filter { it.isDirectory }?.forEach { dir ->
+            val rid = WorkScopePaths.validRoleId(dir.name) ?: return@forEach
+            val source = listOf(CardSheetTemplate.CARD_NAME, WorkScopePaths.BODY_NAME)
+                .map { File(dir, it) }
+                .firstOrNull { it.isFile } ?: return@forEach
+            val text = runCatching { source.readText(Charsets.UTF_8) }.getOrNull() ?: return@forEach
+            out += IndexEntry(rid, WorkScopeIndex.sha256(text))
+        }
+        return out.sortedBy { it.roleId }
+    }
+}
