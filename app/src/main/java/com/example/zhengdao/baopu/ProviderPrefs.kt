@@ -8,6 +8,9 @@ package com.example.zhengdao.baopu
 
 import android.content.Context
 import androidx.core.content.edit
+import com.example.zhengdao.baopu.consequence.ConsequenceWiring
+import com.example.zhengdao.baopu.consequence.CredentialBinding
+import com.example.zhengdao.baopu.consequence.CredentialKind
 
 /**
  * 抱朴通道选择（刀 1 补丁）——用户选了哪个通道、填了什么 Key 的**唯一真相**。
@@ -166,6 +169,9 @@ internal object ProviderPrefs {
         val next = KeyPool.add(pool, key)
         if (next.size == pool.size) return false
         saveKeyPool(context, id, next, keyCursor(context, id))
+        // 1244：Key 入池成功即投行，handle 用 providerId（id）——key 原文永不进绑定表。
+        CredentialBinding.issue(CredentialKind.KEY_POOL, id, ConsequenceWiring.credentialRows(), ConsequenceWiring.credentialNowMs())
+            ?.let { ConsequenceWiring.bankCredential(it) }
         return true
     }
 

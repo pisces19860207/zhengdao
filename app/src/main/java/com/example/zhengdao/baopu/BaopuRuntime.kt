@@ -75,6 +75,8 @@ import com.example.zhengdao.baopu.agent.multiagent.TaskDecomposition
 import com.example.zhengdao.baopu.agent.multiagent.VaultSubTaskWriteGuard
 import com.example.zhengdao.baopu.consequence.CanaryBand
 import com.example.zhengdao.baopu.consequence.ConsequenceWiring
+import com.example.zhengdao.baopu.consequence.CredentialBinding
+import com.example.zhengdao.baopu.consequence.CredentialKind
 import com.example.zhengdao.baopu.calibration.CalibrationWiring
 import com.example.zhengdao.baopu.escalate.BoundaryTable
 import com.example.zhengdao.baopu.evolution.DepthEvalFeed
@@ -938,6 +940,12 @@ internal object BaopuRuntime {
             val cur = p.getStringSet(KEY_APPROVED_GROUPS, emptySet())?.toMutableSet() ?: mutableSetOf()
             if (approved) cur.add(group.key) else cur.remove(group.key)
             p.edit { putStringSet(KEY_APPROVED_GROUPS, cur) }
+            // 1244：组长期同意签发/撤销后同步绑定表——投行只在 approved 一侧（撤销走 revoke 语义，不改这里）。
+            if (approved) {
+                CredentialBinding.issue(
+                    CredentialKind.TOOL_WHITELIST, group.key, ConsequenceWiring.credentialRows(), ConsequenceWiring.credentialNowMs(),
+                )?.let { ConsequenceWiring.bankCredential(it) }
+            }
         }
     }
 

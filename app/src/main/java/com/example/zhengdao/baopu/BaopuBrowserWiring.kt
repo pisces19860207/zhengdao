@@ -18,6 +18,9 @@ import com.example.zhengdao.baopu.agent.PreviewTool
 import com.example.zhengdao.baopu.agent.Shot
 import com.example.zhengdao.baopu.agent.TeachGateway
 import com.example.zhengdao.baopu.agent.TeachTools
+import com.example.zhengdao.baopu.consequence.ConsequenceWiring
+import com.example.zhengdao.baopu.consequence.CredentialBinding
+import com.example.zhengdao.baopu.consequence.CredentialKind
 import com.example.zhengdao.baopu.inspect.VisualEvidenceQueue
 import com.example.zhengdao.baopu.kernel.BaopuKernel
 import com.example.zhengdao.baopu.safety.HaltGate
@@ -415,6 +418,10 @@ internal object BaopuBrowserWiring {
                 if (!TeachSiteTrust.add(teachGlobalRoot(ctx), host)) {
                     return "信任名单没写成（盘上写失败了），没有当成已信任"
                 }
+                // 1244：站点信任加白成功后投行（host 作 handle）；撤销走 trustRemove，不改绑定表。
+                CredentialBinding.issue(
+                    CredentialKind.SITE_TRUST, host, ConsequenceWiring.credentialRows(), ConsequenceWiring.credentialNowMs(),
+                )?.let { ConsequenceWiring.bankCredential(it) }
                 recordSiteTrust(ctx, "site_trust_add:$host", "信任站点 $host：示教与回放可在该域自动执行")
                 return null
             }

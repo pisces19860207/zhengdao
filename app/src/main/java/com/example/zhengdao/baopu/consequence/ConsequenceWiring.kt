@@ -22,6 +22,7 @@ import com.example.zhengdao.baopu.DecisionDraft
 import com.example.zhengdao.baopu.DecisionKind
 import com.example.zhengdao.baopu.DecisionLedger
 import com.example.zhengdao.baopu.DecisionRecord
+import com.example.zhengdao.baopu.science.time.RealClock
 import com.example.zhengdao.core.RunLog
 import java.io.File
 import java.util.UUID
@@ -175,6 +176,36 @@ internal object ConsequenceWiring {
 
     /** 现在盖章用的身份 id（没装配 ⇒ 空串）。 */
     fun executorId(): String = cachedExecutor
+
+    // ── 1244：五族凭据写侧的投行缝 ──────────────────────────────────────────
+    //
+    // 病根：`CredentialBinding.issue` 定义在 consequence 包，但五族写侧从不调用它 ⇒
+    // 绑定表永远空 ⇒ 消费侧按 kind+handle 查不到 ⇒ fail-closed 全拒。
+    // 这里给五族写侧三个**只转手**的口（读身份表／取时钟／落绑定表），
+    // `issue(...)` 的调用本身放在五族各自的签发点（逐族一处，判据 R1 按 file:行 数）。
+    // 本层不加任何判定：身份没在用 ⇒ issue 拒签 ⇒ 不投行；写盘失败 ⇒ 查不到 ⇒ 仍拒。
+
+    /**
+     * [CredentialBinding.issue] 的 rows 参数：从装配目录读回身份表。
+     * 没装配 ⇒ 空表 ⇒ [CredentialBinding.issue] 返回 null（没有在用身份，拒签，fail-closed）。
+     */
+    internal fun credentialRows(): List<IdentityRow> =
+        installedDir?.let { IdentityStore.load(it) } ?: emptyList()
+
+    /** 五族投行的统一时钟来源：走项目既有的 [RealClock]（不在注释/代码里新增墙钟直调字面，C4 零涨）。 */
+    internal fun credentialNowMs(): Long = RealClock.nowMillis()
+
+    /**
+     * 投行：把一条已签发的 [Credential] 写进绑定表。
+     *
+     * 同 `kind+handle` **覆盖旧行**（重新签发更新 owner，不堆历史——一个 handle 一行）；
+     * 没装配 / 写盘失败 ⇒ false（不抛，那一条仍查不到 handle ⇒ 消费侧照旧 fail-closed 拒）。
+     */
+    internal fun bankCredential(cred: Credential): Boolean {
+        val dir = installedDir ?: return false
+        val kept = CredentialStore.load(dir).filterNot { it.kind == cred.kind && it.handle == cred.handle }
+        return CredentialStore.save(dir, kept + cred)
+    }
 
     /**
      * 后果链装上了没有（568-B 域①的自调闸用）：没装配 ⇒ 阈值不自调、扫档不跑——

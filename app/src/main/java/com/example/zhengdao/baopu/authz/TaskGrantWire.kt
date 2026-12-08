@@ -35,6 +35,9 @@ import com.example.zhengdao.baopu.RiskClass
 import com.example.zhengdao.baopu.RiskVerdict
 import com.example.zhengdao.baopu.agent.RunTraceRules
 import com.example.zhengdao.baopu.agent.ToolCall
+import com.example.zhengdao.baopu.consequence.ConsequenceWiring
+import com.example.zhengdao.baopu.consequence.CredentialBinding
+import com.example.zhengdao.baopu.consequence.CredentialKind
 import com.example.zhengdao.baopu.inspect.ShadowInput
 import com.example.zhengdao.baopu.plan.PlanContract
 import com.example.zhengdao.baopu.plan.TouchFace
@@ -325,6 +328,9 @@ internal object TaskGrantWire : GrantWiring {
         return when (val r = TaskGrantRuntime.install(final, epoch, nowMonoMs)) {
             is InstallResult.Installed -> {
                 TaskGrantBoard.beginOpen(GrantOffer(final, TaskGrantFacts.of(final), binding), nowMonoMs)
+                // 1244：签发出去即投行——把这张单的凭据挂到当前在用身份下（issue 拒签/落盘失败都不改授权判定）。
+                CredentialBinding.issue(CredentialKind.TASK_GRANT, final.grantId, ConsequenceWiring.credentialRows(), wallMs)
+                    ?.let { ConsequenceWiring.bankCredential(it) }
                 log("抱朴授权：开工（单 ${final.grantId.take(10)}，对象 ${final.objectCount} 个，账 ${approval.id}）")
                 OpenResult(true, grantId = final.grantId)
             }

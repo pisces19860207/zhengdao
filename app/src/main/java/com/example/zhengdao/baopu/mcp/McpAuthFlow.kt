@@ -12,6 +12,9 @@
 //   3. `resource` 从 [McpResource.canonical] 来，取 token 与用 token 两处都核（负例④）。
 package com.example.zhengdao.baopu.mcp
 
+import com.example.zhengdao.baopu.consequence.ConsequenceWiring
+import com.example.zhengdao.baopu.consequence.CredentialBinding
+import com.example.zhengdao.baopu.consequence.CredentialKind
 import java.security.SecureRandom
 
 /**
@@ -185,6 +188,10 @@ internal class McpAuthFlow(
             throw e
         }
         vault.save(one.serverId, tokens)
+        // 1244：OAuth 换到 token（签发成功）即投行，handle 用 serverId——token 内容永不外泄。
+        // 注意取 now()（本类注入的时钟），不新增墙钟直调；时间凭据本来就用 now()。
+        CredentialBinding.issue(CredentialKind.MCP_TOKEN, one.serverId, ConsequenceWiring.credentialRows(), now())
+            ?.let { ConsequenceWiring.bankCredential(it) }
         refreshFailed.remove(one.serverId)
         log("[mcp] server=${one.serverId} 授权完成")
         McpAuthCompletion(one.serverId, tokens)
