@@ -102,7 +102,7 @@ internal object GenitalShapeFeed {
         Anchor(
             "按角色认归属（与 1095 同一份索引）",
             "app/src/main/java/com/example/zhengdao/baopu/calibration/CalibrationAssembly.kt",
-            391,
+            413,
             "fun genitalBodyRoles(roleIds: () -> Set<String>)",
         ),
         Anchor(
