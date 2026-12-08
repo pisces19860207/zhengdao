@@ -1,0 +1,103 @@
+// 独立开发声明：本文件为本项目原创，不含对第三方源码的拷贝。
+// 可参考的官方资料清单见仓库根目录 PROVENANCE.md。
+//
+// 第一千二百五十批 · 用户编辑（补的第三段）：改一格，改不动就明说为什么。
+//
+// 唯一的硬规矩：**没人读的字段不许填**（[FieldRoute.ABSENT] 一律拒）。
+// 那条规矩不是洁癖——填进一个没人读的格，等于在卡里留一块读者永远看不到的墨迹，
+// 正是派工单 F1 要咬的形态（「字段没人读也没标 absent」的反面：这里连填都填不进去）。
+//
+// 编辑只校「被改的那一格」，整卡判据留给保存那一步（[CardSheetSave] 写完要自己读回来）。
+// 这样把「改到一半七轴不齐」这种过程中的形态挡在门外，不会因为顺序问题误伤用户。
+package com.example.zhengdao.baopu.state.cardloop
+
+import com.example.zhengdao.baopu.state.cardsheet.CharacterSheet
+import com.example.zhengdao.baopu.state.cardsheet.SheetClass
+import com.example.zhengdao.baopu.state.cardsheet.SheetClassState
+import com.example.zhengdao.baopu.state.cardsheet.SheetField
+import com.example.zhengdao.baopu.state.cardsheet.SheetFieldKind
+import com.example.zhengdao.baopu.state.cardsheet.SheetFields
+import com.example.zhengdao.baopu.state.cardsheet.SheetGroup
+
+internal object CardSheetEdit {
+
+    const val CODE_UNKNOWN_FIELD = "EDIT-UNKNOWN-FIELD"
+    const val CODE_NO_READER = "EDIT-NO-READER"
+    const val CODE_BAD_VALUE = "EDIT-BAD-VALUE"
+
+    /** 文本格上限，与 1207 的 R3 同一把尺（这里只用于单格前置校验）。 */
+    private const val TEXT_MAX = 64
+
+    /**
+     * 改一格。[value] 是用户输入的原文（数值格也要给字符串，和卡里存的一样）。
+     *
+     * 「改一项」是本单 B 段要求的最小动作：调用方只需一次 [set]，不需要先把整卡填满。
+     */
+    fun set(draft: CardDraft, fieldId: String, value: String): EditResult {
+        if (!SheetFields.known(fieldId)) {
+            return EditResult.Refused(CODE_UNKNOWN_FIELD, "字段 $fieldId 不在十类表里（越界即拒）")
+        }
+        val cell = SheetConsumerTable.cell(fieldId)
+        if (!cell.fillable) {
+            return EditResult.Refused(
+                CODE_NO_READER,
+                "字段 $fieldId（${SheetFields.field(fieldId).cn}）没人读，填了也没人看：${cell.absentWhy}",
+            )
+        }
+        val field = SheetFields.field(fieldId)
+        val v = value.trim()
+        badValue(field, v)?.let { return EditResult.Refused(CODE_BAD_VALUE, it) }
+
+        val old = draft.sheet.of(field.group)
+        val values = LinkedHashMap(old.values)
+        values[fieldId] = listOf(v)
+        val next = SheetClass(field.group, SheetClassState.SET, values, old.reason)
+        val sheet = withClass(draft.sheet, field.group, next)
+        return EditResult.Applied(CardSheetBridge.draftOf(sheet, draft.seed, draft.version))
+    }
+
+    /** 单格值校验：不合格返回理由，合格返回 null。三档各走一臂，避免单函数圈复杂度顶墙。 */
+    private fun badValue(field: SheetField, value: String): String? {
+        if (value.isEmpty()) return "字段 ${field.id} 给了空串（要么给值，要么 absent）"
+        return when (field.kind) {
+            SheetFieldKind.CLOSED -> badClosed(field, value)
+            SheetFieldKind.NUMBER -> badNumber(field, value)
+            SheetFieldKind.TEXT -> badText(field, value)
+        }
+    }
+
+    private fun badClosed(field: SheetField, value: String): String? = when {
+        !field.hasClosedSet ->
+            "字段 ${field.id}（${field.cn}）仓内无既有闭集，只许 absent"
+        !field.accepts(value) ->
+            "字段 ${field.id}（${field.cn}）不收表外值「$value」：闭集 ${field.words().joinToString("／")}"
+        else -> null
+    }
+
+    private fun badNumber(field: SheetField, value: String): String? {
+        val d = value.toDoubleOrNull()
+        if (d != null && d.isFinite() && d > 0.0) return null
+        return "字段 ${field.id}（${field.cn}）须为正的有限数值，实为「$value」"
+    }
+
+    private fun badText(field: SheetField, value: String): String? = when {
+        value.length > TEXT_MAX -> "字段 ${field.id} 文本超长（>$TEXT_MAX）"
+        value.any { it.isISOControl() } -> "字段 ${field.id} 文本含控制字符"
+        else -> null
+    }
+
+    /** 换掉一类，其余九类原样——十类具名属性，只能一槽一槽换。 */
+    private fun withClass(sheet: CharacterSheet, group: SheetGroup, cls: SheetClass): CharacterSheet =
+        when (group) {
+            SheetGroup.IDENTITY -> sheet.copy(identity = cls)
+            SheetGroup.FACE_HEAD -> sheet.copy(faceHead = cls)
+            SheetGroup.SKIN_SURFACE -> sheet.copy(skinSurface = cls)
+            SheetGroup.BODY -> sheet.copy(body = cls)
+            SheetGroup.BODY_CLOSURE -> sheet.copy(bodyClosure = cls)
+            SheetGroup.GENITAL -> sheet.copy(genital = cls)
+            SheetGroup.BODY_HAIR -> sheet.copy(bodyHair = cls)
+            SheetGroup.CLOTHING -> sheet.copy(clothing = cls)
+            SheetGroup.VOICE -> sheet.copy(voice = cls)
+            SheetGroup.HABITS -> sheet.copy(habits = cls)
+        }
+}

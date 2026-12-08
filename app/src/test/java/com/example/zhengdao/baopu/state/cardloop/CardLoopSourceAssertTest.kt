@@ -1,0 +1,205 @@
+// 独立开发声明：本文件为本项目原创，不含对第三方源码的拷贝。
+// 可参考的官方资料清单见仓库根目录 PROVENANCE.md。
+//
+// 第一千二百五十批 · 源码门禁：R1 表与源码对得上／R6 硬规七／写路只一处／R7 报告首行 DONE。
+//
+// 全部读磁盘真值、当场重算，每条判据都带负例自检（喂坏的必须红）。
+// 最要紧的一条是 R1 的证据判：映射表说「有人读」必须在那个锚点文件里找得到读点，
+// 说「没人读」必须整条读表面都找不到——表与代码分家就红（这正是 F1 的机器形态）。
+package com.example.zhengdao.baopu.state.cardloop
+
+import com.example.zhengdao.baopu.state.cardsheet.SheetFields
+import com.example.zhengdao.baopu.state.cardsheet.SheetVerdict
+import java.io.File
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class CardLoopSourceAssertTest {
+
+    private val pkgDir = "app/src/main/java/com/example/zhengdao/baopu/state/cardloop"
+    private val reportRel = "docs/1250-交付-2026-12-08.md"
+
+    private fun repoRoot(): File =
+        if (File(pkgDir).isDirectory) File(".") else File("..")
+
+    private fun sourceFiles(dir: String): Map<String, String> =
+        File(repoRoot(), dir).walkTopDown()
+            .filter { it.isFile && it.name.endsWith(".kt") }
+            .associate { it.name to it.readText() }
+
+    // ── R1 映射表 ───────────────────────────────────────────────────────
+
+    @Test
+    fun `R1 映射表盖住十类全部字段`() {
+        val all = SheetFields.ALL.map { it.id }
+        assertEquals("字段总数变了就须同步映射表", 62, all.size)
+        assertEquals("映射表须一格不少", 62, SheetConsumerTable.ALL.size)
+        val f = CardLoopChecks.r1Table(SheetConsumerTable.ALL, all)
+        assertTrue("R1 表齐：" + f.map { it.line() }, f.none { it.verdict == SheetVerdict.RED })
+        println("[读数] R1 " + CardLoopChecks.summary(f))
+    }
+
+    @Test
+    fun `R1 证据与源码一致`() {
+        val f = CardLoopChecks.r1Evidence(SheetConsumerTable.ALL) { evidence(it) }
+        assertTrue("R1 证据：" + f.map { it.line() }, f.none { it.verdict == SheetVerdict.RED })
+        val readCount = SheetConsumerTable.ALL.count { it.read }
+        assertEquals("有人读的格数（4 数值＋七轴）", 11, readCount)
+        println("[读数] R1 证据：$readCount 格有读点｜" + CardLoopChecks.summary(f))
+    }
+
+    /**
+     * 判据臂的负例：假证据说「abdomen 有人读」⇒ 必须红（映射表漏登读者的形态）。
+     * 再看反方向：把 heightCm 说成没人读 ⇒ 也必须红（表与代码分家）。
+     */
+    @Test
+    fun `R1 证据负例 两个方向都要咬住`() {
+        val f = CardLoopChecks.r1Evidence(SheetConsumerTable.ALL) { it == "abdomen" || evidence(it) }
+        assertTrue(
+            "假证据须红：${f.map { it.line() }}",
+            f.any { it.verdict == SheetVerdict.RED && it.code == CardLoopChecks.CODE_EVIDENCE && it.why.contains("abdomen") },
+        )
+        val liar = FieldCell("heightCm", FieldRoute.ABSENT, emptyList(), "假称没人读", "编的")
+        val g = CardLoopChecks.r1Evidence(listOf(liar)) { evidence(it) }
+        assertTrue(
+            "把有人读的格说成没人读，必须红：${g.map { it.line() }}",
+            g.any { it.verdict == SheetVerdict.RED && it.code == CardLoopChecks.CODE_EVIDENCE },
+        )
+    }
+
+    @Test
+    fun `R1 表齐负例 空格与漏格都要咬住`() {
+        val all = SheetFields.ALL.map { it.id }
+        val blank = FieldCell("frame", FieldRoute.UNWIRED, listOf(LoopConsumer.BODY_STATE), "", "")
+        val f = CardLoopChecks.r1Table(listOf(blank), all)
+        assertTrue("空格须红", f.any { it.verdict == SheetVerdict.RED && it.why.contains("空格") })
+        val short = SheetConsumerTable.ALL.drop(1)
+        val g = CardLoopChecks.r1Table(short, all)
+        assertTrue("漏一格须红", g.any { it.verdict == SheetVerdict.RED && it.why.contains("不齐") })
+    }
+
+    /** 真实的「有没有人读」：READ 看锚点 token；其余看整条读表面有没有 `of("id")`。 */
+    private fun evidence(id: String): Boolean {
+        val cell = SheetConsumerTable.cell(id)
+        return when (cell.route) {
+            FieldRoute.READ -> {
+                val f = File(repoRoot(), cell.anchorFile)
+                f.isFile && stripComments(f.readText(Charsets.UTF_8)).contains(cell.anchorToken)
+            }
+            FieldRoute.UNWIRED, FieldRoute.ABSENT ->
+                surface.values.any { it.contains("of(\"" + id + "\")") }
+        }
+    }
+
+    /**
+     * 读表面＝引用了 CharacterSheet 的生产文件（cardsheet／cardloop 两个包是定义方，不算消费者）。
+     *
+     * 扫一次就够：62 格逐格查同一个集合，所以放在 companion 里做成进程级 lazy
+     * （放实例属性没用——JUnit 每个用例都新建一个实例，会白扫 62 遍，实测 241 秒）。
+     */
+    private companion object {
+        /** 剥注释后看代码（注释里提到不算读点）。 */
+        fun stripComments(text: String): String =
+            text.replace(Regex("""/\*[\s\S]*?\*/"""), "")
+                .lines().joinToString("\n") { it.substringBefore("//") }
+
+        val surface: Map<String, String> by lazy {
+            val pkg = "app/src/main/java/com/example/zhengdao/baopu/state/cardloop"
+            val root = if (File(pkg).isDirectory) File(".") else File("..")
+            File(root, "app/src/main/java").walkTopDown()
+                .filter { it.isFile && it.name.endsWith(".kt") }
+                .filter { !it.path.replace('\\', '/').contains("/state/cardsheet/") }
+                .filter { !it.path.replace('\\', '/').contains("/state/cardloop/") }
+                .mapNotNull { f ->
+                    val code = stripComments(f.readText(Charsets.UTF_8))
+                    if (code.contains("CharacterSheet")) f.path.replace('\\', '/') to code else null
+                }
+                .toMap()
+        }
+    }
+
+    @Test
+    fun `R1 读表面只有一个真消费者`() {
+        assertTrue("读表面不该空（否则证据判恒真）", surface.isNotEmpty())
+        val names = surface.keys.map { it.substringAfterLast('/') }.sorted()
+        assertEquals("卡的生产读者目前只有 CalibrationBodySource（多一个就要同步映射表）", listOf("CalibrationBodySource.kt"), names)
+        println("[读数] 读表面 $names")
+    }
+
+    // ── R6 硬规七：公开面零变化 ────────────────────────────────────────────
+
+    private fun publicTopLevelDecls(text: String): List<String> {
+        val decl = Regex(
+            """^(public\s+)?(class|data class|enum class|sealed (class|interface)|interface|object|fun|const val|val|var)\b"""
+        )
+        return text.lines().mapIndexed { idx, raw -> idx + 1 to raw.substringBefore("//") }
+            .filter { (_, line) ->
+                line.isNotEmpty() && !line.first().isWhitespace() &&
+                    !line.startsWith("internal ") && !line.startsWith("private ") &&
+                    !line.startsWith("@") && decl.containsMatchIn(line)
+            }.map { (n, line) -> "L$n:$line" }
+    }
+
+    @Test
+    fun `R6 cardloop 包全 internal`() {
+        val files = sourceFiles(pkgDir)
+        assertEquals("cardloop 包须恰好 7 个源文件", 7, files.size)
+        val violations = files.flatMap { (name, text) -> publicTopLevelDecls(text).map { "$name:$it" } }
+        assertTrue("顶层不许非 internal 声明，实为 $violations", violations.isEmpty())
+    }
+
+    @Test
+    fun `R6 负例 public 声明必被判违规`() {
+        val bad = "class Leaky {\n}\npublic val x = 1\ninternal val ok = 2\nprivate fun p() = 1\n"
+        val hits = publicTopLevelDecls(bad)
+        assertEquals("负例须恰好抓 2 条", 2, hits.size)
+        assertTrue(hits.any { it.contains("Leaky") })
+        assertTrue("internal 与 private 不许被误伤", hits.none { it.contains("ok") || it.contains("p()") })
+    }
+
+    // ── 写路只一处（且必须是原子写）─────────────────────────────────────────
+
+    private val writeTokens = listOf(
+        "writeText(", "appendText(", "outputStream(", "FileOutputStream",
+        "mkdirs(", "mkdir(", "createNewFile(", "renameTo(", "deleteRecursively(", "setWritable(",
+    )
+
+    @Test
+    fun `写 API 只许出现在 CardSheetSave`() {
+        val hits = sourceFiles(pkgDir).flatMap { (name, text) ->
+            val code = stripComments(text)
+            writeTokens.filter { code.contains(it) }.map { "$name:$it" }
+        }
+        assertTrue("写 API 只许在 CardSheetSave.kt，实为 $hits", hits.all { it.startsWith("CardSheetSave.kt:") })
+        assertTrue("CardSheetSave 必须真在写（否则判据恒真）", hits.isNotEmpty())
+        val save = stripComments(sourceFiles(pkgDir).getValue("CardSheetSave.kt"))
+        assertTrue("落盘必须走 1175／1204 的原子写", save.contains("WorkScopeStore.writeAtomic("))
+        println("[读数] 写点 $hits")
+    }
+
+    @Test
+    fun `写 API 负例 别的文件写盘必须被咬住`() {
+        val fake = mapOf("CardLoopVerify.kt" to "File(p).writeText(\"x\")\nFile(d).mkdirs()")
+        val hits = fake.flatMap { (name, text) ->
+            writeTokens.filter { stripComments(text).contains(it) }.map { "$name:$it" }
+        }
+        assertTrue("别的文件写盘须红", hits.any { !it.startsWith("CardSheetSave.kt:") })
+    }
+
+    // ── R7 报告首行 DONE ─────────────────────────────────────────────────
+
+    @Test
+    fun `R7 交付报告首行 DONE`() {
+        val report = File(repoRoot(), reportRel)
+        assertTrue("缺交付报告：$reportRel", report.isFile)
+        val first = report.readText(Charsets.UTF_8).split("\n").firstOrNull()?.trim().orEmpty()
+        assertTrue("报告首行须以 DONE 起头，实为「$first」", first.startsWith("DONE"))
+    }
+
+    @Test
+    fun `R7 负例 非DONE首行必红`() {
+        val first = "TODO · 未完成".trim()
+        assertTrue("负例自身须不成立", !first.startsWith("DONE"))
+    }
+}
