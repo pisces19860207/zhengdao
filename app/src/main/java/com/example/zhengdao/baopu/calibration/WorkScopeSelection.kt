@@ -26,6 +26,8 @@ import androidx.core.content.edit
 import com.example.zhengdao.baopu.BaopuRuntime
 import com.example.zhengdao.baopu.state.cardsheet.CardSheetTemplate
 import com.example.zhengdao.baopu.state.workscope.IndexEntry
+import com.example.zhengdao.baopu.state.workscope.IndexRebuild
+import com.example.zhengdao.baopu.state.workscope.IndexRebuildState
 import com.example.zhengdao.baopu.state.workscope.WorkScopeIndex
 import com.example.zhengdao.baopu.state.workscope.WorkScopePaths
 import com.example.zhengdao.baopu.state.workscope.WorkScopeStore
@@ -40,8 +42,21 @@ internal object WorkScopeSelection {
     /** 偏好键：当前作品 slug。缺键＝未归作品（不是空串，空串与 null 在闸里等价）。 */
     const val KEY: String = "current_slug"
 
+    /**
+     * 1267 C：最近一次索引对账的失败回执文本（只记失败，成功/未生成清空）。
+     *
+     * 1250 的病根：`ensureIndex` 调 `writeAtomic` 后**没检查 Boolean**，索引没建成界面不说。
+     * 本批让 `ensureIndex` 检查返回值，失败在这里留一条可读记录（"索引未重建：…"）。
+     * 只存文字不存身体数据；internal，公开面零变化（硬规七）。
+     */
+    internal var lastIndexRebuildDetail: String = ""
+        private set
+
     /** 运行时缝现在是什么（装配层读的就是它）。 */
     fun current(): String? = BaopuRuntime.workScopeSlug
+
+    /** 清回执（测试夹具用；生产每次 apply 自己覆盖）。 */
+    internal fun clearIndexRebuildDetail() { lastIndexRebuildDetail = "" }
 
     /**
      * 生产写入：用户点选 / 清空（设置页唯一入口）。
@@ -68,12 +83,33 @@ internal object WorkScopeSelection {
      * [root] 为 null ⇒ 不碰磁盘（恢复时由 `install` 已经接好的工作区缝负责取数）。
      * 写 `BaopuRuntime.workScopeSlug` 这一行是**全仓唯一**的生产赋值点（R1）。
      */
-    fun apply(raw: String?, root: File?, persist: ((String?) -> Unit)? = null): String? {
+    /**
+     * 生产写入（唯一签名，1249 三参数口径一字未改——尾随 lambda 仍绑到 persist）。
+     */
+    fun apply(raw: String?, root: File?, persist: ((String?) -> Unit)? = null): String? =
+        applyWithIndexWrite(raw, root, persist, null)
+
+    /**
+     * 1267 C 注入版：仅供测试注入索引写失败（[writeTemp] 为 null 走生产整段写）。
+     * 与 [apply] 同一条逻辑，不另立写路；三参数签名保持不变，既有调用点零改动。
+     */
+    internal fun applyWithIndexWrite(
+        raw: String?,
+        root: File?,
+        persist: ((String?) -> Unit)?,
+        writeTemp: ((File, String) -> Unit)?,
+    ): String? {
         // 归一校验：空 / `..` / 斜杠 / 控制字符 / 超长 ⇒ null（未归作品），不折成别的名字。
         val valid = WorkScopePaths.validSlug(raw)
         BaopuRuntime.workScopeSlug = valid
         persist?.invoke(valid)
-        if (valid != null && root != null) ensureIndex(root, valid)
+        if (valid != null && root != null) {
+            // 1267 C：写失败不再无声——回执写进 lastIndexRebuildDetail，调用方读得到。
+            val rebuild = if (writeTemp == null) ensureIndex(root, valid) else ensureIndex(root, valid, writeTemp)
+            lastIndexRebuildDetail = if (rebuild.state == IndexRebuildState.FAILED) rebuild.detail else ""
+        } else {
+            lastIndexRebuildDetail = ""
+        }
         // 指纹里含作品 slug 与卡摘要：换作品必须重建，不能拿上一个作品的快照顶。
         CalibrationAssembly.rebuild()
         return valid
@@ -96,13 +132,25 @@ internal object WorkScopeSelection {
 
     /**
      * 索引对账（机器索引的唯一生产生成点）：按磁盘重算 `_index.json`。
-     * 作品没有 角色/ 目录 ⇒ 直接返回，一个目录都不造（新作品零预填）。
+     * 作品没有 角色/ 目录 ⇒ 返 NO_ROLE_DIR，一个目录都不造（新作品零预填）。
+     *
+     * 1267 C：检查 `writeAtomic` 的 Boolean——写失败返 FAILED 带"索引未重建"理由，
+     * 不再无条件当成功。[writeTemp] 仅测试注入写失败，生产永远走默认整段写。
      */
-    private fun ensureIndex(root: File, slug: String) {
+    internal fun ensureIndex(
+        root: File,
+        slug: String,
+        writeTemp: (File, String) -> Unit = { f, t -> f.writeText(t, Charsets.UTF_8) },
+    ): IndexRebuild {
         val roleRoot = File(root, WorkScopePaths.workDir(slug) + "/" + WorkScopePaths.ROLE_DIR)
-        if (!roleRoot.isDirectory) return
+        if (!roleRoot.isDirectory) {
+            return IndexRebuild(IndexRebuildState.NO_ROLE_DIR, detail = "无角色目录，索引未生成（非失败）")
+        }
         val text = WorkScopeIndex.render(slug, roster(roleRoot))
-        WorkScopeStore.writeAtomic(File(root, WorkScopePaths.indexRel(slug)), text)
+        if (!WorkScopeStore.writeAtomic(File(root, WorkScopePaths.indexRel(slug)), text, writeTemp)) {
+            return IndexRebuild(IndexRebuildState.FAILED, detail = "索引未重建：写入失败（$slug）")
+        }
+        return IndexRebuild(IndexRebuildState.REBUILT, text = text)
     }
 
     /**

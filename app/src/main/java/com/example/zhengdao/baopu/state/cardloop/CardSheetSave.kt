@@ -14,6 +14,16 @@
 //   ④ 自读回（写出去的文本必须能被 1207 读回成 Loaded；读不回就别落地）。
 //
 // 落盘用 1175／1204 的 writeAtomic：唯一临时件 → 回读逐字校验 → 原子替换。
+//
+// 第一千二百六十七批 · 保存边界收口（两处病根，开工前已核）：
+//   A. 1250 的 save() 只查授权／回执／冻结／1207 自读回，**没重跑 r4Partition**、没独立查 ABSENT
+//      路由 ⇒ 绕过编辑器直接 new 一张 CardDraft 就能把「没人读的字段」写进卡。本批在 save() 内、
+//      落盘前重跑字段路由闸（复用 CardLoopChecks.r4Partition，不造第二套），并直接扫卡实体里
+//      的 ABSENT 字段——集合声明与卡实体两条路都堵死。校验放保存口，不放上游编辑口。
+//   B. 读 existing.revision → 算 +1 → writeAtomic(REPLACE_EXISTING) 之间无锁 ⇒ 两并发都读到
+//      同一 revision，后者静默覆盖。本批承 1175／1224 的 CREATE_NEW／O_EXCL 目标独占：
+//      读-算-写全在 claimTarget 独占区内，抢不到明确回 SAVE-REVISION-CONFLICT（败方读得到成因），
+//      finally 归还声明。writeAtomic 只保证「不半截」，不冒充并发安全。
 package com.example.zhengdao.baopu.state.cardloop
 
 import com.example.zhengdao.baopu.calibration.CardSheetPort
@@ -28,6 +38,7 @@ import com.example.zhengdao.baopu.state.cardsheet.SheetGroup
 import com.example.zhengdao.baopu.state.cardsheet.SheetLoadResult
 import com.example.zhengdao.baopu.state.cardsheet.SheetMeta
 import com.example.zhengdao.baopu.state.form.ZoneColor
+import com.example.zhengdao.baopu.state.cardsheet.SheetVerdict
 import com.example.zhengdao.baopu.state.workscope.WorkScopePaths
 import com.example.zhengdao.baopu.state.workscope.WorkScopeStore
 import java.io.File
@@ -42,6 +53,10 @@ internal object CardSheetSave {
     const val CODE_UNREADABLE_TARGET = "SAVE-UNREADABLE-TARGET"
     const val CODE_SELF_UNREADABLE = "SAVE-SELF-UNREADABLE"
     const val CODE_WRITE_FAIL = "SAVE-WRITE-FAIL"
+    /** 1267 A：保存口重跑字段路由闸，含无消费者字段／集合声明不齐，一律拒。 */
+    const val CODE_ROUTE_REJECTED = "SAVE-ROUTE-REJECTED"
+    /** 1267 B：revision 目标独占没抢到（另一路正在保存），明确未覆盖。 */
+    const val CODE_REVISION_CONFLICT = "SAVE-REVISION-CONFLICT"
 
     /** 1201 §2.3 的 mode 取值域，逐字三条。 */
     val MODES: List<String> = listOf("manual", "generated", "migration-1201")
@@ -54,8 +69,20 @@ internal object CardSheetSave {
      * 保存。成功返回 [SaveResult.Written]（含重读回来的卡），失败一律带 code。
      *
      * [root] 是工作区根；卡路径由 1207 的 [CardSheetTemplate.cardFile] 归一，越界即拒。
+     * [beforeClaim]／[afterClaim] 仅并发夹具注入（让两线程在抢锁前后确定性汇合），
+     * 生产永远走默认空实现。两个钩子都不碰卡内容，只是同步点。
+     *
+     * 顺序（1267 收口后）：授权 → 回执 → **字段路由闸（A）** → 路径 → **目标独占（B）**
+     * → 读旧卡算 revision → 冻结 → 渲染 → 自读回 → 原子写 → finally 归还独占。
      */
-    fun save(root: File, draft: CardDraft, grant: SaveGrant, receipt: SaveReceipt): SaveResult {
+    fun save(
+        root: File,
+        draft: CardDraft,
+        grant: SaveGrant,
+        receipt: SaveReceipt,
+        beforeClaim: () -> Unit = {},
+        afterClaim: () -> Unit = {},
+    ): SaveResult {
         if (grant != SaveGrant.USER_CONFIRMED) {
             return SaveResult.Refused(
                 CODE_NO_GRANT,
@@ -63,6 +90,10 @@ internal object CardSheetSave {
             )
         }
         badReceipt(receipt)?.let { return SaveResult.Refused(CODE_BAD_RECEIPT, it) }
+
+        // ⓪ 1267 A：保存口重跑字段路由闸——绕过编辑器构造的 draft 在这里被拦，不许靠上游自觉。
+        //    两条独立路径：mapped/absent 集合声明（r4Partition）＋卡实体里真填的 ABSENT 字段。
+        routeRejection(draft)?.let { return SaveResult.Refused(CODE_ROUTE_REJECTED, it) }
 
         val sheet = draft.sheet
         val target = runCatching { CardSheetTemplate.cardFile(root, sheet.work, sheet.roleId) }
@@ -72,9 +103,55 @@ internal object CardSheetSave {
                     "卡路径不合 1167 规则或越出作品作用域：${it.message}",
                 )
             }
+        val rel = CardSheetTemplate.cardRelPath(sheet.work, sheet.roleId)
 
-        // ③ 之前先读旧卡算 revision：走装配层门面 CardSheetPort（本包不许直调 loadSheet，
-        //    1207 的 R5 管的是调用点，与谁建了新包无关）。
+        // ① 1267 B：读-算-写串行化到目标独占区（CREATE_NEW／O_EXCL，1175/1224 同思路）。
+        //    writeAtomic 的 REPLACE_EXISTING 只保证不半截，不保证不互相覆盖——并发安全靠这把锁。
+        beforeClaim()
+        if (!WorkScopeStore.claimTarget(target)) {
+            return SaveResult.Refused(
+                CODE_REVISION_CONFLICT,
+                "另一路正在保存这张卡（目标独占未抢到），本次未覆盖：$rel",
+            )
+        }
+        afterClaim()
+        return try {
+            saveClaimed(root, sheet, receipt, target, rel)
+        } finally {
+            WorkScopeStore.releaseClaim(target)
+        }
+    }
+
+    /**
+     * 1267 A：保存口字段路由闸。返回拒绝理由（null＝过）。
+     *
+     * ① 集合声明层：复用 1207/1250 的 [CardLoopChecks.r4Partition]，不另立判据——
+     *    mapped∪absent 须盖住全部字段、不许既填又标 absent、不许填 ABSENT 路由的格。
+     * ② 卡实体层：直接扫十类 SET 类里真带值的字段，凡是 [FieldRoute.ABSENT] 就拒。
+     *    这一条独立于 mapped 声明——伪造一份「看着齐」的集合挡不住卡里真填了没人读的格。
+     */
+    private fun routeRejection(draft: CardDraft): String? {
+        val all = SheetFields.ALL.map { it.id }
+        val part = CardLoopChecks.r4Partition(SheetConsumerTable.ALL, draft.mapped, draft.absent, all)
+        val reds = part.filter { it.verdict == SheetVerdict.RED }
+        if (reds.isNotEmpty()) return "字段路由不合：${reds.joinToString("；") { it.code + ":" + it.why }}"
+        val absentFilled = draft.sheet.groups.values
+            .flatMap { it.values.keys }
+            .filter { SheetConsumerTable.known(it) && SheetConsumerTable.cell(it).route == FieldRoute.ABSENT }
+        return if (absentFilled.isEmpty()) null
+        else "卡实体里填了没有消费者的字段（ABSENT 只许缺席）：${absentFilled.sorted().joinToString("、")}"
+    }
+
+    /** 目标独占区内：读旧卡 → 算 revision → 冻结 → 渲染 → 自读回 → 原子写。 */
+    private fun saveClaimed(
+        root: File,
+        sheet: CharacterSheet,
+        receipt: SaveReceipt,
+        target: File,
+        rel: String,
+    ): SaveResult {
+        // 读旧卡算 revision：走装配层门面 CardSheetPort（本包不许直调 loadSheet，
+        // 1207 的 R5 管的是调用点，与谁建了新包无关）。
         val existing = runCatching { CardSheetPort.load(root, sheet.work, sheet.roleId) }
             .getOrElse { return SaveResult.Refused(CODE_BAD_EXISTING, "已有卡读不了：${it.message}") }
 
@@ -107,7 +184,6 @@ internal object CardSheetSave {
             ),
         )
         val text = render(frozen)
-        val rel = CardSheetTemplate.cardRelPath(sheet.work, sheet.roleId)
 
         // ④ 自读回：自己render 出来的文本，1207 必须读成 Loaded，否则不落地。
         val back = CardSheetLoad.parseSheet(rel, text, sheet.work, sheet.roleId)
