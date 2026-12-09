@@ -10,8 +10,13 @@
 //
 // ⚠ 自检不许用「文件含某字面量」当唯一判据：下面凡是用源码锚点的，都配了同一把尺的
 // 变异自证（改坏一处必须变红），否则「恒真」这种假绿会一路绿到交付。
+//
+// 1270：接线锚点从「文件＋行号」改成「文件＋锚文，全文唯一命中」——照 1263 同一套，
+// 复用 1128 的 ContentAnchor，不给本单另造第二套唯一子串实现。
 package com.example.zhengdao.baopu.cards
 
+import com.example.zhengdao.ContentAnchor
+import com.example.zhengdao.SrcRoots
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -35,6 +40,9 @@ class OutputProduceWireTest {
     private val screen by lazy { src("src/main/java/com/example/zhengdao/ui/baopu/BaopuScreen.kt") }
     private val controller by lazy { src("src/main/java/com/example/zhengdao/ui/baopu/BaopuChatController.kt") }
     private val templateText by lazy { src("src/main/assets/baopu/cards/output.produce.json") }
+    // SrcRoots 认「app/…」与「src/…」两种写法；锚点表统一用带 app/ 的仓内相对路径。
+    private val screenAnchorRel = "app/src/main/java/com/example/zhengdao/ui/baopu/BaopuScreen.kt"
+    private val controllerAnchorRel = "app/src/main/java/com/example/zhengdao/ui/baopu/BaopuChatController.kt"
 
     private val messages = CitationMessages(
         prefix = "依据：",
@@ -65,6 +73,63 @@ class OutputProduceWireTest {
         personaRel = "抱朴记忆/人设-本项目.md",
         webHits = emptyList(),
     )
+
+    // ── R3：接线锚点逐条对磁盘（文件＋锚文，不读行号） ────────────────────
+    //
+    // 2026-12-09（1270）：原来判据四用 `indexOf` 现算行号再断言 `lineNo > 0`——
+    // 这是恒真断言，谁在 BaopuScreen.kt 顶部加几行注释都跟它无关；真要用的话反而会
+    // 变成「行一漂就红」的假红。改成「文件＋锚文」，锚文在该文件里必须**全文唯一命中**
+    // （count == 1）：找不到红，出现两次也红（锚不独特就换锚，不许放宽成「至少一次」）。
+    // 判据不另造：直接用 1128 的 ContentAnchor，与 1095 的 INDEX_ANCHORS 同一口径。
+    private val wireAnchors: List<Triple<String, String, String>> = listOf(
+        Triple("产出入口", screenAnchorRel, "val admission = OutputCards.push("),
+        Triple("入口的第二参数", screenAnchorRel, "OutputCitationSources.exists(offer.view)"),
+        Triple("查询口保持原样", screenAnchorRel, "resultCards = ResultCards.push(resultCards, card)"),
+        Triple("产出写回卡区", screenAnchorRel, "resultCards = admission.state"),
+        Triple("拒了给原因", screenAnchorRel, "controller.noteProduceCardRejected("),
+        Triple("查询口落账", screenAnchorRel, "CardLedger.line(CardLedger.Kind.QUERY, null, resultCards)"),
+        Triple("产出口落账", screenAnchorRel, "CardLedger.line(CardLedger.Kind.PRODUCE, admission.verdict, resultCards)"),
+        Triple("收尾请求声明", controllerAnchorRel, "private fun offerProduceCardOnSettle() {"),
+        Triple("收尾读本轮产物", controllerAnchorRel, "val artifacts = engine.roundArtifacts.value"),
+        Triple("无产出不发请求", controllerAnchorRel, "if (artifacts.isEmpty()) return"),
+    )
+
+    @Test
+    fun `R3_产出接线锚点全文唯一命中`() {
+        assertEquals("本单钉十处接线锚点", 10, wireAnchors.size)
+        wireAnchors.forEach { (what, rel, anchor) ->
+            assertTrue("锚文至少 20 字才算独特：$what｜$anchor", anchor.length >= 20)
+            assertTrue("锚文必须含标识符：$what｜$anchor", anchor.any { it.isLetter() })
+            val text = SrcRoots.find(rel).readText()
+            val hitLine = text.lines().firstOrNull { anchor in it }?.trim().orEmpty()
+            assertTrue("锚文不许落在注释行：$what｜$anchor", !hitLine.startsWith("//") && !hitLine.startsWith("*"))
+            val bad = ContentAnchor.violationsOf(rel, anchor)
+            assertTrue("锚文须在文件里全文唯一命中：$what｜${bad.joinToString("；")}", bad.isEmpty())
+            println("── $what：$rel（唯一命中）──")
+        }
+    }
+
+    /** 自检（负例一）：锚文改一个字就红——防止「命中」只是碰巧。 */
+    @Test
+    fun `R3负例_锚文改一个字就得红`() {
+        val (_, rel, anchor) = wireAnchors.first()
+        val text = SrcRoots.find(rel).readText()
+        assertTrue("原锚文必须唯一命中，负例才有意义", ContentAnchor.violations(text, anchor).isEmpty())
+        val changed = anchor.dropLast(1) + "！"
+        val bad = ContentAnchor.violations(text, changed)
+        assertTrue("改一个字必须判红，实际：$bad", bad.any { "没找到" in it })
+    }
+
+    /** 自检（负例二）：同一句锚文出现两次 ⇒ 也不算过（要的是唯一，不是「至少一次」）。 */
+    @Test
+    fun `R3负例_锚文出现两次就得红`() {
+        val (_, rel, anchor) = wireAnchors.first()
+        val text = SrcRoots.find(rel).readText()
+        assertTrue("原锚文必须唯一命中，负例才有意义", ContentAnchor.violations(text, anchor).isEmpty())
+        val once = text.lines().first { anchor in it }
+        val bad = ContentAnchor.violations(text + "\n" + once + "\n", anchor)
+        assertTrue("出现两次必须判红（须报 2 次），实际：$bad", bad.any { "出现 2 次" in it })
+    }
 
     // ── 判据①：无依据的产出 ⇒ 不出卡，且给出原因 ─────────────────────────
 
@@ -164,10 +229,8 @@ class OutputProduceWireTest {
                 controller.contains("val artifacts = engine.roundArtifacts.value") &&
                 controller.contains("if (artifacts.isEmpty()) return"),
         )
-        // 给它一条真实的 文件:行，报告与验收都按它核
-        val at = screen.indexOf("OutputCards.push(")
-        val lineNo = screen.substring(0, at).count { it == '\n' } + 1
-        assertTrue("BaopuScreen.kt:$lineNo", lineNo > 0)
+        // 1270：原来在这里现算 `lineNo` 再断言 `lineNo > 0`（恒真）；行号判据已删，
+        // 位置证据交给上面的 R3 —— 文件＋锚文全文唯一命中，顶部插入注释不会假红。
     }
 
     private fun produceExit(code: String): Boolean =

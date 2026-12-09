@@ -3,16 +3,27 @@
 //
 // 第七百七十五批 · 子区层：下游引用账（判据①）与 id 冻结（「别改名」的机器门禁）。
 // 只读源码，零写盘、零临时目录（水位口径）。
+//
+// 1270：证据行从「文件:行 + 那一行原文」改成「文件 + 锚文，全文唯一命中」——照 1263
+// 同一套，复用 1128 的 ContentAnchor；证据里的行号只当历史标签，判据一个都不读。
 package com.example.zhengdao.baopu.state.subzone
 
+import com.example.zhengdao.ContentAnchor
+import com.example.zhengdao.SrcRoots
 import com.example.zhengdao.baopu.state.bodyparts.BodyPartGuard
 import com.example.zhengdao.baopu.state.bodyparts.Verdict
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 
 class SubzoneRefsTest {
+
+    // 三条按语义点名的证据锚：原来写死 ImpactMatrix.kt:107 / :174、ImpactSheet.kt:45，
+    // 上游加一行注释就假红；现在只认锚文，行号一个都不读。
+    private val fullTableEvidenceAnchor =
+        "require(SUBZONE_SITE.keys == SubzoneId.entries.toSet()) { \"775 真 id 必须恰好映射十四个\" }"
+    private val separationEvidenceAnchor = "fun sensitivitySeparated(): Boolean = ForceKind.entries.all { force ->"
+    private val sheetExitEvidenceAnchor = "subzone = input.subzone,"
 
     // ── 判据①：每个 id 都有下游引用 ──────────────────────────────────────
 
@@ -142,8 +153,8 @@ class SubzoneRefsTest {
             assertTrue("$code 未逐 code 指向 $site", ref.evidence.contains("$code → $site"))
         }
         assertEvidenceLines(ref.evidence, 16)
-        assertTrue("全表完整性证据行须重贴", ref.evidence.contains("ImpactMatrix.kt:107"))
-        assertTrue("真 id 分离证据行须重贴", ref.evidence.contains("ImpactMatrix.kt:174"))
+        assertTrue("全表完整性证据锚须重贴", hasEvidenceAnchor(ref.evidence, fullTableEvidenceAnchor))
+        assertTrue("真 id 分离证据锚须重贴", hasEvidenceAnchor(ref.evidence, separationEvidenceAnchor))
     }
 
     @Test
@@ -154,8 +165,8 @@ class SubzoneRefsTest {
         assertEquals(SubzoneRefs.Codes, ref.codes)
         assertEquals("全表（${SubzoneRefs.Codes.size}）", ref.scope)
         assertEvidenceLines(ref.evidence, 2)
-        assertTrue("886 完整映射证据须在场", ref.evidence.contains("ImpactMatrix.kt:107"))
-        assertTrue("886 出口真地址证据须在场", ref.evidence.contains("ImpactSheet.kt:45"))
+        assertTrue("886 完整映射证据锚须在场", hasEvidenceAnchor(ref.evidence, fullTableEvidenceAnchor))
+        assertTrue("886 出口真地址证据锚须在场", hasEvidenceAnchor(ref.evidence, sheetExitEvidenceAnchor))
     }
 
     @Test
@@ -174,17 +185,53 @@ class SubzoneRefsTest {
         }
     }
 
-    private fun assertEvidenceLines(evidence: String, minimum: Int) {
-        val evidenceLines = evidence.lines().filter { it.contains(".kt:") }
-        assertTrue("证据行至少 $minimum 行", evidenceLines.size >= minimum)
-        for (line in evidenceLines) {
-            val match = Regex("""(app/src/main/java/[^\s`]+\.kt):([1-9]\d*) `([^`]+)`$""").find(line)
-            assertTrue("证据行末必须同时给文件:行与那一行原文：$line", match != null)
-            val path = match!!.groupValues[1]
-            val lineNo = match.groupValues[2].toInt()
-            val source = sourceLine(path, lineNo)
-            assertEquals("$path:$lineNo 必须与同一行所贴原文一致：$line", source, match.groupValues[3])
+    /**
+     * 1270：证据行只认「文件路径＋反引号里的锚文」；`:数字` 那段是账本的历史标签，
+     * 既不解析也不核对——上游顶部插注释、行号整段漂，本判据照绿。
+     */
+    private fun evidenceAnchors(evidence: String): List<Pair<String, String>> {
+        val shape = Regex("""(app/src/main/java/[^\s`:]+\.kt):[^\s`]+ `([^`]+)`$""")
+        return evidence.lines().mapNotNull { raw ->
+            shape.find(raw.trim())?.let { m -> m.groupValues[1] to m.groupValues[2] }
         }
+    }
+
+    private fun hasEvidenceAnchor(evidence: String, anchor: String): Boolean =
+        evidenceAnchors(evidence).any { it.second == anchor }
+
+    private fun assertEvidenceLines(evidence: String, minimum: Int) {
+        val pairs = evidenceAnchors(evidence)
+        assertTrue("证据锚至少 $minimum 行（实际 ${pairs.size}）", pairs.size >= minimum)
+        pairs.forEach { (path, anchor) ->
+            assertTrue("锚文至少 20 字才算独特：$path｜$anchor", anchor.length >= 20)
+            assertTrue("锚文必须含标识符：$anchor", anchor.any { it.isLetter() })
+            val source = SrcRoots.find(path).readText()
+            val hitLine = source.lines().firstOrNull { anchor in it }?.trim().orEmpty()
+            assertTrue("锚文不许落在注释行：$anchor", !hitLine.startsWith("//") && !hitLine.startsWith("*"))
+            val bad = ContentAnchor.violationsOf(path, anchor)
+            assertTrue("$path 锚文须全文唯一命中：$anchor｜${bad.joinToString("；")}", bad.isEmpty())
+        }
+    }
+
+    /** 自检（负例一）：锚文改一个字就红——防止「命中」只是碰巧。 */
+    @Test
+    fun `R3负例_锚文改一个字就得红`() {
+        val (path, anchor) = evidenceAnchors(SubzoneRefs.downstreamRefs.first().evidence).first()
+        val text = SrcRoots.find(path).readText()
+        assertTrue("原锚文必须唯一命中，负例才有意义", ContentAnchor.violations(text, anchor).isEmpty())
+        val bad = ContentAnchor.violations(text, anchor.dropLast(1) + "！")
+        assertTrue("改一个字必须判红，实际：$bad", bad.any { "没找到" in it })
+    }
+
+    /** 自检（负例二）：同一句锚文出现两次 ⇒ 也不算过（要的是唯一，不是「至少一次」）。 */
+    @Test
+    fun `R3负例_锚文出现两次就得红`() {
+        val (path, anchor) = evidenceAnchors(SubzoneRefs.downstreamRefs.first().evidence).first()
+        val text = SrcRoots.find(path).readText()
+        assertTrue("原锚文必须唯一命中，负例才有意义", ContentAnchor.violations(text, anchor).isEmpty())
+        val once = text.lines().first { anchor in it }
+        val bad = ContentAnchor.violations(text + "\n" + once + "\n", anchor)
+        assertTrue("出现两次必须判红（须报 2 次），实际：$bad", bad.any { "出现 2 次" in it })
     }
 
     @Test
@@ -226,12 +273,6 @@ class SubzoneRefsTest {
             }
         }
         assertTrue("假账构造必须被拒绝：${accepted.joinToString("、")}", accepted.isEmpty())
-    }
-
-    private fun sourceLine(path: String, line: Int): String {
-        val file = listOf(File(path), File("../$path")).firstOrNull { it.isFile }
-            ?: throw AssertionError("找不到证据文件：$path")
-        return file.readLines()[line - 1].trim()
     }
 
     @Test
