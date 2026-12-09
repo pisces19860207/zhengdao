@@ -76,8 +76,11 @@ internal object GenitalShapeFeed {
      * 2026-12-08（1249）：`install` 里加了 4 行（把持久化的当前作品放回作用域缝），同一文件的两条
      * 注入点一起下移 4 行 ⇒ 重钉 391 → 417、138 → 142（锚文一字未改；这次是**两条一起红**，
      * 单测在第一条红处就抛，别只改先报的那一条）。
-     * 这不是第一次、也不会是最后一次：**上面那几行注释增删一行，下面的行号就该跟着改**——
-     * 红了先 `grep` 锚文定位、再改数字，别删判据。
+     * 2026-12-09（1263）：判据改成「文件＋锚文，该锚文在文件里**全文唯一命中**」——`line`
+     * 从此**判据不读**（只留给人看的历史账），上面那些重钉行号的记录不再需要续写。
+     * 第 2 条锚文原为 `return state.withGenitalTiers(setting.genital)`：1200 的 `stateOf` 在
+     * 同一文件里复制了同一句（236／389 各一处）⇒ 不再唯一，按 1263 ①「锚不独特要换锚」
+     * 换成 `loadState` 的签名行（该文件里只此一处）。
      *
      * 为什么是这五处：从「作者在 身体.json 写什么」到「738 尾部出一行」的整条链，
      * 每一段都只留一个点——写进门（JSON 段）、解析成档序、挂到 BodyState、按角色认归属、
@@ -94,7 +97,7 @@ internal object GenitalShapeFeed {
             "七档挂上 BodyState（copy 注入，几何不动）",
             "app/src/main/java/com/example/zhengdao/baopu/calibration/CalibrationBodySource.kt",
             236,
-            "return state.withGenitalTiers(setting.genital)",
+            "fun loadState(root: File?): BodyState?",
         ),
         Anchor(
             "字段本体（七个 genital*Tier）",
@@ -116,7 +119,7 @@ internal object GenitalShapeFeed {
         ),
     )
 
-    /** 一处注入点：谁持有、哪一行、那一行长什么样。 */
+    /** 一处注入点：谁持有、哪一行（`line` 只给人读，判据不读）、那一行长什么样（`anchor`，判据读）。 */
     internal data class Anchor(
         val what: String,
         val file: String,

@@ -5,16 +5,16 @@
 // 这一层不测 867 判得好不好（那是 867 自己的五件套），只测**翻译对不对**：
 //   · 七档齐 ⇒ 档名逐字还原成 867 的档；缺一轴 ⇒ 整块不出（不拿中性档凑）；
 //   · 越界／非整数 ⇒ 不出块（不许被 `of()` 静悄悄夹到末档）；
-//   · 五处来源注入点的 file:行 与磁盘逐条对得上（行一漂就红）。
+//   · 五处来源注入点的 file＋锚文 与磁盘对得上（锚文在文件里必须**全文唯一命中**；行一漂不红）。
 package com.example.zhengdao.baopu.state.bodyparts
 
+import com.example.zhengdao.ContentAnchor
 import com.example.zhengdao.SrcRoots
 import com.example.zhengdao.baopu.state.form.BodyState
 import com.example.zhengdao.baopu.state.form.FormFixtures
 import com.example.zhengdao.baopu.state.form.Origin
 import com.example.zhengdao.baopu.state.form.Sourced
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -104,23 +104,49 @@ class GenitalShapeFeedTest {
         assertNotNull(GenitalShapeFeed.blockOf(s))
     }
 
-    // ── R3：五处注入点逐条对磁盘 ──────────────────────────────────────────
+    // ── R3：五处注入点逐条对磁盘（文件＋锚文，不读行号） ────────────────────
+    //
+    // 2026-12-09（1263）：原来是「文件＋行号＋锚文」，谁在上游文件顶部加几行注释、行号一漂，
+    // 这条就红——三天断五次，防的是合并不是错。改成「文件＋锚文」：锚文在该文件里必须
+    // **全文唯一命中**（count == 1）。找不到 ⇒ 红；出现两次也红（重复说明锚不够独特，要换
+    // 更独特的锚，不许放宽成「至少一次」）。行号一个都不读，`Anchor.line` 只剩「给人看的旧账」。
+    //
+    // 判据不另造一套：直接用 1128 的 [ContentAnchor]（全仓唯一的「唯一子串锚」实现），
+    // 与 1095 的 `INDEX_ANCHORS` 同一条口径。
 
     @Test
     fun `R3_五处来源注入点与磁盘逐条对得上`() {
         assertEquals("本单的注入点恰好五处", 5, GenitalShapeFeed.ANCHORS.size)
         GenitalShapeFeed.ANCHORS.forEach { a ->
-            assertTrue("第 ${a.line} 行确实含锚文：${a.file}", holds(a, a.line))
-            println("── ${a.what}：${a.file}:${a.line} ──")
+            assertTrue("锚文至少 20 字才算独特：${a.file}｜${a.anchor}", a.anchor.length >= 20)
+            assertTrue("锚文必须含标识符：${a.anchor}", a.anchor.any { it.isLetter() })
+            val bad = ContentAnchor.violationsOf(a.file, a.anchor)
+            assertTrue("锚文须在文件里全文唯一命中：${a.what}｜${bad.joinToString("；")}", bad.isEmpty())
+            println("── ${a.what}：${a.file}（唯一命中）──")
         }
     }
 
-    /** 自检（负例）：行号偏一行、或锚文换成别的，判据必须当场红——否则上面那条是恒真。 */
+    /** 自检（负例一）：锚文改一个字就红——否则上面那条的「命中」可能只是碰巧。 */
     @Test
-    fun `R3负例_行号偏一行或锚文不符就得红`() {
+    fun `R3负例_锚文改一个字就得红`() {
         val a = GenitalShapeFeed.ANCHORS.first()
-        assertFalse("整体偏一行不许过", holds(a, a.line + 1))
-        assertFalse("锚文不符不许过", holds(a.copy(anchor = "这句话文件里根本不存在"), a.line))
+        val text = textOf(a.file)
+        assertTrue("原锚文必须唯一命中，负例才有意义", ContentAnchor.violations(text, a.anchor).isEmpty())
+        // 只动最后一个字符（`?` → `！`），其余逐字不动。
+        val changed = a.anchor.dropLast(1) + "！"
+        val bad = ContentAnchor.violations(text, changed)
+        assertTrue("改一个字必须判红，实际：$bad", bad.any { "没找到" in it })
+    }
+
+    /** 自检（负例二）：同一句锚文在文件里出现两次 ⇒ 也不算过（要的是唯一，不是「至少一次」）。 */
+    @Test
+    fun `R3负例_锚文出现两次就得红`() {
+        val a = GenitalShapeFeed.ANCHORS.first()
+        val text = textOf(a.file)
+        val once = text.lines().first { it.contains(a.anchor) }
+        val doubled = text + "\n" + once + "\n"
+        val bad = ContentAnchor.violations(doubled, a.anchor)
+        assertTrue("出现两次必须判红（须报 2 次），实际：$bad", bad.any { "出现 2 次" in it })
     }
 
     @Test
@@ -164,10 +190,7 @@ class GenitalShapeFeedTest {
         genitalPhaseTier = levels.getOrNull(6)?.let { tier(it) },
     )
 
-    private fun holds(a: GenitalShapeFeed.Anchor, line: Int): Boolean {
-        val lines = SrcRoots.find(a.file).readLines()
-        return line in 1..lines.size && lines[line - 1].contains(a.anchor)
-    }
+    private fun textOf(rel: String): String = SrcRoots.find(rel).readText()
 
     /** 从 `data class X(…)` 的主构造里抠出 `val 名字:`——用来做「零重名」的真对照，不手抄清单。 */
     private fun fieldNamesOf(rel: String): List<String> {
