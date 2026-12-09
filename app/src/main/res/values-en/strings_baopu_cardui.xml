@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Batch 1268 · Character card UI chain (8-step wizard). Standalone strings file; not part of the BaopuCardStrings map. -->
+    <string name="baopu_cardui_card">Character card</string>
+    <string name="baopu_cardui_open">Create / edit character card</string>
+    <string name="baopu_cardui_desc">Pick work → generate → edit → you confirm → save → freeze → still identical after restart. Nothing is written until you say so.</string>
+
+    <string name="baopu_cardui_s1">Step 1 · Pick work</string>
+    <string name="baopu_cardui_s2">Step 2 · Male lead</string>
+    <string name="baopu_cardui_s3">Step 3 · Generate proposal</string>
+    <string name="baopu_cardui_s4">Step 4 · Edit fields</string>
+    <string name="baopu_cardui_s5">Step 5 · Confirm</string>
+    <string name="baopu_cardui_s6">Step 6 · Save</string>
+    <string name="baopu_cardui_s7">Step 7 · Frozen</string>
+    <string name="baopu_cardui_s8">Step 8 · Restart check</string>
+
+    <string name="baopu_cardui_work_hint">Current work: %1$s</string>
+    <string name="baopu_cardui_work_none">Pick a work in the "Current work" section above first, then come back to create a card.</string>
+    <string name="baopu_cardui_role_label">Male lead role id</string>
+    <string name="baopu_cardui_role_placeholder">e.g. Shen Yan</string>
+    <string name="baopu_cardui_seed_label">Generation seed (same number yields the same card)</string>
+    <string name="baopu_cardui_generate">Generate proposal</string>
+    <string name="baopu_cardui_preview">Proposal preview (with seed): %1$s</string>
+    <string name="baopu_cardui_field_value">%1$s: %2$s</string>
+    <string name="baopu_cardui_not_effective">Not in effect</string>
+    <string name="baopu_cardui_effective">In effect</string>
+    <string name="baopu_cardui_confirm_body">Only after you confirm will anything be written. The card header records writer=user, seed and date, then freezes. Without your confirmation, nothing is written.</string>
+    <string name="baopu_cardui_confirm_yes">Confirm write (I have checked)</string>
+    <string name="baopu_cardui_frozen">Frozen: the card header records who wrote it, when, which seed and which revision; the generator can no longer overwrite it.</string>
+    <string name="baopu_cardui_reload_same">Restart OK: both reads are byte-identical.</string>
+    <string name="baopu_cardui_reload_diff">Restart mismatch: %1$s</string>
+    <string name="baopu_cardui_change">Set</string>
+    <string name="baopu_cardui_close">Close</string>
+    <string name="baopu_cardui_next">Next</string>
+    <string name="baopu_cardui_back">Back</string>
+    <string name="baopu_cardui_error">%1$s: %2$s</string>
+    <string name="baopu_cardui_state_null">No body yet: %1$s</string>
+    <string name="baopu_cardui_missing_zones">Missing zone colors: %1$s</string>
+</resources>

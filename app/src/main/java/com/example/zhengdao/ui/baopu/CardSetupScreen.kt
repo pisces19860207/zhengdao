@@ -1,0 +1,427 @@
+// 独立开发声明：本文件为本项目原创，不含对第三方源码的拷贝。
+//
+// 第一千二百六十八批 · 角色卡八步向导 UI。挂在设置页「当前作品」节下方（复用 1249 选作品）。
+//
+// 三条硬口径在 UI 这一侧的落点：
+//   ① AI 不直接写卡 —— 第 5 步 [ConfirmStep] 只有一个「确认写入」按钮，点了才把 Grant 置 CONFIRMED；
+//      第 6 步的保存只在这个态下发生，未确认走不到（逻辑层 CardSetupFlow.save 有第二道闸）。
+//   ② UI 不自己算 —— 档位清单、生效性、身子状态全从逻辑层（世界模型）取，本文件不写死档名、
+//      不算 660 状态；seed 预览逐字显示生成器给的那一行。
+//   ③ 无读者字段显式 —— 第 4 步 [EditStep] 对 effective=false 的格显示「暂不生效」标签。
+//
+// 追加（承 1260）：state=null 时第 8 步显示 [NullStateBlock]——点名缺失区中文名、说两道门、给下一步。
+//
+// 复杂度纪律：每一步一个独立 @Composable 小函数，主函数只做状态路由（detektWall 圈复杂度 ≤15）。
+package com.example.zhengdao.ui.baopu
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import com.example.zhengdao.R
+import com.example.zhengdao.baopu.BaopuRuntime
+import com.example.zhengdao.baopu.calibration.WorkScopeSelection
+import com.example.zhengdao.baopu.state.cardloop.CardDraft
+import com.example.zhengdao.baopu.state.cardsetup.CardSetupFlow
+import com.example.zhengdao.baopu.state.cardsetup.EditItem
+import com.example.zhengdao.baopu.state.cardsetup.Grant
+import com.example.zhengdao.baopu.state.cardsetup.NullStateExplain
+import com.example.zhengdao.baopu.state.cardsetup.ProposalView
+import com.example.zhengdao.baopu.state.cardsetup.ReloadOutcome
+import com.example.zhengdao.baopu.state.cardsetup.SaveOutcome
+import com.example.zhengdao.baopu.state.cardsetup.SETUP_AS_OF
+import com.example.zhengdao.baopu.state.cardsetup.SetupStep
+import com.example.zhengdao.baopu.state.cardsetup.ZoneDeficiency
+import com.example.zhengdao.ui.SectionCard
+import java.io.File
+
+/** 设置页那一节：一行说明 ＋ 一个入口按钮；点开进八步向导。 */
+@Composable
+internal fun CardSetupSection() {
+    var open by remember { mutableStateOf(false) }
+    SectionCard(stringResource(R.string.baopu_cardui_card)) {
+        Text(
+            text = stringResource(R.string.baopu_cardui_desc),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(8.dp))
+        Button(onClick = { open = true }, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.baopu_cardui_open))
+        }
+    }
+    if (open) CardSetupDialog(onClose = { open = false })
+}
+
+/**
+ * 八步向导。状态全部在 remember 里：向导里改的东西不落盘，只有第 5 步确认后第 6 步才写。
+ * 每一步的 Composable 见同名函数（Step*）——R1 的「八步各有页面/对话框」落点。
+ */
+@Composable
+private fun CardSetupDialog(onClose: () -> Unit) {
+    val ctx = LocalContext.current
+    val root: File = remember { BaopuRuntime.workspaceRoot(ctx) }
+    val work = remember { WorkScopeSelection.current() }
+    var step by remember { mutableStateOf(SetupStep.PICK_WORK) }
+    var roleId by remember { mutableStateOf("") }
+    var seedText by remember { mutableStateOf("20261208") }
+    var proposal by remember { mutableStateOf<ProposalView?>(null) }
+    var draft by remember { mutableStateOf<CardDraft?>(null) }
+    var grant by remember { mutableStateOf(Grant.NONE) }
+    var saveMsg by remember { mutableStateOf("") }
+    var reload by remember { mutableStateOf<ReloadOutcome?>(null) }
+    var explain by remember { mutableStateOf<NullStateExplain?>(null) }
+
+    Dialog(onDismissRequest = onClose) {
+        Surface(
+            shape = MaterialTheme.shapes.medium,
+            color = MaterialTheme.colorScheme.surface,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(
+                modifier = Modifier
+                    .padding(20.dp)
+                    .verticalScroll(rememberScrollState()),
+            ) {
+                Text(text = step.cn, style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.height(8.dp))
+
+                when (step) {
+                    SetupStep.PICK_WORK -> PickWorkStep(work)
+                    SetupStep.PICK_ROLE -> PickRoleStep(roleId) { roleId = it }
+                    SetupStep.GENERATE -> GenerateStep(seedText, proposal, work, roleId, root) { seed, view ->
+                        seedText = seed
+                        proposal = view
+                        if (view is ProposalView.Ready) draft = view.draft
+                    }
+                    SetupStep.EDIT -> EditStep(draft) { fieldId, value ->
+                        draft?.let { d ->
+                            when (val r = CardSetupFlow.edit(d, fieldId, value)) {
+                                is com.example.zhengdao.baopu.state.cardloop.EditResult.Applied -> draft = r.draft
+                                is com.example.zhengdao.baopu.state.cardloop.EditResult.Refused -> saveMsg = r.why
+                            }
+                        }
+                    }
+                    SetupStep.CONFIRM -> ConfirmStep(grant) { grant = it }
+                    SetupStep.SAVE -> SaveStep(draft, grant, root, work, roleId, proposal, onSaved = { saveMsg = it })
+                    SetupStep.FREEZE -> FreezeStep(saveMsg)
+                    SetupStep.RELOAD -> ReloadStep(root, work, roleId, draft, reload, explain) { r, e ->
+                        reload = r
+                        explain = e
+                    }
+                }
+
+                Spacer(Modifier.height(12.dp))
+                StepNav(
+                    step = step,
+                    canAdvance = canAdvance(step, work, roleId, draft, grant),
+                    onBack = { step = step.prev() },
+                    onNext = { step = step.next() },
+                    onClose = onClose,
+                )
+            }
+        }
+    }
+}
+
+/** ① 选作品（显示 1249 已选的作品；改作品去上一节，这里不重复做作品管理）。 */
+@Composable
+private fun PickWorkStep(work: String?) {
+    Text(stringResource(R.string.baopu_cardui_s1), style = MaterialTheme.typography.titleSmall)
+    Spacer(Modifier.height(4.dp))
+    Text(
+        text = if (work.isNullOrBlank()) stringResource(R.string.baopu_cardui_work_none)
+        else stringResource(R.string.baopu_cardui_work_hint, work),
+        style = MaterialTheme.typography.bodyMedium,
+    )
+}
+
+/** ② 新建/选中男主：填 roleId（1249 作用域下的角色 id）。 */
+@Composable
+private fun PickRoleStep(roleId: String, onRole: (String) -> Unit) {
+    Text(stringResource(R.string.baopu_cardui_s2), style = MaterialTheme.typography.titleSmall)
+    Spacer(Modifier.height(4.dp))
+    OutlinedTextField(
+        value = roleId,
+        onValueChange = onRole,
+        label = { Text(stringResource(R.string.baopu_cardui_role_label)) },
+        placeholder = { Text(stringResource(R.string.baopu_cardui_role_placeholder)) },
+        singleLine = true,
+        modifier = Modifier.fillMaxWidth(),
+    )
+}
+
+/** ③ 生成提案预览：seed 逐字来自生成器那一行；UI 只显示，不另算 seed。 */
+@Composable
+private fun GenerateStep(
+    seedText: String,
+    proposal: ProposalView?,
+    work: String?,
+    roleId: String,
+    root: File,
+    onGenerated: (String, ProposalView) -> Unit,
+) {
+    Text(stringResource(R.string.baopu_cardui_s3), style = MaterialTheme.typography.titleSmall)
+    Spacer(Modifier.height(4.dp))
+    OutlinedTextField(
+        value = seedText,
+        onValueChange = {},
+        label = { Text(stringResource(R.string.baopu_cardui_seed_label)) },
+        singleLine = true,
+        readOnly = true,
+        modifier = Modifier.fillMaxWidth(),
+    )
+    Spacer(Modifier.height(4.dp))
+    Button(
+        onClick = {
+            if (work.isNullOrBlank()) return@Button
+            val seed = seedText.toLongOrNull() ?: 0L
+            val view = CardSetupFlow.propose(seed, work, roleId, SETUP_AS_OF)
+            onGenerated(seedText, view)
+        },
+        modifier = Modifier.fillMaxWidth(),
+    ) { Text(stringResource(R.string.baopu_cardui_generate)) }
+    // 预览：显示生成器给的整行（含 seed）；失败显示原因。
+    when (proposal) {
+        is ProposalView.Ready -> Text(
+            text = stringResource(R.string.baopu_cardui_preview, proposal.previewLine),
+            style = MaterialTheme.typography.bodySmall,
+        )
+        is ProposalView.Refused -> Text(
+            text = stringResource(R.string.baopu_cardui_error, proposal.code, proposal.why),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.error,
+        )
+        null -> Unit
+    }
+    val status = CardSetupFlow.bodyStatus(root, work.orEmpty(), roleId)
+    if (!status.hasState) {
+        Text(
+            text = stringResource(R.string.baopu_cardui_state_null, status.degrade),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+/** ④ 逐字段编辑（先三项）：effective=false 的格标「暂不生效」——硬口径③的 UI 落点。 */
+@Composable
+private fun EditStep(draft: CardDraft?, onEdit: (String, String) -> Unit) {
+    Text(stringResource(R.string.baopu_cardui_s4), style = MaterialTheme.typography.titleSmall)
+    Spacer(Modifier.height(4.dp))
+    val items: List<EditItem> = draft?.let { CardSetupFlow.editItems(it) }.orEmpty()
+    items.forEach { item -> EditRow(item, onEdit) }
+}
+
+/**
+ * 一行编辑项：左侧「中文名：当前值」，右侧生效标记（生效／暂不生效）。
+ * 可编辑的三项点开有档位/输入；只读的提案三轴只显示，不收编辑（但它「暂不生效」必须可见）。
+ */
+@Composable
+private fun EditRow(item: EditItem, onEdit: (String, String) -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = stringResource(R.string.baopu_cardui_field_value, item.cn, item.current ?: "—"),
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.weight(1f),
+        )
+        Text(
+            text = stringResource(
+                if (item.effective) R.string.baopu_cardui_effective else R.string.baopu_cardui_not_effective,
+            ),
+            style = MaterialTheme.typography.labelSmall,
+            color = if (item.effective) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+    if (item.editable && item.options.isNotEmpty()) {
+        // 闭集格：把世界模型给的档名逐个列出，点一个即改（档名不在这里写死）。
+        item.options.forEach { opt ->
+            TextButton(onClick = { onEdit(item.fieldId, opt) }) { Text(opt) }
+        }
+    }
+    if (item.editable && item.options.isEmpty()) {
+        // 数值格：给一个输入框，回车即改；不预填默认值（UI 不自己算）。
+        var text by remember { mutableStateOf(item.current ?: "") }
+        OutlinedTextField(
+            value = text,
+            onValueChange = { text = it },
+            label = { Text(item.cn) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+            trailingIcon = {
+                TextButton(onClick = { if (text.isNotBlank()) onEdit(item.fieldId, text) }) { Text(stringResource(R.string.baopu_cardui_change)) }
+            },
+        )
+    }
+}
+
+/** ⑤ 用户确认：唯一的授权开关。不勾＝Grant.NONE，保存走不到。 */
+@Composable
+private fun ConfirmStep(grant: Grant, onGrant: (Grant) -> Unit) {
+    Text(stringResource(R.string.baopu_cardui_s5), style = MaterialTheme.typography.titleSmall)
+    Spacer(Modifier.height(4.dp))
+    Text(stringResource(R.string.baopu_cardui_confirm_body), style = MaterialTheme.typography.bodySmall)
+    Spacer(Modifier.height(4.dp))
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Checkbox(
+            checked = grant == Grant.CONFIRMED,
+            onCheckedChange = { onGrant(if (it) Grant.CONFIRMED else Grant.NONE) },
+        )
+        Text(stringResource(R.string.baopu_cardui_confirm_yes), style = MaterialTheme.typography.bodyMedium)
+    }
+}
+
+/** ⑥ 保存：只在确认态落盘；结果逐字显示（路径/版次/来源）。 */
+@Composable
+private fun SaveStep(
+    draft: CardDraft?,
+    grant: Grant,
+    root: File,
+    work: String?,
+    roleId: String,
+    proposal: ProposalView?,
+    onSaved: (String) -> Unit,
+    ) {
+    Text(stringResource(R.string.baopu_cardui_s6), style = MaterialTheme.typography.titleSmall)
+    Spacer(Modifier.height(4.dp))
+    Button(
+        onClick = {
+            val d = draft ?: return@Button
+            if (work.isNullOrBlank()) return@Button
+            val seed = (proposal as? ProposalView.Ready)?.proposal?.seed
+            when (val w = CardSetupFlow.save(root, d, grant, SETUP_AS_OF, seed)) {
+                is SaveOutcome.Written -> onSaved(
+                    "已保存：" + w.rel + "｜rev=" + w.revision + "｜" + w.source,
+                )
+                is SaveOutcome.Refused -> onSaved(w.code + "：" + w.why)
+            }
+        },
+        modifier = Modifier.fillMaxWidth(),
+        enabled = draft != null && grant == Grant.CONFIRMED,
+    ) { Text(stringResource(R.string.baopu_cardui_s6)) }
+}
+
+/** ⑦ 冻结回执（显示保存那一步的地脚）。 */
+@Composable
+private fun FreezeStep(saveMsg: String) {
+    Text(stringResource(R.string.baopu_cardui_s7), style = MaterialTheme.typography.titleSmall)
+    Spacer(Modifier.height(4.dp))
+    Text(saveMsg, style = MaterialTheme.typography.bodySmall)
+    Text(stringResource(R.string.baopu_cardui_frozen), style = MaterialTheme.typography.labelSmall)
+}
+
+/** ⑧ 重开校验：两次读回逐字比；state=null 时点名缺失区 + 两道门 + 下一步。 */
+@Composable
+private fun ReloadStep(
+    root: File,
+    work: String?,
+    roleId: String,
+    draft: CardDraft?,
+    reload: ReloadOutcome?,
+    explain: NullStateExplain?,
+    onChecked: (ReloadOutcome, NullStateExplain?) -> Unit,
+) {
+    Text(stringResource(R.string.baopu_cardui_s8), style = MaterialTheme.typography.titleSmall)
+    Spacer(Modifier.height(4.dp))
+    Button(
+        onClick = {
+            if (work.isNullOrBlank()) return@Button
+            val r = CardSetupFlow.reloadTwice(root.absolutePath, work, roleId)
+            val e = if (draft?.sheet?.skinSurface?.zoneColors.isNullOrEmpty()) {
+                ZoneDeficiency.explain(root, emptySet())
+            } else null
+            onChecked(r, e)
+        },
+        modifier = Modifier.fillMaxWidth(),
+    ) { Text(stringResource(R.string.baopu_cardui_reload_same)) }
+    when (reload) {
+        is ReloadOutcome.Same -> Text(stringResource(R.string.baopu_cardui_reload_same), style = MaterialTheme.typography.bodySmall)
+        is ReloadOutcome.Refused -> Text(
+            text = stringResource(R.string.baopu_cardui_reload_diff, reload.why),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.error,
+        )
+        null -> Unit
+    }
+    explain?.let { NullStateBlock(it) }
+}
+
+/** state=null 的说明块：缺区中文名 + 两道门 + 下一步，三件都显示。 */
+@Composable
+private fun NullStateBlock(explain: NullStateExplain) {
+    Spacer(Modifier.height(8.dp))
+    Text(
+        text = stringResource(R.string.baopu_cardui_missing_zones, explain.missingCn.joinToString("/")),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.error,
+    )
+    Text(explain.twoGates, style = MaterialTheme.typography.labelSmall)
+    Text(explain.nextStep, style = MaterialTheme.typography.labelSmall)
+}
+
+/** 步骤导航：上一步 / 下一步 / 关闭。最后一步只留关闭。 */
+@Composable
+private fun StepNav(
+    step: SetupStep,
+    canAdvance: Boolean,
+    onBack: () -> Unit,
+    onNext: () -> Unit,
+    onClose: () -> Unit,
+) {
+    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        if (step != SetupStep.entries.first()) {
+            TextButton(onClick = onBack) { Text(stringResource(R.string.baopu_cardui_back)) }
+        }
+        Spacer(Modifier.weight(1f))
+        if (step != SetupStep.entries.last()) {
+            Button(onClick = onNext, enabled = canAdvance) { Text(stringResource(R.string.baopu_cardui_next)) }
+        } else {
+            Button(onClick = onClose) { Text(stringResource(R.string.baopu_cardui_close)) }
+        }
+    }
+}
+
+/** 前进一步的条件：第二步要填 roleId，第三步要生成成功，第五步要已确认。 */
+private fun canAdvance(step: SetupStep, work: String?, roleId: String, draft: CardDraft?, grant: Grant): Boolean =
+    when (step) {
+        SetupStep.PICK_WORK -> !work.isNullOrBlank()
+        SetupStep.PICK_ROLE -> roleId.isNotBlank()
+        SetupStep.GENERATE, SetupStep.EDIT -> draft != null
+        SetupStep.CONFIRM -> grant == Grant.CONFIRMED
+        else -> true
+    }
+
+private fun SetupStep.next(): SetupStep =
+    SetupStep.ALL.getOrElse(SetupStep.ALL.indexOf(this) + 1) { this }
+
+private fun SetupStep.prev(): SetupStep =
+    SetupStep.ALL.getOrElse(SetupStep.ALL.indexOf(this) - 1) { this }

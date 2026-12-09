@@ -1,0 +1,98 @@
+// 独立开发声明：本文件为本项目原创，不含对第三方源码的拷贝。
+// 可参考的官方资料清单见仓库根目录 PROVENANCE.md。
+//
+// 第一千二百六十八批 · 角色卡 UI 链的**逻辑层类型**（不是 UI 本身）。
+//
+// 病根（已核）：1250 的 CardSheetSave／CardSheetBridge／CardSheetEdit 调用点全在
+// CardLoopFlowTest 等测试里，用户在 App 里生成／编辑／保存不了角色卡。本包把那三条
+// 既有纯函数串成一条可被 UI 调用的链，并补上 1260 的 state=null 降级说明。
+//
+// 三条硬口径的类型落点：
+//   ① AI 不直接写卡 —— [Grant] 只有 CONFIRMED 一种能走到 save；UI 未确认时传 NONE，
+//      save 前置会被 CardSheetSave 的 SAVE-NO-GRANT 挡住（源码断言另判）。
+//   ② UI 不自己算 —— 档位清单只从 SheetFields／AXIS_WORDS 取（本包只做转发，不写档名字面）；
+//      身子状态只从 CalibrationBodySource.feed 取。
+//   ③ 无读者字段显式 —— [EditItem.effective] 由 SheetConsumerTable.cell(...).fillable 决定，
+//      UI 据它标「暂不生效」，不是 UI 自己判谁生效。
+//
+// 结构纪律：本包所有顶层声明 internal ⇒ 公开面零变化（硬规七）；不出现卡对象
+// 字面（1250 的 R1 读表面只许 CalibrationBodySource 一处）；不出现 loadSheet（读卡单门面）；
+// 不出现写盘 API（写卡只许 CardSheetSave）。
+package com.example.zhengdao.baopu.state.cardsetup
+
+/** 本单口径来源标识（与邻单同格式）。 */
+internal const val SETUP_SOURCE: String = "派工单-第一千二百六十八批-角色卡UI链"
+
+/** 口径成形日。 */
+internal const val SETUP_AS_OF: String = "2026-12-09"
+
+/**
+ * 八步链的当前位置。UI 每一步都有对应页面／对话框（R1 的落点在 CardSetupScreen）。
+ * [id] 稳定，判据按 id 数步骤，不按显示文案。
+ */
+internal enum class SetupStep(val id: String, val cn: String) {
+    PICK_WORK("01", "选作品"),
+    PICK_ROLE("02", "新建或选中男主"),
+    GENERATE("03", "生成提案预览"),
+    EDIT("04", "逐字段编辑"),
+    CONFIRM("05", "用户确认"),
+    SAVE("06", "保存"),
+    FREEZE("07", "标记已冻结"),
+    RELOAD("08", "重开后一致"),
+    ;
+
+    companion object {
+        val ALL: List<SetupStep> = entries.toList()
+    }
+}
+
+/** 保存授权：UI 只有点了「确认写入」才给 CONFIRMED，否则永远是 NONE。 */
+internal enum class Grant { NONE, CONFIRMED }
+
+/**
+ * 一个可编辑字段项。[effective] 由世界模型的字段路由给出：false＝这一格没人读，
+ * UI 必须标「暂不生效」；[options] 是闭集档名（来自 SheetFields.field(id).words()），
+ * 数值格为空（由用户填数，UI 不编默认值）。
+ */
+internal data class EditItem(
+    val fieldId: String,
+    val cn: String,
+    /** 这一格当前有没有真正进 660：route==READ 才算生效；UNWIRED/ABSENT 标「暂不生效」。 */
+    val effective: Boolean,
+    val options: List<String>,
+    val current: String?,
+    /** 可编辑＝本单开放的三项；提案三轴只读展示（它们只是被存进卡，660 不读）。 */
+    val editable: Boolean = true,
+) {
+    init {
+        require(fieldId.isNotBlank() && cn.isNotBlank()) { "编辑项缺 id 或中文名" }
+    }
+}
+
+/** 一条流程回执：每一步都留下可贴进报告的读数行。 */
+internal data class SetupTrace(val step: SetupStep, val line: String)
+
+/** state=null 的降级说明：三件必须同时有（R6／F4）。 */
+internal data class NullStateExplain(
+    /** 卡上已经填了色值的 zoneId。 */
+    val presentZones: List<String>,
+    /** 缺色值的 zoneId（来自 13 区真源 − 卡上已填，按真源序）。 */
+    val missingZoneIds: List<String>,
+    /** 点名中文名后的缺失区，如「龟头冠/系带」。 */
+    val missingCn: List<String>,
+    /** 「卡＝设定，身子＝660，两道门」这一句。 */
+    val twoGates: String,
+    /** 下一步：补齐色值，或不填按「无肤色数据」走。 */
+    val nextStep: String,
+) {
+    /** 一行读数：R6 与 F4 都咬这行的形态。 */
+    fun line(): String = buildString {
+        append("state=null 缺区=").append(missingCn.joinToString("/"))
+        append("｜").append(twoGates)
+        append("｜").append(nextStep)
+    }
+
+    init {
+        require(missingZoneIds.size == missingCn.size) { "缺失区 id 与中文名须一一对应" }
+    }
+}

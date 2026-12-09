@@ -681,6 +681,12 @@ internal fun BaopuSettingsScreen(
             Spacer(Modifier.height(12.dp))
             BaopuWorkScopeSection()
 
+            // ── 1268 · 角色卡八步链（生成→编辑→你确认→保存→冻结→重开一致）──
+            // 入口挂在「当前作品」下方：选好作品才谈得上这个作品的角色卡。
+            // 八步向导在 CardSetupScreen，写卡仍只走 1250 的 CardSheetSave，AI 零写权。
+            Spacer(Modifier.height(12.dp))
+            CardSetupSection()
+
             // ── 事件触发（第三百九十九批：手机侧"自己接活"）──
             // 定位：**源级开关**（派工单 §二①「每个触发源必须显式开启（默认全关），且可随时关」）。
             // 写口只有 TriggerSwitch.set 一处；关掉的源在 TriggerPass 里整个不存在——

@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 第一千二百六十八批 · 角色卡 UI 链（八步向导）。独立文案文件，不进 BaopuCardStrings 映射表（红线六只管那张表）。 -->
+    <string name="baopu_cardui_card">角色卡</string>
+    <string name="baopu_cardui_open">生成 / 编辑角色卡</string>
+    <string name="baopu_cardui_desc">选作品 → 生成 → 编辑 → 你确认 → 保存 → 冻结 → 重开仍一致。全程由你点头，抱朴不替你写卡。</string>
+
+    <!-- 八步标题 -->
+    <string name="baopu_cardui_s1">第 1 步 · 选作品</string>
+    <string name="baopu_cardui_s2">第 2 步 · 男主</string>
+    <string name="baopu_cardui_s3">第 3 步 · 生成提案</string>
+    <string name="baopu_cardui_s4">第 4 步 · 编辑字段</string>
+    <string name="baopu_cardui_s5">第 5 步 · 确认</string>
+    <string name="baopu_cardui_s6">第 6 步 · 保存</string>
+    <string name="baopu_cardui_s7">第 7 步 · 已冻结</string>
+    <string name="baopu_cardui_s8">第 8 步 · 重开校验</string>
+
+    <string name="baopu_cardui_work_hint">当前作品：%1$s</string>
+    <string name="baopu_cardui_work_none">先在上一节「当前作品」选一部作品，再回来生成角色卡。</string>
+    <string name="baopu_cardui_role_label">男主角色 id</string>
+    <string name="baopu_cardui_role_placeholder">例如：沈砚</string>
+    <string name="baopu_cardui_seed_label">生成 seed（同一数字出同一张卡）</string>
+    <string name="baopu_cardui_generate">生成提案</string>
+    <string name="baopu_cardui_preview">提案预览（含 seed）：%1$s</string>
+    <string name="baopu_cardui_field_value">%1$s：%2$s</string>
+    <string name="baopu_cardui_not_effective">暂不生效</string>
+    <string name="baopu_cardui_effective">生效</string>
+    <string name="baopu_cardui_confirm_body">确认后才会落盘，卡头记 writer=user、seed 与日期，之后冻结；不点确认，抱朴一个字都不写。</string>
+    <string name="baopu_cardui_confirm_yes">确认写入（我已核对）</string>
+    <string name="baopu_cardui_frozen">已冻结：卡头记了谁写的、哪天、哪个 seed、第几版；生成器不能再覆盖。</string>
+    <string name="baopu_cardui_reload_same">重开一致：两次读回逐字相同。</string>
+    <string name="baopu_cardui_reload_diff">重开不一致：%1$s</string>
+    <string name="baopu_cardui_change">改</string>
+    <string name="baopu_cardui_close">关闭</string>
+    <string name="baopu_cardui_next">下一步</string>
+    <string name="baopu_cardui_back">上一步</string>
+    <string name="baopu_cardui_error">%1$s：%2$s</string>
+
+    <!-- state=null 的降级说明（承 1260）：点名缺失区、两道门、下一步 -->
+    <string name="baopu_cardui_state_null">还没身子：%1$s</string>
+    <string name="baopu_cardui_missing_zones">缺分区色值：%1$s</string>
+</resources>
