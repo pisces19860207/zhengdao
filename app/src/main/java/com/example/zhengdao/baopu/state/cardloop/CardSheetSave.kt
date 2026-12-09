@@ -22,10 +22,12 @@ import com.example.zhengdao.baopu.state.cardsheet.CardSheetTemplate
 import com.example.zhengdao.baopu.state.cardsheet.CharacterSheet
 import com.example.zhengdao.baopu.state.cardsheet.SheetClass
 import com.example.zhengdao.baopu.state.cardsheet.SheetClassState
+import com.example.zhengdao.baopu.state.cardsheet.SheetFieldKind
 import com.example.zhengdao.baopu.state.cardsheet.SheetFields
 import com.example.zhengdao.baopu.state.cardsheet.SheetGroup
 import com.example.zhengdao.baopu.state.cardsheet.SheetLoadResult
 import com.example.zhengdao.baopu.state.cardsheet.SheetMeta
+import com.example.zhengdao.baopu.state.form.ZoneColor
 import com.example.zhengdao.baopu.state.workscope.WorkScopePaths
 import com.example.zhengdao.baopu.state.workscope.WorkScopeStore
 import java.io.File
@@ -176,6 +178,13 @@ internal object CardSheetSave {
         append("{\"state\": ").append(quoted(cls.state.key))
         if (cls.state == SheetClassState.SET) {
             SheetFields.ofGroup(cls.group).forEach { f ->
+                // 1260：分区色值是结构化那一份（cls.zoneColors），不是 values 里的一条字符串。
+                if (f.kind == SheetFieldKind.ZONE_COLORS) {
+                    if (cls.zoneColors.isNotEmpty()) {
+                        append(", ").append(quoted(f.id)).append(": ").append(zoneColorsJson(cls.zoneColors))
+                    }
+                    return@forEach
+                }
                 val values = cls.values[f.id] ?: return@forEach
                 if (values.isEmpty()) return@forEach
                 append(", ").append(quoted(f.id)).append(": ")
@@ -185,6 +194,16 @@ internal object CardSheetSave {
         cls.reason?.let { append(", \"reason\": ").append(quoted(it)) }
         append("}")
     }
+
+    /**
+     * 分区色值：一个 zoneId → {hex, source, asOf}。键按字典序写出，
+     * 保证「同一张卡两次写出来字节相同」（R3 重启一致不靠 map 迭代次序碰运气）。
+     */
+    private fun zoneColorsJson(colors: Map<String, ZoneColor>): String =
+        colors.toSortedMap().entries.joinToString(", ", "{", "}") { (zone, c) ->
+            quoted(zone) + ": {\"hex\": " + quoted(c.hex) +
+                ", \"source\": " + quoted(c.source) + ", \"asOf\": " + quoted(c.asOf) + "}"
+        }
 
     private fun nullable(text: String?): String = if (text == null) "null" else quoted(text)
 

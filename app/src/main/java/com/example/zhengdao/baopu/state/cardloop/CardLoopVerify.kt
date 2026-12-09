@@ -11,6 +11,7 @@ package com.example.zhengdao.baopu.state.cardloop
 import com.example.zhengdao.baopu.calibration.CardSheetPort
 import com.example.zhengdao.baopu.state.cardsheet.CharacterSheet
 import com.example.zhengdao.baopu.state.cardsheet.SheetClassState
+import com.example.zhengdao.baopu.state.cardsheet.SheetFieldKind
 import com.example.zhengdao.baopu.state.cardsheet.SheetFields
 import com.example.zhengdao.baopu.state.cardsheet.SheetGroup
 import com.example.zhengdao.baopu.state.cardsheet.SheetLoadResult
@@ -47,11 +48,21 @@ internal object CardLoopVerify {
         SheetGroup.entries.forEachIndexed { i, g ->
             val cls = sheet.of(g)
             append(g.key).append('[').append(cls.state.key).append("] ")
-            if (cls.state == SheetClassState.ABSENT && cls.values.isEmpty()) {
+            if (cls.state == SheetClassState.ABSENT && cls.values.isEmpty() && cls.zoneColors.isEmpty()) {
                 append("—")
             } else {
                 append(
                     SheetFields.ofGroup(g).mapNotNull { f ->
+                        // 1260：分区色值在结构化槽里；快照要照出来，否则「卡变了」这一臂看不见它。
+                        if (f.kind == SheetFieldKind.ZONE_COLORS) {
+                            return@mapNotNull if (cls.zoneColors.isEmpty()) {
+                                null
+                            } else {
+                                f.id + "=" + cls.zoneColors.toSortedMap().entries.joinToString("+") { (z, c) ->
+                                    "$z(${c.hex}|${c.source}|${c.asOf})"
+                                }
+                            }
+                        }
                         val v = cls.values[f.id] ?: return@mapNotNull null
                         if (v.isEmpty()) null else f.id + "=" + v.joinToString("+")
                     }.joinToString("|"),

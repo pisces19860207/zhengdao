@@ -12,6 +12,7 @@
 // 坏卡不抛：卡是数据，数据坏了要给出「红在哪条」，不是让调用方崩掉。
 package com.example.zhengdao.baopu.state.cardsheet
 
+import com.example.zhengdao.baopu.state.form.ZoneColor
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -76,20 +77,9 @@ internal object CardSheetLoad {
             if (obj == null) {
                 findings += red(CODE_CLASS_STATE, "缺类 ${group.key}（${group.cn}）")
                 classes[group] = SheetClass.absent(group)
-                continue
+            } else {
+                classes[group] = parseClass(group, obj, findings)
             }
-            val state = SheetClassState.ofKey(obj.optString("state", ""))
-            if (state == null) {
-                findings += red(CODE_CLASS_STATE, "${group.key} 的 state 非 set/absent：${obj.optString("state")}")
-                classes[group] = SheetClass.absent(group)
-                continue
-            }
-            val values = LinkedHashMap<String, List<String>>()
-            obj.keys().asSequence()
-                .filter { it != "state" && it != "reason" }
-                .forEach { key -> values[key] = readValues(obj.opt(key)) }
-            val reason = obj.optString("reason", "").takeIf { it.isNotBlank() }
-            classes[group] = SheetClass(group, state, values, reason)
         }
 
         val sheet = CharacterSheet(
@@ -117,11 +107,76 @@ internal object CardSheetLoad {
         }
     }
 
+    /**
+     * 一类的解析：缺/坏 state 报红并给空槽；好 state 收 values＋`zoneColors`。
+     * 单拎出来是为了把 [parseSheet] 的圈复杂度留在硬墙下面（557／1260 实测：内联会 +3）。
+     */
+    private fun parseClass(group: SheetGroup, obj: JSONObject, findings: MutableList<SheetFinding>): SheetClass {
+        val state = SheetClassState.ofKey(obj.optString("state", ""))
+        if (state == null) {
+            findings += red(CODE_CLASS_STATE, "${group.key} 的 state 非 set/absent：${obj.optString("state")}")
+            return SheetClass.absent(group)
+        }
+        val values = LinkedHashMap<String, List<String>>()
+        obj.keys().asSequence()
+            .filter { it != "state" && it != "reason" && !(group == SheetGroup.SKIN_SURFACE && it == ZONE_COLORS_KEY) }
+            .forEach { key -> values[key] = readValues(obj.opt(key)) }
+        val zoneColors = if (group == SheetGroup.SKIN_SURFACE) {
+            parseZoneColors(obj.opt(ZONE_COLORS_KEY), findings)
+        } else {
+            emptyMap()
+        }
+        val reason = obj.optString("reason", "").takeIf { it.isNotBlank() }
+        return SheetClass(group, state, values, reason, zoneColors)
+    }
+
     /** 一格的原始值：数组按项、单值按一项、null 记空（让 R3 报「有键无值」）。 */
     private fun readValues(raw: Any?): List<String> = when (raw) {
         null, JSONObject.NULL -> emptyList()
         is JSONArray -> (0 until raw.length()).map { raw.get(it).toString() }
         else -> listOf(raw.toString())
+    }
+
+    /** `skinSurface.zoneColors` 的键：卡层唯一认的嵌套键（其余一律按「一列字符串」读）。 */
+    private const val ZONE_COLORS_KEY = "zoneColors"
+
+    /**
+     * 解析分区色值：一个 zoneId → [ZoneColor]（hex＋source／asOf）。
+     *
+     * 三条口径：
+     * · 缺席（整组没写 zoneColors）⇒ 空 map，**不补任何默认色**——660 会因缺区拒收，
+     *   上层据此走「卡无肤色数据」的既有路径；
+     * · 一区四件（键＋hex＋source＋asOf）齐 ⇒ 收；hex 不合法 / 缺 source／asOf ⇒ 只红这一区、
+     *   不把坏值收进来（坏卡是数据问题，报 code，不让它装成合法区色）；
+     * · **区名对不对本层不判**：悬空键原样收进来，由 660 SpecGuard 拒（13 区清单只此一份）。
+     */
+    private fun parseZoneColors(raw: Any?, findings: MutableList<SheetFinding>): Map<String, ZoneColor> {
+        if (raw == null || raw === JSONObject.NULL) return emptyMap()
+        if (raw !is JSONObject) {
+            findings += red(CardSheetChecks.CODE_ZONE_COLOR, "zoneColors 须是「区名→色值」的对象，实为 ${raw.javaClass.simpleName}")
+            return emptyMap()
+        }
+        val out = LinkedHashMap<String, ZoneColor>()
+        for (zone in raw.keys()) {
+            val cell = raw.optJSONObject(zone)
+            if (cell == null) {
+                findings += red(CardSheetChecks.CODE_ZONE_COLOR, "zoneColors.$zone 不是对象（须 hex／source／asOf 三件）")
+                continue
+            }
+            val hex = (cell.opt("hex") as? String)?.trim().orEmpty()
+            val source = (cell.opt("source") as? String)?.trim().orEmpty()
+            val asOf = (cell.opt("asOf") as? String)?.trim().orEmpty()
+            val color = runCatching { ZoneColor(hex, source, asOf) }.getOrNull()
+            if (color == null) {
+                findings += red(
+                    CardSheetChecks.CODE_ZONE_COLOR,
+                    "zoneColors.$zone 色值不合法（hex=$hex／source=$source／asOf=$asOf），不补默认色",
+                )
+                continue
+            }
+            out[zone] = color
+        }
+        return out
     }
 
     private fun parseMeta(obj: JSONObject?): SheetMeta {

@@ -41,8 +41,8 @@ class CardLoopSourceAssertTest {
     @Test
     fun `R1 映射表盖住十类全部字段`() {
         val all = SheetFields.ALL.map { it.id }
-        assertEquals("字段总数变了就须同步映射表", 62, all.size)
-        assertEquals("映射表须一格不少", 62, SheetConsumerTable.ALL.size)
+        assertEquals("字段总数变了就须同步映射表", 63, all.size)
+        assertEquals("映射表须一格不少", 63, SheetConsumerTable.ALL.size)
         val f = CardLoopChecks.r1Table(SheetConsumerTable.ALL, all)
         assertTrue("R1 表齐：" + f.map { it.line() }, f.none { it.verdict == SheetVerdict.RED })
         println("[读数] R1 " + CardLoopChecks.summary(f))
@@ -53,7 +53,7 @@ class CardLoopSourceAssertTest {
         val f = CardLoopChecks.r1Evidence(SheetConsumerTable.ALL) { evidence(it) }
         assertTrue("R1 证据：" + f.map { it.line() }, f.none { it.verdict == SheetVerdict.RED })
         val readCount = SheetConsumerTable.ALL.count { it.read }
-        assertEquals("有人读的格数（4 数值＋七轴）", 11, readCount)
+        assertEquals("有人读的格数（4 数值＋七轴＋分区色值）", 12, readCount)
         println("[读数] R1 证据：$readCount 格有读点｜" + CardLoopChecks.summary(f))
     }
 

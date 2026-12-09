@@ -341,7 +341,7 @@ internal object CalibrationBodySource {
         return BodyFeed(BodyOrigin.LEGACY, file.path, setting, stateOf(root, setting))
     }
 
-    /** 卡 → 660 设定。卡里没有的（肌肉 1–5、分区色值）不猜、不补默认。 */
+    /** 卡 → 660 设定。卡里没有的（肌肉 1–5、弹性/体毛档）不猜、不补默认。 */
     private fun settingFromCard(sheet: CharacterSheet): BodySetting? {
         val body = sheet.body
         val height = body.of("heightCm").firstOrNull()?.toDoubleOrNull()
@@ -356,7 +356,10 @@ internal object CalibrationBodySource {
             ?.let { runCatching { Override(it, source, asOf) }.getOrNull() }
         val spec = HumanBodySpec(
             heightCm = height!!, weightKg = weight!!, bodyFatPct = fat!!,
-            shoulderRatio = shoulder, skin = SkinSpec(),
+            // 1260：分区色值原样搬进 SkinSpec（卡层已按 ZoneColor 校过 hex／source／asOf）。
+            // 整组 absent ⇒ 空 map ⇒ 660 SpecGuard 判「缺色值」拒收 ⇒ 上层走「卡无肤色数据」的既有路径；
+            // 缺一区/悬空键也由 SpecGuard 判——本层一个默认色都不补（判据②：宁可没有，不许编）。
+            shoulderRatio = shoulder, skin = SkinSpec(zoneColors = sheet.skinSurface.zoneColors),
         )
         return BodySetting(spec, source, asOf, genitalFromCard(sheet, source, asOf))
     }
@@ -382,7 +385,7 @@ internal object CalibrationBodySource {
         }.getOrNull()
     }
 
-    /** 660 真装配：口径表共用；卡只有基础肤色、没有分区色值 ⇒ 660 会拒（不补默认色）。 */
+    /** 660 真装配：口径表共用；卡没有分区色值（整组 absent）或只填了一部分 ⇒ 660 拒（不补默认色）；13 区齐才装得上。 */
     private fun stateOf(root: File?, setting: BodySetting): BodyState? {
         val facts = factsRoot(root) ?: return null
         val state = runCatching { BodyModel.load(setting.spec, facts) }.getOrNull() ?: return null

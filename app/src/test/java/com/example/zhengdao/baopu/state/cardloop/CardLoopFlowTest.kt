@@ -173,7 +173,7 @@ class CardLoopFlowTest {
         assertEquals("卡在且有身材数值 ⇒ CARD", CalibrationBodySource.BodyOrigin.CARD, feed.origin)
         assertEquals(176.0, feed.setting!!.spec.heightCm, 0.0001)
         assertNotNull("七轴须被收进来", feed.setting!!.genital)
-        assertNull("660 会因缺分区色值拒收：这是卡 schema 的缺口，不是本单能补的", feed.state)
+        assertNull("这张卡未填分区色值 ⇒ 660 按「缺色值」拒收（不补默认色）", feed.state)
         assertEquals("660 拒收（卡无分区色值，不补默认色）", reason)
     }
 

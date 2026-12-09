@@ -37,6 +37,9 @@ internal object CardSheetChecks {
     const val CODE_SEVEN_AXES = "R3-SEVEN-AXES"
     const val CODE_ROLE_MISMATCH = "R3-ROLE-MISMATCH"
 
+    /** 1260：分区色值不是「一列字符串」——写成单串、或一区缺 hex／source／asOf，报这条。 */
+    const val CODE_ZONE_COLOR = "R3-ZONE-COLOR"
+
     /** 卡头四键：它们不是类，判「十类齐」时必须先摘掉（否则每条合法卡都红）。 */
     val HEADER_KEYS: List<String> = listOf("schema", "work", "roleId", "meta")
 
@@ -127,6 +130,9 @@ internal object CardSheetChecks {
         if (cls.state == SheetClassState.ABSENT && cls.values.isNotEmpty()) {
             out += red(CODE_ABSENT_WITH_VALUES, "absent 类 ${group.key} 带了值：${cls.values.keys}")
         }
+        if (cls.state == SheetClassState.ABSENT && cls.zoneColors.isNotEmpty()) {
+            out += red(CODE_ABSENT_WITH_VALUES, "absent 类 ${group.key} 带了分区色值：${cls.zoneColors.keys}")
+        }
         for ((fieldId, values) in cls.values) out += checkValueList(group, fieldId, values)
         if (cls.state == SheetClassState.SET) {
             for (f in SheetFields.ofGroup(group).filter { it.required }) {
@@ -181,6 +187,9 @@ internal object CardSheetChecks {
             SheetFieldKind.CLOSED -> checkClosed(field, value)
             SheetFieldKind.NUMBER -> checkNumber(field, value)
             SheetFieldKind.TEXT -> checkText(field, value)
+            // 分区色值不是单串：结构化的那一份在 [SheetClass.zoneColors]，走到这里就是被压平成字符串了。
+            SheetFieldKind.ZONE_COLORS ->
+                red(CODE_ZONE_COLOR, "字段 ${field.id}（${field.cn}）须按区给对象，不许写成单串「$value」")
         }
     }
 

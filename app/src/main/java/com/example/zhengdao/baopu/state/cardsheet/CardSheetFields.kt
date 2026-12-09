@@ -129,6 +129,16 @@ internal object SheetFields {
             multi = true, words = anchorSubset("face.skin", "痣", "疤", "斑")))
         add(closed(SheetGroup.SKIN_SURFACE, "tattoo", "纹身", "1201 §2.2③：CastingRefs.kt:146 标 NONE ⇒ 只许 absent"))
         add(closed(SheetGroup.SKIN_SURFACE, "baseGloss", "基础光泽", "IncarcerationTypes.kt:83-89（1066 五档）") { GlossTier.entries.map { it.label } })
+        // 1260：660 的最小形状是「13 个 zoneId 各一个 ZoneColor（hex＋source＋asOf）」。
+        // 卡层**不抄 13 区清单**（唯一真源 body-zones.json）；这一格只声明「有一张区→色值的表」，
+        // 缺区可 absent、键对不对由 660 SpecGuard 判（缺区／悬空键都 fail-closed，不补默认色）。
+        add(
+            SheetField(
+                id = "zoneColors", group = SheetGroup.SKIN_SURFACE, cn = "分区色值",
+                kind = SheetFieldKind.ZONE_COLORS, multi = true, maxItems = 13,
+                caliber = "1201 §2.2③＋HumanBodySpec.kt:57 ZoneColor：669 词表 13 区各一（hex／source／asOf）",
+            ),
+        )
 
         // ④ 体型——连续量；卡不存推算值（头身比/臂展由 660 现算）
         add(number(SheetGroup.BODY, "heightCm", "身高", "cm", "1201 §2.2④；660 可行域，>0 且有限"))

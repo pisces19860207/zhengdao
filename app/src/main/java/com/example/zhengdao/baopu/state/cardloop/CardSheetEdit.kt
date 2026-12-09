@@ -51,7 +51,8 @@ internal object CardSheetEdit {
         val old = draft.sheet.of(field.group)
         val values = LinkedHashMap(old.values)
         values[fieldId] = listOf(v)
-        val next = SheetClass(field.group, SheetClassState.SET, values, old.reason)
+        // 1260：改别的格不许把同类的分区色值抹掉（结构化的那一份原样带过去）。
+        val next = SheetClass(field.group, SheetClassState.SET, values, old.reason, old.zoneColors)
         val sheet = withClass(draft.sheet, field.group, next)
         return EditResult.Applied(CardSheetBridge.draftOf(sheet, draft.seed, draft.version))
     }
@@ -63,6 +64,9 @@ internal object CardSheetEdit {
             SheetFieldKind.CLOSED -> badClosed(field, value)
             SheetFieldKind.NUMBER -> badNumber(field, value)
             SheetFieldKind.TEXT -> badText(field, value)
+            // 分区色值须按区给对象（hex／source／asOf），单串改一格表达不了；结构化写入口不在这一层。
+            SheetFieldKind.ZONE_COLORS ->
+                "字段 ${field.id}（${field.cn}）须按区给色值（hex／source／asOf），不给单串「$value」"
         }
     }
 

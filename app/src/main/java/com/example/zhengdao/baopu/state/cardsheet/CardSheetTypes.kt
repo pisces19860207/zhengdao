@@ -15,7 +15,15 @@
 //      本包仍只读，写路一条都没加。门禁从「0 处」改成「唯一一处」，1250 起口径落成一个门面口。
 //
 // 顶层声明全 internal：公开面零变化（硬规七，R6）。
+//
+// 1260 追补（2026-12-09）：`skinSurface` 增 `zoneColors`（669 词表 13 区各一个 ZoneColor）。
+// 原来的缺口：卡只有「基础色调」，而 660 的 SpecGuard 要求**每一区**都有 hex＋source＋asOf，
+// 缺一区即整份拒收 ⇒ 卡走 660 时 SkinSpec 组不出来、state 恒 null。12 区仍可 absent（不抛），
+// 悬空键照旧留给 SpecGuard 拒（本层不复制 13 区清单，唯一真源仍是 body-zones.json）。
+// 详见 docs/批次报告/1260-卡分区色值-交付-2026-12-09.md。
 package com.example.zhengdao.baopu.state.cardsheet
+
+import com.example.zhengdao.baopu.state.form.ZoneColor
 
 /** 本单唯一来源口径（与邻单同格式）。 */
 internal const val SHEET_SOURCE: String = "派工单-第一千二百零七批-角色卡 schema（十类分组）"
@@ -68,6 +76,9 @@ internal enum class SheetFieldKind(val cn: String) {
     CLOSED("闭集"),
     NUMBER("数值"),
     TEXT("文本"),
+
+    /** 分区色值：一个 zoneId → ZoneColor（hex＋source＋asOf）。13 区清单不在卡层，见 [SheetClass.zoneColors]。 */
+    ZONE_COLORS("分区色值"),
 }
 
 /** 类状态：set＝已填，absent＝未填。整类缺席是合法状态（1201「允许整类 absent」）。 */
@@ -139,16 +150,27 @@ internal data class SheetField(
     fun accepts(value: String): Boolean = value.isNotBlank() && hasClosedSet && value in words()
 }
 
-/** 一类的内容：state ＋ 该类各字段的取值（值只有「档名」或「数值字符串」，没有自由文本位）。 */
+/**
+ * 一类的内容：state ＋ 该类各字段的取值（值只有「档名」或「数值字符串」，没有自由文本位）。
+ *
+ * [zoneColors] 是 `skinSurface.zoneColors` 的结构化落点（1260）：键＝zoneId，值＝[ZoneColor]。
+ * 它不是 `values` 里的一条字符串——13 个区各带 hex／source／asOf 三件，塞进「档名列表」会把
+ * 结构压平、逼下游二次解析。键**不在本层校验**（卡层不复制 13 区清单）：
+ * 缺区 ⇒ 660 SpecGuard 判「缺色值」；悬空键 ⇒ SpecGuard 判「键悬空」，两处都 fail-closed。
+ */
 internal data class SheetClass(
     val group: SheetGroup,
     val state: SheetClassState,
     val values: Map<String, List<String>> = emptyMap(),
     val reason: String? = null,
+    val zoneColors: Map<String, ZoneColor> = emptyMap(),
 ) {
     fun of(fieldId: String): List<String> = values[fieldId].orEmpty()
 
-    val isEmpty: Boolean get() = values.isEmpty()
+    /** 一区的色值；没填就是 null（不补默认色）。 */
+    fun zoneColor(zoneId: String): ZoneColor? = zoneColors[zoneId]
+
+    val isEmpty: Boolean get() = values.isEmpty() && zoneColors.isEmpty()
 
     companion object {
         fun absent(group: SheetGroup): SheetClass = SheetClass(group, SheetClassState.ABSENT)

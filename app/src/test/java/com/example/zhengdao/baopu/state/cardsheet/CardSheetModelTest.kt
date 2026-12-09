@@ -68,11 +68,14 @@ class CardSheetModelTest {
         SheetGroup.entries.forEach { g ->
             assertTrue("类 ${g.key} 至少一个字段", SheetFields.ofGroup(g).isNotEmpty())
         }
-        assertEquals("字段总数", 62, SheetFields.ALL.size)
+        assertEquals("字段总数", 63, SheetFields.ALL.size)
         assertEquals("有闭集的档字段", 33, SheetFields.ALL.count { it.hasClosedSet })
         assertEquals("无闭集只许 absent 的字段", 17, SheetFields.PENDING.size)
         assertEquals("数值字段", 9, SheetFields.ALL.count { it.kind == SheetFieldKind.NUMBER })
         assertEquals("文本字段", 3, SheetFields.ALL.count { it.kind == SheetFieldKind.TEXT })
+        // 1260：卡 schema 增「分区色值」一格（13 区结构，不在卡层复制区清单）。
+        assertEquals("分区色值字段", 1, SheetFields.ALL.count { it.kind == SheetFieldKind.ZONE_COLORS })
+        assertEquals("分区色值须在基础肤色与体表类", SheetGroup.SKIN_SURFACE, SheetFields.field("zoneColors").group)
     }
 
     @Test

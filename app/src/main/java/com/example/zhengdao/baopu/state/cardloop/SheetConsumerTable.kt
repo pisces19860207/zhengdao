@@ -19,7 +19,7 @@ internal object SheetConsumerTable {
 
     /** 读者名册：这一列现在到底碰不碰卡（碰＝列里有 ≥1 个 READ 格）。 */
     val COLUMN_NOTE: Map<LoopConsumer, String> = linkedMapOf(
-        LoopConsumer.BODY_STATE to "碰卡：CalibrationBodySource.settingFromCard 取 11 格（4 数值＋下体七轴）",
+        LoopConsumer.BODY_STATE to "碰卡：CalibrationBodySource.settingFromCard 取 12 格（4 数值＋下体七轴＋分区色值）",
         LoopConsumer.APPEARANCE to "间接碰卡：只经 BodyState.spec／frame 取 4 数值，卡上的档它一个都不认",
         LoopConsumer.GENITAL_BLOCK to "碰卡：经 BodyState.genital*Tier 取七轴，档名由 867 还原",
         LoopConsumer.BODY_HAIR to "不碰卡：HairClaim 全仓无构造点，[体毛] 行没有数据源",
@@ -79,11 +79,11 @@ internal object SheetConsumerTable {
         absent("hairColorBand", "不读：色名只供人看，机器不取", "色名无消费方；hex 是观测，本来就不进卡"),
         absent("facialHair", "不读：用户表，无闭集无读者", "无闭集且无读者"),
 
-        // ③ 基础肤色与体表——660 要的是「13 区色值」，卡上只有基础色调，够不上
+        // ③ 基础肤色与体表——660 要的是「13 区色值」，卡上基础色调够不上，区色另存 zoneColors（1260）
         absent(
             "baseSkinTone",
             "不读：660 的 SkinSpec 要 13 区 hex＋source＋asOf，基础色调填不出区色",
-            "settingFromCard 传 SkinSpec() 空壳；卡无 zoneColors 字段 ⇒ 660 SpecGuard 拒收",
+            "基础色调不是区色；区色走 zoneColors（13 区结构），本格仍不进 660",
         ),
         absent("surfaceMarks", "不读：疤痣斑不进几何也不进读数", "无消费方"),
         absent("tattoo", "不读：1207 标 NONE", "无闭集且无读者"),
@@ -91,6 +91,11 @@ internal object SheetConsumerTable {
             "baseGloss",
             "不读：1066 光泽档的消费者是注入行，读的是 660／场景口径，不是这张卡",
             "角色卡的光泽格未被任何 1066 消费点读取",
+        ),
+        read(
+            bodyFile, "zoneColors", "zoneColors",
+            "→SkinSpec(zoneColors)→660 SpecGuard→BodyState.skin；缺区／悬空键由 SpecGuard 判（不补默认色）",
+            LoopConsumer.BODY_STATE,
         ),
 
         // ④ 体型——四个数值是这张卡唯一真正打通的一跳（660 → BodyState → 外观读数）
