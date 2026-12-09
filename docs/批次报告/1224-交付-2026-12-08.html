@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>交付报告</title><style>
+:root{--fg:#1a1a1a;--muted:#5b6470;--bg:#ffffff;--line:#e3e7ec;--accent:#0b63c5;
+--code-bg:#f5f7fa;--warn-bg:#fff8e6;--warn-line:#e6b445;--ok:#177245;--bad:#b3261e;}
+*{box-sizing:border-box}
+body{margin:0;padding:0;background:#eef1f5;color:var(--fg);
+font:15px/1.75 -apple-system,"Segoe UI","Noto Sans SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:1040px;margin:0 auto;background:var(--bg);padding:48px 56px 72px;
+box-shadow:0 1px 3px rgba(16,24,40,.08),0 12px 32px rgba(16,24,40,.06)}
+h1{font-size:27px;line-height:1.35;margin:0 0 18px;padding-bottom:14px;border-bottom:3px solid var(--accent)}
+h2{font-size:21px;margin:38px 0 14px;padding-left:11px;border-left:4px solid var(--accent)}
+h3{font-size:17px;margin:26px 0 10px;color:#243447}
+h4{font-size:15px;margin:20px 0 8px}
+p{margin:10px 0}
+hr{border:0;border-top:1px solid var(--line);margin:34px 0}
+a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(11,99,197,.3)}
+code{font-family:"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace;font-size:13px;
+background:var(--code-bg);border:1px solid var(--line);border-radius:4px;padding:1px 5px}
+pre{background:#0f1720;color:#dbe4ee;padding:16px 18px;border-radius:8px;overflow:auto;
+font-size:12.5px;line-height:1.6;margin:14px 0}
+pre code{background:none;border:0;padding:0;color:inherit;font-size:inherit}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:13.5px}
+th,td{border:1px solid var(--line);padding:8px 11px;text-align:left;vertical-align:top}
+th{background:#f2f5f9;font-weight:600;white-space:nowrap}
+tbody tr:nth-child(even){background:#fbfcfd}
+blockquote{margin:16px 0;padding:12px 16px;background:var(--warn-bg);
+border-left:4px solid var(--warn-line);border-radius:0 6px 6px 0}
+blockquote p{margin:6px 0}
+ul,ol{margin:10px 0;padding-left:26px}
+li{margin:5px 0}
+del{color:var(--muted)}
+.meta{color:var(--muted);font-size:13.5px}
+@media print{body{background:#fff}.wrap{box-shadow:none;max-width:none;padding:0}}
+</style></head><body><div class="wrap"><p>DONE — 1224 迁移竞态封口（<strong>打回返修已过</strong>）：<code>migrate</code> 圈复杂度 16→≤15，detekt 189→188／引擎 146→145；CREATE_NEW 独占抢目标，抢不到明确回「未覆盖」，两线程同目标一成一明确失败</p>
+<blockquote><p><strong>返修</strong>：蓝总管打回的唯一真红是 detekt 预算（<code>migrate</code> 复杂度 16 &gt; 15，引擎侧 146/145）。本轮已按裁决拆函数、补齐 detekt 闸并真跑通过。 基线：建树 <code>3fdd12ed1</code> → 首交 <code>e4fa0ac21</code> → 返修中途 <code>6690f449e</code> → 最终 <strong><code>5653dfaee</code></strong>（用户账上 <code>5b7d72bc7</code> 是中间点）。上游各轮只加 docs 与无关测试，未碰本单两个源码文件，rebase 干净、源码 sha 恒为 <code>8c9ef1af…</code>。 工作树 <code>wt-1224</code> / 分支 <code>feat/migrate-race</code>｜<strong>未推、不建 PR</strong>，等蓝总管合并。 边界：<strong>不引入分布式锁</strong>，只做进程内/文件级互斥（同 1175 的 O_EXCL 口径）。 证据等级：①真跑（Gradle 单测 XML、detekt XML、变异脚本读数）②<code>文件:行号</code> ③推断（标「判断」处）。</p></blockquote>
+<h2>0. 十秒版</h2>
+<table><thead><tr><th>一句话</th><th>数字</th><th>打比方</th></tr></thead><tbody><tr><td>打回的红<strong>不是 1224 的</strong></td><td><code>MemoryBackupTest</code> 单类重跑 <strong>8/0</strong></td><td>另屋的灯闪了一下，查清不是我们这屋的开关</td></tr><tr><td>打回的红<strong>有一条是真的</strong></td><td>detekt <strong>189 → 188</strong>，引擎 <strong>146/145 → 145/145</strong></td><td>我改的那间房多摆了一件家具，超了限额一件；现在挪进隔壁储物间，总数回到线上</td></tr><tr><td>病根没变</td><td><code>exists()</code> 与 <code>writeAtomic(REPLACE_EXISTING)</code> 之间零互斥</td><td>两人同时看门牌说「没人住」，都搬进去，后者悄悄换了前者的东西</td></tr><tr><td>修法没变，只是收拢</td><td><code>CREATE_NEW</code> 抢目标 + 锁内双检 + <code>finally</code> 归还</td><td>签到簿仍在那儿，只是把「签到—复查—交还簿子」三步装进一个抽屉</td></tr><tr><td>原子写与文案没动</td><td>1204 三步、确认三句逐字保留</td><td>换抽屉不换箱子</td></tr></tbody></table>
+<h2>1. 打回怎么判的（先分清两处红）</h2>
+<h3>① 假红：<code>MemoryBackupTest</code> 是 flake，不是本单引入</h3>
+<ul><li>全量里报 <code>同秒第二三份追2追3_旧快照一个字节不被覆盖</code>：<code>expected:&lt;20251229-172000-2&gt; but was:&lt;20251229-172000-2.tmp&gt;</code>。</li><li>单独重跑该类 <strong>8 例 / 0 红</strong>；1224 只改 <code>WorkScopeStore.kt</code> + 其新测试 + 报告，<strong>与 <code>MemoryBackup</code> 零交集</strong>。</li><li>根因在 <code>MemoryBackup.kt:56</code>：<code>tmp = File(backupRoot, target.name + &quot;.tmp&quot;)</code> 后 rename，负载下偶发失败留 <code>.tmp</code>；<code>:69</code> 本身明写「含 rename 失败留下的 <code>.tmp</code> 份」。</li><li><strong>处置：不动本单、不动那处代码</strong>，只记账。这是「证据等级」的实际用法：同类重跑 + 零交集 → 判 flake，不把别人的偶发当自己的回归。</li></ul>
+<h3>② 真红：detekt 预算，而且正好管着我改的函数</h3>
+<ul><li>打回读数：<code>WorkScopeStore.kt:203｜The function migrate appears to be too complex (complexity: 16)</code>，阈值 15；引擎侧 146/145。</li><li>首交报告自己写「detekt / lint 本轮没跑，挂账。用户判据 R1–R6 未要求」——<strong>这就是挂账的代价</strong>：不是晚点补，是少了一道会咬住改动点的闸。</li><li><strong>返修必须跑 detekt</strong>，不能再挂。</li></ul>
+<h2>2. 病根与修法（未变）</h2>
+<p>基线 <code>WorkScopeStore.migrate()</code>：<code>:176</code> <code>if (target.exists())</code> → <code>:182</code> <code>writeAtomic(...)</code>（内部 <code>REPLACE_EXISTING</code>）。两路都过闸 ⇒ 后者静默覆盖前者。原子写只防半截，不防互覆盖。</p>
+<p>修法：<code>claimTarget()</code> 用 <code>FileChannel.open(.claim, CREATE_NEW)</code> 原子抢目标，抢不到回「目标已存在或被另一路迁移占用，未覆盖」；<code>releaseClaim()</code> 用 <code>Files.deleteIfExists</code> 归还；锁内二次 <code>target.exists()</code> 防慢一拍的后来者在赢家释放后覆盖前一路。</p>
+<h2>3. 返修做了什么：把复杂度从函数里搬走</h2>
+<p>按裁决抽 <code>withTargetClaim(target, rel) { … }</code>（<code>WorkScopeStore.kt:152</code> 起），把<strong>抢锁 + 锁内双检 + <code>finally</code> 归还</strong>整体搬进去；<code>migrate()</code> 只留「查 → 委托 → 写 → 还原」：</p>
+<pre><code>if (target.exists()) return MigrateResult(false, rel, &quot;作品设定已存在，拒覆盖&quot;)
+beforeClaim()
+return withTargetClaim(target, rel) {
+    // 读旧设定 → 建目录 → writeAtomic → 索引回执（1204 原样）
+}</code></pre>
+<ul><li><code>migrate</code> 复杂度 <strong>16 → ≤15</strong>；<code>withTargetClaim</code> 只有 3，不产生新债。</li><li>用 <code>inline</code> 是为了让 lambda 里原有的 <code>?: return</code> 保持非局部返回语义，同时 <code>finally</code> 必定执行（归还声明）。</li><li><strong>1204 的原子写三步、确认三句文案、全 internal（硬规七）一字未改</strong>。</li></ul>
+<h3>判据同步升级（更强，不是放松）</h3>
+<p>R1 的源码判据原本按「单函数内四段顺序」判定；拆函数后改为<strong>跨两个函数体精确检查</strong>：</p>
+<ul><li><code>bodyOf()</code> 先配平参数表再找 <code>{</code>（<code>migrate</code> 默认值 <code>= {}</code> 里有花括号，直接找第一个 <code>{</code> 会只拿到参数表、判据恒真——1230 教训）。</li><li>锁区：抢不到即拒 → 锁内双检 → <code>finally</code> 归还，三段顺序不可乱。</li><li>迁移区：外层 <code>exists</code> → <code>beforeClaim()</code> → <code>withTargetClaim(...)</code> 调用 → 原子写，写必须在锁区内。</li><li><strong>三个负例自检</strong>：抹抢锁 / 抹锁内双检 / 把 <code>withTargetClaim</code> 换成 <code>run</code>（写盘挪出锁区），三者都必须红。</li></ul>
+<h2>4. 判据逐条</h2>
+<table><thead><tr><th>判据</th><th>判什么</th><th>结果</th></tr></thead><tbody><tr><td><strong>R1</strong></td><td>独占创建或锁；源码无「先 exists 再写」裸路径（跨函数体＋三负例）</td><td>见 §6</td></tr><tr><td><strong>R2</strong></td><td>两线程同目标一成一明确失败（CountDownLatch 确定性汇合）</td><td>见 §6</td></tr><tr><td><strong>R3</strong></td><td>1204 原子写仍有效（三锚点＋半截写必红＋落盘逐字）</td><td>见 §6</td></tr><tr><td><strong>R4</strong></td><td>确认流程与三句文案逐字未改（顺序判定改在 migrate 函数体内取）</td><td>见 §6</td></tr><tr><td><strong>R5</strong></td><td>硬规七：本包仍四个生产文件、全 internal</td><td>见 §6</td></tr><tr><td><strong>R6</strong></td><td>首行 DONE</td><td>✅</td></tr><tr><td><strong>R7（返修新增）</strong></td><td>detekt 预算总量 ≤188、引擎 ≤145，<code>migrate</code> 不在报告里</td><td>✅ 见 §5</td></tr></tbody></table>
+<h2>5. detekt 真跑（返修核心）</h2>
+<p><code>:app:detektWall</code> → <code>/c/tmp/1224/detekt-wall.log</code>，1642 个 Kotlin 文件：</p>
+<table><thead><tr><th>项</th><th>打回读数</th><th>返修读数</th></tr></thead><tbody><tr><td>总量</td><td>189（预算 188）</td><td><strong>188 / 188</strong></td></tr><tr><td>引擎区</td><td>146 / 145</td><td><strong>145 / 145</strong></td></tr><tr><td>冻结(UI)</td><td>43 / 44</td><td>43 / 44</td></tr><tr><td><code>WorkScopeStore</code> 条目</td><td><code>migrate</code> complexity 16</td><td><strong>零命中</strong></td></tr></tbody></table>
+<p><code>ZHENGDAO_ROOT=&lt;树&gt; python tools/check-detekt-budget.py --xml app/build/reports/detekt/detekt-wall.xml</code>： <code>通过：188 条在预算内（判据＝总量，存量不动，未发现新增）</code>。</p>
+<blockquote><p>lint 本轮仍未跑，挂账；但<strong>这次挂的不再是会咬本改动点的那道闸</strong>——detekt 已补。</p></blockquote>
+<h2>6. 真跑读数</h2>
+<table><thead><tr><th>项</th><th>读数</th></tr></thead><tbody><tr><td><strong>detektWall</strong>（返修核心）</td><td><code>/c/tmp/1224/detekt-wall.log</code>：1642 文件，<strong>188 number of total code smells</strong>，<code>WorkScopeStore</code> <strong>零命中</strong>；预算闸 <code>通过：188 条在预算内</code>，引擎 <strong>145/145</strong>（原 146/145），UI 43/44</td></tr><tr><td>定向 6 例（判据修好后）</td><td><code>/c/tmp/1224/race-targeted.log</code>：<strong>BUILD SUCCESSFUL</strong>，6/6 过</td></tr><tr><td><strong>F2 变异</strong></td><td><code>/c/tmp/1224/mutation-rework.log</code>：删抢锁 + 删锁内双检后 <strong>6 tests / 2 failed</strong>——R1「须有抢不到即拒的闸」、R2 <strong><code>一成一明确失败 expected:&lt;1&gt; but was:&lt;2&gt;</code></strong>（病根原样复现）。<strong>双咬达成</strong>；字节还原 <code>RESTORED byte-identical=True</code>，sha <code>8c9ef1af…</code> 前后一致</td></tr><tr><td>全量单测（首轮返修）</td><td>17678 tests / <strong>2 failed</strong> / 0 errors / 13 skipped——两条红都是<strong>我新写的判据自身</strong>的 bug：<code>bodyOf()</code> 的参数表计数从 0 起、却已越过开括号，遇到 <code>beforeClaim: () -&gt; Unit</code> 里的 <code>()</code> 就永远配不平，返回空串 ⇒ R1「当前源码不许有裸路径」与 R4「确认闸须在委托锁区之前」假红。改成从 1 起后定向 6/6 绿。<strong>不是生产代码红</strong></td></tr><tr><td>编译一次受阻（非本单）</td><td>rebase 后首轮编译报 <code>WeatherSheet.kt:21</code> <code>Unresolved reference &#x27;WEATHER_SOURCE&#x27;</code>；常量在同包 <code>WeatherGrades.kt:21/25</code> 且 class 里有，判为本地 Kotlin 增量缓存失效（rebase 后符号表没刷新）；<code>:app:clean</code> 后编译即过。未改任何天气代码</td></tr><tr><td><strong>交付全量</strong>（rebase 到 <code>5653dfaee</code> 后，<code>cleanTestDebugUnitTest testDebugUnitTest --max-workers=2</code>，<code>test-delivery-final.log</code>）</td><td><strong>17680 tests / 0 failures / 0 errors / 13 skipped</strong>（1601 份 XML），<code>WorkScopeRaceTest</code> <strong>6/6 过</strong></td></tr><tr><td>两轮中途夭折（都不算绿）</td><td>① 别树并发构建时跑到 <code>testDebugUnitTest</code> 无 BUILD 行、XML 为 0；② rebase 后 <code>R.jar</code> 被<strong>上一次夭折留下的孤儿测试 worker</strong>（PID 15908，<code>Gradle Test Executor 6</code>）锁住，<code>Couldn&#x27;t delete R.jar</code> 连红两次。停掉那个孤儿 worker、把单个陈旧 <code>R.jar</code> 改名让 Gradle 重生成后，才拿到上表 BUILD SUCCESSFUL。<strong>没拿任何一次失败当证据</strong></td></tr></tbody></table>
+<blockquote><p>这轮又踩了一个「判据自身 bug 造成假红」：<code>bodyOf</code> 配平起点错，让判据读到空串。教训与上次「<code>git checkout --</code> 冲掉未提交修复」同类——<strong>判据/脚本本身也必须有负例与真跑</strong>，不能因为它是尺子就默认它是对的。</p></blockquote>
+<h2>7. 边界与挂账</h2>
+<ul><li>只做<strong>进程内/文件级</strong>互斥；不引入分布式锁、不跨机仲裁。</li><li><code>.claim</code> 固定名字：进程持锁时被强杀 ⇒ 声明残留 ⇒ 下次迁移保守回「未覆盖」，<strong>宁可不做也不覆盖</strong>；人工删该 <code>.claim</code> 重试。不引入租约/超时（会带时钟，撞 R5）。</li><li><code>MemoryBackupTest</code> 偶发红：本单零改动，<strong>记账不修</strong>；如再出现请派单独工单到 <code>MemoryBackup.kt:56</code>。</li><li>lint：未跑，挂账。</li></ul>
+<h2>8. 复现</h2>
+<pre><code>cd /c/Users/guoli/AndroidStudioProjects/wt-1224
+export JAVA_HOME=&quot;D:/Program Files/Android/Android Studio/jbr&quot;
+./gradlew.bat :app:detektWall -Dorg.gradle.daemon.registry.base=C:/tmp/1224-daemons --console=plain
+ZHENGDAO_ROOT=$PWD python tools/check-detekt-budget.py --xml app/build/reports/detekt/detekt-wall.xml
+./gradlew.bat cleanTestDebugUnitTest testDebugUnitTest -Dorg.gradle.daemon.registry.base=C:/tmp/1224-daemons --console=plain
+python /c/Users/guoli/AndroidStudioProjects/zd1224_mut.py   # 自带字节级还原</code></pre>
+<h2>9. 改动清单</h2>
+<table><thead><tr><th>文件</th><th>变化</th></tr></thead><tbody><tr><td><code>app/src/main/java/com/example/zhengdao/baopu/state/workscope/WorkScopeStore.kt</code></td><td><code>CLAIM_SUFFIX</code> / <code>claimTarget</code> / <code>releaseClaim</code> / <strong><code>withTargetClaim</code>（返修新增）</strong>；<code>migrate</code> 委托锁区，复杂度 16→≤15；1204 原子写未动</td></tr><tr><td><code>app/src/test/java/com/example/zhengdao/baopu/state/workscope/WorkScopeRaceTest.kt</code></td><td>6 例；R1 判据改跨函数体精确检查 + 三负例；R4 顺序判定改取 migrate 函数体</td></tr><tr><td><code>docs/批次报告/1224-交付-2026-12-08.md</code></td><td>本报告（按新落点）</td></tr></tbody></table>
+<p><strong>零公开面变化</strong>：新增顶层声明全 <code>internal</code>，生产文件仍四个（硬规七已真跑）。</p></div></body></html>

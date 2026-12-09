@@ -34,16 +34,65 @@ class WorkScopeRaceTest {
         return File(legacyDir, "外观描述.json").also { it.writeText(text, Charsets.UTF_8) }
     }
 
-    /** 判定函数：源码里是否存在「exists 闸 → 原子写」但没把独占抢目标与锁内双检夹在中间的裸路径。 */
+    /**
+     * 取函数体（含最外层花括号）。先配平参数表再找 `{`——`migrate` 的默认值 `= {}` 里也有花括号，
+     * 直接找第一个 `{` 只会拿到参数表，判据就成了恒真（1230 教训）。
+     */
+    private fun bodyOf(src: String, signature: String): String {
+        val begin = src.indexOf(signature)
+        if (begin < 0) return ""
+        var i = begin + signature.length
+        // i 已经越过签名的开括号，所以从 1 起配平；从 0 起会被参数里的 `() ->` 永远配不平。
+        var paren = 1
+        var inStr = false
+        while (i < src.length) {
+            val c = src[i]
+            if (inStr) {
+                if (c == '\\') { i += 2; continue }
+                if (c == '"') inStr = false
+                i++; continue
+            }
+            if (c == '"') { inStr = true; i++; continue }
+            if (c == '(') paren++
+            if (c == ')') { paren--; if (paren == 0) { i++; break } }
+            i++
+        }
+        while (i < src.length && src[i] != '{') i++
+        if (i >= src.length) return ""
+        var brace = 0
+        val out = StringBuilder()
+        while (i < src.length) {
+            val c = src[i]
+            out.append(c)
+            if (c == '{') brace++
+            if (c == '}') { brace--; if (brace == 0) break }
+            i++
+        }
+        return out.toString()
+    }
+
+    /**
+     * 判定函数：源码里是否存在「exists 闸 → 原子写」但没把独占抢目标与锁内双检夹在中间的裸路径。
+     * 返修后锁区抽成 withTargetClaim，判据改为跨两个函数体精确检查——比原来更强：
+     * 既查锁区内三段顺序，也查迁移区确实把原子写委托进了锁区。
+     */
     private fun hasBareExistsThenWrite(s: String): Boolean {
-        val existsAt = s.indexOf("if (target.exists())")
-        val claimAt = s.indexOf("if (!claimTarget(target))")
-        val writeAt = s.indexOf("if (!writeAtomic(target, text))")
-        if (existsAt < 0 || writeAt < 0 || existsAt >= writeAt) return true
-        if (claimAt !in (existsAt + 1) until writeAt) return true
-        // 锁内必须有第二次 exists：慢一拍的后来者可能在锁释放后才抢到，仍不许覆盖前一路。
-        val innerAt = s.indexOf("if (target.exists())", claimAt + 1)
-        return innerAt !in (claimAt + 1) until writeAt
+        val claimBody = bodyOf(s, "internal inline fun withTargetClaim(")
+        val migrateBody = bodyOf(s, "fun migrate(")
+        if (claimBody.isEmpty() || migrateBody.isEmpty()) return true
+        // 锁区：抢不到即拒 → 锁内双检 → finally 归还，三段顺序不可乱。
+        val claimAt = claimBody.indexOf("if (!claimTarget(target))")
+        val innerAt = claimBody.indexOf("if (target.exists())")
+        val releaseAt = claimBody.indexOf("releaseClaim(target)")
+        if (claimAt < 0 || innerAt < 0 || releaseAt < 0) return true
+        if (!(claimAt < innerAt && innerAt < releaseAt)) return true
+        // 迁移区：外层 exists → 夹具汇合 → 委托锁区 → 原子写，写必须在锁区内。
+        val outerAt = migrateBody.indexOf("if (target.exists())")
+        val hookAt = migrateBody.indexOf("beforeClaim()")
+        val callAt = migrateBody.indexOf("withTargetClaim(target, rel)")
+        val writeAt = migrateBody.indexOf("writeAtomic(target, text)")
+        if (outerAt < 0 || hookAt < 0 || callAt < 0 || writeAt < 0) return true
+        return !(outerAt < hookAt && hookAt < callAt && callAt < writeAt)
     }
 
     // ── R1：独占创建抢目标，无「先 exists 再写」裸路径 ──────────────────
@@ -56,6 +105,8 @@ class WorkScopeRaceTest {
         assertTrue("须有抢不到即拒的闸", s.contains("if (!claimTarget(target))"))
         assertTrue("finally 必须归还声明", s.contains("releaseClaim(target)"))
         assertTrue("归还只用 deleteIfExists（不许 File.delete）", s.contains("Files.deleteIfExists("))
+        assertTrue("锁区助手须在", s.contains("internal inline fun withTargetClaim("))
+        assertTrue("迁移须委托锁区", s.contains("withTargetClaim(target, rel)"))
         // 顺序判定：exists → 抢目标 → 锁内双检 → 原子写，缺一即裸路径。
         assertTrue("当前源码不许有裸路径", !hasBareExistsThenWrite(s))
         // 负例自检 1：抹掉抢锁行，判定函数必须真红（否则上面那条是恒真）。
@@ -69,6 +120,10 @@ class WorkScopeRaceTest {
         )
         assertFalse("自检：抹掉锁内双检确实改了源码", noRecheck == s)
         assertTrue("负例：无锁内双检必须被判裸路径", hasBareExistsThenWrite(noRecheck))
+        // 负例自检 3：把原子写挪出锁区（run 替代 withTargetClaim），也必须红。
+        val outsideLock = s.replace("withTargetClaim(target, rel) {", "run {")
+        assertFalse("自检：挪出锁区确实改了源码", outsideLock == s)
+        assertTrue("负例：写盘不在锁区必须被判裸路径", hasBareExistsThenWrite(outsideLock))
     }
 
     @Test
@@ -173,9 +228,11 @@ class WorkScopeRaceTest {
         assertTrue("未确认文案原样", s.contains("迁移需确认；未确认零写入，原文件不动"))
         assertTrue("目标已存在文案原样", s.contains("作品设定已存在，拒覆盖"))
         assertTrue("成功回执前缀原样", s.contains("\"已迁移且保留原文件；\$indexNote\""))
-        val confirmedAt = s.indexOf("if (!confirmed)")
-        val claimAt = s.indexOf("if (!claimTarget(target))")
-        assertTrue("确认闸必须在抢锁之前", confirmedAt >= 0 && confirmedAt < claimAt)
+        // 返修后抢锁在 withTargetClaim 里、定义于 migrate 之前，必须取 migrate 函数体再比顺序。
+        val migrateBody = bodyOf(s, "fun migrate(")
+        val confirmedAt = migrateBody.indexOf("if (!confirmed)")
+        val claimAt = migrateBody.indexOf("withTargetClaim(target, rel)")
+        assertTrue("确认闸必须在委托锁区之前", confirmedAt >= 0 && claimAt >= 0 && confirmedAt < claimAt)
 
         val root = freshRoot("wording-unchanged")
         val legacy = legacySpec(root, """{"characters":[]}""")

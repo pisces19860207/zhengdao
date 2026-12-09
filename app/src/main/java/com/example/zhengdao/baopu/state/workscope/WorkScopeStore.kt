@@ -153,6 +153,28 @@ internal object WorkScopeStore {
     }
 
     /**
+     * 1224 返修 · 目标独占区（把抢锁 / 锁内双检 / 归还收在一处）：
+     * 抢不到明确回「未覆盖」；锁内再判一次，防慢一拍的后来者在赢家释放后覆盖前一路；
+     * 无论写成功失败都在 finally 归还声明。[block] 只在持锁期间执行。
+     * 抽出来是为了让 [migrate] 的圈复杂度回到 15 以下（detektWall 硬墙）。
+     */
+    internal inline fun withTargetClaim(
+        target: File,
+        rel: String,
+        block: () -> MigrateResult,
+    ): MigrateResult {
+        if (!claimTarget(target)) return MigrateResult(false, rel, "目标已存在或被另一路迁移占用，未覆盖")
+        return try {
+            // 双检：exists 闸在锁外，慢一拍的后来者可能「抢到锁时目标已被前一路写好」，
+            // 此时必须再判一次，绝不能用 REPLACE_EXISTING 把前一路静默盖掉。
+            if (target.exists()) return MigrateResult(false, rel, "目标已存在或被另一路迁移占用，未覆盖")
+            block()
+        } finally {
+            releaseClaim(target)
+        }
+    }
+
+    /**
      * 索引重建三态：成功 / 无角色目录未生成 / 失败。
      * 目录不存在时不造目录（1167 R7 零预填语义不变），返回 NO_ROLE_DIR 而不是 FAILED。
      * [writeTemp] 仅测试注入用（模拟写失败），生产永远走默认整段写。
@@ -216,11 +238,8 @@ internal object WorkScopeStore {
         val target = File(root, rel)
         if (target.exists()) return MigrateResult(false, rel, "作品设定已存在，拒覆盖")
         beforeClaim()
-        if (!claimTarget(target)) return MigrateResult(false, rel, "目标已存在或被另一路迁移占用，未覆盖")
-        try {
-            // 双检：exists 闸在锁外，慢一拍的后来者可能「抢到锁时目标已被前一路写好」，
-            // 此时必须再判一次，绝不能用 REPLACE_EXISTING 把前一路静默盖掉。
-            if (target.exists()) return MigrateResult(false, rel, "目标已存在或被另一路迁移占用，未覆盖")
+        // 抢锁 / 锁内双检 / finally 归还都在 withTargetClaim 里，本函数只管查→委托→写→还原。
+        return withTargetClaim(target, rel) {
             val text = runCatching { legacy.readText(Charsets.UTF_8) }.getOrNull()
                 ?: return MigrateResult(false, rel, "旧设定读不动")
             if (runCatching { target.parentFile?.mkdirs() }.getOrNull() != true && target.parentFile?.isDirectory != true) {
@@ -234,14 +253,12 @@ internal object WorkScopeStore {
                 IndexRebuildState.NO_ROLE_DIR -> "索引未生成（无角色目录；新作品零预填，不是失败）"
                 IndexRebuildState.FAILED -> "索引重建失败（${index.detail}）"
             }
-            return MigrateResult(
+            MigrateResult(
                 legacy.isFile && target.isFile,
                 rel,
                 "已迁移且保留原文件；$indexNote",
                 index.state,
             )
-        } finally {
-            releaseClaim(target)
         }
     }
 
