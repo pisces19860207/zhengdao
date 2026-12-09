@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>1259 交付 · 换通道失败页三句文案</title><style>
+:root{--fg:#1a1a1a;--muted:#5b6470;--bg:#ffffff;--line:#e3e7ec;--accent:#0b63c5;
+--code-bg:#f5f7fa;--warn-bg:#fff8e6;--warn-line:#e6b445;--ok:#177245;--bad:#b3261e;}
+*{box-sizing:border-box}
+body{margin:0;padding:0;background:#eef1f5;color:var(--fg);
+font:15px/1.75 -apple-system,"Segoe UI","Noto Sans SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:1040px;margin:0 auto;background:var(--bg);padding:48px 56px 72px;
+box-shadow:0 1px 3px rgba(16,24,40,.08),0 12px 32px rgba(16,24,40,.06)}
+h1{font-size:27px;line-height:1.35;margin:0 0 18px;padding-bottom:14px;border-bottom:3px solid var(--accent)}
+h2{font-size:21px;margin:38px 0 14px;padding-left:11px;border-left:4px solid var(--accent)}
+h3{font-size:17px;margin:26px 0 10px;color:#243447}
+h4{font-size:15px;margin:20px 0 8px}
+p{margin:10px 0}
+hr{border:0;border-top:1px solid var(--line);margin:34px 0}
+a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(11,99,197,.3)}
+code{font-family:"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace;font-size:13px;
+background:var(--code-bg);border:1px solid var(--line);border-radius:4px;padding:1px 5px}
+pre{background:#0f1720;color:#dbe4ee;padding:16px 18px;border-radius:8px;overflow:auto;
+font-size:12.5px;line-height:1.6;margin:14px 0}
+pre code{background:none;border:0;padding:0;color:inherit;font-size:inherit}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:13.5px}
+th,td{border:1px solid var(--line);padding:8px 11px;text-align:left;vertical-align:top}
+th{background:#f2f5f9;font-weight:600;white-space:nowrap}
+tbody tr:nth-child(even){background:#fbfcfd}
+blockquote{margin:16px 0;padding:12px 16px;background:var(--warn-bg);
+border-left:4px solid var(--warn-line);border-radius:0 6px 6px 0}
+blockquote p{margin:6px 0}
+ul,ol{margin:10px 0;padding-left:26px}
+li{margin:5px 0}
+del{color:var(--muted)}
+.meta{color:var(--muted);font-size:13.5px}
+@media print{body{background:#fff}.wrap{box-shadow:none;max-width:none;padding:0}}
+</style></head><body><div class="wrap"><p>DONE —— 1259：修掉 1245 留下的「配置已落盘却显示『换通道未生效』」语义坑。失败页 message 改由 Context-free 纯函数 <code>ChannelSwitchCopy.message(reason)</code> 生成三句（① 配置已保存·写明存到哪 ② 当前引擎尚未重新装配·说明为什么 ③ 重试或重启后生效·给下一步），病根那句只留给运行日志、不进展示文本。<code>SafeModeSwitchGuard</code> 零改动（R3）、<code>switchChannel</code> 里 <code>save()</code> 仍在判定之前（R2）、无任何自动重试（R4）。用例：三档异常态三句齐，F1「只写未生效」/F2「save 挪到判定后」两变异各咬在点名判据上。读数：34 tests / 0 fail / 0 err / 0 skip（新增两测试类 20 项 + 1245 既有 14 项）；公开面 27/27·28/28、时钟零新增；detekt 188/188（引擎 145/145、UI 冻结 43/44）、水位 0≤315。</p>
+<h1>1259 交付 · 换通道失败页三句文案</h1>
+<ul><li>日期：2026-12-09</li><li>分支 <code>feat/channel-copy</code>｜树 <code>wt-1259</code></li><li>基线：<code>origin/main</code> @ <code>6690f449e</code>（交付前 rebase 对齐；开工时为 <code>9ccd3026c</code>，跑测期间 origin/main 前进 4 提交，均为纯文档/CI 脚本，未触及本单改动文件）</li><li>报告：<code>1259-交付-2026-12-09.md</code>（本文件，MD + HTML 双份）</li><li>边界遵守：只改文案与状态展示；不改 617/1245 的通道切换与装配逻辑；<code>SafeModeSwitchGuard</code> 零改动；<code>save</code> 顺序未变。</li></ul>
+<hr>
+<h2>0 一句话</h2>
+<p>1245 把「点选模型保存即崩」修成了「拦截后改走失败页」，但失败页只写一句「换通道未生效」。而 <code>ProviderPrefs.save()</code> 其实<strong>发生在这句判定之前</strong>——配置已经落盘了。用户读到「未生效」以为没保存，于是反复重试。本单不动判定与装配，只把失败页那句话换成三句，如实交代「存了、但引擎这次没重建、重试或重启就好」。</p>
+<hr>
+<h2>一、三件逐条交付</h2>
+<h3>① 失败页三句（缺一句都不行）</h3>
+<p>三句由 <code>ChannelSwitchCopy.message(reason)</code> 生成，顺序固定，换行分隔：</p>
+<table><thead><tr><th>序</th><th>句</th><th>要求</th><th>实现文本</th></tr></thead><tbody><tr><td>①</td><td><strong>配置已保存</strong></td><td>写明保存到哪</td><td><code>① 配置已保存：你选的通道已写入本机 App 私有设置（zhengdao-baopu-provider），重新打开设置还能看到。</code></td></tr><tr><td>②</td><td><strong>当前引擎尚未重新装配</strong></td><td>说明为什么</td><td><code>② 当前引擎尚未重新装配：{档位原因}，同步重建会撞启动崩溃，本次只保存、不重建引擎。</code></td></tr><tr><td>③</td><td><strong>重试或重启后生效</strong></td><td>给下一步</td><td><code>③ 重试或重启后生效：点错误页的「重试」，或退出 App 再打开，新通道就会装配。</code></td></tr></tbody></table>
+<p>档位原因由 <code>reason</code> 里是否含「安全模式」「未配置」派生（两档都中／只安全模式／只未配置／兜底共 4 种措辞），但 <strong>reason 原文（含「换通道未生效」）不进展示文本</strong>——那句话正是病根。它仍留在 <code>SafeModeSwitchGuard.reason()</code>（R3 零改动）与运行日志里。</p>
+<h3>② 现有文案位置（file:行）· 改前 / 改后</h3>
+<table><thead><tr><th>文件:行</th><th>改前（<code>origin/main</code> @ 6690f449e）</th><th>改后（本单）</th></tr></thead><tbody><tr><td><code>app/src/main/java/com/example/zhengdao/baopu/SafeModeSwitchGuard.kt:40</code></td><td><code>safeMode &amp;&amp; unconfigured -&gt; &quot;安全模式且通道未配置：换通道未生效&quot;</code></td><td><strong>逐字未改</strong>（R3）</td></tr><tr><td><code>.../SafeModeSwitchGuard.kt:42</code></td><td><code>unconfigured -&gt; &quot;通道未配置：换通道未生效&quot;</code></td><td><strong>逐字未改</strong>（R3）</td></tr><tr><td><code>app/src/main/java/com/example/zhengdao/startup/StartupGate.kt:118</code></td><td><code>val failure = StartupFailure.of(ChannelSwitchBlocked(reason), facts(app).nowMillis)</code> — 裸 reason 进失败页</td><td><code>:121-122</code> 改为 <code>val notice = ChannelSwitchCopy.message(reason)</code> → <code>ChannelSwitchBlocked(notice)</code></td></tr><tr><td><code>app/src/main/java/com/example/zhengdao/ui/startup/StartupRoot.kt:208</code></td><td><code>maxLines = 5,</code> — 三句带换行会被截掉第三句</td><td><code>:211</code> 改为 <code>maxLines = 20,</code>（外层 Column 已可滚动，Ellipsis 兜底）</td></tr><tr><td><code>app/src/main/java/com/example/zhengdao/startup/ChannelSwitchCopy.kt</code></td><td>不存在</td><td><strong>新增</strong>（本单三句文案的唯一落点，全 internal）</td></tr></tbody></table>
+<p>病根现场（改前语义链）：<code>BaopuRuntime.switchChannel</code> 里 <code>ProviderPrefs.save(...)</code>（判定前，配置已落盘）→ <code>SafeModeSwitchGuard.skipEngine(...)</code> 命中 → <code>reportSwitchBlocked(appCtx, reason)</code> → 失败页只显示 reason 那句「换通道未生效」。本单在最后一步把 reason 包成三句，前面三环一字未动。</p>
+<h3>③ 用例：命中异常状态时三句都在</h3>
+<p>两个新测试类、共 20 项（<code>ChannelSwitchCopyTest</code> 9 + <code>ChannelSwitchCopySourceTest</code> 11）：</p>
+<ul><li><code>ChannelSwitchCopyTest</code>（行为侧）：三档异常态三句齐且顺序 ①→②→③、首句带 SP 文件名、第二句带档位原因、第三句给「点重试」下一步、病根词不进展示、正常态兜底也三句齐；夹具 F1（只写未生效）与缺任一/顺序颠倒负例自检。</li><li><code>ChannelSwitchCopySourceTest</code>（源码门禁）：R2 save 在判定前、R3 guard 三分支原文逐字在、R4 无自动装配、R1 消费端已接三句且没退回裸 reason、失败页 maxLines 放宽；各带负例变异，假 marker 自证。</li></ul>
+<hr>
+<h2>二、R1–R6 逐条对账</h2>
+<table><thead><tr><th>判据</th><th>口径</th><th>证据（真跑 / 文件:行）</th><th>结论</th></tr></thead><tbody><tr><td><strong>R1</strong> 三态文案齐</td><td>三档异常态各出完整三句，顺序 ①→②→③；消费端真用三句</td><td><code>ChannelSwitchCopyTest</code> 三档用例 + <code>ChannelSwitchCopySourceTest.R1</code> 接线门禁；<code>ChannelSwitchCopy.kt:44-58</code>；F1/退回裸 reason 两变异红在 R1</td><td>PASS</td></tr><tr><td><strong>R2</strong> 保存顺序未变</td><td><code>switchChannel</code> 体里 <code>ProviderPrefs.save(</code> 下标 &lt; <code>SafeModeSwitchGuard.skipEngine(</code> 下标</td><td><code>ChannelSwitchCopySourceTest.R2</code> + <code>F2夹具</code>；<code>BaopuRuntime.kt:253</code> save 仍在 <code>:257</code> 判定之前；F2 变异红在 R2</td><td>PASS</td></tr><tr><td><strong>R3</strong> <code>SafeModeSwitchGuard</code> 零改动</td><td>三分支原文逐字在，且无新文案回流进 guard</td><td><code>git diff</code> 该文件零改动；<code>ChannelSwitchCopySourceTest.R3_guard三分支原文逐字在</code> + 改一句负例</td><td>PASS</td></tr><tr><td><strong>R4</strong> 无自动重试</td><td>被拦时 <code>reportSwitchBlocked</code> 体里无 retry/ensure/engine/runOnce</td><td><code>ChannelSwitchCopySourceTest.R4</code> + 塞 <code>machine.retry()</code> 负例；<code>StartupAssembler.attempts</code> 不涨（1245 既有用例）</td><td>PASS</td></tr><tr><td><strong>R5</strong> 硬规七</td><td>新增顶层声明全 internal，公开面零变化</td><td><code>ChannelSwitchCopy</code>（<code>internal object</code>）、两个测试类；<code>check-public-surface.py</code> 27/27·28/28</td><td>PASS</td></tr><tr><td><strong>R6</strong> 首行 DONE</td><td>本文件第 1 行</td><td>「DONE —— 1259：…」</td><td>PASS</td></tr></tbody></table>
+<hr>
+<h2>三、门禁读数（真跑）</h2>
+<table><thead><tr><th>门禁</th><th>读数</th><th>结论</th></tr></thead><tbody><tr><td>目标四测试类（<code>:app:testDebugUnitTest</code>）</td><td><strong>34 tests / 0 fail / 0 err / 0 skip</strong>（新增 20 + 1245 既有 14；BUILD SUCCESSFUL in 8m07s）</td><td>PASS</td></tr><tr><td>公开面（<code>check-public-surface.py</code>）</td><td>27/27、28/28</td><td>PASS</td></tr><tr><td>时钟直调 C4（新增文件 0 处、StartupGate 注释无新 token）</td><td>零新增</td><td>PASS</td></tr><tr><td>detekt 预算（<code>check-detekt-budget.py</code>）</td><td>188/188（引擎 145/145、UI 冻结 43/44；存量未涨）</td><td>PASS</td></tr><tr><td>测试临时目录水位（<code>check-test-temp.py</code>）</td><td>0 ≤ 315</td><td>PASS</td></tr></tbody></table>
+<blockquote><p>构建环境：<code>JAVA_HOME=D:/Program Files/Android/Android Studio/jbr</code>，in-process Kotlin、4g 堆、单 worker、独立 daemon registry；冷编译（工作树无预存产物）。等待期间 <code>wt-1224</code> 正在跑全量测试＋detekt＋lint，为避免并发打崩 Gradle 守护，先排队等其结束再起本单构建。</p></blockquote>
+<hr>
+<h2>四、变异自证（F1 / F2 都咬在点名判据上）</h2>
+<table><thead><tr><th>夹具</th><th>注入的坏样子</th><th>咬住的判据</th><th>读数</th></tr></thead><tbody><tr><td><strong>F1</strong> 失败页仍只写「未生效」</td><td>行为：<code>bad = &quot;换通道未生效&quot;</code> 送进三句判据；源码：把 <code>ChannelSwitchBlocked(notice)</code> 换回 <code>ChannelSwitchBlocked(reason)</code></td><td><code>ChannelSwitchCopyTest.F1夹具</code>、<code>ChannelSwitchCopySourceTest.R1负例</code></td><td>两处均红在点名判据</td></tr><tr><td><strong>F2</strong> 把 save 挪到判定之后</td><td>源码变异：把 <code>ProviderPrefs.save(...)</code> 整行从 <code>if (SafeModeSwitchGuard.skipEngine)</code> 之前挪到该块之后</td><td><code>ChannelSwitchCopySourceTest.F2夹具</code></td><td>红在 R2</td></tr><tr><td>负例（防恒真）</td><td>缺任一/顺序颠倒/改 guard 原文/塞 <code>machine.retry()</code>/假 marker</td><td>各判据自带负例</td><td>全部按预期红</td></tr></tbody></table>
+<p><strong>踩坑记录</strong>：① F2 变异正则第一版只交换了 save 与 <code>if</code> 的相邻片段，save 实际仍在判定前——判据假绿；改成「save 行整体移到 <code>if{...return}</code> 块之后」并当场用 Python 从磁盘真源码重算下标，确认 good=True/bad=False 才写入。② Write 工具把 Kotlin 正则里的 <code>\r</code> 解释成了真实 CR 字符写进源文件（裸控制符），复查字节后按行重写修复；新增三文件均已核 <code>lone_CR=0</code>。</p>
+<hr>
+<h2>五、边界与挂账</h2>
+<ul><li><strong>未改</strong>：<code>ProviderPrefs</code>（通道存储结构与 save 位置）、<code>BaopuRuntime.switchChannel</code> 的判定与装配链（617/1245 语义）、<code>SafeModeSwitchGuard</code> 三分支原文、617 的 <code>engineInstance = null</code> → <code>engine(appCtx)</code> 同步重建。</li><li><strong>只改</strong>：失败页 message 的文案生成（消费端包装）、失败原因卡片 <code>maxLines</code>（保证三句可见）。二者均属「文案与状态展示」。</li><li><strong>未做</strong>：真机点按验证（本机无连接设备；三句齐由 JVM 行为用例等价覆盖）。CI 正式 detekt/lint 读数由蓝总管合并时统一取；本单本地 detekt 预算闸按读数判定。</li></ul>
+<hr>
+<h2>六、复现命令</h2>
+<pre><code>cd wt-1259
+export JAVA_HOME=&quot;D:/Program Files/Android/Android Studio/jbr&quot;
+./gradlew.bat :app:cleanTestDebugUnitTest :app:testDebugUnitTest \
+  --tests &quot;com.example.zhengdao.startup.ChannelSwitchCopyTest&quot; \
+  --tests &quot;com.example.zhengdao.startup.ChannelSwitchCopySourceTest&quot; \
+  --tests &quot;com.example.zhengdao.baopu.SafeModeSwitchGuardTest&quot; \
+  --tests &quot;com.example.zhengdao.baopu.SafeModeSwitchGuardSourceTest&quot; \
+  -I /c/Users/guoli/AndroidStudioProjects/_zd-toolroom/02-build/init-aliyun-mirror.gradle.kts \
+  --no-configuration-cache --console=plain --max-workers=1 \
+  -Pkotlin.compiler.execution.strategy=in-process -Pkotlin.daemon.jvmargs=-Xmx4g \
+  -Dorg.gradle.jvmargs=-Xmx4g
+python tools/check-public-surface.py
+ZHENGDAO_ROOT=$PWD python tools/check-detekt-budget.py
+python tools/check-test-temp.py</code></pre></div></body></html>

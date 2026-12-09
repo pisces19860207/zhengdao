@@ -205,7 +205,10 @@ private fun FailureReasonCard(failure: StartupFailure) {
                 text = failure.message?.takeIf { it.isNotBlank() }
                     ?: stringResource(R.string.startup_fail_reason_empty),
                 style = MaterialTheme.typography.bodyMedium,
-                maxLines = 5,
+                // 1259：换通道被拦的三句文案（已保存／尚未装配／重试或重启）带换行，
+                // 窄屏下每句还会折行；5 行会截掉第三句，等于「三句缺一句」。放宽到 20，
+                // 外层 Column 已可滚动，极端长消息仍有 Ellipsis 兜底。
+                maxLines = 20,
                 overflow = TextOverflow.Ellipsis,
             )
         }

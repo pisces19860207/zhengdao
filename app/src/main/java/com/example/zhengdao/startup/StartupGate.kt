@@ -115,7 +115,11 @@ internal object StartupGate {
      */
     internal fun reportSwitchBlocked(context: Context, reason: String) {
         val app = context.applicationContext
-        val failure = StartupFailure.of(ChannelSwitchBlocked(reason), facts(app).nowMillis)
+        // 1259：失败页要显示三句（配置已保存／引擎尚未重新装配／重试或重启后生效）。
+        // reason 里那句「换通道未生效」是病根、只留给日志，不进展示文本；三句文案由
+        // ChannelSwitchCopy 依档位生成。这里只展示、不装配、不重试（R4）。
+        val notice = ChannelSwitchCopy.message(reason)
+        val failure = StartupFailure.of(ChannelSwitchBlocked(notice), facts(app).nowMillis)
         val machine = assembler ?: StartupAssembler(assemble = { assembleEngine(app) })
             .also { assembler = it }
         machine.blockSwitch(failure)

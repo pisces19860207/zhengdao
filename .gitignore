@@ -52,6 +52,8 @@ scripts/smoke/out/
 quality-run.log
 # 本地验收日志
 verify-*.log
+# 本地一次性构建日志（1259 等定点跑/test-results 之外的 stdout 留痕）
+_build_*.log
 
 # 本地原生构建临时目录（2026-10-23）
 buildtmp/
