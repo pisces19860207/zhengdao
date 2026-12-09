@@ -273,8 +273,19 @@ jobs:
       - name: 许可证正文门禁（APK assets/licenses/ 与仓库逐字节一致）
         run: python3 tools/check-licenses.py
 
+      # 1265：绿 ≠ 本轮真跑。上面的 actions/cache 只缓依赖（ci.yml:129-137），本仓
+      # gradle.properties 未开 org.gradle.caching ⇒ 当前 CI 上 FROM-CACHE 不会发生，
+      # 但「BUILD SUCCESSFUL」本身仍不是本轮真跑的阳性证据。判据①：本步开始先落标记，
+      # 跑完必须有 mtime 晚于标记的 TEST-*.xml，且日志不许出现本测试任务 UP-TO-DATE。
+      # 不改成 --rerun-tasks（强制重跑的成本读数另给，交用户拍板）；不改缓存策略。
       - name: 全量单元测试（失败即红）
-        run: ./gradlew :app:testDebugUnitTest --console=plain
+        run: |
+          set -o pipefail
+          python3 tools/check-test-ran-1265.py --selftest
+          marker="$(mktemp)"
+          ./gradlew :app:testDebugUnitTest --console=plain 2>&1 | tee /tmp/test-debug-unit.log
+          python3 tools/check-test-ran-1265.py --marker "$marker" --log /tmp/test-debug-unit.log \
+            --results app/build/test-results/testDebugUnitTest
 
       # ── 800（2026-11-22）：eval-gate —— 评测集自洽 ＋ 门禁自检 ──────────────────
       # 接的是 797 的只读门禁：792 判分器首跑曾被「verdict 改判、accept 还停在旧档」
