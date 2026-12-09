@@ -19,7 +19,14 @@ import org.junit.Test
 class CardLoopSourceAssertTest {
 
     private val pkgDir = "app/src/main/java/com/example/zhengdao/baopu/state/cardloop"
-    private val reportRel = "docs/1250-交付-2026-12-08.md"
+
+    // 2026-12-09（ci #2448 / emit #599）：1250 的报告从 `docs/` 收进了 `docs/批次报告/`，并改成具名文件。
+    // 本判据咬的是「报告首行 DONE」，不该咬「报告放在哪个目录」：新落点优先、旧落点兜底
+    // （更早批次还有留在 `docs/` 根的）。文件本名仍然钉死，防止拿别的报告冒充。
+    private val reportCandidates = listOf(
+        "docs/批次报告/1250-角色卡闭环-交付-2026-12-08.md",
+        "docs/1250-交付-2026-12-08.md",
+    )
 
     private fun repoRoot(): File =
         if (File(pkgDir).isDirectory) File(".") else File("..")
@@ -239,9 +246,9 @@ class CardLoopSourceAssertTest {
 
     @Test
     fun `R7 交付报告首行 DONE`() {
-        val report = File(repoRoot(), reportRel)
-        assertTrue("缺交付报告：$reportRel", report.isFile)
-        val first = report.readText(Charsets.UTF_8).split("\n").firstOrNull()?.trim().orEmpty()
+        val report = reportCandidates.map { File(repoRoot(), it) }.firstOrNull { it.isFile }
+        assertTrue("缺交付报告（找过：$reportCandidates）", report != null)
+        val first = report!!.readText(Charsets.UTF_8).split("\n").firstOrNull()?.trim().orEmpty()
         assertTrue("报告首行须以 DONE 起头，实为「$first」", first.startsWith("DONE"))
     }
 

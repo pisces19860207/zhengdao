@@ -3,7 +3,7 @@
 //
 // 第一千二百五十批 · 角色卡闭环（类型层）：字段映射路由、六个消费者、草稿与保存回执。
 //
-// 病根（开工前已核，见 docs/1250-交付-2026-12-08.md §1）：
+// 病根（开工前已核，见 docs/批次报告/1250-角色卡闭环-交付-2026-12-08.md §1）：
 //   生成（1202 CardProposal）· 字段表（1207 SheetFields）· 读（1207 CardSheetLoad）三件都在，
 //   中间四段（生成结果映射 → 用户编辑 → 授权保存 → 冻结 → 重载验证）一段都没有；
 //   且 settingFromCard 只取 heightCm/weightKg/bodyFatPct/shoulderRatio/下体七轴 ⇒
