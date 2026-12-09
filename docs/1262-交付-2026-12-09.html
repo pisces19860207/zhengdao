@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>交付报告</title><style>
+:root{--fg:#1a1a1a;--muted:#5b6470;--bg:#ffffff;--line:#e3e7ec;--accent:#0b63c5;
+--code-bg:#f5f7fa;--warn-bg:#fff8e6;--warn-line:#e6b445;--ok:#177245;--bad:#b3261e;}
+*{box-sizing:border-box}
+body{margin:0;padding:0;background:#eef1f5;color:var(--fg);
+font:15px/1.75 -apple-system,"Segoe UI","Noto Sans SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:1040px;margin:0 auto;background:var(--bg);padding:48px 56px 72px;
+box-shadow:0 1px 3px rgba(16,24,40,.08),0 12px 32px rgba(16,24,40,.06)}
+h1{font-size:27px;line-height:1.35;margin:0 0 18px;padding-bottom:14px;border-bottom:3px solid var(--accent)}
+h2{font-size:21px;margin:38px 0 14px;padding-left:11px;border-left:4px solid var(--accent)}
+h3{font-size:17px;margin:26px 0 10px;color:#243447}
+h4{font-size:15px;margin:20px 0 8px}
+p{margin:10px 0}
+hr{border:0;border-top:1px solid var(--line);margin:34px 0}
+a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(11,99,197,.3)}
+code{font-family:"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace;font-size:13px;
+background:var(--code-bg);border:1px solid var(--line);border-radius:4px;padding:1px 5px}
+pre{background:#0f1720;color:#dbe4ee;padding:16px 18px;border-radius:8px;overflow:auto;
+font-size:12.5px;line-height:1.6;margin:14px 0}
+pre code{background:none;border:0;padding:0;color:inherit;font-size:inherit}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:13.5px}
+th,td{border:1px solid var(--line);padding:8px 11px;text-align:left;vertical-align:top}
+th{background:#f2f5f9;font-weight:600;white-space:nowrap}
+tbody tr:nth-child(even){background:#fbfcfd}
+blockquote{margin:16px 0;padding:12px 16px;background:var(--warn-bg);
+border-left:4px solid var(--warn-line);border-radius:0 6px 6px 0}
+blockquote p{margin:6px 0}
+ul,ol{margin:10px 0;padding-left:26px}
+li{margin:5px 0}
+del{color:var(--muted)}
+.meta{color:var(--muted);font-size:13.5px}
+@media print{body{background:#fff}.wrap{box-shadow:none;max-width:none;padding:0}}
+</style></head><body><div class="wrap"><p>DONE</p>
+<h1>1262 交付 · 选中即对账「核对＋补缺」（零代码改动）</h1>
+<blockquote><p>分支 <code>feat/reconcile-on-select</code>｜树 <code>wt-1262</code>｜基线 <code>e4fa0ac21</code>（派工单指定 origin/main） 开工/收工两次核 <code>origin/main</code>：开工 <code>e4fa0ac21</code>，期间前进到 <code>9ccd3026c</code>（1223/1250/1246 等待合提交）；本单按派工单基线施工，<strong>生产代码零改动</strong>。 结论：<strong>两条靶心在既有代码中均已到位</strong>（1249 + 1200/1207 的功劳），按指令③「验证通过＋零代码」收尾——这是合格交付，不是失败。</p></blockquote>
+<h2>一、核对结论（先读这张表）</h2>
+<table><thead><tr><th>#</th><th>核对项</th><th>结论</th><th>是哪一批提供的</th><th>本单补了什么</th></tr></thead><tbody><tr><td>①</td><td>删 <code>_index.json</code> 后<strong>选中</strong> ⇒ 读到角色</td><td>✅ 到位</td><td><strong>1249</strong> <code>WorkScopeSelection.apply</code> → <code>ensureIndex</code>（<code>:76/101</code>），选中时按磁盘 <code>角色/</code> 目录重算索引</td><td>无（既有已到位，不改）</td></tr><tr><td>②</td><td>缺卡退身体文件，读数标 <code>source=legacy</code></td><td>✅ 到位</td><td><strong>1200/1207</strong> <code>CalibrationBodySource.feed</code> → <code>legacyFeed</code>（<code>:305/320/330</code>），Missing 回落并把 source 写死 <code>legacy</code></td><td>无（既有已到位，不改）</td></tr><tr><td>③</td><td>卡优先（有卡用卡、缺卡才回落）</td><td>✅ 到位</td><td><strong>1207</strong> <code>CardSheetLoad.loadSheet</code>；<code>feed</code> 三态：<code>Loaded</code>→card、<code>Missing</code>→legacy、<code>Invalid</code>→invalid（<code>:311-326</code>）</td><td>无</td></tr><tr><td>④</td><td>不造目录、读不是写</td><td>✅ 到位</td><td><strong>1249</strong> <code>roster</code> 只读 <code>listFiles()</code> + <code>isFile</code>（<code>:113-124</code>）；无 mkdir、无建空卡</td><td>无</td></tr><tr><td>⑤</td><td>索引是投影、删了能重算</td><td>✅ 到位</td><td><strong>1249</strong> <code>ensureIndex</code> 以磁盘 <code>角色/</code> 为真源现算名单（<code>:101-106</code>），索引可随时重建</td><td>无</td></tr><tr><td>⑥</td><td>两作品各读各的（不串）</td><td>✅ 到位</td><td><strong>1167</strong> <code>WorkScopePaths.workDir(slug)</code> 分域 + gate（<code>:46/77</code>）</td><td>无</td></tr></tbody></table>
+<p><strong>本单实际产出</strong>：一份「核对＋补缺」证据——新增<strong>1 个核对测试类</strong> + <strong>1 个判据机</strong>（含三夹具变异），<strong>生产代码零改动</strong>（<code>git diff --name-only e4fa0ac21</code> 只有测试与报告）。</p>
+<h2>二、靶心核对细节（①）</h2>
+<p>工单靶心：删 <code>_index.json</code> 后选中，能不能读到角色。<strong>真文件、真选择、真读数</strong>：</p>
+<pre><code>[1262·选中后]       索引存在=true｜名单=[hero, heroine]
+[1262·删索引未选中] 名单=[]                          ← 投影没了，但还没选中
+[1262·删索引再选中] 索引存在=true｜名单=[hero, heroine]｜来源行=来源=legacy｜落点=.../书A/角色/hero/身体.json</code></pre>
+<ul><li>删索引后 <code>roleIdsFromIndex</code> 直接读为 <code>[]</code>——<strong>这是投影缓存的正确表现</strong>（索引是缓存，不是事实源）。</li><li><strong>再选中即重建</strong>：<code>WorkScopeSelection.apply(&quot;书A&quot;, ws, null)</code> → <code>ensureIndex</code> 按磁盘现算名单并回写 → 名单 <code>[hero, heroine]</code> 恢复。</li><li>判定：① 到位。判据 <code>R1/R2</code> 焊在 <code>apply</code> 的 <code>if (root != null) ensureIndex(...)</code> 上，F1 抹掉该调用 ⇒ <code>R1</code> 当场红。</li></ul>
+<h2>三、legacy 补缺核对（②）</h2>
+<p>工单指出「1264 表里没看到 legacy 标记」。核对结论：<strong>legacy 标记在 feed 层已焊死，只是不属于 1264 审计的「成对接口」范畴</strong>（1264 审的是 provider 读写对称，legacy 是取值降级路径，不是接口缝，故未入表）。</p>
+<p>真读数：</p>
+<pre><code>[1262·仅身体] 名单=[hero]｜来源行=来源=legacy｜落点=.../书B/角色/hero/身体.json｜不变量=[身体] 179cm · 体脂25% · 肌肉档3</code></pre>
+<ul><li>只有 <code>身体.json</code>、无 <code>卡.json</code> 的角色：在册（名单 <code>[hero]</code>），身子读到 179cm，<strong>读数标 <code>来源=legacy</code></strong>。</li><li>三段来源口径（<code>CalibrationBodySource.feed:311-326</code>）：<code>Loaded</code>→card、<code>Missing</code>→legacyFeed、<code>Invalid</code>→invalid，均未改。</li><li>F3 变异：把 <code>legacyFeed</code> 的 <code>source = &quot;legacy&quot;</code> 改成 <code>&quot;card&quot;</code> ⇒ <code>R3</code> 当场红；负例（只改注释）不误咬。</li></ul>
+<h2>四、判据与读数</h2>
+<p>判据机 <code>_zd-toolroom/06-docs/check-1262-reconcile.py</code>（已登记工具房索引）：</p>
+<pre><code>PASS R1  选中即对账：apply 在 root≠null 时调 ensureIndex 重建索引
+PASS R2  靶心保证：ensureIndex 按磁盘 角色/ 目录现算，目录不存在不造
+PASS R3  缺卡退身体标 legacy：legacyFeed 写 source=&quot;legacy&quot;
+PASS R4  卡优先：feed 先 loadSheet，Missing 才 legacy
+PASS R5  两作品隔离：索引经 workDir(slug)、身体经 WorkScopeStore.bodyFile
+PASS R6  零代码：生产 .kt 改动 0（只有测试+报告）
+PASS R7  报告首行 DONE，逐条标注既有/本单补
+F1 抹 ensureIndex⇒R1红；F2 注入 mkdirs⇒R2红；F3 改 legacy 标记⇒R3红；负例不误咬
+PASS 全过（含 F1–F3 变异）｜生产改动=0</code></pre>
+<p>定向单测（<code>app/build/test-results/.../TEST-...WorkScopeReconcile1262Test.xml</code>）：</p>
+<pre><code>tests=2  skipped=0  failures=0  errors=0  time=2.258s
+BUILD SUCCESSFUL in 3m 9s</code></pre>
+<h2>五、夹具变异</h2>
+<table><thead><tr><th>夹具</th><th>变异</th><th>咬住的判据</th><th>负例自检</th></tr></thead><tbody><tr><td>F1</td><td>抹掉 <code>ensureIndex(root, valid)</code> 调用</td><td>R1 红</td><td>注释版调用不算</td></tr><tr><td>F2</td><td><code>ensureIndex</code> 注入 <code>mkdirs()</code></td><td>R2 红</td><td>注释里写 mkdir 不算</td></tr><tr><td>F3</td><td><code>legacyFeed</code> 的 source 改 <code>card</code></td><td>R3 红</td><td>注释里写 legacy 不算</td></tr></tbody></table>
+<h2>六、改动清单与挂账</h2>
+<ul><li><strong>生产代码</strong>：零改动（<code>git diff --name-only e4fa0ac21</code> 只含 <code>WorkScopeReconcile1262Test.kt</code> 与本报告）。</li><li><strong>新增</strong>：<code>app/src/test/.../WorkScopeReconcile1262Test.kt</code>（核对测试，2 例全绿）；<code>_zd-toolroom/06-docs/check-1262-reconcile.py</code>（判据机，不入仓）。</li><li><strong>未做</strong>：不改 1167 目录结构/隔离语义；不做 UI；不新增索引格式；不 rebase 到前进的 origin/main（派工单基线为准）。</li><li><strong>挂账</strong>：只跑定向单测（工单约束），未跑 detekt/lint/全量。</li></ul></div></body></html>
