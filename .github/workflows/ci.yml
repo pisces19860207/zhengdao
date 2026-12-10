@@ -498,7 +498,7 @@ jobs:
         run: |
           python3 tools/check-entry-coverage.py --strict
           python3 tools/check-entry-coverage.py --selftest
-          echo "NOT_WIRED（结论=接线）计数见上；详见 docs/entry-coverage.md"
+          echo "入口覆盖：--strict 判漂移——缺结论／陈旧注册／计数与当场重算不等 ⇒ 退出 1、本步红；NOT_WIRED（结论=接线）计数 --strict 不打印，看 docs/entry-coverage.md（产物随下一步 artifact 上传）"
       - name: 上传入口覆盖报告（artifact · 14 天）
         if: always()
         uses: actions/upload-artifact@v4
