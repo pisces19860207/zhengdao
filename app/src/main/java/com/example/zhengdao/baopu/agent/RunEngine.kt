@@ -600,7 +600,10 @@ internal class RunEngine(
         runCatching { stopState?.load() }.getOrNull()?.let { saved ->
             stopRequested = true
             stoppedSessionId = saved.sessionId
-            log("抱朴引擎：恢复叫停记录（会话 ${saved.sessionId ?: "?"}，at=${saved.atMs}）——仍是停的，发新消息解除")
+            // 1287：坏文件/半成品的读数是 UNKNOWN，照样置停（宁可误停不可误跑），
+            // 并把「为何停」记成一条可区分的日志；读完的 saved 仍是同一条记录。
+            val recoveredKind = if (saved.kind == StopReadKind.UNKNOWN) "停机记录读不动/半成品（未知，按最保守视为已停）" else "叫停记录"
+            log("抱朴引擎：恢复$recoveredKind（会话 ${saved.sessionId ?: "?"}，at=${saved.atMs}）——仍是停的，发新消息解除")
         }
         // 冷启动把上次没开跑的排队条读回内存；**不自动开跑**（避免背地里烧 token）。
         // 提交在 runExecutor 最前面：之后任何 send 的 drain 都排在它后面，恢复与入队不抢。

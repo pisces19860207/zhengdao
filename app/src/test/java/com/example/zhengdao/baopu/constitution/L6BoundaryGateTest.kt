@@ -112,7 +112,11 @@ class L6BoundaryGateTest {
             // App 私有 `filesDir/baopu/run-stop-state.json`——不在任何 workspace root 里，
             // 模型文件工具够不着（「解除只能人做」连改文件这条路都不存在）；
             // 一覆盖一读，delete 只用于人做的解除（删文件＝没有叫停记录）。
-            "agent/StopStateStore.kt" to setOf("mkdirs", "writeText", "delete"),
+            // 1287（叫停记录原子化）：写从 `writeText` 直接覆盖改为 temp+fsync+原子 move——
+            // FileOutputStream 只写同目录 `.tmp`，Files.move 把 `.tmp` 整体换上目标文件；
+            // 目标路径仍是装配层给的 App 私有 filesDir/baopu（模型够不着），不新增自选路径。
+            // delete 仍只用于人做的解除（目标文件与半成品一起删）。
+            "agent/StopStateStore.kt" to setOf("mkdirs", "FileOutputStream", "Files.move", "delete"),
             // 第二百九十六批：影子沙盒（预演唯一碰盘处）——建副本/拍快照全在 `.shadow/<opId>/`
             // 副本根里，真盘声明对象只读；deleteRecursively/delete 只用于清副本根自己
             // （判据层说 CONSISTENT 才清，违规副本留着当证据）。
