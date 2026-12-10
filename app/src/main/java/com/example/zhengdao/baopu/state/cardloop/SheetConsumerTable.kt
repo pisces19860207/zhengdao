@@ -3,7 +3,7 @@
 //
 // 第一千二百五十批 · 字段映射表：十类 × 六消费者的唯一真相。
 //
-// 这张表是派工单 A 的机器版：62 个字段一个一个点名「谁读／怎么用／不读为什么」。
+// 这张表是派工单 A 的机器版：63 个字段一个一个点名「谁读／怎么用／不读为什么」。
 // 它不新立一个档、不抄一个档名——档名仍只有 [SheetFields] 那一处（1207 的口径）。
 //
 // init 里三条 require 是 R1 的结构落点：
@@ -19,7 +19,7 @@ internal object SheetConsumerTable {
 
     /** 读者名册：这一列现在到底碰不碰卡（碰＝列里有 ≥1 个 READ 格）。 */
     val COLUMN_NOTE: Map<LoopConsumer, String> = linkedMapOf(
-        LoopConsumer.BODY_STATE to "碰卡：CalibrationBodySource.settingFromCard 取 12 格（4 数值＋下体七轴＋分区色值）",
+        LoopConsumer.BODY_STATE to "碰卡：CalibrationBodySource.settingFromCard 取 15 格（4 数值＋三轴档＋下体七轴＋分区色值）",
         LoopConsumer.APPEARANCE to "间接碰卡：只经 BodyState.spec／frame 取 4 数值，卡上的档它一个都不认",
         LoopConsumer.GENITAL_BLOCK to "碰卡：经 BodyState.genital*Tier 取七轴，档名由 867 还原",
         LoopConsumer.BODY_HAIR to "不碰卡：HairClaim 全仓无构造点，[体毛] 行没有数据源",
@@ -51,7 +51,7 @@ internal object SheetConsumerTable {
     private val bodyFile = LoopConsumer.BODY_STATE.anchor
     private val genitalFile = LoopConsumer.GENITAL_BLOCK.anchor
 
-    /** 62 格，按 1207 的十类声明序排。 */
+    /** 63 格，按 1207 的十类声明序排。 */
     val ALL: List<FieldCell> = listOf(
         // ① 身份——卡头 roleId 才是机器的身份锚；类里这三项没人读（checkIdentity 只校 roleId 对齐）
         absent(
@@ -125,27 +125,25 @@ internal object SheetConsumerTable {
         absent("girthThigh", "不读：同上", "HumanBodySpec 无围度入参"),
         absent("girthArm", "不读：同上", "HumanBodySpec 无围度入参"),
 
-        // ⑤ 封闭档——生成器产出的三轴落在这里，而 660 只认 muscleGrade 1–5
-        unwired(
-            "frame",
+        // ⑤ 封闭档——生成器产出的三轴落在这里；1269 起三轴经唯一映射口 AxisTier 有读者。
+        //    肌肉是唯一有 660 数字口径的轴（1–5）⇒ 直送 HumanBodySpec.muscleGrade；
+        //    骨架（660 无口径）与体脂（660 收连续量 bodyFatPct）只作卡侧投影，不反填 660。
+        read(
+            bodyFile, "of(\"frame\")", "frame",
+            "→AxisTier.toLevel(FRAME)→BodySetting.axis（只读投影，1 起档序）→治理读数「轴=骨架X(n)」；" +
+                "660 无骨架口径，本格不反填 660（1261 R-6）",
             LoopConsumer.BODY_STATE,
-            "该读：→815 BodyFrame 的骨架因子；现在 660 没有骨架档入参",
-            "660 只有 muscleGrade(1–5) 一个载体，三轴→1–5 的映射表 1207 明禁（同事实两载体）⇒ 未接线",
-            token = "of(\"frame\")",
         ),
-        unwired(
-            "muscle",
+        read(
+            bodyFile, "of(\"muscle\")", "muscle",
+            "→AxisTier.toLevel(MUSCLE)→HumanBodySpec.muscleGrade→660 factors.muscleGrade→外观读数 muscle_grade",
             LoopConsumer.BODY_STATE,
-            "该读：→815 factors.muscleGrade；现在卡档名与 1–5 两套口径并存即 1197 M1 病根",
-            "同上：档名→1–5 的表 1207 不许立，故先存卡不接",
-            token = "of(\"muscle\")",
         ),
-        unwired(
-            "fat",
+        read(
+            bodyFile, "of(\"fat\")", "fat",
+            "→AxisTier.toLevel(FAT)（档名侧，只投影）→BodySetting.axis→治理读数「轴=体脂X(n)」；" +
+                "660 仍只收连续量 bodyFatPct，体脂率不换算成档（1261 R-6）",
             LoopConsumer.BODY_STATE,
-            "该读：→815 体脂因子；现在 660 用 bodyFatPct 连续量，不用体脂档",
-            "体脂档与 bodyFatPct 是同一事实的两种精度，1201 只让连续量进 660",
-            token = "of(\"fat\")",
         ),
         absent("abdomen", "不读：747 无此字段，1207 先 absent", "无闭集且无读者"),
         absent(

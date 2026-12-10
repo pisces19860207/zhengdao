@@ -340,7 +340,10 @@ internal object CalibrationAssembly {
         val rid = if (slug == null) null else WorkScopeStore.roleIdsFromIndex(root, slug).firstOrNull()
         val f = CalibrationBodySource.feed(root, slug, rid)
         val codes = if (f.codes.isEmpty()) "" else "｜codes=${f.codes.joinToString(",")}"
-        return "来源=${f.sourceTag}｜落点=${f.rel ?: "-"}$codes"
+        // 1269：卡上三轴档的只读投影（档名＋档序）。肌肉档同时已进 660；
+        // 骨架／体脂只在这里被读出来给人看，660 一个都不取（1261 的源侧限制）。
+        val axis = f.setting?.axis?.let { a -> "｜轴=${a.line()}" }.orEmpty()
+        return "来源=${f.sourceTag}｜落点=${f.rel ?: "-"}$codes$axis"
     }
 
     /**

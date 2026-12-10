@@ -53,7 +53,8 @@ class CardLoopSourceAssertTest {
         val f = CardLoopChecks.r1Evidence(SheetConsumerTable.ALL) { evidence(it) }
         assertTrue("R1 证据：" + f.map { it.line() }, f.none { it.verdict == SheetVerdict.RED })
         val readCount = SheetConsumerTable.ALL.count { it.read }
-        assertEquals("有人读的格数（4 数值＋七轴＋分区色值）", 12, readCount)
+        // 1222 的 11 → 1260 的 zoneColors 12 → 1269 三轴（frame／muscle／fat）15。
+        assertEquals("有人读的格数（4 数值＋三轴档＋七轴＋分区色值）", 15, readCount)
         println("[读数] R1 证据：$readCount 格有读点｜" + CardLoopChecks.summary(f))
     }
 

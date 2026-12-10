@@ -10,6 +10,8 @@
 //   ③ 只做 JSON 结构解析（JSONObject），不写检索、不打分、不进任何闸（判据⑤）。
 package com.example.zhengdao.baopu.calibration
 
+import com.example.zhengdao.baopu.state.axis.AxisLevels
+import com.example.zhengdao.baopu.state.axis.AxisTier
 import com.example.zhengdao.baopu.state.bodyparts.CurveTier
 import com.example.zhengdao.baopu.state.bodyparts.Girth
 import com.example.zhengdao.baopu.state.bodyparts.GlansShapeTier
@@ -39,6 +41,15 @@ internal data class BodySetting(
     val asOf: String,
     /** 1121 · 下体七档；null＝这份设定没写这一段（⇒ 不出 `[下体形状]` 块，不补默认档）。 */
     val genital: GenitalTierSetting? = null,
+    /**
+     * 1269 · 卡上三轴的只读投影（1 起档序）；null＝这份设定不是卡、或卡上三格都没写。
+     *
+     * 只有 `muscle` 同时进了 660：它被写进 [HumanBodySpec.muscleGrade]（本类只存记录，
+     * 由 [CalibrationBodySource.settingFromCard] 送）。`frame`／`fat` **不进 660**：
+     * 660 没有骨架档入参，体脂走连续量 `bodyFatPct`（1261 的源侧限制）⇒ 这里只留档序与档名，
+     * 不许反填 660 任何字段。
+     */
+    val axis: AxisLevels? = null,
 )
 
 /**
@@ -341,7 +352,7 @@ internal object CalibrationBodySource {
         return BodyFeed(BodyOrigin.LEGACY, file.path, setting, stateOf(root, setting))
     }
 
-    /** 卡 → 660 设定。卡里没有的（肌肉 1–5、弹性/体毛档）不猜、不补默认。 */
+    /** 卡 → 660 设定。卡里没有的（弹性/体毛档）不猜、不补默认。 */
     private fun settingFromCard(sheet: CharacterSheet): BodySetting? {
         val body = sheet.body
         val height = body.of("heightCm").firstOrNull()?.toDoubleOrNull()
@@ -354,14 +365,27 @@ internal object CalibrationBodySource {
         val shoulder = body.of("shoulderRatio").firstOrNull()?.toDoubleOrNull()
             ?.takeIf { it.isPositive() }
             ?.let { runCatching { Override(it, source, asOf) }.getOrNull() }
+        // 1269 · 三轴（骨架／肌肉／体脂）从这里第一次有人读：
+        //   档名 → 档序走唯一映射口 [AxisTier]（全仓只此一处换算，档名仍只有 747 那份）。
+        //   肌肉是**唯一**有 660 数字口径的轴（HumanBodySpec.muscleGrade 1–5）⇒ 直送；
+        //   骨架（660 无口径）与体脂（660 收连续量 bodyFatPct）只作卡侧投影，不反填 660。
+        // 三轴在卡上是**封闭档类**（bodyClosure），不在数值类 body 里——取错类就永远读不到。
+        val closure = sheet.bodyClosure
+        val axis = AxisTier.levelsOf(
+            frame = closure.of("frame").firstOrNull(),
+            muscle = closure.of("muscle").firstOrNull(),
+            fat = closure.of("fat").firstOrNull(),
+        )
         val spec = HumanBodySpec(
             heightCm = height!!, weightKg = weight!!, bodyFatPct = fat!!,
+            // 肌肉档只来自 `muscle` 一格；卡上没写就 null（不拿 frame／fat 的档序顶替）。
+            muscleGrade = axis?.muscle,
             // 1260：分区色值原样搬进 SkinSpec（卡层已按 ZoneColor 校过 hex／source／asOf）。
             // 整组 absent ⇒ 空 map ⇒ 660 SpecGuard 判「缺色值」拒收 ⇒ 上层走「卡无肤色数据」的既有路径；
             // 缺一区/悬空键也由 SpecGuard 判——本层一个默认色都不补（判据②：宁可没有，不许编）。
             shoulderRatio = shoulder, skin = SkinSpec(zoneColors = sheet.skinSurface.zoneColors),
         )
-        return BodySetting(spec, source, asOf, genitalFromCard(sheet, source, asOf))
+        return BodySetting(spec, source, asOf, genitalFromCard(sheet, source, asOf), axis)
     }
 
     /** 七轴：全有才收（与 1121 同一条「全收或全不收」）；档名查不到 ⇒ 整段 null。 */
