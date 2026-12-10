@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "note": "LeaseEntryGuardTest 的唯一名册（1277 起从测试里移出）。改名册必须同步 tools/lease-entry-roster.WHY.md 写理由，否则测试红。",
+  "entries": [
+    "com/example/zhengdao/baopu/authz/LeaseRules.kt",
+    "com/example/zhengdao/baopu/authz/LeaseStore.kt",
+    "com/example/zhengdao/baopu/authz/LeaseLedger.kt",
+    "com/example/zhengdao/baopu/authz/LeaseAdvice.kt",
+    "com/example/zhengdao/baopu/authz/LeaseGate.kt",
+    "com/example/zhengdao/baopu/authz/LeaseReadings.kt",
+    "com/example/zhengdao/baopu/agent/GuardPipeline.kt",
+    "com/example/zhengdao/baopu/agent/ConfirmFlow.kt",
+    "com/example/zhengdao/baopu/agent/RunEngine.kt",
+    "com/example/zhengdao/baopu/agent/AskGovernance.kt",
+    "com/example/zhengdao/baopu/agent/tools/GovernanceStateTool.kt",
+    "com/example/zhengdao/ui/baopu/BaopuConfirmCard.kt",
+    "com/example/zhengdao/baopu/mcp/server/McpCallLease.kt",
+    "com/example/zhengdao/baopu/peer/PeerOutboundGate.kt",
+    "com/example/zhengdao/baopu/peer/McpPeerProbeWiring.kt",
+    "com/example/zhengdao/baopu/authz/LiveGrantRevoke.kt",
+    "com/example/zhengdao/ui/baopu/BaopuChatController.kt"
+  ]
+}

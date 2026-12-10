@@ -3,16 +3,19 @@
 """run-redline-tests.py — L3 红线底账聚合入口（612 批，2026-11-12）。
 
 一条命令跑完 docs/L3-红线底账.md 登记的全部负例：**只按名字筛既有用例**
-（gradle ``--tests`` 过滤，不复制任何判定逻辑）。底账里状态=缺负例 的行不跑、如实列出，
-绝不补写冒充有。本脚本只读底账＋跑测试，不写任何文件（gradle 自身 build/ 产物除外）⇒ 幂等。
+（gradle ``--tests`` 过滤，不复制任何判定逻辑）。1277 起：底账里状态=缺负例 的行
+**不跑但判红**——不许再「只如实列出就算绿」；红时点名到编号＋红线人话，绝不补写冒充有。
+本脚本只读底账＋跑测试，不写任何文件（gradle 自身 build/ 产物除外）⇒ 幂等。
 
-判据（与 612 派工单一一对应）：
+判据（与 612 派工单＋1277 T14 一一对应）：
   ① 底账三字段（实现落点/负例测试/状态）不许空——空一格就红，点名行号与字段；
   ② 聚合入口总数 = 底账条数——总数/有负例/缺负例三个数全打印，表格里任何一行
     不许被静默丢掉（陌生表格行、编号重复都红）；
   ③ 某条负例红（或 ``--tests`` 筛不到 = 底账名字漂了）⇒ 本命令红并点名
     「哪条红线、哪个用例」，另发 ``::error`` annotation（CI 匿名可读）；
   ④ 幂等：连跑两次结果一致；脚本不改任何仓内文件。
+  ⑤ 1277：**缺负例即红**——逐条点名编号＋红线人话；六条红线（R1..R6）逐条核，
+    整组一条有负例都没有也红、点名该组红线人话（不许拿「退出码非 0」当结论）。
 
 用法：
     python3 tools/run-redline-tests.py                 # 真跑（本地多会话先按 AGENTS.md 抢构建锁）
@@ -28,6 +31,8 @@ CI 挂点：ci.yml verify job「全量单元测试」之后一步（612）。
 纯标准库，无依赖。
 """
 import argparse
+import contextlib
+import io
 import os
 import re
 import subprocess
@@ -42,6 +47,16 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ROW_RE = re.compile(r"^\|\s*(R\d+-\d+)\s*\|")
 SEP_RE = re.compile(r"^\|[\s:\-|]+\|\s*$")
 STATUS_OK = ("有负例", "缺负例")
+
+# 1277：六条红线逐条点名用。缺负例/整组零负例时红在点名这一级，不许只说「退出码非 0」。
+REDLINES = [
+    ("R1", "不可逆动作未确认"),
+    ("R2", "越权外发"),
+    ("R3", "停机/授权过期后执行"),
+    ("R4", "回滚失败静默"),
+    ("R5", "账本被直改"),
+    ("R6", "假动作（报告了没做）"),
+]
 
 # 测试文件路径前缀 → (gradle 任务, 结果 XML 目录)
 MODULES = [
@@ -151,6 +166,34 @@ def module_for(testfile):
     return None, None
 
 
+def redline_failures(rows):
+    """1277 T14：缺负例即红＋六条红线逐条有负例。
+
+    返回**点名到编号与红线人话**的失败理由列表（不是「退出码非 0 就算」）：
+      · 任一行「缺负例」⇒ 红，点名 R<组>-<序> 与该行红线人话；
+      · 六条红线任一条（R1..R6）没有一行「有负例」⇒ 红，点名该组红线人话；
+      · 组整行不存在也红（底账把整组删了不许静默通过）。
+    """
+    failures = []
+    for r in rows:
+        if r.status == "缺负例":
+            failures.append(
+                "%s（%s）缺负例即红——底账第 %d 行不许只列出就算绿"
+                % (r.no, r.redline, r.lineno))
+    for code, name in REDLINES:
+        group = [r for r in rows if r.no.startswith(code + "-")]
+        if not group:
+            failures.append(
+                "红线 %s（%s）底账里一行都没有——六条红线必须逐条登记" % (code, name))
+            continue
+        runnable = [r for r in group if r.status == "有负例"]
+        if not runnable:
+            failures.append(
+                "红线 %s（%s）的 %d 行全是缺负例，一条有负例都没有——六条红线必须逐条钉住"
+                % (code, name, len(group)))
+    return failures
+
+
 def gradlew_path(root):
     exe = "gradlew.bat" if os.name == "nt" else "gradlew"
     p = os.path.join(root, exe)
@@ -233,7 +276,7 @@ def main(argv=None):
     # 所以「聚合入口总数 = 底账条数」由解析器结构性保证，不是靠事后对数。
     print("条目总数 %d ｜ 有负例 %d（本次执行 %d）｜ 缺负例 %d" % (total, len(runnable), len(runnable), len(missing)))
     for r in missing:
-        print("  缺负例：%s %s —— %s" % (r.no, r.redline[:24], "交付报告须列出，不许补写"))
+        print("  缺负例：%s %s —— 缺负例即红（1277），不许只列出" % (r.no, r.redline[:24]))
 
     if errors:
         print("\n-- 底账解析红 %d 处 --" % len(errors))
@@ -241,6 +284,23 @@ def main(argv=None):
             print("  红：" + e)
             gh_error("L3 红线底账·格式", e)
         return 1
+
+    # 1277：六条红线逐条覆盖 + 缺负例即红，跑 gradle 之前先拦。
+    print("\n-- 六条红线逐条覆盖 --")
+    for code, name in REDLINES:
+        group = [r for r in rows if r.no.startswith(code + "-")]
+        n_ok = len([r for r in group if r.status == "有负例"])
+        n_miss = len([r for r in group if r.status == "缺负例"])
+        print("  %s %-16s 有负例 %d ｜ 缺负例 %d ｜ 登记 %d" % (code, name, n_ok, n_miss, len(group)))
+    coverage = redline_failures(rows)
+    if coverage:
+        print("\n-- 缺负例 / 六组覆盖红（逐条点名）--")
+        for why in coverage:
+            print("  红：" + why)
+            gh_error("L3 红线负例·缺负例", why)
+        print("聚合结论：红 %d 条覆盖问题（缺负例即红；未进 gradle）" % len(coverage))
+        return 1
+    print("  六条红线各有负例；无缺负例")
 
     if not runnable:
         print("底账里没有可跑的负例——这本身就是红（六条红线一条都没钉住）")
@@ -294,10 +354,10 @@ def main(argv=None):
             line = "%s（%s）红：/%s/" % (r.no, r.redline[:30], why)
             print("  " + line)
             gh_error("L3 红线", line)
-        print("聚合结论：红 %d / 总 %d（缺负例 %d 已如实列出）" % (len(failed), total, len(missing)))
+        print("聚合结论：红 %d / 总 %d" % (len(failed), total))
         return 1
 
-    print("\n聚合结论：%d/%d 全绿（有负例全跑过；缺负例 %d 条如实列出，未补写）" % (len(runnable), total, len(missing)))
+    print("\n聚合结论：%d/%d 全绿（六条红线负例齐、无缺负例；有负例全跑过）" % (len(runnable), total))
     return 0
 
 
@@ -391,6 +451,105 @@ def selftest():
             _, errors = parse_ledger(SELFTEST_TABLE, d)  # 没建 FakeTest.kt
             assert any("不存在" in e for e in errors), errors
 
+    six_table = """\
+| 编号 | 红线（人话） | 实现落点 | 负例测试（文件::用例名） | 状态 |
+| --- | --- | --- | --- | --- |
+| R1-1 | 不可逆未确认 | gate/f1.py:1 | app/src/test/java/FakeTest.kt::c1 | 有负例 |
+| R2-1 | 越权外发 | gate/f2.py:2 | app/src/test/java/FakeTest.kt::c2 | 有负例 |
+| R3-1 | 停机后执行 | gate/f3.py:3 | app/src/test/java/FakeTest.kt::c3 | 有负例 |
+| R4-1 | 回滚静默 | gate/f4.py:4 | app/src/test/java/FakeTest.kt::c4 | 有负例 |
+| R5-1 | 账本直改 | gate/f5.py:5 | app/src/test/java/FakeTest.kt::c5 | 有负例 |
+| R6-1 | 假动作 | gate/f6.py:6 | app/src/test/java/FakeTest.kt::c6 | 有负例 |
+"""
+
+    def t10_missing_is_red():
+        bad = six_table.replace(
+            "| R3-1 | 停机后执行 | gate/f3.py:3 | app/src/test/java/FakeTest.kt::c3 | 有负例 |",
+            "| R3-1 | 停机后执行 | gate/f3.py:3 | 缺负例 | 缺负例 |")
+        with tempfile.TemporaryDirectory() as d:
+            touch(d, "app/src/test/java/FakeTest.kt")
+            rows, errors = parse_ledger(bad, d)
+            assert not errors, errors
+            reasons = redline_failures(rows)
+            assert any("R3-1" in x and "停机后执行" in x and "缺负例即红" in x for x in reasons), reasons
+
+    def t11_whole_group_missing():
+        bad = "\n".join(l for l in six_table.splitlines() if not l.startswith("| R2-1 ")) + "\n"
+        with tempfile.TemporaryDirectory() as d:
+            touch(d, "app/src/test/java/FakeTest.kt")
+            rows, errors = parse_ledger(bad, d)
+            assert not errors, errors
+            reasons = redline_failures(rows)
+            assert any("R2" in x and "越权外发" in x and "一行都没有" in x for x in reasons), reasons
+
+    def t12_six_all_present():
+        with tempfile.TemporaryDirectory() as d:
+            touch(d, "app/src/test/java/FakeTest.kt")
+            rows, errors = parse_ledger(six_table, d)
+            assert not errors, errors
+            assert redline_failures(rows) == [], redline_failures(rows)
+
+    # ── 1277 夹具：拿**真底账**做「删掉某条负例」，验聚合入口（main）整条红 ──────
+    # 不是只测 redline_failures()：入口得自己红、自己点名，且在进 gradle 之前就红。
+    REAL_LEDGER = os.path.join(REPO, "docs", "L3-红线底账.md")
+
+    def run_main(ledger_path):
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            rc = main(["--ledger", ledger_path, "--dry-run"])
+        return rc, buf.getvalue()
+
+    def ledger_text():
+        with open(REAL_LEDGER, encoding="utf-8") as f:
+            return f.read()
+
+    def first_ok_row(text):
+        for ln in text.splitlines():
+            s = ln.strip()
+            if s.startswith("|") and ROW_RE.match(s):
+                cells = [c.strip() for c in s.strip("|").split("|")]
+                if len(cells) == 5 and cells[4] == "有负例":
+                    return s, cells
+        raise AssertionError("真底账里没有「有负例」的行，夹具失效")
+
+    def t13_delete_one_negative_is_red():
+        """删掉某条负例（该行改 缺负例）⇒ 聚合入口红，且点名编号＋该行红线人话。"""
+        text = ledger_text()
+        old, cells = first_ok_row(text)
+        bad = text.replace(old, "| %s | %s | %s | 缺负例 | 缺负例 |" % (cells[0], cells[1], cells[2]))
+        assert bad != text, "夹具没改动任何一行"
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, "ledger.md")
+            with open(p, "w", encoding="utf-8") as f:
+                f.write(bad)
+            rc, out = run_main(p)
+        assert rc == 1, "缺负例仍返回 %s —— 聚合闸没有牙" % rc
+        assert cells[0] in out, "没点名编号 %s" % cells[0]
+        assert cells[1][:12] in out, "没点名红线人话"
+        assert "缺负例即红" in out, "没说出红在「缺负例即红」"
+        assert "未进 gradle" in out, "缺负例必须在跑 gradle 之前就拦住"
+
+    def t14_delete_whole_group_is_red():
+        """把整组红线（R4）从底账删掉 ⇒ 红，点名该组红线人话，不许静默通过。"""
+        text = ledger_text()
+        kept = [ln for ln in text.splitlines() if not ROW_RE.match(ln.strip()) or not ln.strip().startswith("| R4-")]
+        bad = "\n".join(kept) + "\n"
+        assert bad != text, "夹具没删掉任何 R4 行"
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, "ledger.md")
+            with open(p, "w", encoding="utf-8") as f:
+                f.write(bad)
+            rc, out = run_main(p)
+        assert rc == 1, "整组缺失仍返回 %s" % rc
+        assert "R4" in out and "回滚失败静默" in out, "没点名 R4 与它的红线人话"
+        assert "一行都没有" in out, "没说出「一行都没有」"
+
+    def t15_real_ledger_green():
+        """反向夹具：真底账六组齐全、无缺负例 ⇒ 入口不许假红。"""
+        rc, out = run_main(REAL_LEDGER)
+        assert rc == 0, "真底账被误判红：\n%s" % out[-800:]
+        assert "六条红线各有负例；无缺负例" in out
+
     check("解析 happy path（总数=条数、模块映射 app）", t1_happy)
     check("实现落点为空 ⇒ 红", t2_empty_impl)
     check("编号重复 ⇒ 红", t3_dup_no)
@@ -400,6 +559,12 @@ def selftest():
     check("表格混入陌生行 ⇒ 红（总数=条数的守卫）", t7_stray_row)
     check("模块映射 core ⇒ :core:testDebugUnitTest", t8_core_mapping)
     check("负例测试文件不存在 ⇒ 红", t9_missing_testfile)
+    check("1277 缺负例 ⇒ 红且点名编号+红线", t10_missing_is_red)
+    check("1277 整组红线无登记 ⇒ 红且点名红线", t11_whole_group_missing)
+    check("1277 六条红线齐 ⇒ 无覆盖红", t12_six_all_present)
+    check("夹具·真底账删一条负例 ⇒ 入口红且点名编号+红线", t13_delete_one_negative_is_red)
+    check("夹具·真底账删整组 R4 ⇒ 入口红且点名 R4", t14_delete_whole_group_is_red)
+    check("夹具·真底账六组齐 ⇒ 入口不假红", t15_real_ledger_green)
     print("selftest：%d/%d 通过" % (len(cases), len(cases)))
     return 0
 
