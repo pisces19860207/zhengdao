@@ -113,4 +113,10 @@
     <string name="baopu_workscope_desc">选定后，身体／外观／需要读数只从这个作品取；未指定时读未归作品的旧路径。重启后保持上次选择。</string>
     <string name="baopu_workscope_empty">还没有作品目录：抱朴记忆/作品/ 下为空。建好作品目录后回到这里就能选。</string>
 
+    <!-- ── 第一千二百五十五批 · 当前角色（与作品同一节、同一份偏好）────────── -->
+    <string name="baopu_workscope_role_hint">当前角色：决定「需要读数」读谁；不选则明确无读数，不猜第一个。</string>
+    <string name="baopu_workscope_role_none">未指定（不猜角色）</string>
+    <string name="baopu_workscope_role_label">角色：%1$s</string>
+    <string name="baopu_workscope_role_empty">本作品没有可选角色（先在作品里放角色卡）。</string>
+
 </resources>

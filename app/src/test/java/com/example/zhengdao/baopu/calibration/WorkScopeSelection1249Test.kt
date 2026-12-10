@@ -40,20 +40,27 @@ class WorkScopeSelection1249Test {
     fun setUp() {
         CalibrationAssembly.resetForTest()
         BaopuRuntime.workScopeSlug = null
+        BaopuRuntime.currentRoleId = null
         ws = File(System.getProperty("java.io.tmpdir"), "zd1249-" + UUID.randomUUID().toString().replace("-", ""))
         val facts = File(ws, "docs/facts").also { it.mkdirs() }
         File(FormFixtures.repoRoot(), "docs/facts").listFiles()?.filter { it.extension == "json" }?.forEach { src ->
             src.copyTo(File(facts, src.name), overwrite = true)
         }
         ledger = File(ws, "ledger.jsonl")
-        // 与生产 install 同一条路：作用域缝读运行时变量，不由测试另给一个固定 slug。
-        CalibrationAssembly.wire({ ws }, { ledger }, { BaopuRuntime.workScopeSlug })
+        // 与生产 install 同一条路：作品/角色两根缝都读运行时变量，不由测试另给固定值。
+        CalibrationAssembly.wire(
+            { ws },
+            { ledger },
+            { BaopuRuntime.workScopeSlug },
+            { BaopuRuntime.currentRoleId },
+        )
     }
 
     @After
     fun tearDown() {
         CalibrationAssembly.resetForTest()
         BaopuRuntime.workScopeSlug = null
+        BaopuRuntime.currentRoleId = null
         ws.deleteRecursively()
     }
 
@@ -116,7 +123,8 @@ class WorkScopeSelection1249Test {
         assertTrue("书丁的饿档不许串成书丙：${b.needLine}", !b.needLine.contains("饿档=很饿"))
 
         // F2：把作用域缝固定成书丙（模拟「选择被忽略」的坏接线），选书丁必须读串 ⇒ 判据咬住。
-        CalibrationAssembly.wire({ ws }, { ledger }, { "书丙" })
+        // 角色缝仍读运行时值（1255 的 pick 已显式选中 hero），只让作品选择失效。
+        CalibrationAssembly.wire({ ws }, { ledger }, { "书丙" }, { BaopuRuntime.currentRoleId })
         WorkScopeSelection.apply("书丁", ws, null)
         val crossed = readings()
         assertTrue("F2：坏接线必须真的读串：${crossed.feedLine}", crossed.feedLine.contains("书丙"))
@@ -242,8 +250,15 @@ class WorkScopeSelection1249Test {
 
     // ── 夹具与工具 ──────────────────────────────────────────────────────
 
-    /** 只给测试用的选择入口：生产签名要 Context，JVM 里用同一个 `apply`（生产 select 也走它）。 */
-    private fun WorkScopeSelection.pick(selectSlug: String?) = apply(selectSlug, ws, null)
+    /**
+     * 只给测试用的选择入口：生产签名要 Context，JVM 里用同一个 `apply`（生产 select 也走它）。
+     * 1255：need 取数改为显式 roleId 后，这里同步选一个角色——本单仍只验「作品各读各的」，
+     * 不借 1230 的单角色兜底（那条兜底已按 R1 删除）。
+     */
+    private fun WorkScopeSelection.pick(selectSlug: String?) {
+        apply(selectSlug, ws, null)
+        applyRole("hero", null)
+    }
 
     private data class Readings(
         val feedLine: String,

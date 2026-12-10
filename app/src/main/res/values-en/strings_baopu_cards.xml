@@ -106,4 +106,10 @@
     <string name="baopu_workscope_desc">Once picked, body / appearance / need readings come from this work only; unassigned reads the old unassigned paths. The choice survives a restart.</string>
     <string name="baopu_workscope_empty">No work folder yet: 抱朴记忆/作品/ is empty. Create one, then come back to pick it.</string>
 
+    <!-- Batch 1255 · current role (same section and prefs as the current work) -->
+    <string name="baopu_workscope_role_hint">Current role: decides whose need readings are read; with no selection there is explicitly no reading - never the first role in the index.</string>
+    <string name="baopu_workscope_role_none">Not specified (no role guessed)</string>
+    <string name="baopu_workscope_role_label">Role: %1$s</string>
+    <string name="baopu_workscope_role_empty">No selectable role in this work yet (add a role card first).</string>
+
 </resources>

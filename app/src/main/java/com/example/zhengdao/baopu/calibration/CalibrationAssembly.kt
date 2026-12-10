@@ -87,6 +87,17 @@ internal object CalibrationAssembly {
     fun scopeSlug(): String? = scopeProvider()?.trim()?.takeIf { it.isNotEmpty() }
 
     /**
+     * 1255 · 当前角色缝：与 [scopeProvider] 同一套接法，生产由 install 接到
+     * `BaopuRuntime.currentRoleId`，单测用 [wire] 的第四参直接给显式 roleId。
+     * 默认 null＝没有选中角色 ⇒ need 取数 absent，**不从角色索引里猜第一个**。
+     */
+    @Volatile
+    private var roleProvider: () -> String? = { null }
+
+    /** 当前角色标识（trim 去空；格式与归属由 WorkScopePaths / NeedCardSource 再验）。 */
+    fun roleId(): String? = roleProvider()?.trim()?.takeIf { it.isNotEmpty() }
+
+    /**
      * 一次性把 738 的 provider 缝全部接到真源（重复调用只是重绑同一组闭包）。
      * 1230：need 也走这里——install → wire → `needProvider = { needReading() }`，
      * 与 readbackProvider／lexiconProvider 同一手法，生产端不再留 null。
@@ -97,21 +108,30 @@ internal object CalibrationAssembly {
             { BaopuRuntime.workspaceRoot(app) },
             { File(File(app.filesDir, LEDGER_DIR), LEDGER_NAME) },
             { BaopuRuntime.workScopeSlug },
+            { BaopuRuntime.currentRoleId },
         )
         // 1249：把上次选中的作品放回运行时缝（SharedPreferences，App 私有）。
-        // 必须在 wire 之后：缝读的是 `BaopuRuntime.workScopeSlug` 这个变量，不是安装时的快照。
-        // 偏好缺失/坏值 ⇒ 归一成 null ⇒ 未归作品旧路径照读（R3），不猜一个作品顶上。
+        // 1255：同一次 restore 也把角色放回——两份选择同写一份偏好、同一次恢复。
+        // 必须在 wire 之后：缝读的是运行时变量，不是安装时的快照。
+        // 偏好缺失/坏值 ⇒ 归一成 null ⇒ 未归作品/未选角色，不猜一个顶上。
         WorkScopeSelection.restore(app)
     }
 
     /**
      * 真正的接线（生产与单测走同一条路，避免"测的是一套、装的是另一套"）：
-     * 七根缝＝开关／词表／三行／敏感层／回执／711+719+723 取数。
+     * 八根缝＝开关／词表／三行／敏感层／回执／711+719+723 取数／当前作品／当前角色。
+     * [role] 默认 null＝未选角色；旧的三参调用照旧，不会吃进第四个默认值。
      */
-    fun wire(workspace: () -> File?, ledger: () -> File?, scope: () -> String? = { null }) {
+    fun wire(
+        workspace: () -> File?,
+        ledger: () -> File?,
+        scope: () -> String? = { null },
+        role: () -> String? = { null },
+    ) {
         workspaceProvider = workspace
         ledgerProvider = ledger
         scopeProvider = scope
+        roleProvider = role
         CalibrationGovernance.traceSink = { line -> appendLedger(JSONObject().put(EVENT, line)) }
         CalibrationGovernance.fileHaltProvider = { current().halted }
         CalibrationWiring.enabled = { CalibrationGovernance.on() }
@@ -160,14 +180,18 @@ internal object CalibrationAssembly {
     }
 
     /**
-     * 1230 · need 取数的唯一入口（被上面那条闭包现读，不进指纹、不缓存——状态逐场变）。
-     * 角色归属只认 `_index.json` 的显式名单；名单空或多人 ⇒ rid 为 null ⇒ Absent，
-     * 绝不拿某一个人的读数替另一个人认领（1200/1218 的归属纪律）。
+     * 1230 建管道 / 1255 接显式角色：need 取数的唯一入口（被上面那条闭包现读，
+     * 不进指纹、不缓存——状态逐场变）。
+     *
+     * 角色只认「人点选的当前角色」这一条：无选中 ⇒ rid 为 null ⇒ Absent；
+     * 绝不从 `_index.json` 的角色名单里猜第一个（`singleOrNull()` 已删），
+     * 也不拿某一个人的读数替另一个人认领（1200/1218 的归属纪律）。
+     * 作品与角色是否匹配由 NeedCardSource 的卡存在性与路径闸再验一次。
      */
     private fun needReading(): NeedReading {
         val root = workspaceProvider?.invoke()
         val slug = scopeSlug()
-        val rid = if (slug == null) null else WorkScopeStore.roleIdsFromIndex(root, slug).singleOrNull()
+        val rid = roleId()
         return NeedCardSource.reading(root, slug, rid)
     }
 
@@ -189,6 +213,7 @@ internal object CalibrationAssembly {
         workspaceProvider = null
         ledgerProvider = null
         scopeProvider = { null }
+        roleProvider = { null }
         CalibrationPhysiology.sceneProvider = null
         CalibrationPhysiology.needProvider = null
         ProportionRuntime.resetForTest()

@@ -5,6 +5,7 @@
 package com.example.zhengdao.baopu.calibration
 
 import com.example.zhengdao.SrcRoots
+import com.example.zhengdao.baopu.BaopuRuntime
 import com.example.zhengdao.baopu.state.cardsheet.CardSheetTemplate
 import com.example.zhengdao.baopu.state.need.HungerTier
 import com.example.zhengdao.baopu.state.need.NeedCardSource
@@ -46,6 +47,7 @@ class NeedSourceWiring1230Test {
     @Before
     fun setUp() {
         CalibrationAssembly.resetForTest()
+        BaopuRuntime.currentRoleId = null
         ws = File(System.getProperty("java.io.tmpdir"), "zd1230-" + UUID.randomUUID().toString().replace("-", ""))
         ws.mkdirs()
         ledger = File(ws, "ledger.jsonl")
@@ -55,11 +57,13 @@ class NeedSourceWiring1230Test {
     @After
     fun tearDown() {
         CalibrationAssembly.resetForTest()
+        BaopuRuntime.currentRoleId = null
         ws.deleteRecursively()
     }
 
+    /** 1255：作品与角色两根缝都接运行时变量（与生产 install 同形），不再靠角色索引兜底。 */
     private fun wireScope(slug: String?) {
-        CalibrationAssembly.wire({ ws }, { ledger }, { slug })
+        CalibrationAssembly.wire({ ws }, { ledger }, { slug }, { BaopuRuntime.currentRoleId })
     }
 
     /** 目录与索引名都取 1167 的路径层，测试不另造一套字符串。 */
@@ -219,6 +223,8 @@ class NeedSourceWiring1230Test {
         writeCard()
         writeIndex(role)
         writeReading()
+        // 1255：取数只认显式当前角色；本单仍验三维解析，不再借索引单角色兜底。
+        WorkScopeSelection.applyRole(role, null)
         val reading = CalibrationPhysiology.needProvider!!.invoke()
         assertTrue("三维齐必须是 Measured：$reading", reading is NeedReading.Measured)
         val measured = reading as NeedReading.Measured
@@ -246,6 +252,8 @@ class NeedSourceWiring1230Test {
     fun `R2_卡缺失或缺出处都Absent`() {
         writeIndex(role)
         writeReading()
+        // 1255：显式选中角色后，才验「缺卡 / 缺出处」的 Absent 理由。
+        WorkScopeSelection.applyRole(role, null)
         val noCard = CalibrationPhysiology.needProvider!!.invoke() as NeedReading.Absent
         assertTrue(noCard.why.startsWith(NeedCardSource.CODE_CARD_MISSING))
         writeCard()
@@ -260,6 +268,8 @@ class NeedSourceWiring1230Test {
     fun `R3_接前接后只有饥歇寒槽逐字变化`() {
         writeCard()
         writeIndex(role)
+        // 1255：显式选中角色；接前（无读数）与接后（有读数）的差仍只应在饥歇寒槽。
+        WorkScopeSelection.applyRole(role, null)
         val before = CalibrationPhysiology.statusLine()
         writeReading()
         val after = CalibrationPhysiology.statusLine()

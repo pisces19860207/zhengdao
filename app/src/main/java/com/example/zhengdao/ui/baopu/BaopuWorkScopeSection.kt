@@ -10,6 +10,10 @@
 //   ③ 设置页点选：显式、可清空、可持久化，重启后仍是同一个作品 —— 人的决定，人负责。
 //
 // 本节的边界：只做「列出现有作品 → 点选 → 写作用域缝」，不建目录、不建卡、不删任何文件。
+//
+// 第一千二百五十五批 · 同一节里再列「当前角色」：与作品共用一份偏好、一个选择壳、一次恢复。
+// 角色只决定「需要读数读谁」；不建角色、不改角色卡（那是 1173/1235 的角色管理 UI，不在本单边界）。
+// 没选角色时一行都不替他读——不是拿索引第一个顶上。
 package com.example.zhengdao.ui.baopu
 
 import androidx.compose.foundation.clickable
@@ -44,8 +48,12 @@ internal fun BaopuWorkScopeSection() {
     val ctx = LocalContext.current
     // 选完刷新：作品列表与「当前」都从磁盘/运行时缝现读，不在组合期缓存判断结果。
     var tick by remember { mutableIntStateOf(0) }
-    val works = remember(tick) { WorkScopeSelection.available(BaopuRuntime.workspaceRoot(ctx)) }
+    val root = remember { BaopuRuntime.workspaceRoot(ctx) }
+    val works = remember(tick) { WorkScopeSelection.available(root) }
     val current = remember(tick) { WorkScopeSelection.current() }
+    // 1255：角色名单只从当前作品的 `_index.json` 来（1249 选作品时已对账生成），不扫目录猜。
+    val roles = remember(tick, current) { WorkScopeSelection.availableRoles(root, current) }
+    val currentRole = remember(tick) { WorkScopeSelection.currentRole() }
     val headline = if (current == null) {
         stringResource(R.string.baopu_workscope_none)
     } else {
@@ -91,6 +99,41 @@ internal fun BaopuWorkScopeSection() {
                 },
             )
         }
+        // 1255：角色与作品同节、同一份偏好；切换只影响 need 取数，不动作品/身体归属。
+        WorkScopeRoleRows(roles = roles, currentRole = currentRole) { rid ->
+            WorkScopeSelection.selectRole(ctx, rid)
+            tick++
+        }
+    }
+}
+
+/** 1255 · 当前角色单选（与作品同一节）：无作品 ⇒ 无可选角色，界面也不猜。 */
+@Composable
+private fun WorkScopeRoleRows(roles: List<String>, currentRole: String?, onPick: (String?) -> Unit) {
+    Spacer(Modifier.height(8.dp))
+    Text(
+        text = stringResource(R.string.baopu_workscope_role_hint),
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    if (roles.isEmpty()) {
+        Text(
+            text = stringResource(R.string.baopu_workscope_role_empty),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+    WorkScopeRow(
+        label = stringResource(R.string.baopu_workscope_role_none),
+        selected = currentRole == null,
+        onPick = { onPick(null) },
+    )
+    roles.forEach { rid ->
+        WorkScopeRow(
+            label = stringResource(R.string.baopu_workscope_role_label, rid),
+            selected = rid == currentRole,
+            onPick = { onPick(rid) },
+        )
     }
 }
 

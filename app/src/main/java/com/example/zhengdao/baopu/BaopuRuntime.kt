@@ -282,6 +282,18 @@ internal object BaopuRuntime {
     @Volatile
     internal var workScopeSlug: String? = null
 
+    /**
+     * 1255 · 当前角色缝：与 [workScopeSlug] 同一套上下文（同一个运行时、同一个选择壳、
+     * 同一份偏好），不另造"当前是谁"的第二套来源。
+     *
+     * null ⇒ 没有选中角色 ⇒ need 取数明确 absent（不猜索引里的第一个，不摊给模型裁决）。
+     * 非空 ⇒ needReading 直接拿这个显式 roleId 取《需要读数.json》；角色是否属于本作品由
+     * NeedCardSource 的路径闸与卡存在性再验一次，跨作品/跨角色一律 absent。
+     * 全 internal：没有新公开写口，选择入口只有 WorkScopeSelection。
+     */
+    @Volatile
+    internal var currentRoleId: String? = null
+
     /** 人设文件读写壳（B 跟 App、C 跟工作区）。 */
     fun personaFiles(context: Context): PersonaFiles {
         val appCtx = context.applicationContext

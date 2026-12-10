@@ -137,5 +137,11 @@ internal fun baopuCardString(key: String, res: Resources): String = when (key) {
     "baopu_workscope_desc" -> res.getString(R.string.baopu_workscope_desc)
     "baopu_workscope_empty" -> res.getString(R.string.baopu_workscope_empty)
 
+    // 1255 当前角色（与作品同一节同一份偏好；红线六要求中英 XML 与这张表三方一致）
+    "baopu_workscope_role_hint" -> res.getString(R.string.baopu_workscope_role_hint)
+    "baopu_workscope_role_none" -> res.getString(R.string.baopu_workscope_role_none)
+    "baopu_workscope_role_label" -> res.getString(R.string.baopu_workscope_role_label)
+    "baopu_workscope_role_empty" -> res.getString(R.string.baopu_workscope_role_empty)
+
     else -> key
 }
