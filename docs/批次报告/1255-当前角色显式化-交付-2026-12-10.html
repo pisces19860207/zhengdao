@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>交付报告</title><style>
+:root{--fg:#1a1a1a;--muted:#5b6470;--bg:#ffffff;--line:#e3e7ec;--accent:#0b63c5;
+--code-bg:#f5f7fa;--warn-bg:#fff8e6;--warn-line:#e6b445;--ok:#177245;--bad:#b3261e;}
+*{box-sizing:border-box}
+body{margin:0;padding:0;background:#eef1f5;color:var(--fg);
+font:15px/1.75 -apple-system,"Segoe UI","Noto Sans SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:1040px;margin:0 auto;background:var(--bg);padding:48px 56px 72px;
+box-shadow:0 1px 3px rgba(16,24,40,.08),0 12px 32px rgba(16,24,40,.06)}
+h1{font-size:27px;line-height:1.35;margin:0 0 18px;padding-bottom:14px;border-bottom:3px solid var(--accent)}
+h2{font-size:21px;margin:38px 0 14px;padding-left:11px;border-left:4px solid var(--accent)}
+h3{font-size:17px;margin:26px 0 10px;color:#243447}
+h4{font-size:15px;margin:20px 0 8px}
+p{margin:10px 0}
+hr{border:0;border-top:1px solid var(--line);margin:34px 0}
+a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(11,99,197,.3)}
+code{font-family:"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace;font-size:13px;
+background:var(--code-bg);border:1px solid var(--line);border-radius:4px;padding:1px 5px}
+pre{background:#0f1720;color:#dbe4ee;padding:16px 18px;border-radius:8px;overflow:auto;
+font-size:12.5px;line-height:1.6;margin:14px 0}
+pre code{background:none;border:0;padding:0;color:inherit;font-size:inherit}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:13.5px}
+th,td{border:1px solid var(--line);padding:8px 11px;text-align:left;vertical-align:top}
+th{background:#f2f5f9;font-weight:600;white-space:nowrap}
+tbody tr:nth-child(even){background:#fbfcfd}
+blockquote{margin:16px 0;padding:12px 16px;background:var(--warn-bg);
+border-left:4px solid var(--warn-line);border-radius:0 6px 6px 0}
+blockquote p{margin:6px 0}
+ul,ol{margin:10px 0;padding-left:26px}
+li{margin:5px 0}
+del{color:var(--muted)}
+.meta{color:var(--muted);font-size:13.5px}
+@media print{body{background:#fff}.wrap{box-shadow:none;max-width:none;padding:0}}
+</style></head><body><div class="wrap"><p>DONE</p>
+<h1>1255 交付 · 当前角色 → 需要读数取数（2026-12-10）</h1>
+<ul><li>分支：<code>feat/current-role</code>｜树：<code>wt-1255</code>｜提交：<code>9ae158640</code>（<strong>未推、未开 PR</strong>）</li><li>基线：开工 <code>origin/main</code> <code>7f6cb160b</code>；跑测期间 upstream 前进到 <code>9fcccdde9</code>，<strong>已 rebase 并把两道闸全部重跑</strong>（rebase 中 <code>WorkScopeSelection.kt</code> 与 1267 保存边界冲突，两侧改动逐段合并保留）</li><li>报告口径：首行 DONE（R7）；判据按派工单 R1–R7、夹具 F1/F2 逐条落证。</li></ul>
+<h2>病根与修法</h2>
+<p>原 <code>CalibrationAssembly.kt:166</code> 用 <code>roleIdsFromIndex(root, slug).singleOrNull()</code>：作品里 2 个以上角色 ⇒ null ⇒ 整条 Need 读数退回 absent。它不是串角色漏洞，而是<strong>没有&quot;当前角色&quot;的选择机制</strong>。本次不恢复兜底，改为人显式选、显式读。</p>
+<h2>① &quot;当前角色&quot;由谁给</h2>
+<p><strong>人，在 1249 已有的同一个设置节里点选</strong>（<code>BaopuWorkScopeSection</code>），与作品选择共用一份偏好、一个选择壳、一次恢复。不选会话、不选模型裁决：同一部作品在不同会话必须读同一个人的读数。</p>
+<ul><li>作品与角色都在 <code>app/src/main/java/com/example/zhengdao/ui/baopu/BaopuWorkScopeSection.kt:103</code> 那一节；角色单选在 <code>WorkScopeRoleRows</code>（同文件 <code>:112</code>），真正写入在同文件 <code>:104</code>。</li><li>可选角色只取当前作品 <code>_index.json</code> 的显式名单：<code>WorkScopeSelection.availableRoles</code> (<code>WorkScopeSelection.kt:162</code>) → <code>WorkScopeStore.roleIdsFromIndex</code>，不扫目录猜、不另建&quot;当前上下文&quot;。</li><li>不做角色管理 UI（建卡/改卡/删角色属 1173/1235），本单只打通&quot;当前角色 → 取数&quot;。</li></ul>
+<h2>② 真实写入与持久化（file:行）</h2>
+<table><thead><tr><th>事项</th><th>落点</th></tr></thead><tbody><tr><td>运行时缝（与 <code>workScopeSlug</code> 相邻）</td><td><code>app/src/main/java/com/example/zhengdao/baopu/BaopuRuntime.kt:295</code> <code>internal var currentRoleId: String? = null</code></td></tr><tr><td><strong>全仓唯一生产写入点</strong></td><td><code>app/src/main/java/com/example/zhengdao/baopu/calibration/WorkScopeSelection.kt:151</code> <code>BaopuRuntime.currentRoleId = valid</code>（在 <code>applyRole</code> 内，<code>:149</code>）</td></tr><tr><td>用户入口</td><td><code>WorkScopeSelection.selectRole</code> (<code>WorkScopeSelection.kt:89</code>) ← 设置页 <code>BaopuWorkScopeSection.kt:104</code></td></tr><tr><td>持久化</td><td>同一份 App 私有偏好 <code>baopu_workscope</code>，新键 <code>current_role</code>（<code>WorkScopeSelection.kt:62</code> <code>KEY_ROLE</code>）；与 slug 键同文件、不同键</td></tr><tr><td>重启保持</td><td><code>WorkScopeSelection.restore</code> (<code>WorkScopeSelection.kt:97</code>) 在同一次调用里恢复 slug 与角色；由 <code>CalibrationAssembly.install</code> (<code>CalibrationAssembly.kt:117</code>) 在 wire 之后调用</td></tr><tr><td>归一闸</td><td><code>WorkScopePaths.validRoleId</code>：空 / <code>..</code> / 斜杠 / 保留名 <code>_index</code> / 超长 ⇒ null，不折成怪名字、不替用户猜</td></tr></tbody></table>
+<h2>③ needReading 改用显式 roleId</h2>
+<p><code>app/src/main/java/com/example/zhengdao/baopu/calibration/CalibrationAssembly.kt:191–196</code>：</p>
+<pre><code>private fun needReading(): NeedReading {
+    val root = workspaceProvider?.invoke()
+    val slug = scopeSlug()
+    val rid = roleId()            // :194 —— 只认人点选的显式角色
+    return NeedCardSource.reading(root, slug, rid)
+}</code></pre>
+<ul><li>角色缝 <code>roleProvider</code> (<code>:95</code>) 与作品缝同一套接法：生产由 <code>install</code> 接到 <code>{ BaopuRuntime.currentRoleId }</code> (<code>:111</code>)，单测走 <code>wire</code> 第四参；默认 <code>{ null }</code>。</li><li><code>singleOrNull()</code> <strong>已从取数路径删除</strong>；文件里还剩一处 <code>states.values.singleOrNull()</code> 是身体态全局行（另一条合法路径），判据按函数体定界，不把它扫成假红。</li><li>作品/角色是否匹配仍由 <code>NeedCardSource</code> 的卡存在性与路径闸再验一次；跨作品、跨角色一律 Absent。</li></ul>
+<h2>④ 端到端读数（三角色作品，切到男二）</h2>
+<p>夹具：作品 <code>三角色书</code>，角色 <code>男主</code>／<code>男二</code>／<code>配角</code>，每角色真落《卡.json》＋《需要读数.json》（饿档分别 0／3／1），走 1249 的 <code>apply</code> 真生成 <code>_index.json</code>。真跑后从 <code>app/build/test-results/testDebugUnitTest/TEST-com.example.zhengdao.baopu.calibration.CurrentRole1255Test.xml</code> 摘出：</p>
+<pre><code>[1255读数·男主] [饥·歇回·寒]饿档=饱（肚子踏实、不找吃的）；歇回=很饿→饿 要半天；寒反应=嘴唇发白（○本项目约定）
+[1255读数·男二] [饥·歇回·寒]饿档=极饿（冒虚汗、站不起来）；歇回=很饿→饿 要半天；寒反应=嘴唇发白（○本项目约定）
+[1255读数·配角] [饥·歇回·寒]饿档=饿（肚子空响、想吃东西）；歇回=很饿→饿 要半天；寒反应=嘴唇发白（○本项目约定）
+[1255读数·未选角色] [饥·歇回·寒] absent：本轮无读数，不出档位（NCS-NO-SCOPE：无作品作用域或角色，不跨书取数）（○本项目约定）</code></pre>
+<p>切到男二读到的是男二自己的 <code>饿档=极饿</code>，没有串到男主的 <code>饱</code> 或配角的 <code>饿</code>；反向断言也全绿。</p>
+<h2>判据逐条</h2>
+<table><thead><tr><th>判据</th><th>结论</th><th>证据</th></tr></thead><tbody><tr><td>R1 <code>singleOrNull</code> 不在取数路径</td><td>过</td><td><code>CurrentRole1255Test.R1_F1_取数路径不再有singleOrNull兜底</code> 按 <code>needReading()</code> 函数体断言无该词；<strong>F1</strong>：把 <code>val rid = roleId()</code> 换成旧写法后同一判据当场红</td></tr><tr><td>R2 显式 roleId 有生产来源</td><td>过</td><td><code>R2_F1_显式roleId有生产唯一写入</code>：剥注释后全 <code>src/main</code> 恰好 1 处 <code>currentRoleId =</code>，落在 <code>WorkScopeSelection.kt:151</code>；声明行、注释行均为负例自检；抹掉写入行 ⇒ 红</td></tr><tr><td>R3 三角色各读各的</td><td>过</td><td><code>R3_三角色切换各读各的</code>，上方四段真实读数；含&quot;男二不许读男主／配角不许读男二／男主不许读配角&quot;反向断言</td></tr><tr><td>R4 无选中即 absent</td><td>过</td><td><code>R4_F2_无选中角色时absent不猜第一个</code>：未选角色时输出 <code>NCS-NO-SCOPE</code> 且不含 <code>饿档=</code></td></tr><tr><td>R5 与 1249 共用上下文</td><td>过</td><td><code>R5_与1249共用同一上下文</code>：同一 <code>PREFS</code>、slug/role 两键同写、同一次 <code>restore</code>、同一设置页；抹掉恢复中的角色行 ⇒ 红</td></tr><tr><td>R6 硬规七</td><td>过</td><td><code>R6_硬规七新增声明全internal</code>：选择壳与 UI 零 <code>public </code>；运行时新缝是 <code>internal var</code>；新增文件 <code>CurrentRole1255Test.kt</code> 只在 test 源集</td></tr><tr><td>R7 首行 DONE</td><td>过</td><td>本文件第 1 行</td></tr></tbody></table>
+<p>夹具 <strong>F2</strong>：把角色缝临时改回旧的&quot;猜索引第一个&quot;，同一判据当场红，实读 <code>[1255夹具F2·猜第一个] …饿档=饱…</code>（上方）；随后还原生产接线。夹具只存在于测试内，生产零改动。</p>
+<h2>验证与重跑</h2>
+<ul><li>命令：<code>gradlew :app:testDebugUnitTest --tests CurrentRole1255Test --tests WorkScopeSelection1249Test --tests NeedSourceWiring1230Test --tests CalibrationAssemblyAssertTest --tests BaopuResultCardGateTest --max-workers=1</code>，隔离 daemon registry <code>C:/tmp/1255-daemons</code>。</li><li><strong>rebase 后重跑</strong>：<code>BUILD SUCCESSFUL in 3m54s</code>；JUnit XML：<code>CurrentRole1255Test 6/6</code>、<code>WorkScopeSelection1249Test 8/8</code>、<code>NeedSourceWiring1230Test 12/12</code>、<code>CalibrationAssemblyAssertTest 15/15</code>、<code>BaopuResultCardGateTest 7/7</code> —— 合计 <strong>48 tests / 0 failures / 0 errors</strong>。</li><li><code>:app:detektWall</code>（圈复杂度硬墙）rebase 后重跑：<code>BUILD SUCCESSFUL in 36s</code>。</li><li>全程按工具房跨工作树构建锁取槽、用完释放；首轮跑测时另有 1269/1256 工作树并发编译，Kotlin daemon 连接被重置后 Gradle 自动降级编译，最终读数一律以 <strong>rebase 后重跑</strong>为准（首轮日志留档 <code>C:/tmp/1255-test2-first.log</code>，未用于结论）。</li></ul>
+<h2>既有夹具的同步修改（不改判据松紧）</h2>
+<p>1230／1249 两个旧测试类原先靠&quot;索引只有一个角色&quot;隐式拿到角色。R1 删除兜底后，它们的读数断言会全部无读数。本次只让它们<strong>显式选中角色并把 <code>wire</code> 补成与生产 install 同形的四缝</strong>（<code>WorkScopeSelection.applyRole(role, null)</code>、<code>BaopuRuntime.currentRoleId</code> 第四参），原有断言、期望值、反向断言一字未动。这是契约同步，不是放宽验收。</p>
+<h2>交付边界</h2>
+<ul><li>未建 PR、未推分支、未占 main；只落 <code>wt-1255</code>／<code>feat/current-role</code>。</li><li>未做角色管理 UI，未改 1167 目录结构、卡格式、Need 两态或零数值闸。</li><li>未验证真机 UI 点击（无设备前提）；写入与恢复的真跑证据来自 JVM 侧同一条生产接线与 <code>SharedPreferences</code> 写入函数，UI 侧有源码闸确认真调 <code>selectRole</code>。</li></ul></div></body></html>
