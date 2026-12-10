@@ -304,6 +304,41 @@ internal object BaopuSql {
             .filterNot { (col, _) -> existingColumns.any { it.equals(col, ignoreCase = true) } }
             .map { (col, type) -> Stmt("ALTER TABLE session ADD COLUMN $col $type", emptyArray()) }
 
+    // ── 第一百二百八十六批：pending 执行锚两列（v27）────────────────────────
+    //
+    // 1285 探针实证：批准执行后、清库前的崩溃窗口会让恢复流程把同一条 pending 再执行一遍。
+    // 老五列只记「哪张卡在等」，没记「这张卡是否已经进过执行」⇒ 恢复只看行在不在就会重做。
+    // 两格锚把这件事落盘：pending_executed_at = 「我要执行了」（执行前写），
+    // pending_verified_at = 「结果核对过」（executeApproved 正常返回后写）。只落第一格 ⇒
+    // 结果未知，恢复同样不许重做——宁可标未知，不许重做。
+    //
+    // 单开 v27 而不并进 v5/v21：老库升到 v26 后不会再跑 oldVersion<5/<21 的分支，
+    // 并进去就是「新装有列、升级没列」，老库一读 pending 就 no such column。
+
+    /** session 表 v27 新增两列（执行锚；NULL = 没落，一眼可判）。 */
+    val SESSION_PENDING_EXEC_COLUMNS: List<Pair<String, String>> = listOf(
+        "pending_executed_at" to "INTEGER",
+        "pending_verified_at" to "INTEGER",
+    )
+
+    /** 执行锚两列的加列语句（纯函数：缺哪列给哪条 ALTER，幂等）。 */
+    fun sessionPendingExecColumnsStmt(existingColumns: List<String>): List<Stmt> =
+        SESSION_PENDING_EXEC_COLUMNS
+            .filterNot { (col, _) -> existingColumns.any { it.equals(col, ignoreCase = true) } }
+            .map { (col, type) -> Stmt("ALTER TABLE session ADD COLUMN $col $type", emptyArray()) }
+
+    /** 执行前落锚：写「我要执行了」。执行中崩溃只留这一格 ⇒ 恢复判「结果未知」，不重做。 */
+    fun markPendingExecuted(sessionId: Long, at: Long): Stmt = Stmt(
+        "UPDATE session SET pending_executed_at = ? WHERE id = ?",
+        arrayOf<String?>(at.toString(), sessionId.toString()),
+    )
+
+    /** 执行正常返回后落核对锚：两格都齐 ⇒ 恢复判「已执行（已核对）」，同样不重做。 */
+    fun markPendingVerified(sessionId: Long, at: Long): Stmt = Stmt(
+        "UPDATE session SET pending_verified_at = ? WHERE id = ?",
+        arrayOf<String?>(at.toString(), sessionId.toString()),
+    )
+
     /**
      * 进 AWAIT_CONFIRM 时写 pending 三列 ＋ 出处两列（第四百三十批；与 run_log 的
      * AwaitConfirm 行同事务——引擎侧拼）。
@@ -328,17 +363,18 @@ internal object BaopuSql {
         ),
     )
 
-    /** 批准/拒绝/超时后清空（绑 SQL NULL，不是空串；出处两列一起清——留着会让下一张卡接上这一轮的号）。 */
+    /** 批准/拒绝/超时后清空（绑 SQL NULL，不是空串；出处两列、执行锚两列一起清——留着会让下一张卡接上这一轮的号）。 */
     fun clearPending(sessionId: Long): Stmt = Stmt(
         "UPDATE session SET pending_tool = NULL, pending_args = NULL, pending_at = NULL, " +
-            "pending_run_id = NULL, pending_task_id = NULL WHERE id = ?",
+            "pending_run_id = NULL, pending_task_id = NULL, " +
+            "pending_executed_at = NULL, pending_verified_at = NULL WHERE id = ?",
         arrayOf<String?>(sessionId.toString()),
     )
 
-    /** 读 pending（控制器重建确认卡 / 引擎恢复执行；工具名为空或 NULL ⇒ 没有 pending）。 */
+    /** 读 pending（控制器重建确认卡 / 引擎恢复执行；工具名为空或 NULL ⇒ 没有 pending；末两列＝执行锚）。 */
     fun loadPending(sessionId: Long): Stmt = Stmt(
-        "SELECT pending_tool, pending_args, pending_at, pending_run_id, pending_task_id " +
-            "FROM session WHERE id = ?",
+        "SELECT pending_tool, pending_args, pending_at, pending_run_id, pending_task_id, " +
+            "pending_executed_at, pending_verified_at FROM session WHERE id = ?",
         arrayOf<String?>(sessionId.toString()),
     )
 
@@ -1614,6 +1650,7 @@ class BaopuDb(context: Context) : SQLiteOpenHelper(
         applyV24Migration(db)
         applyV25Migration(db)
         applyV26Migration(db)
+        applyV27Migration(db)
     }
 
     /**
@@ -1658,6 +1695,7 @@ class BaopuDb(context: Context) : SQLiteOpenHelper(
         if (oldVersion < 24) applyV24Migration(db)
         if (oldVersion < 25) applyV25Migration(db)
         if (oldVersion < 26) applyV26Migration(db)
+        if (oldVersion < 27) applyV27Migration(db)
     }
 
     /** v2 迁移体：memory 表 ＋ 索引（IF NOT EXISTS）＋ session 加列（看列再动）。 */
@@ -2012,6 +2050,20 @@ class BaopuDb(context: Context) : SQLiteOpenHelper(
             if (stmt.args.isEmpty()) db.execSQL(stmt.sql) else db.execSQL(stmt.sql, stmt.args)
         }
     }
+
+    /**
+     * v27（1286）：session 加 pending 执行锚两列。
+     *
+     * 「看列再动」⇒ 幂等，重复跑不炸；v26 库升级与新安装（onCreate 也调它）走同一条路径。
+     * 列可空无默认值 ⇒ 升级前就挂着的旧行两格是 NULL，读侧判「未执行」——如实按老语义恢复，
+     * 不回填、也不因为在升级那一刻看到它就说它执行过。
+     */
+    private fun applyV27Migration(db: SQLiteDatabase) {
+        val sessionCols = tableColumns(db, "session")
+        BaopuSql.sessionPendingExecColumnsStmt(sessionCols).forEach { stmt ->
+            if (stmt.args.isEmpty()) db.execSQL(stmt.sql) else db.execSQL(stmt.sql, stmt.args)
+        }
+    }
     /**
      * v19（第一百七十二批 L4 · 玄览页签快照）：`browser_tab` 表 ＋ LRU 索引。
      *
@@ -2073,7 +2125,10 @@ class BaopuDb(context: Context) : SQLiteOpenHelper(
          *  v24 = 755（run_log 加可空 `step_ref` 列：失败/工具报错行**当场**落的三态
          *  归因线；成功行与历史行 NULL 不回填——"不是机制覆盖的行"与"判不了"两回事）。
  *  v25 = 764（G-716-1：`run_trace` 加可空 `created_at` 毫秒写入时刻，**看列再动**⇒幂等；老行 NULL 不回填、绝不拿「迁移那一刻」冒充历史时刻）。
- *  v26 = 990（双模式接线：session 加 `work_mode` 列（'' = 未设置），模式来源优先级①「会话级设置」的落库形态；**看列再动**⇒幂等；老行 '' = 当时本就没人设过）。 */        const val VERSION = 26
+ *  v26 = 990（双模式接线：session 加 `work_mode` 列（'' = 未设置），模式来源优先级①「会话级设置」的落库形态；**看列再动**⇒幂等；老行 '' = 当时本就没人设过）。
+ *  v27 = 1286（session 加 pending 执行锚两列 `pending_executed_at`／`pending_verified_at`：执行前落锚、
+ *  正常返回后落核对锚；恢复时三态分清未执行／已执行结果未知／已执行已核对，有锚就不重做；
+ *  **看列再动**⇒幂等；老行两格 NULL ＝没落锚，判「未执行」照旧走恢复）。 */        const val VERSION = 27
 
         /** 库目录名（App 私有；设计 §9 定版落点）。 */
         const val DIR_BAOPU = "baopu"
@@ -2127,6 +2182,15 @@ internal interface PendingStore {
 
     /** 读 pending（没有 ⇒ null）。 */
     fun load(sessionId: Long): PendingRow?
+
+    /**
+     * 1286：**执行前**落锚（「我要执行了」）。默认空实现——内存假件不需要落盘语义，
+     * 真库实现见 [SessionPendingStore]；所有现有调用点与测试假件一字不改。
+     */
+    fun markExecuted(sessionId: Long, at: Long) = Unit
+
+    /** 1286：执行正常返回后落「已核对」锚。默认空实现，同 [markExecuted]。 */
+    fun markVerified(sessionId: Long, at: Long) = Unit
 }
 
 /**
@@ -2143,6 +2207,10 @@ internal data class PendingRow(
     val at: Long,
     val runId: String? = null,
     val taskId: String? = null,
+    /** 1286 执行锚：执行**前**落的时刻；null = 这张卡还没进过执行。 */
+    val executedAt: Long? = null,
+    /** 1286 核对锚：执行正常返回后落的时刻；null = 没核对（含执行中崩溃）。 */
+    val verifiedAt: Long? = null,
 )
 
 /**
@@ -2264,6 +2332,33 @@ internal class SessionPendingStore(private val db: BaopuDb) : PendingStore {
             }
     }
 
+    /**
+     * 1286：执行锚落盘走 `db.write{}.get()` 等真落库（与清库同一纪律：Future 不 get 等于没写）。
+     *
+     * 两条都吞异常、只记日志：锚写失败**不许拦执行**——批准语义不变（R5），
+     * 而且真写失败了就算照常执行也不该把人批的那一步吞掉。代价是那一次崩溃窗口仍无锚，
+     * 如实记在日志里，不假装"已封口"。
+     */
+    override fun markExecuted(sessionId: Long, at: Long) {
+        val stmt = BaopuSql.markPendingExecuted(sessionId, at)
+        runCatching { db.write { d -> d.execSQL(stmt.sql, stmt.args) }.get() }
+            .onFailure {
+                com.example.zhengdao.core.RunLog.log(
+                    "抱朴 pending：执行锚落库失败 ${it.javaClass.simpleName}: ${it.message}",
+                )
+            }
+    }
+
+    override fun markVerified(sessionId: Long, at: Long) {
+        val stmt = BaopuSql.markPendingVerified(sessionId, at)
+        runCatching { db.write { d -> d.execSQL(stmt.sql, stmt.args) }.get() }
+            .onFailure {
+                com.example.zhengdao.core.RunLog.log(
+                    "抱朴 pending：核对锚落库失败 ${it.javaClass.simpleName}: ${it.message}",
+                )
+            }
+    }
+
     override fun load(sessionId: Long): PendingRow? = db.read { d ->
         val stmt = BaopuSql.loadPending(sessionId)
         d.rawQuery(stmt.sql, stmt.args).use { c ->
@@ -2276,6 +2371,10 @@ internal class SessionPendingStore(private val db: BaopuDb) : PendingStore {
                     // 本来就没有出处，恢复账那一格如实空着，不许在这儿填一个「现在的」号。
                     runId = if (c.isNull(3)) null else c.getString(3)?.takeIf { it.isNotBlank() },
                     taskId = if (c.isNull(4)) null else c.getString(4)?.takeIf { it.isNotBlank() },
+                    // 1286 执行锚两列：NULL 就带 null 出去，由 ExecutedAnchor 判三态；
+                    // 升级前的旧行本来就没这两格，不许在这儿现造一个「执行过」的假象。
+                    executedAt = if (c.isNull(5)) null else c.getLong(5),
+                    verifiedAt = if (c.isNull(6)) null else c.getLong(6),
                 )
             } else {
                 null

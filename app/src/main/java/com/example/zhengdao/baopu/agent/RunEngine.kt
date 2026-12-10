@@ -1109,6 +1109,10 @@ internal class RunEngine(
         },
         onRequestCard = { req -> onEvent?.invoke(req) },
         log = log,
+        // 1286：两条执行锚接到真 PendingStore（db.write().get() 等落库）。默认空实现只给
+        // 内存假件用；生产少接这一行，锚就永远不落盘，1285 的崩溃窗口照样重做。
+        onMarkExecuted = { sid, at -> pendingStore.markExecuted(sid, at) },
+        onMarkVerified = { sid, at -> pendingStore.markVerified(sid, at) },
         // 组5：确认卡摘要按工作区根剥成相对路径显示（根与②段改写路径用的是同一个 spillRoot，
         // ⇒ 剥得掉；剥不掉（工作区外的路径）原样印，不编一个短路径出来）。
         projectRoot = { spillRoot() },
@@ -2129,6 +2133,14 @@ internal class RunEngine(
                 val row = pendingStore.load(sessionId)
                 if (row == null) {
                     _notice.value = "这条确认已经处理过了（没有待确认的动作）"
+                    return@execute
+                }
+                // 1286：有执行锚就不重做（内核里也有一道，这是入口处的同一口径）。
+                // 「结果未知」也按已执行处理——宁可让人看到未知，不许再跑一遍改盘。
+                if (!ExecutedAnchor.shouldExecute(row)) {
+                    val line = ExecutedAnchor.lineOf(ExecutedAnchor.stateOf(row))
+                    log("抱朴引擎：$line，不重复执行")
+                    _notice.value = line
                     return@execute
                 }
                 val step = awaitConfirmStepOf(sessionId)

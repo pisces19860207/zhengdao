@@ -88,6 +88,7 @@ import com.example.zhengdao.baopu.agent.AskKind
 import com.example.zhengdao.baopu.agent.AskUserRequest
 import com.example.zhengdao.baopu.agent.ConfirmRequest
 import com.example.zhengdao.baopu.agent.EngineEvent
+import com.example.zhengdao.baopu.agent.ExecutedAnchor
 import com.example.zhengdao.baopu.agent.RunRules
 import com.example.zhengdao.baopu.agent.RunState
 import com.example.zhengdao.baopu.agent.SendAcceptance
@@ -3794,6 +3795,13 @@ internal class BaopuChatController(
     private fun restoreConfirmCard() {
         val sid = sessionId ?: return
         val row = pendingStore.load(sid) ?: return
+        // 1286：已执行过的卡不再出给人工点——点了就会走 approverestored 再执行一次。
+        // 有锚就只留一行人话日志（"能看出它执行过"），不建卡、不置 confirmRestored。
+        if (!ExecutedAnchor.shouldRestoreCard(row)) {
+            val line = ExecutedAnchor.lineOf(ExecutedAnchor.stateOf(row))
+            com.example.zhengdao.core.RunLog.log("抱朴确认：$line，恢复时不另出卡")
+            return
+        }
         // 三格合成在 BaopuConfirmRestore（第七十二批抽出的纯函数，坏 JSON 也不抛）
         // 组5：给根 ⇒ 摘要里的路径与在线出卡同一口径（相对工作区显示）
         confirmCard = BaopuConfirmRestore.card(row, workspaceRoot)

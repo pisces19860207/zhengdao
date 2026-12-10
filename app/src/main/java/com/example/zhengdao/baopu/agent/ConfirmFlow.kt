@@ -18,6 +18,7 @@ import com.example.zhengdao.baopu.authz.LeaseOffer
 import com.example.zhengdao.baopu.authz.LeaseOfferChoice
 import com.example.zhengdao.baopu.authz.LeaseStore
 import com.example.zhengdao.baopu.PendingStore
+import com.example.zhengdao.baopu.science.time.RealClock
 import com.example.zhengdao.core.RunLog
 import java.io.File
 import kotlinx.coroutines.CompletableDeferred
@@ -123,6 +124,14 @@ internal class ConfirmFlow(
         { _, _, _, _, _, _, _ -> },
     private val onRequestCard: (ConfirmRequest) -> Unit = {},
     private val log: (String) -> Unit = { RunLog.log(it) },
+    /**
+     * 第一百二百八十六批：**执行前**落锚（「我要执行了」）。排在 [projectRoot] **之前**：
+     * 它是末位默认 lambda 的尾随绑定目标，插到它后面会静默改绑旧调用点的尾随 lambda。
+     * 默认空实现 ⇒ 全部现有调用点与测试假件一字不改。
+     */
+    private val onMarkExecuted: (sessionId: Long, at: Long) -> Unit = { _, _ -> },
+    /** 第一百二百八十六批：执行正常返回后落「已核对」锚；默认空实现同 [onMarkExecuted]。 */
+    private val onMarkVerified: (sessionId: Long, at: Long) -> Unit = { _, _ -> },
     /**
      * 工作区根（第一百四十九批 组5）：确认卡摘要把绝对路径剥成相对显示。
      * 注入函数而不是 File —— 引擎的根本身是 `() -> File`（换工作区时读数得跟着变）；
@@ -301,7 +310,12 @@ internal class ConfirmFlow(
 
             true -> {
                 noteDisposition(call, summary, true, abandoned = false, timedOut = false)
+                // 1286：锚在**执行前**落盘——先记「我要执行」，再执行。反过来等于没锚：
+                // 清库前崩溃时库里那行还在，重启会把这一步再跑一遍（1285 探针实证）。
+                onMarkExecuted(sessionId, RealClock.nowMillis())
                 val result = pipeline.executeApproved(call, spillWriter)
+                // 正常返回才算核对过；中途没回来 ⇒ 库里只留执行锚，恢复判「结果未知」，不重做。
+                onMarkVerified(sessionId, RealClock.nowMillis())
                 store.clear(sessionId) // 批准/拒绝/超时后清空（§3.3）；执行后立刻清，窗口毫秒级
                 Outcome.Approved(p?.call ?: call, result)
             }
@@ -484,6 +498,14 @@ internal class ConfirmFlow(
     ): GuardPipeline.Result {
         val args = runCatching { JSONObject(row.argsJson) }.getOrNull() ?: JSONObject()
         val call = ToolCall(restoredCallId(row), row.tool, args)
+        // 1286：**有锚就不重做**——三态里只有 NOT_EXECUTED 能往下走。「结果未知」也按
+        // 已执行处理：这条指令可能已经改了盘，再跑一遍就是二次落盘。不清库（留痕可查），
+        // 只回一个明示跳过的结果；批准/撤销语义一格没动。
+        if (!ExecutedAnchor.shouldExecute(row)) {
+            val line = ExecutedAnchor.lineOf(ExecutedAnchor.stateOf(row))
+            log("抱朴恢复：$line（call=${call.id}），不重复执行")
+            return GuardPipeline.Result.Failed(call, "这一步$line：不重复执行")
+        }
         val picked = ConfirmScopeChoice.consume(call.id) ?: ConfirmScope.ONLY_ONCE
         val effective = if (ConfirmRisk.isHighRisk(row.tool)) {
             if (picked != ConfirmScope.ONLY_ONCE) {
@@ -501,7 +523,10 @@ internal class ConfirmFlow(
         // 处置在这一刻已经定了（人点了批准），执行成不成是事实账那一侧后面自己记的事——
         // 与在线路径同序：先落处置、再动盘。
         noteRestoredApproval(call, row, RunRules.confirmSummary(row.tool, args, projectRoot()))
+        // 1286：与在线路径同序——执行前落锚，正常返回后落核对锚，最后才清库。
+        onMarkExecuted(sessionId, RealClock.nowMillis())
         val result = pipeline.executeApproved(call, spillWriter)
+        onMarkVerified(sessionId, RealClock.nowMillis())
         store.clear(sessionId)
         return result
     }
