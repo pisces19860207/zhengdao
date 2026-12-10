@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>交付报告</title><style>
+:root{--fg:#1a1a1a;--muted:#5b6470;--bg:#ffffff;--line:#e3e7ec;--accent:#0b63c5;
+--code-bg:#f5f7fa;--warn-bg:#fff8e6;--warn-line:#e6b445;--ok:#177245;--bad:#b3261e;}
+*{box-sizing:border-box}
+body{margin:0;padding:0;background:#eef1f5;color:var(--fg);
+font:15px/1.75 -apple-system,"Segoe UI","Noto Sans SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:1040px;margin:0 auto;background:var(--bg);padding:48px 56px 72px;
+box-shadow:0 1px 3px rgba(16,24,40,.08),0 12px 32px rgba(16,24,40,.06)}
+h1{font-size:27px;line-height:1.35;margin:0 0 18px;padding-bottom:14px;border-bottom:3px solid var(--accent)}
+h2{font-size:21px;margin:38px 0 14px;padding-left:11px;border-left:4px solid var(--accent)}
+h3{font-size:17px;margin:26px 0 10px;color:#243447}
+h4{font-size:15px;margin:20px 0 8px}
+p{margin:10px 0}
+hr{border:0;border-top:1px solid var(--line);margin:34px 0}
+a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(11,99,197,.3)}
+code{font-family:"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace;font-size:13px;
+background:var(--code-bg);border:1px solid var(--line);border-radius:4px;padding:1px 5px}
+pre{background:#0f1720;color:#dbe4ee;padding:16px 18px;border-radius:8px;overflow:auto;
+font-size:12.5px;line-height:1.6;margin:14px 0}
+pre code{background:none;border:0;padding:0;color:inherit;font-size:inherit}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:13.5px}
+th,td{border:1px solid var(--line);padding:8px 11px;text-align:left;vertical-align:top}
+th{background:#f2f5f9;font-weight:600;white-space:nowrap}
+tbody tr:nth-child(even){background:#fbfcfd}
+blockquote{margin:16px 0;padding:12px 16px;background:var(--warn-bg);
+border-left:4px solid var(--warn-line);border-radius:0 6px 6px 0}
+blockquote p{margin:6px 0}
+ul,ol{margin:10px 0;padding-left:26px}
+li{margin:5px 0}
+del{color:var(--muted)}
+.meta{color:var(--muted);font-size:13.5px}
+@media print{body{background:#fff}.wrap{box-shadow:none;max-width:none;padding:0}}
+</style></head><body><div class="wrap"><p>DONE</p>
+<h1>1270 交付 · 两个行号锚点测试改「文件＋锚文，全文唯一命中」</h1>
+<table><thead><tr><th>项</th><th>值</th></tr></thead><tbody><tr><td>分支 ／ 工作树</td><td><code>feat/anchor-rest</code> ／ <code>wt-1270</code></td></tr><tr><td>基线</td><td><code>origin/main</code> @ <code>e7f30dfc8</code>（开工 <code>2e91226af</code>，期间 main 前进 2 条纯 docs，已 rebase）</td></tr><tr><td>交付时间</td><td>2026-12-10（跨零点；单号 1270／2026-12-09）</td></tr><tr><td>改动面</td><td><strong>只改 2 个测试文件</strong>：<code>OutputProduceWireTest.kt</code>（+71/−12）、<code>SubzoneRefsTest.kt</code>（+81/−24）；生产侧零改动</td></tr><tr><td>复用</td><td>1128 的 <code>ContentAnchor</code>；未自写第二套唯一子串实现</td></tr></tbody></table>
+<h2>一、一句话</h2>
+<p>1263 把 <code>GenitalShapeFeedTest</code> 的行号锚改成唯一锚文后，42 个命中文件里<strong>真正在读源码行号的只有 2 个</strong>。 本单把这两个也改掉：判据只问「锚文在这个文件里是不是恰好出现一次」，文件顶部插几行注释不再假红； 锚文被删或被复制仍当场红。</p>
+<h2>二、两个文件各改了什么</h2>
+<p><strong><code>OutputProduceWireTest.kt</code></strong></p>
+<ul><li>删掉判据四里 <code>indexOf</code> 现算行号再 <code>assertTrue(&quot;BaopuScreen.kt:$lineNo&quot;, lineNo &gt; 0)</code> 的<strong>恒真断言</strong>；</li></ul>
+<p>位置证据改由新增的 <code>R3_产出接线锚点全文唯一命中</code> 承担。</p>
+<ul><li>新增 10 条接线锚（<code>val admission = OutputCards.push(</code>、</li></ul>
+<p><code>OutputCitationSources.exists(offer.view)</code>、查询口、写回卡区、落账、控制器收尾三句等）， 每条先查长度 ≥20、含标识符、命中行非注释，再查 <code>ContentAnchor.violationsOf</code> 为空。</p>
+<ul><li>负例两条：锚文改一个字 ⇒ 报「没找到」；同一句出现两次 ⇒ 报「出现 2 次」；两条都先断言原锚唯一。</li></ul>
+<p><strong><code>SubzoneRefsTest.kt</code></strong></p>
+<ul><li><code>assertEvidenceLines</code> 原来用正则抓 <code>:行号</code>，再 <code>readLines()[line-1]</code> 和账本里贴的原文逐字比；</li></ul>
+<p>现在正则只取「文件路径＋反引号锚文」，<code>:数字</code> 当历史标签丢掉，判定交给 <code>ContentAnchor.violationsOf</code>。</p>
+<ul><li>四处点名证据的 <code>ImpactMatrix.kt:107</code>／<code>:174</code>、<code>ImpactSheet.kt:45</code> 换成三条语义锚常量比对。</li><li>同样补两条负例；生产账本证据字符串一个字没改（R5）。</li></ul>
+<h2>三、判据读数（R1–R7）</h2>
+<table><thead><tr><th>#</th><th>判据</th><th>读数</th><th>证据</th></tr></thead><tbody><tr><td>R1</td><td>不再读行号</td><td>判据代码零行号定位；两文件 grep 仍命中 3 行，<strong>全在注释的历史说明里</strong></td><td><code>zd1270_gate.py</code> R1（剥注释后扫）</td></tr><tr><td>R2</td><td>复用 ContentAnchor</td><td>两文件都 import 并调用；28 条锚（10 接线＋18 证据）全部 count==1、≥20 字、含标识符、非注释</td><td>gate R2＋锚判据；磁盘逐条</td></tr><tr><td>R3</td><td>负例两条</td><td>每文件两条在位，分别断言「没找到」「出现 2 次」，且先断言原锚唯一</td><td>gate R3＋真跑 XML</td></tr><tr><td>R4</td><td>顶部插 5 行仍绿（靶心）</td><td>四个源文件各插 5 行注释 ⇒ <strong>16+16 全绿</strong>；夹具跑完源码按字节还原</td><td>夹具 F1 真跑 XML</td></tr><tr><td>R5</td><td>生产逻辑零改动</td><td><code>git diff --name-only</code> 只有 2 个测试文件；<code>src/main</code> 零改动</td><td>gate R5＋git</td></tr><tr><td>R6</td><td>硬规七</td><td>顶层声明 2→2；<code>public-surface.json</code> 零改动；<code>check-public-surface.py --selftest</code> 全通过</td><td>gate R6＋工具</td></tr><tr><td>R7</td><td>首行 DONE</td><td>本文件首行</td><td>gate R7</td></tr></tbody></table>
+<p><code>zd1270_gate.py --selftest</code>：7 组坏输入全部咬住（塞回 <code>lineNo</code>、删 import、改负例名、锚重复／短锚、 多改生产文件、public-surface 被改、报告首行不是 DONE）⇒ <strong>SELFTEST GREEN</strong>。</p>
+<h2>四、夹具真跑（每次改源码 → 真跑 → 读 XML → 字节级还原）</h2>
+<p>命令：<code>zd1270_mut.py &lt;夹具&gt;</code>；每次 <code>cleanTestDebugUnitTest</code> 后跑两个类，读 <code>app/build/test-results/testDebugUnitTest/TEST-*.xml</code>。</p>
+<table><thead><tr><th>夹具</th><th>改了什么</th><th>OutputProduceWireTest</th><th>SubzoneRefsTest</th><th>期望</th><th>判定</th></tr></thead><tbody><tr><td>BASE</td><td>交付态</td><td>16 PASS／0 FAIL</td><td>16 PASS／0 FAIL</td><td>全绿</td><td>✅</td></tr><tr><td><strong>F1</strong></td><td>四个源文件<strong>顶部各插 5 行注释</strong></td><td>16 PASS／0 FAIL</td><td>16 PASS／0 FAIL</td><td>R3 仍绿（靶心）</td><td>✅</td></tr><tr><td>F2</td><td>控制器锚 <code>artifacts.isEmpty()</code> 改 <code>isNotEmpty()</code>；证据锚 <code>==</code> 改 <code>!=</code></td><td>14 PASS／2 FAIL</td><td>14 PASS／2 FAIL</td><td>红在「没找到」</td><td>✅</td></tr><tr><td>F3</td><td>两处锚文各复制到文件末尾的注释行（count=2）</td><td>13 PASS／3 FAIL</td><td>14 PASS／2 FAIL</td><td>红在「出现 2 次」</td><td>✅</td></tr><tr><td>BASE（终跑）</td><td>全部还原</td><td>16 PASS／0 FAIL</td><td>16 PASS／0 FAIL</td><td>全绿、本轮真执行</td><td>✅</td></tr></tbody></table>
+<p>红在哪条代码上（XML 原文摘录）：</p>
+<ul><li><strong>F2</strong>：<code>没找到锚点片段「if (artifacts.isEmpty()) return」</code>；</li></ul>
+<p>SubzoneRefs 两条证据用例都是 <code>没找到锚点片段「require(SUBZONE_SITE.keys == SubzoneId.entries.toSet()) { &quot;775 真 id 必须恰好映射十四个&quot; }」</code>。</p>
+<ul><li><strong>F3</strong>：<code>锚点片段「val admission = OutputCards.push(」出现 2 次（第 207、1924 行；须恰一次）</code>；</li></ul>
+<p>SubzoneRefs 两条证据用例同样报 <code>出现 2 次</code>。</p>
+<ul><li>F3 里两条「负例」也红，是因为它们的前置断言「原锚必须唯一」先失败——这是设计内的连锁，不算误判。</li></ul>
+<p>终跑日志：<code>&gt; Task :app:testDebugUnitTest</code>（无 FROM-CACHE／UP-TO-DATE），<code>BUILD SUCCESSFUL in 13s</code>。</p>
+<h2>五、过程中两个假绿（如实登记）</h2>
+<ol><li><strong>首次 BASE OOM</strong>：本机 wt-1267／wt-1268 同时在构建，Kotlin 守护 5g 仍报 GC overhead；</li></ol>
+<p>等并发构建结束后改用 Gradle 1.5g＋Kotlin 4g 重跑成功。不是代码问题。</p>
+<ol><li><strong>首次 F1 假绿</strong>：变异脚本用 <code>./gradlew.bat</code> 配 <code>shell=True</code> 在 Windows cmd 下没跑起来，</li></ol>
+<p>却读到了上一轮的绿 XML（GRADLE_RC=1）。已修两处：命令改 <code>gradlew.bat</code>；跑前先删旧 XML， 并要求 <code>rc==0</code> 才算过。修后 F1 真跑 50s、XML 时间戳 01:34:12。</p>
+<h2>六、边界与索引</h2>
+<ul><li>1263 清单的 42 个命中文件里，只有这 2 个真「读源码行号」；其余 40 个本单<strong>一个字节没动</strong>。</li></ul>
+<p>两文件 grep 仍命中 3 行，均在注释的历史说明中；判据代码零行号读取。</p>
+<ul><li>生产侧零改动；证据账本里 <code>:行号</code> 仍保留给人类阅读，判据不读它——要清账本行号另立。</li><li><code>tools/entry-coverage-conclusions.json</code> 里按行号记的几条 test_refs 会随本单行号漂移，</li></ul>
+<p>但 CI 走 <code>--strict</code>（不核这些行号），本单按「只改两个文件」的边界不动它。</p>
+<ul><li>复现：<code>python zd1270_gate.py</code>／<code>--selftest</code>；<code>python zd1270_mut.py F1|F2|F3|BASE</code>（均在</li></ul>
+<p><code>C:/Users/guoli/AndroidStudioProjects/</code>，产物 <code>zd1270-results/</code>）。</p></div></body></html>
