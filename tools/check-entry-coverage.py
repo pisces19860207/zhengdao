@@ -27,8 +27,9 @@ C  **已接线可断电**：布尔开关默认关（SharedPreferences getBoolean
     wired      接线（谁接）——欠账表，排后续接线批；
     not_urgent 不急（理由）；
     delete     该删（理由）。
-**不许留空、不许写待定**：`--strict` 下任何条目缺结论 / 注册表里出现已消失
-的符号即退出 1（交付前自证用）；默认模式只标「未裁决」不失败——CI 只报不拦。
+**不许留空、不许写待定**：`--strict` 时判漂移并失败——条目缺结论 / 注册表里出现
+已消失的符号 / 计数与当场重算不等即退出 1（只读，不写盘）；默认模式只标「未裁决」、
+退出 0（唯一写盘路径，只在本地刷新用）。**CI 走 `--strict`**（1246 起）⇒ 判出漂移就是红。
 
 口径与边界（写在明处）
 --------------------
@@ -56,8 +57,9 @@ C  **已接线可断电**：布尔开关默认关（SharedPreferences getBoolean
 把工作树改脏（454 实测：旧名册 369/364 下 --strict 绿，却把产物写成 389/384）。
 **刷新请走默认模式**（CI 亦走这条）。
 
-退出码：0 = 完成（默认模式永远 0，CI 只报不拦）；1 = --check 不一致，或
-        --strict 有未裁决/陈旧/计数漂移；2 = 环境/用法错误。
+退出码：0 = 完成（默认模式只标「未裁决」，退出 0）；1 = --check 不一致，或
+        --strict 判出漂移（未裁决/陈旧注册/计数漂移）；2 = 环境/用法错误。
+        **CI 走 `--strict`**（1246 起）⇒ 1 就是红；默认模式永远 0 只用于写盘刷新。
 """
 
 from __future__ import annotations
@@ -808,7 +810,8 @@ def render_md(report: dict) -> str:
     a("- 语料：app/src/main 全部 .kt ＋ AndroidManifest.xml ＋ res/**/*.xml；注释/字符串不计数。")
     a("- app/src/debug 命中单独记「仅 debug 变体引用」（release 不可达仍入清单）；proguard keep 只作证据。")
     a("- 同名符号互相「救活」：宁可漏报不误杀；结论侧人工复核后登记。")
-    a("- CI 只报不拦（先观察一版）；重新生成：`python3 tools/check-entry-coverage.py --check` 核对一致。")
+    a("- CI 走 `--strict`（1246 起）：判漂移即红；默认模式只标「未裁决」，只用于写盘刷新。"
+      "重新生成：`python3 tools/check-entry-coverage.py --check` 核对一致。")
     a("")
     return "\n".join(lines)
 
