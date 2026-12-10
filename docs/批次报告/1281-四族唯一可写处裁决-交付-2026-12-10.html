@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>交付报告</title><style>
+:root{--fg:#1a1a1a;--muted:#5b6470;--bg:#ffffff;--line:#e3e7ec;--accent:#0b63c5;
+--code-bg:#f5f7fa;--warn-bg:#fff8e6;--warn-line:#e6b445;--ok:#177245;--bad:#b3261e;}
+*{box-sizing:border-box}
+body{margin:0;padding:0;background:#eef1f5;color:var(--fg);
+font:15px/1.75 -apple-system,"Segoe UI","Noto Sans SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:1040px;margin:0 auto;background:var(--bg);padding:48px 56px 72px;
+box-shadow:0 1px 3px rgba(16,24,40,.08),0 12px 32px rgba(16,24,40,.06)}
+h1{font-size:27px;line-height:1.35;margin:0 0 18px;padding-bottom:14px;border-bottom:3px solid var(--accent)}
+h2{font-size:21px;margin:38px 0 14px;padding-left:11px;border-left:4px solid var(--accent)}
+h3{font-size:17px;margin:26px 0 10px;color:#243447}
+h4{font-size:15px;margin:20px 0 8px}
+p{margin:10px 0}
+hr{border:0;border-top:1px solid var(--line);margin:34px 0}
+a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(11,99,197,.3)}
+code{font-family:"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace;font-size:13px;
+background:var(--code-bg);border:1px solid var(--line);border-radius:4px;padding:1px 5px}
+pre{background:#0f1720;color:#dbe4ee;padding:16px 18px;border-radius:8px;overflow:auto;
+font-size:12.5px;line-height:1.6;margin:14px 0}
+pre code{background:none;border:0;padding:0;color:inherit;font-size:inherit}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:13.5px}
+th,td{border:1px solid var(--line);padding:8px 11px;text-align:left;vertical-align:top}
+th{background:#f2f5f9;font-weight:600;white-space:nowrap}
+tbody tr:nth-child(even){background:#fbfcfd}
+blockquote{margin:16px 0;padding:12px 16px;background:var(--warn-bg);
+border-left:4px solid var(--warn-line);border-radius:0 6px 6px 0}
+blockquote p{margin:6px 0}
+ul,ol{margin:10px 0;padding-left:26px}
+li{margin:5px 0}
+del{color:var(--muted)}
+.meta{color:var(--muted);font-size:13.5px}
+@media print{body{background:#fff}.wrap{box-shadow:none;max-width:none;padding:0}}
+</style></head><body><div class="wrap"><p>DONE</p>
+<h1>1281 · 角色卡 vs 852 外观卡：四族唯一真源裁决（纯表 · 零代码改动）</h1>
+<blockquote><p>交付日 2026-12-10｜分支 <code>feat/truth-source</code>｜树 <code>wt-1281</code>｜基线 <code>origin/main</code> <strong><code>9dddcf771</code></strong> 开工时基线 <code>0d59d3b8e</code>；期间 main 前进一笔（1256 改了 <code>BaopuRuntime.kt</code>），已 <code>rebase</code> 后把全部行号重核一遍（§五 EVID 由脚本回磁盘逐条核）。 性质：<strong>只出裁决表</strong>。接线按 1274/1275 执行；不动 852 卡 schema；不改任何代码（<code>git status --porcelain</code> 空）。 证据等级：② <code>文件:行号</code>＝本单已逐条回磁盘核过；③ ＝裁决／设计，尚未落码。</p></blockquote>
+<h2>一、一句话</h2>
+<p><strong>一轴一个载体——两个都算真源，等于两个都不算。</strong></p>
+<p>四族定案：<strong>面部与头部 → 852 卡</strong>（角色卡九格 legacy 禁填）｜<strong>肤色与体表 → 按轴分工</strong>（13 区色值只在角色卡，基础肤色／疤痣斑／纹身只在 852 卡）｜<strong>体毛 → 按轴分工</strong>（分布只在 852 卡，形状／边界／位点／体味只在角色卡）｜<strong>声音与口吻 → 角色卡</strong>（852 卡零字段）。另一侧一律标 <code>legacy</code>、<strong>不删</strong>。</p>
+<p>本单对上一版草稿的三处实质性修正（都有源码证据，见 §五）：</p>
+<ol><li><strong>「用户在哪填」不能写成「填 852 卡」</strong>——852 卡在设置侧<strong>没有手填入口</strong>（<code>BaopuRuntime.kt:554-555</code> 原文：「不是手填卡（设置侧无此入口）」）。用户真正能填的是作品内的<strong>外观描写</strong> <code>抱朴记忆/作品/&lt;slug&gt;/外观描述.json</code>（<code>CastingCardSource.kt:33,45</code>），由 853 描写抽取写进 852 卡。⇒ 852 卡一侧的轴，用户填的是<strong>描写</strong>，不是卡。</li><li><strong>852 卡的脸部／肤色字段是被真读的</strong>，不只是注入摘要：写后校验逐字段取 <code>card.of(fieldId)</code> 与描写比对（<code>CastingChecks.kt:46-60</code>），另有「三连」判重（<code>CastingChecks.kt:177-187</code>）与 <code>[外观]</code> 注入行（<code>CastingRuntime.kt:29,87-88</code>）。这坐实了「852 卡是活载体」，不是只写不读。</li><li><strong>发色、胡须两轴 852 卡没有字段</strong> ⇒ 现状<strong>没有用户可写位</strong>。裁决只能定「将来归 852 卡」，现状老实挂账（§七），不许回填角色卡 legacy 格凑数。</li></ol>
+<h2>二、四族裁决表（每族一行）</h2>
+<table><thead><tr><th>字段族</th><th>角色卡有？</th><th>852 卡有？</th><th>消费方现在读哪边(file:行)</th><th>裁决</th><th>另一侧处置</th><th>用户在哪填</th></tr></thead><tbody><tr><td>① 面部与头部（脸型/五官/发型/发色/胡须）</td><td>有 9 格 <code>faceShape/eyes/nose/lips/brows/pupil/hairStyle/hairColorBand/facialHair</code>（<code>CardSheetFields.kt:115-123</code>）；<strong>零读者</strong>（<code>SheetConsumerTable.kt:71-80</code> 九格全 ABSENT）</td><td>有 <code>face.shape/eyes/nose/lips/brows/skin/pupil</code> 7 项（<code>CastingRefs.kt:105-111</code>）＋发型位 <code>hair.style</code>（<code>:140</code>，NONE）；<strong>发色、胡须零字段</strong></td><td><strong>读 852 卡</strong>：<code>[外观]</code> 注入 <code>CastingRuntime.kt:87-88</code>（<code>:29</code> 定前缀）｜写后校验 <code>CastingChecks.kt:46-60</code>（<code>card.of(fieldId)</code> 与描写比）｜三连判重 <code>CastingChecks.kt:177-187</code>｜向量/摘要 <code>CastingSheet.kt:52-53,59-71</code></td><td><strong>852 卡唯一</strong></td><td>角色卡 <code>faceHead</code> 九格标 <code>legacy(真源在852卡)</code>、<strong>不删</strong>、禁再填值；原无闭集的三格（hairStyle/hairColorBand/facialHair）legacy 后禁填</td><td>作品内 <code>抱朴记忆/作品/&lt;slug&gt;/外观描述.json</code> 写<strong>描写</strong>（<code>CastingCardSource.kt:33,45</code>），853 抽档进 852 卡；852 卡无手填界面（<code>BaopuRuntime.kt:554-555</code>）。发色/胡须现无位（§七）</td></tr><tr><td>② 肤色与体表（含 13 区色值 <code>zoneColors</code>）</td><td>有 5 格 <code>baseSkinTone/surfaceMarks/tattoo/baseGloss/zoneColors</code>（<code>CardSheetFields.kt:126-141</code>）；<strong>只有 <code>zoneColors</code> 有读者</strong>（<code>SheetConsumerTable.kt:95-99</code>）</td><td>有 <code>face.skin</code>（<code>CastingRefs.kt:110</code>）、<code>mark.skin</code>（<code>:143</code>）、<code>mark.tattoo</code>（<code>:146</code>）；<strong>无 13 区字段</strong></td><td><strong>13 区读角色卡</strong>：<code>CalibrationBodySource.kt:362</code> →<code>SkinSpec(zoneColors=…)</code>→660 SpecGuard；<strong>色调/标记读 852 卡</strong>：<code>CastingChecks.kt:55</code>、<code>CastingSheet.kt:52-53</code></td><td><strong>按轴分工</strong>（逐轴见 §三）</td><td>角色卡 <code>baseSkinTone/surfaceMarks/tattoo/baseGloss</code> 标 <code>legacy</code>、<strong>不删</strong>；852 卡无 13 区字段标 <code>legacy(禁新增区色)</code>、<strong>不删</strong></td><td>13 区色值手填角色卡 <code>skinSurface.zoneColors</code>（每区 hex＋source＋asOf）；基础肤色/疤痣斑/纹身写<strong>外观描写</strong>由 853 抽进 852 卡</td></tr><tr><td>③ 体毛（distribution/shape/edge/sites/odor）</td><td>有 6 格 <code>distribution/shape/edge/sites/odor/spreadGrade</code>（<code>CardSheetFields.kt:173-178</code>）；<strong>六格全 ABSENT</strong>（<code>SheetConsumerTable.kt:177-186</code>）</td><td>只有 <code>g.pubicHairSpread</code> 1 项（<code>CastingRefs.kt:137</code>）；形状/边界/位点/体味<strong>零字段</strong></td><td><strong>分布读 852 卡</strong>：<code>BaopuRuntime.kt:593</code>（<code>card.of(SPREAD_FIELD)</code>）→<code>HairRuntime.kt:91</code>（<code>HairClaim.of(density=)</code>）→<code>HairChecks.kt:34</code>（review）→<code>HairRuntime.kt:113</code>（出注入行）</td><td><strong>按轴分工</strong>（逐轴见 §三）</td><td>角色卡 <code>distribution</code> 与 <code>spreadGrade</code> 两个同义副本都标 <code>legacy(分布真源在852卡)</code>、<strong>不删</strong>；852 卡其余四轴标 <code>legacy(无字段，禁新增)</code>、<strong>不删</strong></td><td>分布写<strong>外观描写</strong>由 853 抽进 <code>g.pubicHairSpread</code>；形状/边界/位点/体味手填角色卡 <code>bodyHair.*</code>（1274 接线前只落卡、不进注入）</td></tr><tr><td>④ 声音与口吻</td><td>有 6 格 <code>voiceLine/pitch/timbre/speechRate/accentBand/catchphrase</code>（<code>CardSheetFields.kt:187-192</code>）；仅 <code>voiceLine</code> 有 747 闭集，其余五格只许 absent</td><td><strong>零字段</strong>（<code>CastingRefs.kt:103-161</code> 无 VOICE 组）</td><td><strong>两边都不读</strong>：<code>NovelPostWriteCheck.kt:422</code> 固定 <code>absent(&quot;VOICE&quot;,…)</code>「要 1015 声线卡（未接线），查不了」；<code>SheetConsumerTable.kt:195-200</code> 六格全 ABSENT</td><td><strong>角色卡唯一</strong></td><td>852 卡声音族零字段，标 <code>legacy(禁新增声音/口吻字段)</code>、<strong>不删</strong>（本就无字段可删）</td><td>角色卡 <code>voice.voiceLine</code> 填 747 声线档；<code>pitch/timbre/speechRate/accentBand/catchphrase</code> 待 820/819 落码后<strong>同格</strong>填；<code>[声线]</code> 注入须由 1015 读角色卡，禁另立第二张可写卡</td></tr></tbody></table>
+<h2>三、按轴分工明细（R2 的逐轴落点）</h2>
+<h3>② 肤色与体表</h3>
+<table><thead><tr><th>轴</th><th>角色卡字段</th><th>852 卡字段</th><th>消费方(file:行)</th><th>唯一可写</th><th>另一侧（legacy，不删）</th><th>用户在哪填</th></tr></thead><tbody><tr><td>13 区色值</td><td><code>skinSurface.zoneColors</code>（<code>CardSheetFields.kt:137</code>）</td><td>无（<code>face.skin</code> 是单色调，不是 13 区）</td><td><code>CalibrationBodySource.kt:362</code></td><td><strong>角色卡</strong></td><td>852 卡 <code>legacy(无字段，禁新增区色)</code></td><td>角色卡 <code>zoneColors</code>：13 区各一 hex＋source＋asOf</td></tr><tr><td>基础肤色</td><td><code>baseSkinTone</code>（<code>:126</code>）</td><td><code>face.skin</code>（<code>CastingRefs.kt:110</code>）</td><td><code>CastingChecks.kt:55</code></td><td><strong>852 卡</strong></td><td>角色卡 <code>legacy(baseSkinTone 进不了 660)</code></td><td>外观描写 → 853 抽进 852 卡 <code>face.skin</code></td></tr><tr><td>疤痣斑</td><td><code>surfaceMarks</code>（<code>:128</code>）</td><td><code>mark.skin</code>（<code>CastingRefs.kt:143</code>）</td><td><code>CastingChecks.kt:55</code></td><td><strong>852 卡</strong></td><td>角色卡 <code>legacy(surfaceMarks 无消费方)</code></td><td>外观描写 → 853 抽进 852 卡 <code>mark.skin</code></td></tr><tr><td>纹身</td><td><code>tattoo</code>（<code>:130</code>）</td><td><code>mark.tattoo</code>（<code>CastingRefs.kt:146</code>，NONE）</td><td><code>CastingSheet.kt:52-53</code></td><td><strong>852 卡</strong></td><td>角色卡 <code>legacy(tattoo 无闭集无读者)</code></td><td>外观描写 → 852 卡 <code>mark.tattoo</code>（待闭集落码）</td></tr></tbody></table>
+<blockquote><p><code>baseGloss</code> 不作为真源轴：1066 的消费者读 660／场景口径而非卡（<code>SheetConsumerTable.kt:90-94</code>，1266 判 B）。角色卡该格标 legacy 不删，两卡都不设可写位。</p></blockquote>
+<h3>③ 体毛</h3>
+<table><thead><tr><th>轴</th><th>角色卡字段</th><th>852 卡字段</th><th>消费方(file:行)</th><th>唯一可写</th><th>另一侧（legacy，不删）</th><th>用户在哪填</th></tr></thead><tbody><tr><td>分布 density</td><td><code>bodyHair.distribution</code>／<code>bodyHair.spreadGrade</code>（<code>:173</code>／<code>:178</code>，两副本）</td><td><code>g.pubicHairSpread</code>（<code>CastingRefs.kt:137</code>）</td><td><code>BaopuRuntime.kt:593</code> → <code>HairRuntime.kt:91</code> → <code>HairChecks.kt:34</code></td><td><strong>852 卡</strong></td><td>角色卡 <code>legacy(两个同义副本都不再可写)</code></td><td>外观描写 → 853 抽进 852 卡 <code>g.pubicHairSpread</code></td></tr><tr><td>形状 shape</td><td><code>bodyHair.shape</code>（<code>:174</code>）</td><td>无</td><td><code>HairChecks.kt:34</code>（现 absent，1274 待接）</td><td><strong>角色卡</strong></td><td>852 卡 <code>legacy(无字段，禁新增)</code></td><td>角色卡 <code>bodyHair.shape</code>（手填或 1202 生成器）</td></tr><tr><td>边界 edge</td><td><code>bodyHair.edge</code>（<code>:175</code>）</td><td>无</td><td>同上</td><td><strong>角色卡</strong></td><td>852 卡 <code>legacy(无字段，禁新增)</code></td><td>角色卡 <code>bodyHair.edge</code></td></tr><tr><td>位点 sites</td><td><code>bodyHair.sites</code>（<code>:176</code>）</td><td>无</td><td>同上</td><td><strong>角色卡</strong></td><td>852 卡 <code>legacy(无字段，禁新增)</code></td><td>角色卡 <code>bodyHair.sites</code></td></tr><tr><td>体味 odor</td><td><code>bodyHair.odor</code>（<code>:177</code>）</td><td>无</td><td>同上</td><td><strong>角色卡</strong></td><td>852 卡 <code>legacy(无字段，禁新增)</code></td><td>角色卡 <code>bodyHair.odor</code></td></tr></tbody></table>
+<blockquote><p>为什么四轴不塞进 852 卡：852 卡的字段白名单是<strong>带预算的封闭表</strong>（<code>CastingRefs.kt:210</code> 取白名单、<code>:221</code> 定上限 56、<code>:229-230</code> 超预算即装不上），且本单边界明令「不动 852 卡 schema」⇒ 四轴只能落角色卡（角色卡这四格本就有闭集：<code>HairShapeAxis.kt:23-29</code>、<code>HairGrades.kt:54-99</code>）。 <code>HairClaim.seasonTime/trigger</code>（<code>HairClaim.kt:82-83</code>）是时令／刺激的<strong>动态断言</strong>，不进静态卡，非本裁决轴；五轴→<code>Decl&lt;…&gt;</code> 的映射口径由 1274 执行，本单只定载体。</p></blockquote>
+<h3>① 的两处空位（裁决是「归 852 卡」，但<strong>现在没有字段</strong>）</h3>
+<table><thead><tr><th>轴</th><th>角色卡字段</th><th>852 卡字段</th><th>唯一可写（定案）</th><th>现状</th><th>用户在哪填</th></tr></thead><tbody><tr><td>发色</td><td><code>hairColorBand</code>（<code>:122</code>，档名用户表；hex 是观测不进卡）</td><td><strong>无</strong></td><td>852 卡（待补 <code>hair.color</code> 位）</td><td>只有 597 立绘观测出的 hex：<code>AppearanceCatalog.kt:65</code>（<code>portrait.hair_hex</code>，只读，不做可写载体）</td><td>现无手填位；补位单落码后在 852 卡填</td></tr><tr><td>胡须</td><td><code>facialHair</code>（<code>:123</code>，用户表）</td><td><strong>无</strong></td><td>852 卡（待补 <code>hair.facialHair</code> 位）</td><td>无任何读者</td><td>现无手填位；补位单落码后在 852 卡填</td></tr></tbody></table>
+<h2>四、机器可读裁决轴（判据脚本解析区；列名固定，勿改）</h2>
+<pre><code>FAMILY|①|面部与头部|852卡唯一|脸型五官/发型写外观描写由853抽进852卡face.*/hair.style；发色仅597立绘观测只读、胡须待852卡补位
+FAMILY|②|肤色与体表|按轴分工|13区色值手填角色卡zoneColors；基础肤色/疤痣斑/纹身写外观描写由853抽进852卡
+FAMILY|③|体毛|按轴分工|分布写外观描写由853抽进852卡g.pubicHairSpread；形状/边界/位点/体味手填角色卡bodyHair.*
+FAMILY|④|声音与口吻|角色卡唯一|角色卡voice.voiceLine填747声线档；其余五格待820/819落码后同格填
+AXIS|①|脸型五官|852卡|legacy:角色卡六格faceShape/eyes/nose/lips/brows/pupil不删、禁填值|外观描写→853抽进852卡face.*
+AXIS|①|发型|852卡|legacy:角色卡hairStyle不删、禁填值|外观描写→852卡hair.style（待816闭集）
+AXIS|①|发色|852卡|legacy:角色卡hairColorBand不删、禁填值|现无手填位：hex由597立绘观测只读，色名待852卡补位
+AXIS|①|胡须|852卡|legacy:角色卡facialHair不删、禁填值|现无手填位：待852卡补hair.facialHair位
+AXIS|②|13区色值|角色卡|legacy:852卡无字段、禁新增区色|角色卡skinSurface.zoneColors手填13区
+AXIS|②|基础肤色|852卡|legacy:角色卡baseSkinTone不删、禁填值|外观描写→853抽进852卡face.skin
+AXIS|②|疤痣斑|852卡|legacy:角色卡surfaceMarks不删、禁填值|外观描写→853抽进852卡mark.skin
+AXIS|②|纹身|852卡|legacy:角色卡tattoo不删、禁填值|外观描写→852卡mark.tattoo（待闭集）
+AXIS|③|分布|852卡|legacy:角色卡distribution与spreadGrade两副本不删、禁填值|外观描写→853抽进852卡g.pubicHairSpread
+AXIS|③|形状|角色卡|legacy:852卡无字段、禁新增|角色卡bodyHair.shape手填（1274前只落卡）
+AXIS|③|边界|角色卡|legacy:852卡无字段、禁新增|角色卡bodyHair.edge手填（1274前只落卡）
+AXIS|③|位点|角色卡|legacy:852卡无字段、禁新增|角色卡bodyHair.sites手填（1274前只落卡）
+AXIS|③|体味|角色卡|legacy:852卡无字段、禁新增|角色卡bodyHair.odor手填（1274前只落卡）
+AXIS|④|声线口吻|角色卡|legacy:852卡零声音字段、禁新增|角色卡voice.voiceLine手填747声线档</code></pre>
+<h3>源码锚点（脚本逐条从磁盘读行核对，② 级证据）</h3>
+<pre><code>EVID|①|app/src/main/java/com/example/zhengdao/baopu/state/cardsheet/CardSheetFields.kt|115|faceShape
+EVID|①|app/src/main/java/com/example/zhengdao/baopu/state/casting/CastingRefs.kt|105|face.shape
+EVID|①|app/src/main/java/com/example/zhengdao/baopu/state/casting/CastingRuntime.kt|88|LINE_HEAD
+EVID|①|app/src/main/java/com/example/zhengdao/baopu/state/casting/CastingChecks.kt|55|card.of(fieldId)
+EVID|①|app/src/main/java/com/example/zhengdao/baopu/state/appearance/AppearanceCatalog.kt|65|portrait.hair_hex
+EVID|②|app/src/main/java/com/example/zhengdao/baopu/state/cardsheet/CardSheetFields.kt|137|zoneColors
+EVID|②|app/src/main/java/com/example/zhengdao/baopu/calibration/CalibrationBodySource.kt|362|sheet.skinSurface.zoneColors
+EVID|②|app/src/main/java/com/example/zhengdao/baopu/state/casting/CastingRefs.kt|110|face.skin
+EVID|②|app/src/main/java/com/example/zhengdao/baopu/state/casting/CastingRefs.kt|143|mark.skin
+EVID|③|app/src/main/java/com/example/zhengdao/baopu/state/cardsheet/CardSheetFields.kt|173|distribution
+EVID|③|app/src/main/java/com/example/zhengdao/baopu/state/casting/CastingRefs.kt|137|g.pubicHairSpread
+EVID|③|app/src/main/java/com/example/zhengdao/baopu/BaopuRuntime.kt|593|SPREAD_FIELD
+EVID|③|app/src/main/java/com/example/zhengdao/baopu/state/pubichair/HairRuntime.kt|91|HairClaim.of
+EVID|③|app/src/main/java/com/example/zhengdao/baopu/state/cardloop/SheetConsumerTable.kt|177|distribution
+EVID|④|app/src/main/java/com/example/zhengdao/baopu/state/cardsheet/CardSheetFields.kt|187|voiceLine
+EVID|④|app/src/main/java/com/example/zhengdao/baopu/agent/tools/NovelPostWriteCheck.kt|422|1015 声线卡</code></pre>
+<h2>五、判据逐条与真跑读数</h2>
+<p>判据机：<code>C:/tmp/1281/check-1281.py</code>（<strong>树外</strong>，不进仓——R5 要求 <code>git status</code> 空）。</p>
+<pre><code>R1 四族各有裁决       ← FAMILY 恰 4 行，族号 ①②③④ 各一次，裁决∈{角色卡唯一,852卡唯一,按轴分工}；
+                        按轴分工族 ≥2 轴；14 条轴名逐族对表（少一行＝删了某侧，红）
+R2 无一轴两处可写     ← 每条 AXIS 侧值∈{角色卡,852卡}；同族同轴不重复；
+                        全文禁「两边都是真源／两处可写／双真源／都是真源／both／二者皆真」；
+                        族级 852卡唯一⇒该族全轴 852卡，角色卡唯一⇒全轴角色卡，按轴分工⇒两侧都出现
+R3 另一侧标 legacy    ← 每条 AXIS 第 5 列以 legacy: 开头且含「不删／禁新增」；
+                        主表四行「另一侧处置」含 legacy＋不删；主表裁决与 FAMILY 行逐族一致
+R4 每族给「用户在哪填」← 主表第 7 列、FAMILY 第 5 列、AXIS 第 6 列非空且含定位词
+EVID 锚点回磁盘核     ← 16 条：文件存在、行号在界内、**该行**含该 token（不核整份文件，防锚文串位）
+R5 零代码改动         ← git status --porcelain 空
+R6 硬规七             ← 零 .kt/.xml 改动 ⇒ 公开面零变化；tools/check-public-surface.py 读数
+R7 首行 DONE          ← 本文件第 1 行</code></pre>
+<p><strong>真跑读数</strong>（2026-12-10，Python 3.11.9，基线 <code>9dddcf771</code>）：</p>
+<pre><code>[PASS] R7 首行=&#x27;DONE&#x27;
+[PASS] R1.1 FAMILY 行=4 族号=[&#x27;①&#x27;, &#x27;②&#x27;, &#x27;③&#x27;, &#x27;④&#x27;]
+[PASS] R1.2 裁决越界族=[]
+[PASS] R1.3 按轴分工族轴数不足=[]
+[PASS] R1.4 轴覆盖偏差=[]
+[PASS] R2.1 轴侧值越界=[]
+[PASS] R2.2 同族同轴重复=[]
+[PASS] R2.3 「都是真源」话术=[]
+[PASS] R2.4 族级与轴级不一致=[]
+[PASS] R2.5 按轴分工未真正分到两侧=[]
+[PASS] R3.1 轴表 legacy 不合格=[]
+[PASS] R3.2 主表行=4 legacy列不合格=[]
+[PASS] R3.3 主表裁决与 FAMILY 行不一致=[]
+[PASS] R4.1 FAMILY 缺「用户在哪填」=[]
+[PASS] R4.2 AXIS 缺「用户在哪填」=[]
+[PASS] R4.3 主表缺「用户在哪填」=[]
+[PASS] EVID 锚点 16 条，坏 0 条 []
+[PASS] R5 git status --porcelain=&#x27;&#x27;
+[PASS] R6 公开面：[public 面清单闸] policy 27/27 ｜ core 28/28
+----
+结论：GREEN（红 0 条：[]）</code></pre>
+<h2>六、夹具（F1–F3 必须红，另加负对照与锚点自证）</h2>
+<table><thead><tr><th>#</th><th>夹具做法</th><th>期望</th><th>实跑红在</th></tr></thead><tbody><tr><td>F0</td><td><strong>原样副本</strong>（负对照）</td><td>GREEN</td><td>rc=0，无红 —— 证明下面变红只因那一处改动</td></tr><tr><td>F1a</td><td>某族裁决写「两边都是真源」（机读行＋主表格子同改）</td><td><strong>RED</strong></td><td><code>R1.2</code>（裁决越界）＋<code>R2.3</code>（话术命中）</td></tr><tr><td>F1b</td><td>给同一轴再补一行<strong>对侧</strong> ⇒ 一轴两处可写</td><td><strong>RED</strong></td><td><code>R2.2</code>（同族同轴重复，另带 <code>R1.4</code> 轴名对不上）</td></tr><tr><td>F2</td><td>顺手删了某侧：变体一 legacy 列改「已删」；变体二 整条轴行删掉</td><td><strong>RED</strong></td><td><code>R3.1</code>（legacy 不合格）／<code>R1.4</code>（轴少了）</td></tr><tr><td>F3</td><td>抹掉某族「用户在哪填」（FAMILY 列＋主表列同时清空）</td><td><strong>RED</strong></td><td><code>R4.1</code>＋<code>R4.3</code></td></tr><tr><td>F4</td><td>把一条 <code>EVID</code> 的行号 593 改成 594（锚点错位）</td><td><strong>RED</strong></td><td><code>EVID</code> —— 证明 ② 级证据不是摆设</td></tr></tbody></table>
+<p><strong>真跑读数</strong>：</p>
+<pre><code>[PASS] F0-原样副本 期望绿 rc=0 红码=[]
+[PASS] F1a-两边都是真源 期望红[&#x27;R1.2&#x27;, &#x27;R2.3&#x27;] 实红[&#x27;R1.2&#x27;, &#x27;R2.3&#x27;]
+[PASS] F1b-同轴两处可写 期望红[&#x27;R2.2&#x27;] 实红[&#x27;R1.4&#x27;, &#x27;R2.2&#x27;]
+[PASS] F2a-某侧标已删 期望红[&#x27;R3.1&#x27;] 实红[&#x27;R3.1&#x27;]
+[PASS] F2b-删掉一条轴行 期望红[&#x27;R1.4&#x27;] 实红[&#x27;R1.4&#x27;]
+[PASS] F3-不答用户在哪填 期望红[&#x27;R4.1&#x27;, &#x27;R4.3&#x27;] 实红[&#x27;R4.1&#x27;, &#x27;R4.3&#x27;]
+[PASS] F4-锚点行号错位 期望红[&#x27;EVID&#x27;] 实红[&#x27;EVID&#x27;]
+----
+夹具结论：7/7 符合预期</code></pre>
+<blockquote><p>夹具台 <code>C:/tmp/1281/run-fixtures.py</code> 对每处替换先断言「锚文恰好命中 1 次」，命中 0 次直接报错——不许「没改到也变红」混过去；每条夹具断言的是<strong>具体 FAIL 码</strong>，不是「有红就行」（否则第二条锁会顶替第一条）。</p></blockquote>
+<h2>七、与 1274/1275/1282 的关系、边界与挂账</h2>
+<ul><li><strong>1274（体毛执行单）</strong>：本单是它的总裁决——分布轴真源在 <strong>852 卡</strong>（<code>g.pubicHairSpread</code>，不是角色卡），其余四轴在角色卡；1274 按此接卡档→<code>Decl&lt;…&gt;</code>，不得把五轴全接一处。<code>spreadGrade</code> 与 <code>distribution</code> 是同一轴两个副本，<strong>都</strong>标 legacy。</li><li><strong>1275（B 类 26 格删字段）</strong>：本单只标 legacy、不删；删格与数据迁移按 1275 另立单，禁止在本单顺手删。</li><li><strong>1282（角色卡视觉投影）</strong>：若后续要投影，按本裁决取各轴真源；<strong>不得</strong>把 852 卡的脸部／基础肤色投影回角色卡变成第二真源。</li><li><strong>挂账（本单不解决，必须另立单）</strong>：</li><li><strong>发色</strong>：两边都没有可写载体。852 卡需补 <code>hair.color</code> 位；在那之前用户无处可填，只有 597 立绘观测的 hex 只读。</li><li><strong>胡须</strong>：同上，852 卡需补 <code>hair.facialHair</code> 位。</li><li><strong><code>SheetConsumerTable.kt:25</code> 的列说明</strong>「BODY_HAIR 不碰卡：HairClaim 全仓无构造点」已过时——1106 起构造点在 <code>BaopuRuntime.kt:591-595</code>（读的是 852 卡，不是角色卡，结论仍成立）。属文档口径漂移，本单零代码不动，留给文档批。</li><li><strong>本单未做</strong>：不改代码、不接线、不改 852 卡 schema、不跑 Gradle。以上均为 ③ 级设计裁决，落地由 1274/1275 与后续补位单承担。</li></ul></div></body></html>
