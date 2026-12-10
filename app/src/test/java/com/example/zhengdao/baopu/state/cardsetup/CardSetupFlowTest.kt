@@ -74,10 +74,22 @@ class CardSetupFlowTest {
         // ④ 逐字段编辑：身高 / 体脂 / 一个习惯（档名从世界模型取，不写死）
         val items = CardSetupFlow.editItems(draft)
         println("[读数] ④ 编辑项 " + items.joinToString(" ") { "${it.fieldId}:${if (it.effective) "生效" else "暂不生效"}" })
-        // 三轴 frame/muscle/fat 是提案产出但 660 不读 ⇒ 必须显式标「暂不生效」（R4 正面）
+        // 1269 起三轴经唯一映射口 AxisTier 真接上了（SheetConsumerTable 里 frame/muscle/fat 已从
+        // UNWIRED 改 READ）⇒ 它们**生效**了。1268 时那句「三轴都须标暂不生效」是在当时基线上为真、
+        // 现在为假——改的是现状，不是放宽判据：紧接着仍有一条反向断言钉住「谁还标暂不生效」。
         val axes = items.filter { !it.editable }
         assertEquals("提案三轴须只读展示", setOf("frame", "muscle", "fat"), axes.map { it.fieldId }.toSet())
-        assertTrue("三轴都须标暂不生效", axes.all { !it.effective })
+        assertTrue(
+            "三轴 1269 起有读者，须标生效；仍标暂不生效的是 " + axes.filter { !it.effective }.map { it.fieldId },
+            axes.all { it.effective },
+        )
+        // 反向一条（不许省略）：仍标「暂不生效」的只许剩 activity——它走 HABIT 列、仍 UNWIRED。
+        // 少了这一条，「三轴全生效」与「UI 把暂不生效标记整个丢了」会同时为绿。
+        assertEquals(
+            "仍标暂不生效的只该剩 activity（HABIT 列未接）；实为",
+            setOf("activity"),
+            items.filter { !it.effective }.map { it.fieldId }.toSet(),
+        )
 
         val heightItem = items.first { it.fieldId == "heightCm" }
         assertTrue("身高是数值格，options 应为空", heightItem.options.isEmpty())
@@ -157,7 +169,7 @@ class CardSetupFlowTest {
         val pass = CardSetupChecks.r4NoEffect(items, correct)
         assertTrue("正确标记须过：" + pass.map { it.line() }, pass.none { it.verdict == SetupVerdict.RED })
 
-        // 夹具：把生效格（heightCm/bodyFatPct/activity）也标成「暂不生效」
+        // 夹具：把全部格（含真实生效的 heightCm/bodyFatPct/三轴）都标成「暂不生效」
         val fake = items.filter { !it.effective }.map { it.fieldId }.toSet() +
             items.filter { it.effective }.map { it.fieldId }.toSet()
         val red = CardSetupChecks.r4NoEffect(items, fake)

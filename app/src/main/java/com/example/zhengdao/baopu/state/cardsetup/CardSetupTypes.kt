@@ -12,7 +12,7 @@
 //      save 前置会被 CardSheetSave 的 SAVE-NO-GRANT 挡住（源码断言另判）。
 //   ② UI 不自己算 —— 档位清单只从 SheetFields／AXIS_WORDS 取（本包只做转发，不写档名字面）；
 //      身子状态只从 CalibrationBodySource.feed 取。
-//   ③ 无读者字段显式 —— [EditItem.effective] 由 SheetConsumerTable.cell(...).fillable 决定，
+//   ③ 无读者字段显式 —— [EditItem.effective] 由 SheetConsumerTable.cell(...).route == READ 决定，
 //      UI 据它标「暂不生效」，不是 UI 自己判谁生效。
 //
 // 结构纪律：本包所有顶层声明 internal ⇒ 公开面零变化（硬规七）；不出现卡对象
@@ -61,7 +61,7 @@ internal data class EditItem(
     val effective: Boolean,
     val options: List<String>,
     val current: String?,
-    /** 可编辑＝本单开放的三项；提案三轴只读展示（它们只是被存进卡，660 不读）。 */
+    /** 可编辑＝本单开放的三项；提案三轴只读展示（不可改，但 1269 起已有读者 ⇒ 生效）。 */
     val editable: Boolean = true,
 ) {
     init {

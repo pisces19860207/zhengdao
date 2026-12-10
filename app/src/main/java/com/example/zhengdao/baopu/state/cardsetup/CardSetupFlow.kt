@@ -18,7 +18,7 @@
 //   ① AI 不直接写卡 —— [save] 的第一件事就是核 [Grant]；NONE 直接返回 refused，
 //      **根本不调用 CardSheetSave.save**（源码门禁另咬「save 前置确认态」）。
 //   ② UI 不自己算 —— 档位/形态只来自世界模型：[editItems] 的档名取 SheetFields.field().words()，
-//      生效与否取 SheetConsumerTable.cell().fillable()；本文件不写死任何档名字面。
+//      生效与否取 SheetConsumerTable.cell().route == READ；本文件不写死任何档名字面。
 //   ③ 无读者字段显式 —— [editItems] 给每个可编辑格标注 effective，UI 据此标「暂不生效」。
 //
 // 结构纪律：全 internal；不出现卡对象字面（1250 R1 读表面只许一处）、
@@ -76,9 +76,11 @@ internal object CardSetupFlow {
      * ④ 编辑项清单：档位与生效性都现取世界模型，UI 不写死。
      * 数值格 options 为空（UI 给输入框），闭集格 options 为词表（UI 给下拉/单选）。
      *
-     * 三格可编辑；另外把生成器产出、卡上已填但 660 不读的三轴（frame/muscle/fat）
-     * 也列为**只读**项，effective=false ⇒ UI 标「暂不生效」——这就是硬口径③的可见落点：
-     * 「没人读的格」不是藏在 absent 里看不见，而是显式出现在界面上、明说它不生效。
+     * 三格可编辑；另把生成器产出的三轴（frame/muscle/fat）列为**只读**项。
+     * 注意两件事各取各的真源，别混：**editable**（能不能改）由本文件按 [EDIT_FIELD_IDS] 决定；
+     * **effective**（有没有读者）由 [SheetConsumerTable.cell] 的 route 现取。
+     * 1269 起三轴在映射表里已从 UNWIRED 改 READ ⇒ effective=true（生效），只读≠不生效；
+     * 现在仍标「暂不生效」的只剩 activity（HABIT 列未接）。
      */
     fun editItems(draft: CardDraft): List<EditItem> {
         val editable = EDIT_FIELD_IDS.map { id -> itemOf(draft, id, editable = true) }
@@ -88,7 +90,7 @@ internal object CardSetupFlow {
         return editable + readOnly
     }
 
-    /** 生成器产出、但 660 还读不到的三轴（1207 路由 UNWIRED）：只读展示用。 */
+    /** 生成器产出的三轴：UI 里只读展示（不可编辑）。1269 起它们已有读者（route=READ）。 */
     val GEN_AXIS_IDS: List<String> = listOf("frame", "muscle", "fat")
 
     private fun itemOf(draft: CardDraft, id: String, editable: Boolean): EditItem {
