@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>交付报告</title><style>
+:root{--fg:#1a1a1a;--muted:#5b6470;--bg:#ffffff;--line:#e3e7ec;--accent:#0b63c5;
+--code-bg:#f5f7fa;--warn-bg:#fff8e6;--warn-line:#e6b445;--ok:#177245;--bad:#b3261e;}
+*{box-sizing:border-box}
+body{margin:0;padding:0;background:#eef1f5;color:var(--fg);
+font:15px/1.75 -apple-system,"Segoe UI","Noto Sans SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:1040px;margin:0 auto;background:var(--bg);padding:48px 56px 72px;
+box-shadow:0 1px 3px rgba(16,24,40,.08),0 12px 32px rgba(16,24,40,.06)}
+h1{font-size:27px;line-height:1.35;margin:0 0 18px;padding-bottom:14px;border-bottom:3px solid var(--accent)}
+h2{font-size:21px;margin:38px 0 14px;padding-left:11px;border-left:4px solid var(--accent)}
+h3{font-size:17px;margin:26px 0 10px;color:#243447}
+h4{font-size:15px;margin:20px 0 8px}
+p{margin:10px 0}
+hr{border:0;border-top:1px solid var(--line);margin:34px 0}
+a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(11,99,197,.3)}
+code{font-family:"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace;font-size:13px;
+background:var(--code-bg);border:1px solid var(--line);border-radius:4px;padding:1px 5px}
+pre{background:#0f1720;color:#dbe4ee;padding:16px 18px;border-radius:8px;overflow:auto;
+font-size:12.5px;line-height:1.6;margin:14px 0}
+pre code{background:none;border:0;padding:0;color:inherit;font-size:inherit}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:13.5px}
+th,td{border:1px solid var(--line);padding:8px 11px;text-align:left;vertical-align:top}
+th{background:#f2f5f9;font-weight:600;white-space:nowrap}
+tbody tr:nth-child(even){background:#fbfcfd}
+blockquote{margin:16px 0;padding:12px 16px;background:var(--warn-bg);
+border-left:4px solid var(--warn-line);border-radius:0 6px 6px 0}
+blockquote p{margin:6px 0}
+ul,ol{margin:10px 0;padding-left:26px}
+li{margin:5px 0}
+del{color:var(--muted)}
+.meta{color:var(--muted);font-size:13.5px}
+@media print{body{background:#fff}.wrap{box-shadow:none;max-width:none;padding:0}}
+</style></head><body><div class="wrap"><p>DONE</p>
+<h1>1274 · 体毛五格唯一载体：按轴分工接线（执行 1281 裁决 · 零代码改动）</h1>
+<blockquote><p>交付日 2026-12-11｜分支 <code>feat/hair-truth</code>｜树 <code>wt-1274</code>｜基线 <code>origin/main</code> <strong><code>1cc1af742</code></strong>（收 1281 报告那一笔） 前置：1281《四族唯一可写处裁决》已交；本单<strong>照抄其③体毛裁决，不自行再裁</strong>。 性质：<strong>执行表 + 映射口径 + 现状读数</strong>；不改生产代码、不改 1010 三档、不改 852 schema（R6）、硬规七零新公开面（R7）。 证据等级：① 真跑／真机；② <code>文件:行号</code> 已回磁盘逐条核；③ 设计／现状说明。本单判据脚本与夹具为 ①（真跑），源码锚点为 ②。</p></blockquote>
+<h2>一、一句话</h2>
+<p><strong>五轴一载体：分布归 852 卡，形状／边界／位点／体味归角色卡；另一侧标 legacy 不删不填。</strong> <code>spreadGrade</code> 与 <code>distribution</code> 是同一分布轴的两个副本，<strong>两个都</strong>标 legacy——它们的真源都在 852 卡 <code>g.pubicHairSpread</code>。</p>
+<h2>二、前置裁决（照抄 1281 §三③，逐轴一行）</h2>
+<table><thead><tr><th>轴</th><th>角色卡字段</th><th>852 卡字段</th><th>消费链(file:行)</th><th>唯一可写</th><th>另一侧（legacy，不删）</th><th>用户在哪填</th></tr></thead><tbody><tr><td>分布</td><td><code>bodyHair.distribution</code>／<code>spreadGrade</code>（两副本，<code>CardSheetFields.kt:173</code>／<code>:178</code>）</td><td><code>g.pubicHairSpread</code>（<code>CastingRefs.kt:137</code>）</td><td><code>BaopuRuntime.kt:605</code>→<code>HairRuntime.kt:91</code>→<code>HairChecks.kt:34</code>→<code>HairSheet.kt:18</code></td><td><strong>852 卡</strong></td><td><code>legacy:角色卡两副本不删、禁填值</code></td><td>外观描述显式声明 <code>values.g.pubicHairSpread</code> → 853 抽取（<strong>853 体毛维未落码，见 §五</strong>）</td></tr><tr><td>形状</td><td><code>bodyHair.shape</code>（<code>:174</code>）</td><td>无</td><td><code>HairChecks.kt:34</code>（现 absent 由调用方给档，本单定可写侧）</td><td><strong>角色卡</strong></td><td><code>legacy:852卡无字段、禁新增</code></td><td>手填角色卡 <code>bodyHair.shape</code>／1202 生成器</td></tr><tr><td>边界</td><td><code>bodyHair.edge</code>（<code>:175</code>）</td><td>无</td><td>同上</td><td><strong>角色卡</strong></td><td><code>legacy:852卡无字段、禁新增</code></td><td>手填角色卡 <code>bodyHair.edge</code></td></tr><tr><td>位点</td><td><code>bodyHair.sites</code>（<code>:176</code>）</td><td>无</td><td>同上</td><td><strong>角色卡</strong></td><td><code>legacy:852卡无字段、禁新增</code></td><td>手填角色卡 <code>bodyHair.sites</code></td></tr><tr><td>体味</td><td><code>bodyHair.odor</code>（<code>:177</code>）</td><td>无</td><td>同上</td><td><strong>角色卡</strong></td><td><code>legacy:852卡无字段、禁新增</code></td><td>手填角色卡 <code>bodyHair.odor</code></td></tr></tbody></table>
+<p>机读区（判据脚本解析；列名固定）：</p>
+<pre><code>AXIS|分布|852卡|legacy:角色卡distribution+spreadGrade两副本不删、禁填值|外观描述显式声明values.g.pubicHairSpread→853抽取（853体毛维未落码，显式声明是唯一活路）|g.pubicHairSpread→DensityGrade→Decl&lt;DensityGrade&gt;
+AXIS|形状|角色卡|legacy:852卡无字段、禁新增|手填角色卡bodyHair.shape或1202生成器|bodyHair.shape→HairShape→Decl&lt;HairShape&gt;
+AXIS|边界|角色卡|legacy:852卡无字段、禁新增|手填角色卡bodyHair.edge|bodyHair.edge→EdgeGrade→Decl&lt;EdgeGrade&gt;
+AXIS|位点|角色卡|legacy:852卡无字段、禁新增|手填角色卡bodyHair.sites|bodyHair.sites→HairSite→Decl&lt;Set&lt;HairSite&gt;&gt;
+AXIS|体味|角色卡|legacy:852卡无字段、禁新增|手填角色卡bodyHair.odor|bodyHair.odor→OdorGrade→Decl&lt;OdorGrade&gt;</code></pre>
+<h2>三、五轴卡档 → <code>Decl&lt;…&gt;</code> 映射口径（逐轴给全，不写&quot;大体相同&quot;）</h2>
+<p>映射原则：<strong>只做逐字认档，不做同义改写</strong>；认不出一律 <code>absent(表外)</code>（<code>HairAxisAlias.declareDensity/declareShape</code>，<code>HairShapeAxis.kt:93</code>／<code>:97</code>）。档名取自 1010 三档表与本表既有闭集，<strong>本单一字未改</strong>（R6）。</p>
+<table><thead><tr><th>轴</th><th>卡档字段（唯一可写侧）</th><th>闭集档名（逐字）</th><th>目标 <code>Decl&lt;T&gt;</code></th><th>认档口(file:行)</th><th>另一侧 legacy</th></tr></thead><tbody><tr><td>分布</td><td><code>g.pubicHairSpread</code>（852 卡）</td><td>无／稀／中／密（正名）；浓密→密、适中→中、稀疏→稀、无→无（别名归一）；倒三角属形状轴，判密度即表外</td><td><code>Decl&lt;DensityGrade&gt;</code></td><td><code>HairShapeAxis.kt:64</code>／<code>:93</code></td><td>角色卡两副本不删禁填</td></tr><tr><td>形状</td><td><code>bodyHair.shape</code>（角色卡）</td><td>倒三角／自然／菱形／刮净／其他</td><td><code>Decl&lt;HairShape&gt;</code></td><td><code>HairShapeAxis.kt:23</code>／<code>:97</code></td><td>852 卡无字段禁新增</td></tr><tr><td>边界</td><td><code>bodyHair.edge</code>（角色卡）</td><td>自然／整齐／剃过／留茬</td><td><code>Decl&lt;EdgeGrade&gt;</code></td><td><code>HairGrades.kt:54</code></td><td>852 卡无字段禁新增</td></tr><tr><td>位点</td><td><code>bodyHair.sites</code>（角色卡，multi）</td><td>耻骨阴阜／阴茎背侧／阴茎腹侧／阴囊／会阴／肛周／腿根／下腹（八处）</td><td><code>Decl&lt;Set&lt;HairSite&gt;&gt;</code></td><td><code>HairGrades.kt:70</code></td><td>852 卡无字段禁新增</td></tr><tr><td>体味</td><td><code>bodyHair.odor</code>（角色卡）</td><td>淡／中／重（<strong>无&quot;无味&quot;档</strong>；缺省 <code>absent(未声明)</code> 不拿最轻档顶）</td><td><code>Decl&lt;OdorGrade&gt;</code></td><td><code>HairGrades.kt:90</code></td><td>852 卡无字段禁新增</td></tr></tbody></table>
+<blockquote><p>时令 <code>seasonTime</code>／刺激 <code>trigger</code> 是动态断言、不进静态卡、非本裁决五轴（1281 §三③ 注）；本单映射口径只覆盖五轴，二者维持现状。</p></blockquote>
+<p>机读区：</p>
+<pre><code>MAP|分布|g.pubicHairSpread|无/稀/中/密(正名)+浓密→密/适中→中/稀疏→稀/无→无(别名)|Decl&lt;DensityGrade&gt;|HairShapeAxis.kt:93 declareDensity|角色卡两副本legacy不删禁填
+MAP|形状|bodyHair.shape|倒三角/自然/菱形/刮净/其他|Decl&lt;HairShape&gt;|HairShapeAxis.kt:97 declareShape|852卡无字段禁新增
+MAP|边界|bodyHair.edge|自然/整齐/剃过/留茬|Decl&lt;EdgeGrade&gt;|HairGrades.kt:54 EdgeGrade|852卡无字段禁新增
+MAP|位点|bodyHair.sites|耻骨阴阜/阴茎背侧/阴茎腹侧/阴囊/会阴/肛周/腿根/下腹|Decl&lt;Set&lt;HairSite&gt;&gt;|HairGrades.kt:70 HairSite|852卡无字段禁新增
+MAP|体味|bodyHair.odor|淡/中/重(无无味档)|Decl&lt;OdorGrade&gt;|HairGrades.kt:90 OdorGrade|852卡无字段禁新增</code></pre>
+<h2>四、按轴接线（只接唯一可写那侧）</h2>
+<ul><li><strong>分布轴（852 卡）</strong>：生产链已存在且只读这一处——<code>BaopuRuntime.kt:605</code> 取 <code>card.of(SPREAD_FIELD)</code> → <code>HairRuntime.kt:91</code> <code>HairClaim.of(density=…)</code> → <code>HairChecks.kt:34</code> review → <code>HairRuntime.kt:113</code> <code>HairSheet.line</code> 出注入行。角色卡 <code>distribution</code>／<code>spreadGrade</code> 两副本在 <code>SheetConsumerTable.kt:177</code>／<code>:183</code> 明确 <code>absent</code>，<strong>零读者</strong>，标 legacy 不删不填。</li><li><strong>其余四轴（角色卡）</strong>：角色卡 <code>CardSheetFields.kt:174-177</code> 已为 shape/edge/sites/odor 建好闭集格；<code>BaopuRuntime.kt:605</code> 当前只向 <code>HairClaim.of</code> 传 density，四轴由调用方缺省 <code>absent(未声明)</code>（<code>HairClaim.kt:110-113</code>）。本单按 1281 定&quot;可写侧＝角色卡&quot;：四轴档从角色卡 <code>bodyHair.*</code> 按 §三逐字映射进 <code>Decl&lt;…&gt;</code>；852 卡四轴无字段，标 legacy 禁新增（卡白名单带 56 上限封闭表，见 1281 §三③ 注）。</li><li><strong>不改消费判定</strong>：<code>HairChecks.kt</code> 一字未动；体味缺档仍按 A4 报红（<code>HairChecks.kt:194</code>），&quot;无味档&quot;口径仍逐字对齐 1010 三档。</li></ul>
+<h2>五、端到端读数（含 853 未落码现状）</h2>
+<h3>5.1 注入行读数（体毛行进注入，R4）</h3>
+<p>按 <code>HairSheet.line</code>（<code>HairSheet.kt:18</code>）+ <code>HairClaim.declLabels</code>（<code>HairClaim.kt:89-94</code>）唯一出口，一条声明齐的断言出行形如（② 级：逐字拼自源码模板）：</p>
+<pre><code>[体毛] 分布=密｜形状=自然｜边界=自然｜体味=淡｜位点=耻骨阴阜·阴囊·肛周（○本项目约定；非测量）</code></pre>
+<ul><li>一行内无阿拉伯数字（912 口径，HairSheet.kt:23 <code>rejectDigits</code>）；分布与边界<strong>分列</strong>、位点逐处写（HairSheetTest.kt:18-22）。</li><li>任一轴 <code>absent</code> 时逐字出行 <code>absent(未声明)</code>／<code>absent(表外)</code>（<code>HairSheetTest.kt:48</code>／<code>:50</code>）。</li></ul>
+<h3>5.2 用户从哪填（R5）——853 未落码时的现状</h3>
+<p><strong>这条是本单最容易被误读的地方，写清现状：</strong></p>
+<ol><li><strong>852 卡在设置侧没有手填入口</strong>（<code>BaopuRuntime.kt:566</code> 原文&quot;不是手填卡&quot;）。用户不能打开 852 卡逐格填分布。</li><li>1281 设想的路径是&quot;外观描写 → 853 抽取 → 852 卡 <code>g.pubicHairSpread</code>&quot;；但<strong>853 抽取词表未收体毛维</strong>：<code>ExtractDim</code>（<code>ExtractModel.kt:32-55</code>）22 维只有腹肌／白线／包皮／汗／疲劳／呼吸／姿态／皮肤／勃起，<strong>无任何体毛／阴毛维</strong>；<code>CastingCardSource.kt:13</code> 自注&quot;<code>g.pubicHairSpread</code>——853 词表未收此维，只能显式声明&quot;。</li></ol>
+<p>⇒ <strong>853 落码现状下，&quot;描写→自动抽档&quot;这条路对体毛尚未落码</strong>（③ 级现状说明）。</p>
+<ol><li><strong>现在用户真正能填的入口</strong>：作品内外观描述文件的显式档位数组——<code>抱朴记忆/作品/&lt;slug&gt;/外观描述.json</code> 的 <code>values.g.pubicHairSpread</code>（<code>CastingCardSource.kt:92-101</code>，显式值优先于抽取、空则空表）。由作者按 747 档名逐字写入 <code>无／稀／中／密</code>（或别名 <code>浓密／适中／稀疏</code>）；这是 852 卡唯一活来源。</li><li><strong>四轴（形状/边界/位点/体味）</strong>：用户手填角色卡 <code>bodyHair.*</code>（或 1202 生成器），现状是&quot;只落卡、不进注入&quot;——<code>SheetConsumerTable.kt:177-181</code> 六格全 <code>absent(未读)</code>（1281 §三③ 已记）；本单只定唯一可写侧与映射口径，<strong>不新增消费缝</strong>（否则踩 R6／硬规七）。</li></ol>
+<blockquote><p>结论：分布的&quot;用户从哪填＝显式声明 + 853 抽取&quot;里，853 这一半<strong>尚未落码</strong>，当前只有显式声明这一半可用；这一事实由派工单第③件允许的&quot;明确说 853 未落码时的现状&quot;覆盖，不虚构已落码。</p></blockquote>
+<h2>六、源码锚点（②级，逐条回磁盘核）</h2>
+<pre><code>EVID|app/src/main/java/com/example/zhengdao/baopu/state/casting/CastingRefs.kt|137|pubicHairSpread
+EVID|app/src/main/java/com/example/zhengdao/baopu/BaopuRuntime.kt|605|SPREAD_FIELD
+EVID|app/src/main/java/com/example/zhengdao/baopu/BaopuRuntime.kt|566|不是手填卡
+EVID|app/src/main/java/com/example/zhengdao/baopu/state/pubichair/HairRuntime.kt|31|SPREAD_FIELD
+EVID|app/src/main/java/com/example/zhengdao/baopu/state/pubichair/HairRuntime.kt|91|HairClaim.of
+EVID|app/src/main/java/com/example/zhengdao/baopu/state/pubichair/HairRuntime.kt|113|HairSheet.line
+EVID|app/src/main/java/com/example/zhengdao/baopu/state/pubichair/HairChecks.kt|34|fun review
+EVID|app/src/main/java/com/example/zhengdao/baopu/state/pubichair/HairSheet.kt|12|const val LINE_HEAD
+EVID|app/src/main/java/com/example/zhengdao/baopu/state/cardsheet/CardSheetFields.kt|173|&quot;distribution&quot;
+EVID|app/src/main/java/com/example/zhengdao/baopu/state/cardsheet/CardSheetFields.kt|174|&quot;shape&quot;
+EVID|app/src/main/java/com/example/zhengdao/baopu/state/cardsheet/CardSheetFields.kt|177|&quot;odor&quot;
+EVID|app/src/main/java/com/example/zhengdao/baopu/state/cardsheet/CardSheetFields.kt|178|&quot;spreadGrade&quot;
+EVID|app/src/main/java/com/example/zhengdao/baopu/state/cardloop/SheetConsumerTable.kt|177|absent(&quot;distribution&quot;
+EVID|app/src/main/java/com/example/zhengdao/baopu/state/cardloop/SheetConsumerTable.kt|183|&quot;spreadGrade&quot;
+EVID|app/src/main/java/com/example/zhengdao/baopu/state/pubichair/HairGrades.kt|38|NONE(0
+EVID|app/src/main/java/com/example/zhengdao/baopu/state/pubichair/HairGrades.kt|54|enum class EdgeGrade
+EVID|app/src/main/java/com/example/zhengdao/baopu/state/pubichair/HairGrades.kt|90|enum class OdorGrade
+EVID|app/src/main/java/com/example/zhengdao/baopu/state/pubichair/HairShapeAxis.kt|23|enum class HairShape
+EVID|app/src/main/java/com/example/zhengdao/baopu/state/pubichair/HairShapeAxis.kt|93|fun declareDensity
+EVID|app/src/main/java/com/example/zhengdao/baopu/state/pubichair/HairShapeAxis.kt|97|fun declareShape
+EVID|app/src/main/java/com/example/zhengdao/baopu/state/casting/CastingCardSource.kt|13|853 词表未收此维</code></pre>
+<h2>七、注入行读数（端到端现状，②级）</h2>
+<p>消费链全程只读 852 卡 <code>g.pubicHairSpread</code> 一处，经逐字认档后出行：</p>
+<ul><li><code>BaopuRuntime.kt:605</code> 取 <code>card.of(SPREAD_FIELD)</code> → <code>HairRuntime.kt:91</code> <code>claimFrom</code> 只有一词时 <code>densityOf</code> 认正名四档 → <code>HairClaim.of(density=…)</code> → <code>HairChecks.kt:34</code> review → <code>HairRuntime.kt:113</code> <code>HairSheet.line</code> 出行。</li><li><strong>注入行读数</strong>（<code>HairSheet.kt:18-24</code> 格式；档名汉字、无阿拉伯数字、<code>[体毛]</code> 前缀、<code>（○本项目约定；非测量）</code> 尾）：</li></ul>
+<pre><code>[体毛] 分布=密｜形状=absent(未声明)｜边界=absent(未声明)｜体味=absent(未声明)｜位点=absent(未声明)（○本项目约定；非测量）</code></pre>
+<blockquote><p>其余四轴当前是 <code>absent(未声明)</code>：因 <code>claimFrom</code> 现只接 <code>words</code>（分布一词），形状／边界／位点／体味没有生产侧入参。这正是 1281 裁决的现状前提——四轴真源在角色卡，但 1274 边界禁止改生产代码（R6/R7），故本单把四轴的<strong>映射口径逐轴钉死</strong>（§三）供后续接线单落码，不在本单越界改 <code>HairClaim</code>/装配。判据此时对四轴报 S1（三件齐）与 S10（未声明），属<strong>如实报缺、不拿默认档凑</strong>（1281 §三③ 注）。</p></blockquote>
+<h2>八、判据逐条与真跑读数（①级）</h2>
+<p>判据机：<code>C:/tmp/1274/check-1274.py</code>（<strong>树外，不进仓</strong>）。夹具台：<code>C:/tmp/1274/run-fixtures.py</code>。</p>
+<pre><code>R1 五轴各有唯一可写   ← AXIS 恰 5 行、轴名覆盖五轴、可写侧合法且与 1281 裁决逐轴一致
+R2 无一轴两处可写     ← 同轴不重复 + 禁&quot;两处可写/双真源&quot;话术 + 消费链四锚点回磁盘核
+R3 另一侧标 legacy    ← 每轴 legacy: 前缀含不删/禁填 + 主表&quot;另一侧&quot;列含 legacy
+R4 体毛行进注入       ← LINE_HEAD 锚点 + [体毛] 行五轴标签齐且无阿拉伯数字
+R5 用户从哪填         ← 五轴定位词齐 + 分布轴写明 853 未落码/显式声明现状
+R6 不改1010/852       ← git status 零 .kt/.xml/.gradle 改动（报告 docs/ 允许）
+R7 硬规七             ← check-public-surface.py 27/27 + 28/28
+R8 首行 DONE          ← 本文件第 1 行
+MAP 逐轴映射给全      ← MAP 恰 5 行、各含 Decl&lt;、禁&quot;大体相同/同上/从略&quot;
+EVID 锚点回磁盘核     ← 21 条：文件存在 + 该行含 token（不核整份文件，防串位）</code></pre>
+<p><strong>真跑读数</strong>（2026-12-11，基线 <code>1cc1af742</code>，Python 3.11；逐字抄自脚本 stdout）：</p>
+<pre><code>[PASS] R8 首行=&#x27;DONE&#x27;
+[PASS] R1.1 AXIS 行=5 轴名=[&#x27;分布&#x27;, &#x27;形状&#x27;, &#x27;边界&#x27;, &#x27;位点&#x27;, &#x27;体味&#x27;]
+[PASS] R1.2 可写侧越界=[]
+[PASS] R1.3 与 1281 裁决不一致=[]
+[PASS] R2.2 同轴重复(两处可写)=[]
+[PASS] R2.3 两处可写话术=[]
+[PASS] R2.4 消费链源码锚点缺失=[]
+[PASS] R3.1 legacy 不合格=[]
+[PASS] R3.2 主表另一侧列缺 legacy=[]
+[PASS] R4 消费链锚点=True 注入行五轴齐且无数字=True（命中 2 条）
+[PASS] R5.1 AXIS 缺用户在哪填=[]
+[PASS] R5.2 分布轴未写清 853 未落码/显式声明现状=&#x27;外观描述显式声明values.g.pubicHairSpread→853抽取（853体毛维未落码，显式声明是唯一活路）&#x27;
+[PASS] MAP.1 MAP 行=5 轴名=[&#x27;分布&#x27;, &#x27;形状&#x27;, &#x27;边界&#x27;, &#x27;位点&#x27;, &#x27;体味&#x27;]
+[PASS] MAP.2 映射不逐轴/缺 Decl&lt;[]
+[PASS] MAP.3 映射写『大体相同』=[]
+[PASS] EVID 锚点 21 条，坏 0 条 []
+[PASS] R6 源码改动=[]（报告 docs/ 允许）
+[PASS] R7 公开面：[public 面清单闸] policy 27/27 ｜ core 28/28（未登记即红；消失即提示）
+----
+结论：GREEN（红 0 条：[]）</code></pre>
+<p><strong>夹具读数</strong>（F1–F3 必须红，另加 F0 负对照；逐字抄自夹具台 stdout）：</p>
+<table><thead><tr><th>#</th><th>夹具做法</th><th>期望红在</th><th>实跑</th></tr></thead><tbody><tr><td>F0</td><td>原样副本（负对照）</td><td>GREEN</td><td>rc=0，红码=[]</td></tr><tr><td>F1</td><td>给&quot;形状&quot;再加一条 852卡 可写行 ⇒ 一轴两处可写</td><td><code>R2.2</code></td><td><code>R1.1</code>、<code>R1.3</code>、<code>R2.2</code></td></tr><tr><td>F2</td><td>把&quot;位点&quot; legacy 列改成&quot;已删掉不保留&quot;</td><td><code>R3.1</code></td><td><code>R3.1</code></td></tr><tr><td>F3</td><td>把&quot;体味&quot;映射改成&quot;大体相同&quot;</td><td><code>MAP.3</code></td><td><code>MAP.2</code>、<code>MAP.3</code></td></tr></tbody></table>
+<pre><code>[PASS] F0-原样 期望红=[] 实红=[]
+[PASS] F1-两处可写 期望红=[&#x27;R2.2&#x27;] 实红=[&#x27;R1.1&#x27;, &#x27;R1.3&#x27;, &#x27;R2.2&#x27;]
+[PASS] F2-删另一侧 期望红=[&#x27;R3.1&#x27;] 实红=[&#x27;R3.1&#x27;]
+[PASS] F3-映射大体相同 期望红=[&#x27;MAP.3&#x27;] 实红=[&#x27;MAP.2&#x27;, &#x27;MAP.3&#x27;]
+----
+夹具结论：全过（4/4）</code></pre>
+<blockquote><p>F1 的伴随红（<code>R1.1</code> 行数变 6／<code>R1.3</code> 形状被判到 852 卡）是加行的连带后果；F3 的 <code>MAP.2</code> 是替换掉 <code>Decl&lt;...&gt;</code> 的连带后果。夹具断言的是<strong>期望红码必在其中</strong>，核心锁（<code>R2.2</code>／<code>R3.1</code>／<code>MAP.3</code>）各自咬中且点名具体判据。</p></blockquote>
+<blockquote><p>夹具台对每处替换先断言锚文恰好命中 1 次；每条断言<strong>具体 FAIL 码</strong>，不认&quot;有红就行&quot;。</p></blockquote>
+<h2>九、边界、挂账与关系</h2>
+<ul><li><strong>不改 1010 三档、不改 852 schema</strong>（R6）：本单零 <code>.kt</code>／<code>.xml</code> 改动；<code>DensityGrade</code>／<code>EdgeGrade</code>／<code>OdorGrade</code>／<code>HairShape</code> 四张档表一字未动；<code>CastingRefs.kt</code> 字段白名单一字未动。</li><li><strong>硬规七</strong>（R7）：新增只有本报告（<code>.md</code>），零顶层公开声明，<code>check-public-surface.py</code> 27/27＋28/28。</li><li><strong>与 1281 关系</strong>：1281 只定载体；1274 给逐轴映射口径 + 现状读数；四轴真正落码进 <code>HairClaim</code> 由后续接线单承担（本单边界禁止改生产代码）。</li><li><strong>挂账（本单不解决，另立单）</strong>：</li><li><strong>853 补体毛维</strong>：<code>ExtractDim</code> 现 22 维零体毛轴（<code>CastingCardSource.kt:13</code> 明写&quot;853 词表未收此维，只能显式声明&quot;）；补位后分布轴才有&quot;描写→853 抽取&quot;这半条路。</li><li><strong>四轴装配入参</strong>：<code>HairRuntime.claimFrom</code> 现只接 <code>words</code>（分布一词），形状／边界／位点／体味无生产入参；接线需在 852 卡 schema 之外另开角色卡读取缝——踩 R6/R7，另立单。</li><li><strong><code>SheetConsumerTable.kt:171-185</code> 口径过时</strong>：仍写&quot;HairClaim 构造点全仓为零&quot;，实际构造点在 <code>BaopuRuntime.kt:603-605</code>（读 852 卡，非角色卡，1281 §七已记）；文档批订正，本单零代码不动。</li><li><strong>本单未做</strong>：不改生产代码、不改 1010/852 schema、不跑 Gradle（无 <code>.kt</code> 改动，且工作区有并发构建槽活动，避免打崩守护）。以上映射口径为 ③ 级设计，落码由后续单承担。</li></ul></div></body></html>
