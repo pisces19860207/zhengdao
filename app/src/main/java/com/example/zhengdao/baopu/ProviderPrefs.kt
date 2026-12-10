@@ -112,6 +112,9 @@ internal object ProviderPrefs {
      * 整池都在冷却／禁用 ⇒ **null**：调用方给可读提示，不许静默退回第一把硬试（派工单 ②）。
      */
     fun storedKey(context: Context, id: String): String? {
+        // 1256：这是 KEY_POOL 的**使用点**（出请求的那把 key 只从这里取）。
+        // 先查身份再读池——撤销当刻起给 null；key 原文依旧不进绑定表（handle 只有 providerId）。
+        if (!ConsequenceWiring.credentialPermitted(CredentialKind.KEY_POOL, id)) return null
         val p = prefs(context)
         val read = KeyPool.read(p.getString(keysOf(id), null), p.getString(keyOf(id), null))
         if (read is KeyPool.PoolRead.Corrupt) {

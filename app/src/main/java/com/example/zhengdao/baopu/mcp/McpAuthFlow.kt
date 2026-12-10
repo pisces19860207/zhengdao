@@ -205,6 +205,9 @@ internal class McpAuthFlow(
      */
     fun tokenFor(config: McpServerConfig): String? {
         synchronized(lock) {
+            // 1256：这是 MCP_TOKEN 的**使用点**（token 只从这里出供给传输层）。
+            // 先查身份再碰 vault——身份撤销后连密文都不取，当刻起 accessToken() 即 null。
+            if (!ConsequenceWiring.credentialPermitted(CredentialKind.MCP_TOKEN, config.id)) return null
             val resource = McpResource.canonical(config.url) ?: return null
             val tokens = vault.load(config.id, resource) ?: return null
             if (tokens.isExpired(now())) return null

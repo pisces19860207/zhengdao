@@ -395,6 +395,14 @@ internal object TaskGrantWire : GrantWiring {
             WiringDisposition.UNAUTHORIZED,
             note = "没有生效的任务级授权（${TaskGrantRuntime.current()?.endReason?.wire ?: "none"}）",
         )
+        // 1256：用这张单之前先查身份——撤销当刻起即拒。放在六步闸之前，
+        // 拒因不混进六步读数（decision=null 即"根本没走到六步"），且失效≠删行。
+        if (!ConsequenceWiring.credentialPermitted(CredentialKind.TASK_GRANT, state.grant.grantId)) {
+            return WiringResult(
+                WiringDisposition.UNAUTHORIZED,
+                note = "身份已失效（或这张单未挂在在用身份下）：任务授权凭据不再有效",
+            )
+        }
         val target = targets.first()
         val objectId = runCatching { target.absoluteFile.toRelativeString(root.absoluteFile) }
             .getOrDefault(target.name).replace('\\', '/')

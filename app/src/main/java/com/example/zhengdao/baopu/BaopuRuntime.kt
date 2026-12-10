@@ -932,7 +932,10 @@ internal object BaopuRuntime {
 
         override fun approvedGroups(): Set<ToolGroup> =
             sp()?.getStringSet(KEY_APPROVED_GROUPS, emptySet())
-                ?.mapNotNull { ToolGroup.fromKey(it) }?.toSet()
+                ?.mapNotNull { ToolGroup.fromKey(it) }
+                // 1256：组长期同意的**使用点**——SP 里那格不动，但撤销后这里立刻不再给出可用组。
+                ?.filter { ConsequenceWiring.credentialPermitted(CredentialKind.TOOL_WHITELIST, it.key) }
+                ?.toSet()
                 ?: emptySet()
 
         override fun setGroupApproved(group: ToolGroup, approved: Boolean) {

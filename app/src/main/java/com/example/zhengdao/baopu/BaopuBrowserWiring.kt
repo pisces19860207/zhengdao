@@ -411,7 +411,10 @@ internal object BaopuBrowserWiring {
             override fun currentUrl(): String? =
                 BrowserTabManager.activeTab()?.state?.url?.takeIf { it.isNotBlank() }
 
+            // 1256：信任名单是 SITE_TRUST 的**使用点**——给回放/示教放行前逐 host 查身份。
+            // 撤销后同一份名单文件不动，但这里返回的可用 host 立刻少掉，不等下次启动。
             override fun trustedHosts(): List<String> = TeachSiteTrust.load(teachGlobalRoot(ctx))
+                .filter { ConsequenceWiring.credentialPermitted(CredentialKind.SITE_TRUST, it) }
 
             override fun trustAdd(raw: String): String? {
                 val host = TeachSiteTrust.normalize(raw) ?: return "「$raw」不像可以信任的域名"

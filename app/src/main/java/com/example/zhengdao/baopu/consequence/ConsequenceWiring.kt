@@ -207,6 +207,37 @@ internal object ConsequenceWiring {
         return CredentialStore.save(dir, kept + cred)
     }
 
+    // ── 1256：五族凭据消费侧「用前查身份」的唯一口 ──────────────────────────
+    //
+    // 1244 补的是签发侧投行（表里有行），但五族实际使用时仍走各自原判断路径 ⇒
+    // 撤销身份与凭据失效之间没有生产执行链。这里给五族**同一个**消费闸：
+    //   按 kind+handle 从绑定表取回这一条 → 问 CredentialStore.permitted
+    //   （它每调用都从盘重读身份表，因此撤销当刻就变，不需要重启/不靠内存缓存）。
+    //
+    // 三条不许弯的口径：
+    //   1. 查不到 handle ⇒ 拒（fail-closed，与 1244 R3 同一把尺；不静默当作"没有凭据就不用查"）；
+    //   2. 判据零改：[CredentialBinding.allows] 的四行语义一字不动，这里只转手；
+    //   3. 没装配 ⇒ 返回 true —— 身份机制未上线时五族既有判定逐字不变（同 `bankCredential`
+    //      没装配就 false 的"机制没装配 ⇒ 不自己跑"纪律）。生产启动必走 [install]，故闸恒在线。
+
+    /**
+     * 用凭据前先查身份：查得到且在用才放行。
+     *
+     * @param kind 凭据族（闭集，认不出的一族在绑定表里根本存不进去）
+     * @param handle 该族稳定键（grantId／host／组 key／serverId／providerId）
+     * @param nowMs 传给闸口的时刻；默认走 [credentialNowMs]（不在本层新增墙钟直调）
+     */
+    internal fun credentialPermitted(
+        kind: CredentialKind,
+        handle: String,
+        nowMs: Long = credentialNowMs(),
+    ): Boolean {
+        val dir = installedDir ?: return true
+        val row = CredentialStore.load(dir).firstOrNull { it.kind == kind && it.handle == handle }
+            ?: return false
+        return CredentialStore.permitted(dir, row, nowMs)
+    }
+
     /**
      * 后果链装上了没有（568-B 域①的自调闸用）：没装配 ⇒ 阈值不自调、扫档不跑——
      * "机制没装配 ⇒ 不自己跑"与 568-A 的 LowRiskEvo 同一条纪律；判据层读到的是缺省档，
