@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>交付报告</title><style>
+:root{--fg:#1a1a1a;--muted:#5b6470;--bg:#ffffff;--line:#e3e7ec;--accent:#0b63c5;
+--code-bg:#f5f7fa;--warn-bg:#fff8e6;--warn-line:#e6b445;--ok:#177245;--bad:#b3261e;}
+*{box-sizing:border-box}
+body{margin:0;padding:0;background:#eef1f5;color:var(--fg);
+font:15px/1.75 -apple-system,"Segoe UI","Noto Sans SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:1040px;margin:0 auto;background:var(--bg);padding:48px 56px 72px;
+box-shadow:0 1px 3px rgba(16,24,40,.08),0 12px 32px rgba(16,24,40,.06)}
+h1{font-size:27px;line-height:1.35;margin:0 0 18px;padding-bottom:14px;border-bottom:3px solid var(--accent)}
+h2{font-size:21px;margin:38px 0 14px;padding-left:11px;border-left:4px solid var(--accent)}
+h3{font-size:17px;margin:26px 0 10px;color:#243447}
+h4{font-size:15px;margin:20px 0 8px}
+p{margin:10px 0}
+hr{border:0;border-top:1px solid var(--line);margin:34px 0}
+a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(11,99,197,.3)}
+code{font-family:"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace;font-size:13px;
+background:var(--code-bg);border:1px solid var(--line);border-radius:4px;padding:1px 5px}
+pre{background:#0f1720;color:#dbe4ee;padding:16px 18px;border-radius:8px;overflow:auto;
+font-size:12.5px;line-height:1.6;margin:14px 0}
+pre code{background:none;border:0;padding:0;color:inherit;font-size:inherit}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:13.5px}
+th,td{border:1px solid var(--line);padding:8px 11px;text-align:left;vertical-align:top}
+th{background:#f2f5f9;font-weight:600;white-space:nowrap}
+tbody tr:nth-child(even){background:#fbfcfd}
+blockquote{margin:16px 0;padding:12px 16px;background:var(--warn-bg);
+border-left:4px solid var(--warn-line);border-radius:0 6px 6px 0}
+blockquote p{margin:6px 0}
+ul,ol{margin:10px 0;padding-left:26px}
+li{margin:5px 0}
+del{color:var(--muted)}
+.meta{color:var(--muted);font-size:13.5px}
+@media print{body{background:#fff}.wrap{box-shadow:none;max-width:none;padding:0}}
+</style></head><body><div class="wrap"><p>DONE —— 1256：五族凭据<strong>消费侧</strong>统一「用前查身份」——五个真实使用点各接一处 <code>credentialPermitted → CredentialStore.load → permitted</code>；TASK_GRANT 端到端四步真跑（签发→放行→撤销→当刻拒），未持身份/未投行仍拒；1244 签发侧与 <code>allows</code> 判定语义逐字零改。R1–R7 全过，F1/F1b/F2 三夹具咬在指定判据。定向回归 135 tests / 0 fail / 0 err / 0 skip。</p>
+<h1>1256 交付 · 五族凭据消费侧身份闸</h1>
+<ul><li>日期：2026-12-10</li><li>分支 <code>feat/cred-consume</code>｜树 <code>wt-1256</code>｜开工基线 <code>origin/main</code> @ <code>7f6cb160b</code></li><li>交付时 <code>origin/main</code> 前进到 <code>e26695719</code>（1267／1270／1270 报告三笔，与本单文件<strong>零重叠</strong>）；已 rebase 到 <code>e26695719</code>，提交 <code>67cd70d21</code>，并在 rebase 后<strong>重跑全部定向闸</strong>（读数见 §三）</li><li>报告：<code>1256-交付-2026-12-10.md</code>（MD＋HTML 双份）</li><li>边界遵守：<strong>不改五族校验规则</strong>（TaskGrant 六步／组授权／域匹配／MCP 受众／KeyPool 分类全零改）；只在<strong>使用点</strong>补「用前查身份」；<strong>1244 签发侧零改</strong></li></ul>
+<hr>
+<h2>0 一句话</h2>
+<p>1244 让五族凭据「签发时投行」进了绑定表，但五族<strong>用凭据时</strong>仍走各自原来的闸——身份撤销了，凭据照用，中间没有生产执行链。本单在五个真实使用点各加一次同一个闸：按 <code>kind+handle</code> 从绑定表取回凭据，再问 <code>CredentialStore.permitted</code>；后者<strong>每次调用都从盘重读身份表</strong>，所以撤销当刻就变，不靠重启、不靠内存缓存。</p>
+<hr>
+<h2>一、四件逐条交付</h2>
+<h3>① 五族各自的<strong>使用点</strong>（file:行，交付树）</h3>
+<table><thead><tr><th>族</th><th>真实使用点（不是 1244 的签发点）</th><th>使用动作</th></tr></thead><tbody><tr><td><code>TASK_GRANT</code></td><td><code>app/src/main/java/com/example/zhengdao/baopu/authz/TaskGrantWire.kt:400</code></td><td>六步闸之前的 <code>decide()</code>，用 grantId 查身份</td></tr><tr><td><code>SITE_TRUST</code></td><td><code>app/src/main/java/com/example/zhengdao/baopu/BaopuBrowserWiring.kt:417</code></td><td><code>trustedHosts()</code> 逐个 host 过滤（回放/示教放行前）</td></tr><tr><td><code>TOOL_WHITELIST</code></td><td><code>app/src/main/java/com/example/zhengdao/baopu/BaopuRuntime.kt:937</code></td><td><code>approvedGroups()</code> 逐个组 key 过滤</td></tr><tr><td><code>MCP_TOKEN</code></td><td><code>app/src/main/java/com/example/zhengdao/baopu/mcp/McpAuthFlow.kt:210</code></td><td><code>tokenFor()</code> 取密文之前查 serverId</td></tr><tr><td><code>KEY_POOL</code></td><td><code>app/src/main/java/com/example/zhengdao/baopu/ProviderPrefs.kt:117</code></td><td><code>storedKey()</code> 读池之前查 providerId</td></tr></tbody></table>
+<blockquote><p>与 1244 的签发点区分：签发点是 <code>issue(...)</code> 落表，使用点是 <code>credentialPermitted(...)</code> 查表；两族位置不同、判据机分别钉死。</p></blockquote>
+<h3>② 统一：用凭据前先查身份</h3>
+<p>唯一口 <code>ConsequenceWiring.credentialPermitted</code>（<code>ConsequenceWiring.kt:230</code>，<code>internal</code>，公开面零变化）：</p>
+<pre><code>val dir = installedDir ?: return true                 // 机制没装配 ⇒ 五族既有判定逐字不变
+val row = CredentialStore.load(dir).firstOrNull { it.kind == kind &amp;&amp; it.handle == handle }
+    ?: return false                                    // 查不到 handle ⇒ fail-closed
+return CredentialStore.permitted(dir, row, nowMs)      // 内部每调用重读 IdentityStore.load(filesDir)</code></pre>
+<p>三条口径：<strong>查不到即拒</strong>（不静默当「没凭据就不用查」）；<strong>判据零改</strong>（<code>CredentialBinding.allows</code> 一字未动）；<strong>没装配不自己跑</strong>（生产启动 <code>BaopuRuntime.kt:1378</code> 必装，故闸恒在线）。</p>
+<h3>③ 端到端四步（TASK_GRANT，真跑读数）</h3>
+<p><code>app/src/test/java/com/example/zhengdao/baopu/consequence/CredentialConsumeWiringTest.kt</code>，走真实 <code>openGrant</code> 与真实 <code>decide</code>，四步之间<strong>不重启/不换 filesDir/不重装</strong>：</p>
+<table><thead><tr><th>步</th><th>动作</th><th>观察</th><th>用例</th></tr></thead><tbody><tr><td>1 签发</td><td><code>openGrant()</code> 真开单</td><td>绑定表出现 <code>TASK_GRANT</code>，handle=grantId，owner=在用身份</td><td><code>R2</code></td></tr><tr><td>2 使用通过</td><td><code>decide(op-before)</code> + CONSISTENT 影子</td><td><code>ALLOW</code>，六步 6/6 passed</td><td><code>R2</code></td></tr><tr><td>3 撤销</td><td><code>mutateIdentity(OP_REVOKE)</code></td><td>在用 id 变空，凭据行<strong>仍在</strong>（失效≠删除）</td><td><code>R2</code>/<code>R3</code></td></tr><tr><td>4 再使用被拒</td><td><code>decide(op-after)</code>（同进程）</td><td><code>UNAUTHORIZED</code>，<code>decision=null</code>（没进六步），note 含「身份已失效」</td><td><code>R2</code>/<code>R3</code></td></tr></tbody></table>
+<p>读数：<code>CredentialConsumeWiringTest</code> <strong>tests=3 / failures=0 / errors=0 / skipped=0</strong>；<code>R2::R2_签发_使用通过_撤销_再使用被拒</code>、<code>R3::R3_撤销当刻即拒_中间不重启不重装</code> 各 tests=1 全绿（XML <code>TEST-com.example.zhengdao.baopu.consequence.CredentialConsumeWiringTest.xml</code>）。</p>
+<h3>④ 撤销后<strong>立即</strong>失效（不是下次启动）</h3>
+<p><code>CredentialStore.permitted</code> 的实现是 <code>CredentialBinding.permitted(cred, IdentityStore.load(filesDir), nowMs)</code>（磁盘现读），消费闸每次使用都重新走这条链；<code>ConsequenceWiring.mutateIdentity</code> 撤销时先写盘再改缓存，盘上身份表变 <code>REVOKED</code> 后下一次 <code>decide()</code> 立刻读到。R3 用例刻意<strong>不调用</strong> <code>install()/uninstallForTest()</code>，若实现是「重启才生效」必红。</p>
+<hr>
+<h2>二、判据 R1–R7 逐条对账</h2>
+<table><thead><tr><th>判据</th><th>口径</th><th>证据</th><th>结论</th></tr></thead><tbody><tr><td><strong>R1</strong> 五族各有身份校验（file:行）</td><td>使用点函数体内逐族钉 <code>credentialPermitted(CredentialKind.&lt;族&gt;</code></td><td>判据机 R1 按函数体/表达式窗口逐族查；缺任一族红且点名；行号见 §一①</td><td>PASS</td></tr><tr><td><strong>R2</strong> 至少一族端到端四步</td><td>签发→通过→撤销→被拒，真跑</td><td><code>CredentialConsumeWiringTest::R2</code> tests=1 全绿（读数见 §一③）</td><td>PASS</td></tr><tr><td><strong>R3</strong> 撤销后立即被拒</td><td>同进程、不重启，拒且拒因点名身份</td><td><code>CredentialConsumeWiringTest::R3</code> tests=1 全绿</td><td>PASS</td></tr><tr><td><strong>R4</strong> 未持身份凭据仍被拒（负例）</td><td>owner=UNBOUND（未迁移）与未投行 handle 都拒；正例仍放行</td><td><code>CredentialConsumeWiringTest::R4</code> tests=1 全绿</td><td>PASS</td></tr><tr><td><strong>R5</strong> 不改 1244 签发侧</td><td>五族 <code>CredentialBinding.issue(</code> 调用与 <code>CredentialBinding.kt</code> 全文对拍开工 commit</td><td>判据机 R5：逐字比对 <code>7f6cb160b</code>，一致</td><td>PASS</td></tr><tr><td><strong>R6</strong> 硬规七</td><td>新增顶层声明全 internal/private</td><td>判据机 R6 零新增公开声明；<code>tools/check-public-surface.py</code> policy 27/27・core 28/28</td><td>PASS</td></tr><tr><td><strong>R7</strong> 首行 DONE</td><td>报告第 1 行</td><td>本文件第 1 行</td><td>PASS</td></tr></tbody></table>
+<hr>
+<h2>三、门禁读数（真跑）</h2>
+<table><thead><tr><th>门禁</th><th>读数</th><th>结论</th></tr></thead><tbody><tr><td>定向回归组（9 类）</td><td><strong>135 tests / 0 fail / 0 err / 0 skip</strong>（rebase 到 <code>e26695719</code> 后复跑：BUILD SUCCESSFUL in 6m12s；首次基线 <code>7f6cb160b</code> 同为 135/0/0/0）</td><td>PASS</td></tr><tr><td>└ <code>CredentialConsumeWiringTest</code>（本单）</td><td>3 / 0</td><td>PASS</td></tr><tr><td>└ <code>CredentialIssueWiringTest</code>（1244 签发侧回归）</td><td>2 / 0</td><td>PASS</td></tr><tr><td>└ <code>TaskGrantWireBehaviorTest</code></td><td>27 / 0</td><td>PASS</td></tr><tr><td>└ <code>ConsequenceWiringTest</code> / <code>ConsequenceIdentityGateTest</code></td><td>27 / 0 ｜ 20 / 0</td><td>PASS</td></tr><tr><td>└ <code>McpOAuthFlowTest</code> / <code>McpTokenVaultTest</code></td><td>9 / 0 ｜ 12 / 0</td><td>PASS</td></tr><tr><td>└ <code>AskGroupWiringTest</code> / <code>KeyPoolTest</code></td><td>6 / 0 ｜ 29 / 0</td><td>PASS</td></tr><tr><td>公开面</td><td>policy 27/27 ｜ core 28/28</td><td>PASS</td></tr><tr><td>时钟闸 C4（全仓 <code>.kt/.java</code> 直调逐行）</td><td>502 ≤ 541（本单零新增 <code>System.currentTimeMillis()</code> 字面）</td><td>PASS</td></tr><tr><td>测试临时目录水位</td><td>构建后复核（判据仅本单临时目录，<code>@After</code> 全删）</td><td>见 §五挂账</td></tr></tbody></table>
+<blockquote><p>全程 <code>:app:cleanTestDebugUnitTest</code> 起手，无 UP-TO-DATE 假绿。首次构建期间机器上另有两条工作树同时编译，Kotlin 守护曾掉线一次、Gradle 自动降级为无守护编译并成功跑完；rebase 后复跑 6m12s 全绿。读数一律以最终 JUnit XML 为准，不采信构建日志里的「成功」字样。</p></blockquote>
+<hr>
+<h2>四、变异自证（F1/F1b/F2 咬在点名判据上）</h2>
+<p>判据机 <code>_zd-toolroom/06-docs/check-1256-cred-consume.py --selftest</code>（纯内存变异，不写盘、不调外部进程）：</p>
+<table><thead><tr><th>夹具</th><th>注入的坏样子</th><th>期望</th><th>读数</th></tr></thead><tbody><tr><td><strong>F1</strong> 撤销后仍能用</td><td>抹掉 <code>TaskGrantWire.decide</code> 里的消费闸，退回原判断路径</td><td>R1 必须红且<strong>点名 TASK_GRANT</strong></td><td><code>R1=False 点名=True</code> ✓</td></tr><tr><td><strong>F1b</strong> 为通过而让闸恒真</td><td><code>credentialPermitted</code> body 改成 <code>return true</code></td><td>R1b 必须红（缺 load→permitted/fail-closed）</td><td><code>R1b=False</code> ✓</td></tr><tr><td><strong>F2</strong> 放宽 <code>permitted</code></td><td><code>allows</code> 的 <code>REVOKED → Allowed</code></td><td>R5 必须红且点名 CredentialBinding</td><td><code>R5=False</code> ✓</td></tr></tbody></table>
+<p><code>SELFTEST: PASS (F1=True F1b=True F2=True)</code>——判据不是恒真，红在指定代码上、零连坐。</p>
+<hr>
+<h2>五、边界与挂账</h2>
+<p><strong>未改</strong>：五族既有校验规则；<code>CredentialBinding.allows/permitted/issue</code> 的语义与全文；<code>CredentialStore</code> 落盘格式；1244 的五个签发点（R5 逐字核）。<strong>只加</strong>：五处使用点各一次闸调用 + 一个 internal 转手函数。</p>
+<p><strong>挂账（不影响本单判据）</strong>：</p>
+<ul><li><strong>detekt / lint 未本地跑</strong>：本机内存紧且三树并发构建，长构建风险高；本单生产改动为 6 处短调用 + 1 个 20 行 internal 函数，无新增复杂函数；交 CI 正式读数。</li><li><strong>全量 176xx 未跑</strong>：同 1244 口径——定向 9 类覆盖了每一族受影响路径与整条身份链，全量由蓝总管 CI 兜。</li><li><strong>其余四族无 JVM 运行时端到端</strong>：SITE_TRUST / TOOL_WHITELIST / MCP_TOKEN / KEY_POOL 的使用点需 Android <code>Context</code>/SP/Keystore，与 1244 同样只给 <code>file:行</code> 并由 R1 逐族静态钉住；TASK_GRANT 是唯一 JVM 全链可跑族，端到端打在它上面。</li><li><strong>消费闸的「没装配 ⇒ true」是刻意降级</strong>：身份机制未上线时五族既有判定逐字不变（同 <code>bankCredential</code> 的纪律）；生产 <code>BaopuRuntime.kt:1378</code> 必装，故线上恒在线。</li></ul>
+<hr>
+<h2>六、复现命令</h2>
+<pre><code>cd wt-1256
+export JAVA_HOME=&quot;D:/Program Files/Android/Android Studio/jbr&quot;
+./gradlew.bat :app:cleanTestDebugUnitTest :app:testDebugUnitTest \
+  --tests &quot;com.example.zhengdao.baopu.consequence.CredentialConsumeWiringTest&quot; \
+  --tests &quot;com.example.zhengdao.baopu.consequence.CredentialIssueWiringTest&quot; \
+  --tests &quot;com.example.zhengdao.baopu.authz.TaskGrantWireBehaviorTest&quot; \
+  --tests &quot;com.example.zhengdao.baopu.consequence.ConsequenceWiringTest&quot; \
+  --tests &quot;com.example.zhengdao.baopu.consequence.ConsequenceIdentityGateTest&quot; \
+  --tests &quot;com.example.zhengdao.baopu.mcp.McpOAuthFlowTest&quot; \
+  --tests &quot;com.example.zhengdao.baopu.mcp.McpTokenVaultTest&quot; \
+  --tests &quot;com.example.zhengdao.baopu.agent.AskGroupWiringTest&quot; \
+  --tests &quot;com.example.zhengdao.baopu.KeyPoolTest&quot; \
+  --no-daemon -Dorg.gradle.jvmargs=-Xmx5g
+python _zd-toolroom/06-docs/check-1256-cred-consume.py --selftest
+python _zd-toolroom/06-docs/check-1256-cred-consume.py --repo . --report ../zhengdao/证道设计报告/1256-交付-2026-12-10.md --base 7f6cb160b
+python tools/check-public-surface.py
+python tools/check-test-temp.py</code></pre></div></body></html>
