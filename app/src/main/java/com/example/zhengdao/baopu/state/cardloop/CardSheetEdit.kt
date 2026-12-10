@@ -57,9 +57,32 @@ internal object CardSheetEdit {
         return EditResult.Applied(CardSheetBridge.draftOf(sheet, draft.seed, draft.version))
     }
 
+    /**
+     * 清一格（1272 撤回的最小动作）：把这一格从卡里拿掉；一类拿空且没有分区色值 ⇒ 回到 absent。
+     *
+     * 与 [set] 同一条纪律：字段必须在十类表里。这里**不查路由**——清的是已经落下的值，
+     * 即便路由后来改成 ABSENT，也要允许把历史值撤掉；但只动**已存在**的键，不无中生有。
+     */
+    fun clear(draft: CardDraft, fieldId: String): EditResult {
+        if (!SheetFields.known(fieldId)) {
+            return EditResult.Refused(CODE_UNKNOWN_FIELD, "字段 $fieldId 不在十类表里（越界即拒）")
+        }
+        val field = SheetFields.field(fieldId)
+        val old = draft.sheet.of(field.group)
+        if (fieldId !in old.values) return EditResult.Applied(draft)
+        val values = LinkedHashMap(old.values)
+        values.remove(fieldId)
+        val next = if (values.isEmpty() && old.zoneColors.isEmpty()) {
+            SheetClass.absent(field.group)
+        } else {
+            SheetClass(field.group, SheetClassState.SET, values, old.reason, old.zoneColors)
+        }
+        val sheet = withClass(draft.sheet, field.group, next)
+        return EditResult.Applied(CardSheetBridge.draftOf(sheet, draft.seed, draft.version))
+    }
+
     /** 单格值校验：不合格返回理由，合格返回 null。三档各走一臂，避免单函数圈复杂度顶墙。 */
-    private fun badValue(field: SheetField, value: String): String? {
-        if (value.isEmpty()) return "字段 ${field.id} 给了空串（要么给值，要么 absent）"
+    private fun badValue(field: SheetField, value: String): String? {        if (value.isEmpty()) return "字段 ${field.id} 给了空串（要么给值，要么 absent）"
         return when (field.kind) {
             SheetFieldKind.CLOSED -> badClosed(field, value)
             SheetFieldKind.NUMBER -> badNumber(field, value)
