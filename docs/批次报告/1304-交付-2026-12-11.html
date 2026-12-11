@@ -34,7 +34,7 @@ del{color:var(--muted)}
 </style></head><body><div class="wrap"><p>DONE · de8b1b34f · feat(1304): 模型 Key 从明文 SP 改为 AndroidKeyStore AES-GCM 密文（独立文件 zhengdao-baopu-key，与 MCP token 密钥别名隔离）；首启惰性迁移旧明文→加密存→回读逐字一致才抹旧格，任何失败保留明文不丢 Key；两份备份规则按文件名排除密文文件；不改通道配置语义。</p>
 <p><strong>一句话：把「adb 直接读得到的模型 Key 明文」换成「Keystore 里不可导出的密钥加密后的密文」，老用户升级一次自动搬迁、Key 不丢；最小 SDK 不动、通道怎么切一字不变。</strong></p>
 <h1>1304 交付 · 模型 Key 加密存储（P0 安全）</h1>
-<ul><li>分支 <code>feat/key-encrypted</code>｜树 <code>wt-1304</code>｜基线 <code>origin/main@4f64363c1</code></li><li>报告：<code>docs/批次报告/1304-交付-2026-12-11.md</code>（MD + HTML 双份）</li><li>由来：1296 设备基线实证——<code>shared_prefs</code> 里模型 Key 明文可读（root／备份／同机恶意 App 读沙盒 ⇒ Key 泄露）</li></ul>
+<ul><li>分支 <code>feat/key-encrypted</code>｜树 <code>wt-1304</code>｜基线 <code>origin/main@57af47c65</code>（rebase 后；开工时 <code>4f64363c1</code>）</li><li>提交：功能笔 <code>de8b1b34f</code>（代码＋测试＋报告主体）＋报告 hash 修正笔 <code>712e35f80</code>（首行自引用，984 同款）</li><li>报告：<code>docs/批次报告/1304-交付-2026-12-11.md</code>（MD + HTML 双份）</li><li>由来：1296 设备基线实证——<code>shared_prefs</code> 里模型 Key 明文可读（root／备份／同机恶意 App 读沙盒 ⇒ Key 泄露）</li></ul>
 <h2>一、病根校准（一处出入，按真实出处归位）</h2>
 <p>派工单病根写的是 <code>shared_prefs/zhengdao-settings.xml</code>，但代码实证 Key 的真实住处是 <strong><code>zhengdao-baopu-provider.xml</code></strong>：</p>
 <ul><li><code>ProviderPrefs.kt:28</code> <code>FILE = &quot;zhengdao-baopu-provider&quot;</code> 是该文件的唯一定义；Key 池格 <code>user_keys_$id</code>（JSON）与老格 <code>user_key_$id</code> 都在这里 <code>putString</code>。</li><li><code>zhengdao-settings</code>（<code>core/AppPrefs.kt:22</code>）只存工作区路径、KB 索引签名等非凭据设置，全链路零 Key 读写。</li></ul>
