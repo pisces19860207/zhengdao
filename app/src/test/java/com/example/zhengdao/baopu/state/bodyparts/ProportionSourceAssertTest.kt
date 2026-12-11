@@ -71,7 +71,8 @@ class ProportionSourceAssertTest {
     fun `判据六_行头只在一处_对外出口唯一`() {
         val text = code()
         assertEquals("`[比例]` 行头只在 Sheet 声明一次", 1, countIn(text, "\"[比例]\""))
-        assertEquals("对外一行只从 LINE_HEAD 起头拼一次", 1, countIn(text, "LINE_HEAD + \" \" + listOf("))
+        // 1238：手拼收进 InjectionLines.render，这里仍钉「对外那一行只认领一次行头」。
+        assertEquals("对外一行只从 LINE_HEAD 起头拼一次", 1, countIn(text, "title = LINE_HEAD"))
     }
 
     /** 计数锁：六个文件、五个枚举、三个数据类、四个对象。加一个不改这里就红。 */

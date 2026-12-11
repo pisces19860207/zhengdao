@@ -92,7 +92,8 @@ class GenitalShapeSourceAssertTest {
         val text = code()
         assertEquals(1, countIn(text, "\"[下体形状]\""))
         assertEquals("两个出口：块一行、结论一行", 2, countIn(text, "fun line(): String"))
-        assertEquals(1, countIn(text, "LINE_HEAD + \" \" + ShapeAxis.entries.joinToString"))
+        // 1238：行头与正文的手拼收进 InjectionLines.render，此处仍钉「行头只被认领一次」。
+        assertEquals(1, countIn(text, "title = LINE_HEAD"))
     }
 
     // ── 闸有牙：负例注入自检 ────────────────────────────────────────────

@@ -92,7 +92,9 @@ class HairCallSiteTest {
             // 的病根；1106 收工时把这一枚钉重钉到改后内容，其余五枚未动。
             "HairClaim.kt" to "c8f0af124822a3cd",
             "HairChecks.kt" to "cd50b4becbabe6bc",
-            "HairSheet.kt" to "6e393b6892ec9b4e",
+            // 1238：本文件只把 `[体毛]` 行的行头/正文拼接移到全树唯一渲染函数，
+            // 档位闭集、TAIL、guard、行数一字未动；指纹按改后内容重钉。
+            "HairSheet.kt" to "8c22063a418a4e71",
         )
         pins.forEach { (name, want) ->
             assertEquals(

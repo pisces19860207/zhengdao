@@ -51,6 +51,10 @@ class HairSourceAssertTest {
         "com.example.zhengdao.baopu.calibration.CalibrationWiring",
         // 1142：共用季节维，全仓唯一定义；体毛轴只读引用，不改 Season 本体。
         "com.example.zhengdao.baopu.state.season.Season",
+        // 1238：`[体毛]` 行改走全树唯一渲染入口；三条只给字段，档位口径一字未动。
+        "com.example.zhengdao.baopu.injection.InjectionLine",
+        "com.example.zhengdao.baopu.injection.InjectionLineIds",
+        "com.example.zhengdao.baopu.injection.InjectionLines",
     )
 
     private fun topLevelDecls(text: String): List<String> = text.lines()
@@ -76,7 +80,7 @@ class HairSourceAssertTest {
             .filter { it.startsWith("import com.example.") }
             .map { it.removePrefix("import ") }
             .toSet()
-        assertEquals("白名单就是这五条（1142 加 season.Season）：多一条＝新依赖，少一条＝过期", allowedImports, imports)
+        assertEquals("白名单就是这八条（1142 加 season.Season；1238 加三条 injection）：多一条＝新依赖，少一条＝过期", allowedImports, imports)
     }
 
     @Test

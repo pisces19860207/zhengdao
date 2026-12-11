@@ -138,7 +138,8 @@ class AppearanceReadingRuntimeTest {
         val runtimeSrc = SrcRoots.find(
             "app/src/main/java/com/example/zhengdao/baopu/state/appearance/AppearanceReadingRuntime.kt",
         ).readText()
-        assertTrue("唯一出口没走 1042 的 line()", "\${it.line()}" in runtimeSrc)
+        // 1238：出口改成先构造 InjectionLine 再交唯一渲染函数，1042 的 line() 仍是正文唯一来源。
+        assertTrue("唯一出口没走 1042 的 line()", "reading.line()" in runtimeSrc)
         assertTrue("回滚位没摘缝", "CalibrationWiring.removeBodyLine(provider)" in runtimeSrc)
 
         // 主链的另一半：批量读数口一次快照后仍走 1042 的唯一入口。
