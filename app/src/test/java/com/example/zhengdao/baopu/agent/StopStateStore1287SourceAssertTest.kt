@@ -18,11 +18,16 @@ class StopStateStore1287SourceAssertTest {
     private val storeRel = "app/src/main/java/com/example/zhengdao/baopu/agent/StopStateStore.kt"
     private val engineRel = "app/src/main/java/com/example/zhengdao/baopu/agent/RunEngine.kt"
     private val rulesRel = "app/src/main/java/com/example/zhengdao/baopu/agent/RunRules.kt"
+    // 2026-12-11（emit #638/#639、ci #2487/#2488）：1287 的报告按归档规整改成了具名
+    // `1287-叫停记录原子化-交付-2026-12-10.md` 并收进 docs/批次报告/。
+    // 判据咬的是「首行 DONE ＝ 1287 叫停记录原子化交付」，不是文件放在哪个目录/叫什么；
+    // 归档具名优先，旧名兜底（别的树上还没改时也不误红）。
     private val reportNames = listOf(
+        "docs/批次报告/1287-叫停记录原子化-交付-2026-12-10.md",
+        "../zhengdao/docs/批次报告/1287-叫停记录原子化-交付-2026-12-10.md",
         "../1287-交付-2026-12-10.md",
         "1287-交付-2026-12-10.md",
         "docs/批次报告/1287-交付-2026-12-10.md",
-        "../zhengdao/docs/批次报告/1287-交付-2026-12-10.md",
     )
 
     private fun repoRoot(): File = if (File(storeRel).isFile) File(".") else File("..")
