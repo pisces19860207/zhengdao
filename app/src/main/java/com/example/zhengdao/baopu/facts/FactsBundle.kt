@@ -124,25 +124,38 @@ internal object FactsBundle {
         val rejected = mutableListOf<String>()
         val failed = mutableListOf<String>()
         for (entry in manifest.files) {
-            val target = File(targetDir, entry.file)
-            if (target.isFile) {
-                kept += entry.file
-                continue
+            when (exportOne(targetDir, entry, readAsset, writeAtomic)) {
+                Outcome.WRITTEN -> written += entry.file
+                Outcome.KEPT -> kept += entry.file
+                Outcome.REJECTED -> rejected += entry.file
+                Outcome.FAILED -> failed += entry.file
             }
-            val bytes = readAsset("$ASSETS_DIR/${entry.file}")?.let { lf(it) }
-            if (bytes == null || bytes.size.toLong() != entry.bytes || sha256(bytes) != entry.sha256) {
-                rejected += entry.file
-                continue
-            }
-            val parent = target.parentFile
-            if (parent == null || (!parent.isDirectory && !parent.mkdirs())) {
-                failed += entry.file
-                continue
-            }
-            val ok = writeAtomic(target, bytes.toString(Charsets.UTF_8)) { f, t -> f.writeText(t, Charsets.UTF_8) }
-            if (ok) written += entry.file else failed += entry.file
         }
         return Result(written, kept, rejected, failed)
+    }
+
+    /** 单件导出结果；[export] 只按它归桶，不再自己长分支（detekt 复杂度预算只降不升）。 */
+    private enum class Outcome { WRITTEN, KEPT, REJECTED, FAILED }
+
+    /**
+     * 导出一件：已存在 ⇒ KEPT（绝不覆盖）；assets 缺失或校验不符 ⇒ REJECTED；建目录/写盘失败 ⇒ FAILED。
+     * 校验按 **LF 归一**后的字节比（与清单生成器同口径）。
+     */
+    private fun exportOne(
+        targetDir: File,
+        entry: Entry,
+        readAsset: (String) -> ByteArray?,
+        writeAtomic: (File, String, (File, String) -> Unit) -> Boolean,
+    ): Outcome {
+        val target = File(targetDir, entry.file)
+        if (target.isFile) return Outcome.KEPT
+        val bytes = readAsset("$ASSETS_DIR/${entry.file}")?.let { lf(it) } ?: return Outcome.REJECTED
+        if (bytes.size.toLong() != entry.bytes || sha256(bytes) != entry.sha256) return Outcome.REJECTED
+        val parent = target.parentFile ?: return Outcome.FAILED
+        if (!parent.isDirectory && !parent.mkdirs()) return Outcome.FAILED
+        val text = bytes.toString(Charsets.UTF_8)
+        val ok = writeAtomic(target, text) { f, t -> f.writeText(t, Charsets.UTF_8) }
+        return if (ok) Outcome.WRITTEN else Outcome.FAILED
     }
 
     /**

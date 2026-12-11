@@ -76,11 +76,16 @@ class FactsBundleSourceAssertTest {
     fun `R5启动入口调用install且只补缺失`() {
         val app = SrcRoots.find("app/src/main/java/com/example/zhengdao/ZhengdaoApp.kt").readText()
         assertTrue("ZhengdaoApp 须调 FactsBundle.install", app.contains("FactsBundle.install(this)"))
-        val exportBody = bodyOf(factsSrc(), "fun export(")
-        assertTrue("导出必须先判 isFile 才写", exportBody.contains("if (target.isFile)"))
-        assertTrue("保留分支必须 kept", exportBody.contains("kept += entry.file"))
+        val src = factsSrc()
+        val exportBody = bodyOf(src, "fun export(")
+        // 1303 修 detekt 复杂度后，单件逻辑在 exportOne：export 只负责归桶。
+        assertTrue("导出必须逐件走 exportOne", exportBody.contains("exportOne("))
+        assertTrue("保留分支必须归 KEPT", exportBody.contains("Outcome.KEPT"))
+        val oneBody = bodyOf(src, "private fun exportOne(")
+        assertTrue("导出必须先判 isFile 才写", oneBody.contains("if (target.isFile)"))
+        assertTrue("保留分支必须返回 KEPT", oneBody.contains("Outcome.KEPT"))
         // 负例：不许出现无条件覆盖（覆盖只发生在缺失分支）。
-        assertFalse(exportBody.contains("target.writeText("))
+        assertFalse(oneBody.contains("target.writeText("))
     }
 
     // ── R6：硬规七——新增顶层声明全 internal，公开面零变化 ──────────────────
