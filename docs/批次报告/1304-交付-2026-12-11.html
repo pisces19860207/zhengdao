@@ -31,7 +31,7 @@ li{margin:5px 0}
 del{color:var(--muted)}
 .meta{color:var(--muted);font-size:13.5px}
 @media print{body{background:#fff}.wrap{box-shadow:none;max-width:none;padding:0}}
-</style></head><body><div class="wrap"><p>DONE · 02fdf474e · feat(1304): 模型 Key 从明文 SP 改为 AndroidKeyStore AES-GCM 密文（独立文件 zhengdao-baopu-key，与 MCP token 密钥别名隔离）；首启惰性迁移旧明文→加密存→回读逐字一致才抹旧格，任何失败保留明文不丢 Key；两份备份规则按文件名排除密文文件；不改通道配置语义。</p>
+</style></head><body><div class="wrap"><p>DONE · de8b1b34f · feat(1304): 模型 Key 从明文 SP 改为 AndroidKeyStore AES-GCM 密文（独立文件 zhengdao-baopu-key，与 MCP token 密钥别名隔离）；首启惰性迁移旧明文→加密存→回读逐字一致才抹旧格，任何失败保留明文不丢 Key；两份备份规则按文件名排除密文文件；不改通道配置语义。</p>
 <p><strong>一句话：把「adb 直接读得到的模型 Key 明文」换成「Keystore 里不可导出的密钥加密后的密文」，老用户升级一次自动搬迁、Key 不丢；最小 SDK 不动、通道怎么切一字不变。</strong></p>
 <h1>1304 交付 · 模型 Key 加密存储（P0 安全）</h1>
 <ul><li>分支 <code>feat/key-encrypted</code>｜树 <code>wt-1304</code>｜基线 <code>origin/main@4f64363c1</code></li><li>报告：<code>docs/批次报告/1304-交付-2026-12-11.md</code>（MD + HTML 双份）</li><li>由来：1296 设备基线实证——<code>shared_prefs</code> 里模型 Key 明文可读（root／备份／同机恶意 App 读沙盒 ⇒ Key 泄露）</li></ul>
