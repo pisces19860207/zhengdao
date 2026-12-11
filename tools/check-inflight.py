@@ -24,6 +24,11 @@
     只改「状态位」上的状态词（行首/加粗/破折号后）+ 行尾追加对账标记；行文中段的历史叙述
     （「三件已交」）与复合标记（「待派·必做」）一律拦下不改。销账判断不在本脚本（权在验收会话）。
 
+1313：「已裁定保留」白名单（tools/inflight-allowlist.json，理由必填）
+    python tools/check-inflight.py --check --allowlist tools/inflight-allowlist.json
+    白名单内且理由非空 ⇒ 单列「已裁定保留」一节、不计入待改、--write 永不改；
+    理由为空 = 无效，仍按待改算（白名单不是免罪符）。
+
 退出码
     0 = 无相交（或表为空/表不存在）；--check 下 = 账与 git 无不一致；--write 下 = 正常完成
     1 = 有相交（打印冲突两行的批次、会话、相交路径）；--check 下 = 有「git 已合但账上仍写在办」的行
@@ -46,6 +51,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import json
 import os
 import re
 import shutil
@@ -350,8 +356,47 @@ def _w(header: str, values: list[str]) -> int:
     return max([_width(header)] + [_width(v) for v in values])
 
 
-def check_ledger(table: Path, repo: Path, show_all: bool = False, with_line: bool = False) -> int:
-    """--check 主流程：只读对账。返回退出码（0 无待改 / 1 有待改 / 2 环境错）。"""
+# ─────────────── 1313：「已裁定保留」白名单（理由必填，空理由=无效） ───────────────
+# 只治「狼来了」：346-B / 1096 / 844 是 1311 明确裁定不改的三行，天天冒「建议改已合」会让人
+# 对这条提醒脱敏。硬口径：① 理由必填且可复核 ② 只落这三条、不新增 ③ --write 双保险也不碰。
+_DEFAULT_ALLOWLIST = Path(__file__).resolve().parent / "inflight-allowlist.json"
+
+
+def load_allowlist(path: Path) -> dict[str, str]:
+    """读白名单 → {单号小写: 理由}；理由为空的条目照样返回，由调用方按「无效」处理。
+
+    文件不存在 ⇒ 空表（可选件；缺了只是回到「全按待改」，不报错）。
+    JSON 坏/不是对象 ⇒ SystemExit：不静默当空表，否则会突然多出一堆待改，难查。
+    """
+    if not path.is_file():
+        return {}
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8-sig"))
+    except Exception as exc:
+        raise SystemExit(f"✗ 白名单读不了（{path}）：{exc}")
+    if not isinstance(raw, dict):
+        raise SystemExit(f"✗ 白名单必须是「单号: 理由」的 JSON 对象：{path}")
+    return {str(k).strip().lower(): str(v).strip() for k, v in raw.items()}
+
+
+def allow_reason(e: dict, allow: dict[str, str]) -> str | None:
+    """命中白名单且理由非空 → 理由；否则 None（空理由＝无效，仍按待改算）。
+
+    单号按三种写法都认：行首原样（346-B）、基号+后缀、纯基号。
+    """
+    labels = [e["num"].lower()] + [b + s for b, s in e["parts"]] + [b for b, _ in e["parts"]]
+    for lb in labels:
+        if lb in allow and allow[lb]:
+            return allow[lb]
+    return None
+
+
+def check_ledger(table: Path, repo: Path, show_all: bool = False, with_line: bool = False,
+                 allowlist_path: Path | None = None) -> int:
+    """--check 主流程：只读对账。返回退出码（0 无待改 / 1 有待改 / 2 环境错）。
+
+    1313：「已裁定保留」白名单（理由非空）的行单列一节、**不计入待改**；理由为空＝无效，仍报待改。
+    """
     if not table.is_file():
         print(f"✗ 账本不存在：{table}")
         return 2
@@ -385,15 +430,25 @@ def check_ledger(table: Path, repo: Path, show_all: bool = False, with_line: boo
 
     merged = [e for e in entries if e["merged"]]
     unmerged = [e for e in entries if not e["merged"]]
-    to_fix = [e for e in merged if e["status"] in _LEDGER_OPEN]
+    to_fix_all = [e for e in merged if e["status"] in _LEDGER_OPEN]
     no_state = [e for e in merged if e["status"] is None]
     reverse = [e for e in unmerged if e["status"] in _LEDGER_CLOSED]
+
+    allow_path = allowlist_path or _DEFAULT_ALLOWLIST
+    allow = load_allowlist(allow_path)
+    kept = [e for e in to_fix_all if allow_reason(e, allow)]
+    to_fix = [e for e in to_fix_all if not allow_reason(e, allow)]
 
     print("=" * 78)
     print("1311 账本对账（只读）—— 行首状态 vs origin/main")
     print(f"账本：{table}")
     print(f"仓库：{repo}｜origin/main @ {head.stdout.strip()[:9]}｜提交 {len(commits)} 条")
+    print(f"白名单：{allow_path if allow else '（无）'}"
+          f"{'' if not allow else f'｜{len(allow)} 条（理由非空 {sum(1 for v in allow.values() if v)} 条）'}")
     print("=" * 78)
+    for k, v in sorted(allow.items()):
+        if not v:
+            print(f"！白名单条目「{k.upper()}」理由为空 ⇒ 无效，仍按待改计（白名单不是免罪符）")
 
     def git_label(e) -> str:
         if len(e["hits"]) == 1:
@@ -415,6 +470,25 @@ def check_ledger(table: Path, repo: Path, show_all: bool = False, with_line: boo
         ("git 已合、账上无状态词 → 不能自动改（没有可替换的状态词）", no_state, "保留·需人工"),
         ("账上写终态、git 标题里没见到该号 → 只列事实，不下结论", reverse, "保留"),
     ]
+
+    # 1313：白名单命中的行单列一节（--all 时全列），理由一并打出来供复核
+    if kept:
+        print()
+        print(f"— 已裁定保留（白名单，理由非空 → 不计入待改）（{len(kept)} 行）—")
+        limit = len(kept) if show_all else min(len(kept), 12)
+        krows = [(str(e["line"]), e["num"], e["status"] or "（无状态词）", git_label(e),
+                  allow_reason(e, allow) or "") for e in kept[:limit]]
+        kcols = [("行", [r[0] for r in krows]), ("号", [r[1] for r in krows]),
+                 ("现状态", [r[2] for r in krows]), ("git 有合并？", [r[3] for r in krows]),
+                 ("理由", [r[4] for r in krows])]
+        show = kcols if with_line else kcols[1:]
+        widths = [_w(c, vals) for c, vals in show]
+        print("  " + "  ".join(_pad(c, w) for (c, _), w in zip(show, widths)) + "  建议")
+        for r in krows:
+            cells = r if with_line else r[1:]
+            print("  " + "  ".join(_pad(v, w) for v, w in zip(cells, widths)) + "  保留（裁定）")
+        if limit < len(kept):
+            print(f"  …其余 {len(kept) - limit} 行，加 --all 看全表")
 
     for title, bucket, suggestion in sections:
         print()
@@ -478,8 +552,11 @@ def check_ledger(table: Path, repo: Path, show_all: bool = False, with_line: boo
 
     if to_fix:
         print(f"→ 待改「已合」{len(to_fix)} 行（第二段 --write 才动；本段只报）")
+        if kept:
+            print(f"  另：已裁定保留 {len(kept)} 行（白名单理由非空，不计入待改）")
         return 1
     print("✓ 账与 git 无不一致（在办行都已能在 git 里对上）")
+    print(f"→ 待改「已合」0 行｜已裁定保留 {len(kept)} 行（白名单理由非空，不计入）")
     return 0
 
 
@@ -489,12 +566,14 @@ _AUTO_TAIL = "（自动对账 2026-12-11 {sha}）"
 _RESIDUE_MARKS = ("ahead=", "脏=", "未提交", "先不并", "待验收", "待她点头", "待真机")
 
 
-def build_write_plan(entries: list[dict], only: set[str] | None = None):
+def build_write_plan(entries: list[dict], only: set[str] | None = None,
+                     allow: dict[str, str] | None = None):
     """把「该改」的行分成 可改 / 不能改（附原因）。
 
     只有状态词占着「状态位」（行首 / 加粗 / 破折号后）才可改：
       · 行文中段的词（346-B 的「三件已交」、844 的「批次1 已交」）是**历史叙述**，改了就是篡改记录；
       · 后接「·」的是复合标记（1096 的「待派·必做」），换掉会读成「已合·必做」。
+    1313 双保险：白名单命中且理由非空的号，即使 --only 点名也一律拦下。
     """
     plan, blocked = [], []
     for e in entries:
@@ -504,6 +583,10 @@ def build_write_plan(entries: list[dict], only: set[str] | None = None):
             labels = {e["num"].lower()} | {b + s for b, s in e["parts"]} | {b for b, _ in e["parts"]}
             if not (labels & only):
                 continue
+        reason = allow_reason(e, allow or {})
+        if reason:
+            blocked.append((e, f"白名单已裁定保留（{reason}）"))
+            continue
         tok, how = e["status"], e["how"]
         if how == "weak":
             blocked.append((e, "状态词在行文中段，属历史叙述（如「三件已交」「批次1 已交」），不是状态位"))
@@ -522,10 +605,12 @@ def _row_label(e: dict) -> str:
     return f"[行{e['line']}] {e['num']}"
 
 
-def write_ledger(table: Path, repo: Path, dry_run: bool, only: set[str] | None = None) -> int:
+def write_ledger(table: Path, repo: Path, dry_run: bool, only: set[str] | None = None,
+                 allowlist_path: Path | None = None) -> int:
     """--write：改状态词为「已合」+ 行尾追加对账标记；写前留 .bak，写后逐字断言。
 
     dry_run=True 只打印 before/after 与断言结果，一个字节都不落盘。
+    1313：白名单（理由非空）内的行永不改——即使 --only 点名。
     """
     if not table.is_file():
         print(f"✗ 账本不存在：{table}")
@@ -534,6 +619,7 @@ def write_ledger(table: Path, repo: Path, dry_run: bool, only: set[str] | None =
         print(f"✗ 仓库不存在：{repo}")
         return 2
 
+    allow = load_allowlist(allowlist_path or _DEFAULT_ALLOWLIST)
     entries, _skipped, _total = parse_ledger(table)
     commits = load_commits(repo)
     cache: dict[tuple[str, str], tuple] = {}
@@ -548,7 +634,7 @@ def write_ledger(table: Path, repo: Path, dry_run: bool, only: set[str] | None =
         e["hits"] = hits
         e["merged"] = bool(hits) and all(h["sha"] for h in hits)
 
-    plan, blocked = build_write_plan(entries, only)
+    plan, blocked = build_write_plan(entries, only, allow)
 
     before_bytes = table.read_bytes()
     before_sha = hashlib.sha256(before_bytes).hexdigest()
@@ -713,6 +799,8 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--yes", action="store_true", help="配合 --write：确认真写（会留 .bak）")
     ap.add_argument("--only", default="", metavar="505,510",
                     help="配合 --write：只改这些单号（逗号分隔，按行首原样匹配）")
+    ap.add_argument("--allowlist", default=None, metavar="FILE",
+                    help="「已裁定保留」白名单 JSON（默认同目录 inflight-allowlist.json）")
     args = ap.parse_args(argv)
 
     if args.selftest:
@@ -720,6 +808,7 @@ def main(argv: list[str]) -> int:
 
     table = Path(args.table).resolve() if args.table else DEFAULT_TABLE
     repo = Path(args.repo).resolve() if args.repo else _GIT_REPO
+    allow_path = Path(args.allowlist).resolve() if args.allowlist else None
 
     if args.write:
         only = {t.strip().lower() for t in re.split(r"[,，;；\s]+", args.only) if t.strip()} or None
@@ -729,10 +818,11 @@ def main(argv: list[str]) -> int:
         if not (args.dry_run or args.yes):
             print("✗ --write 需要先 --dry-run 看 before/after，或显式 --yes 才真写（真写会留 .bak）")
             return 2
-        return write_ledger(table, repo, dry_run=args.dry_run, only=only)
+        return write_ledger(table, repo, dry_run=args.dry_run, only=only, allowlist_path=allow_path)
 
     if args.check:
-        return check_ledger(table, repo, show_all=args.all, with_line=args.with_line)
+        return check_ledger(table, repo, show_all=args.all, with_line=args.with_line,
+                            allowlist_path=allow_path)
 
     rows = parse_table(table)
 
