@@ -329,8 +329,8 @@ internal object TaskGrantWire : GrantWiring {
             is InstallResult.Installed -> {
                 TaskGrantBoard.beginOpen(GrantOffer(final, TaskGrantFacts.of(final), binding), nowMonoMs)
                 // 1244：签发出去即投行——把这张单的凭据挂到当前在用身份下（issue 拒签/落盘失败都不改授权判定）。
-                CredentialBinding.issue(CredentialKind.TASK_GRANT, final.grantId, ConsequenceWiring.credentialRows(), wallMs)
-                    ?.let { ConsequenceWiring.bankCredential(it) }
+                // 1257：返回值必须处理——三条路见 [bankGrant]（写表失败要留「归属未记」，不许静默）。
+                bankGrant(final.grantId, wallMs)
                 log("抱朴授权：开工（单 ${final.grantId.take(10)}，对象 ${final.objectCount} 个，账 ${approval.id}）")
                 OpenResult(true, grantId = final.grantId)
             }
@@ -355,6 +355,32 @@ internal object TaskGrantWire : GrantWiring {
             log("抱朴授权：撤销被拦——${allowed.second}")
         }
         return allowed
+    }
+
+    /**
+     * 1257：TASK_GRANT 投行＋回执——**签发成功不等于归属记上了**。
+     *
+     * 三条路都有明确行为：
+     *   · 拒签（没有在用身份）⇒ 记「归属未记」（原因=拒签）；
+     *   · 写表失败 ⇒ 记「归属未记」（原因=写表失败）；
+     *   · 已入表 ⇒ 什么都不用做：消费侧按 kind+handle 查得到。
+     *
+     * 前两条**不撤回**这张单（1244：投行不改授权判定，动作不回滚）；但凭据查不到 ⇒
+     * 消费闸仍拒（fail-closed 未放宽）。回执落点见 [ConsequenceWiring.noteCredentialUnbanked]。
+     */
+    private fun bankGrant(grantId: String, wallMs: Long) {
+        val issued = CredentialBinding.issue(
+            CredentialKind.TASK_GRANT, grantId, ConsequenceWiring.credentialRows(), wallMs,
+        )
+        when {
+            issued == null -> ConsequenceWiring.noteCredentialUnbanked(
+                CredentialKind.TASK_GRANT, grantId, "签发被拒（没有在用身份）", wallMs,
+            )
+            !ConsequenceWiring.bankCredential(issued) -> ConsequenceWiring.noteCredentialUnbanked(
+                CredentialKind.TASK_GRANT, grantId, "绑定表写失败", wallMs,
+            )
+            else -> Unit // 归属已记
+        }
     }
 
     // ── 执行路径的入口（管线每次写动作问一次） ─────────────────────────────

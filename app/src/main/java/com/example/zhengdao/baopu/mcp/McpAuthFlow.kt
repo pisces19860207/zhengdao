@@ -190,8 +190,17 @@ internal class McpAuthFlow(
         vault.save(one.serverId, tokens)
         // 1244：OAuth 换到 token（签发成功）即投行，handle 用 serverId——token 内容永不外泄。
         // 注意取 now()（本类注入的时钟），不新增墙钟直调；时间凭据本来就用 now()。
-        CredentialBinding.issue(CredentialKind.MCP_TOKEN, one.serverId, ConsequenceWiring.credentialRows(), now())
-            ?.let { ConsequenceWiring.bankCredential(it) }
+        // 1257：返回值必须处理——token 已存进 vault（操作成功），但归属没记上要留回执，不许静默。
+        val issued = CredentialBinding.issue(CredentialKind.MCP_TOKEN, one.serverId, ConsequenceWiring.credentialRows(), now())
+        when {
+            issued == null -> ConsequenceWiring.noteCredentialUnbanked(
+                CredentialKind.MCP_TOKEN, one.serverId, "签发被拒（没有在用身份）", now(),
+            )
+            !ConsequenceWiring.bankCredential(issued) -> ConsequenceWiring.noteCredentialUnbanked(
+                CredentialKind.MCP_TOKEN, one.serverId, "绑定表写失败", now(),
+            )
+            else -> Unit // 归属已记
+        }
         refreshFailed.remove(one.serverId)
         log("[mcp] server=${one.serverId} 授权完成")
         McpAuthCompletion(one.serverId, tokens)

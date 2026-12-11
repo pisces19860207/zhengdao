@@ -956,10 +956,20 @@ internal object BaopuRuntime {
             if (approved) cur.add(group.key) else cur.remove(group.key)
             p.edit { putStringSet(KEY_APPROVED_GROUPS, cur) }
             // 1244：组长期同意签发/撤销后同步绑定表——投行只在 approved 一侧（撤销走 revoke 语义，不改这里）。
+            // 1257：返回值必须处理——组已同意（操作成功），但归属没记上要留回执，不许静默。
             if (approved) {
-                CredentialBinding.issue(
+                val issued = CredentialBinding.issue(
                     CredentialKind.TOOL_WHITELIST, group.key, ConsequenceWiring.credentialRows(), ConsequenceWiring.credentialNowMs(),
-                )?.let { ConsequenceWiring.bankCredential(it) }
+                )
+                when {
+                    issued == null -> ConsequenceWiring.noteCredentialUnbanked(
+                        CredentialKind.TOOL_WHITELIST, group.key, "签发被拒（没有在用身份）",
+                    )
+                    !ConsequenceWiring.bankCredential(issued) -> ConsequenceWiring.noteCredentialUnbanked(
+                        CredentialKind.TOOL_WHITELIST, group.key, "绑定表写失败",
+                    )
+                    else -> Unit // 归属已记
+                }
             }
         }
     }

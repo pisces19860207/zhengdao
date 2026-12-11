@@ -260,8 +260,19 @@ internal object ProviderPrefs {
         if (next.size == pool.size) return false
         saveKeyPool(context, id, next, keyCursor(context, id))
         // 1244：Key 入池成功即投行，handle 用 providerId（id）——key 原文永不进绑定表。
-        CredentialBinding.issue(CredentialKind.KEY_POOL, id, ConsequenceWiring.credentialRows(), ConsequenceWiring.credentialNowMs())
-            ?.let { ConsequenceWiring.bankCredential(it) }
+        // 1257：返回值必须处理——池子已写进 SP（操作成功），但归属没记上要留回执，不许静默。
+        val issued = CredentialBinding.issue(
+            CredentialKind.KEY_POOL, id, ConsequenceWiring.credentialRows(), ConsequenceWiring.credentialNowMs(),
+        )
+        when {
+            issued == null -> ConsequenceWiring.noteCredentialUnbanked(
+                CredentialKind.KEY_POOL, id, "签发被拒（没有在用身份）",
+            )
+            !ConsequenceWiring.bankCredential(issued) -> ConsequenceWiring.noteCredentialUnbanked(
+                CredentialKind.KEY_POOL, id, "绑定表写失败",
+            )
+            else -> Unit // 归属已记
+        }
         return true
     }
 

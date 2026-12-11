@@ -207,6 +207,62 @@ internal object ConsequenceWiring {
         return CredentialStore.save(dir, kept + cred)
     }
 
+    // ── 1257：投行失败的可见回执（「操作成功，但归属没记」）──────────────────
+    //
+    // 病根：五族签发点写成 `issue(...)?.let { bankCredential(it) }` —— 返回值被丢掉。
+    // 写表失败时：动作（开单／加白／组同意／存 token／加 Key）照旧成功，绑定表却没有这一行，
+    // 而且**没有任何地方留下痕迹**。等 1256 的消费闸真按这张表判时，用户看到的是
+    // 「操作成功、后来却用不了」，账上查不到是哪一步没记上——这种账最难查，因为每一步都说自己成功。
+    //
+    // 口径（与 1244 一字不差）：
+    //   · **不阻断动作**：record 不是闸门（208）；五族的写侧校验也归各批，不在这里加第二道；
+    //   · **不放宽消费侧**：没投行 ⇒ 按 kind+handle 查不到 ⇒ 仍拒（fail-closed，见 credentialPermitted）；
+    //   · **失败必须有回执**：本条只负责「记给人看」，不改变任何判定。
+
+    /**
+     * 记一条「凭据归属未记」的回执。
+     *
+     * 为什么落账本（[DecisionLedger]）而不是三选一里的另外两条：
+     *   · **日志**（[RunLog]）只在日志文件／logcat 里，用户与验收方在决策中心看不见，重启后不好查；
+     *   · **UI 提示**会把一次后台签发失败怼到用户脸上，而这时动作本身是成功的（1244：动作不回滚／不阻断）；
+     *   · **账本**是本仓既有的留痕面（208）：kind＋handle＋原因＋绝对时刻一行存下，决策中心直接可读、跨重启还在。
+     * 账本也写不进去（盘满等）⇒ 退回 [RunLog]，同一句话不许丢。
+     *
+     * 没装配身份机制 ⇒ 什么都不记：与 [credentialPermitted] 没装配就 true、[bankCredential]
+     * 没装配就 false 同一条纪律——机制没上线，就没有「归属」这回事。
+     *
+     * @param kind 凭据族（闭集）
+     * @param handle 该族稳定键（grantId／host／组 key／serverId／providerId）
+     * @param cause 没记上的原因（拒签／写表失败；这句话原样进回执，别写成形容词）
+     * @param nowMs 回执时刻；默认走 [credentialNowMs]（不在本层新增墙钟直调）
+     * @return 回执落没落（false 也**不影响**动作：记录是留痕不是闸门）
+     */
+    internal fun noteCredentialUnbanked(
+        kind: CredentialKind,
+        handle: String,
+        cause: String,
+        nowMs: Long = credentialNowMs(),
+    ): Boolean {
+        if (installedDir == null) return false
+        val reason = "凭据归属未记：${kind.cn}（${kind.wire}）handle=$handle 已签发但没写进绑定表——$cause；" +
+            "消费侧按 kind+handle 查不到 ⇒ 这条凭据不会被放行（fail-closed，1244 口径）"
+        val ok = DecisionLedger.record(
+            DecisionDraft(
+                kind = DecisionKind.IDENTITY_STATE,
+                actor = DecisionActor.AUTO,
+                reason = reason,
+                evidence = "cred_unbanked:${kind.wire}:$handle",
+                before = "绑定表有行（归属已记）",
+                after = "绑定表无行（归属未记，操作本身已成功）",
+                atMs = nowMs,
+                // 归属没记不是可回滚的动作：账上没有「补记」的反方向（补记＝重新签发一次）。
+                reversible = false,
+            ),
+        ) != null
+        if (!ok) RunLog.log("$reason（账本也没落成：${DecisionLedger.lastError ?: "未知"}）")
+        return ok
+    }
+
     // ── 1256：五族凭据消费侧「用前查身份」的唯一口 ──────────────────────────
     //
     // 1244 补的是签发侧投行（表里有行），但五族实际使用时仍走各自原判断路径 ⇒

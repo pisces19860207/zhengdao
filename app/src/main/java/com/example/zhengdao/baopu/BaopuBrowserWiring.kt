@@ -422,9 +422,19 @@ internal object BaopuBrowserWiring {
                     return "信任名单没写成（盘上写失败了），没有当成已信任"
                 }
                 // 1244：站点信任加白成功后投行（host 作 handle）；撤销走 trustRemove，不改绑定表。
-                CredentialBinding.issue(
+                // 1257：返回值必须处理——名单已写成（操作成功），但归属没记上要留回执，不许静默。
+                val issued = CredentialBinding.issue(
                     CredentialKind.SITE_TRUST, host, ConsequenceWiring.credentialRows(), ConsequenceWiring.credentialNowMs(),
-                )?.let { ConsequenceWiring.bankCredential(it) }
+                )
+                when {
+                    issued == null -> ConsequenceWiring.noteCredentialUnbanked(
+                        CredentialKind.SITE_TRUST, host, "签发被拒（没有在用身份）",
+                    )
+                    !ConsequenceWiring.bankCredential(issued) -> ConsequenceWiring.noteCredentialUnbanked(
+                        CredentialKind.SITE_TRUST, host, "绑定表写失败",
+                    )
+                    else -> Unit // 归属已记
+                }
                 recordSiteTrust(ctx, "site_trust_add:$host", "信任站点 $host：示教与回放可在该域自动执行")
                 return null
             }
