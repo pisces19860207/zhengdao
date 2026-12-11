@@ -1225,6 +1225,11 @@ internal object BaopuRuntime {
             promptTap = { sys, prov ->
                 PromptExport.capture(appCtx, sys, prov.model, prov.id, prov.protocol.name)
             },
+            // 第一千三百批：user 段抓取口（与 system 平行的一根，459 那根一字不动）。
+            // 本轮用户消息原文原样递出去；落盘／脱敏／开关全在 PromptExport 的 captureUser 里。
+            userTap = { user, prov ->
+                PromptExport.captureUser(appCtx, user, prov.model, prov.id, prov.protocol.name)
+            },
             log = { RunLog.log(it) },
             // 熔断自动降级 ＋ 第一百三十一批 ② 多 Key 轮询：引擎只问"下一步是谁"，
             // 怎么挑通道、罚哪把 Key 全在这一个闭包里（Key 不进引擎、不进日志）。

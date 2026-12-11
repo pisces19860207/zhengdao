@@ -16,6 +16,13 @@
 // 4. **开关缺省 = 构建类型**：debug 默认开、release 默认关；SP `zhengdao-inspect/prompt_export`
 //    一旦被显式写过，就以 SP 为准（debug 下也能关掉，release 下也能开）。
 //
+// 第一千三百批 · 补 **user 段**（发版门③的前置）：459 只抄 system 段，而 1299 真机实证
+// 九个注入行头（[身体]…[外观]＋[神经读数]）由 738 拼在**本轮用户消息**末尾 ⇒ 导出件结构上
+// 看不到它们，被误读成「没进请求」。本批只补导出的另一半：新增 [USER_FILE]（user 段原文）与
+// [STRUCTURE_FILE]（结构说明）。**三个边界一个字不动**：① 改的是导出，不是 738 拼装／请求体；
+// ② 459 既有 `capture`／`captureTo`／`promptTap` 签名与行为逐字保留（既有测试锚点不破）；
+// ③ 脱敏只洗 Key/token 形态，方括号注入行结构原样保留。
+//
 // 落盘位置用 `cacheDir/prompt-export/`：debug 包可以 `adb exec-out run-as <包名> cat …` 取；
 // cacheDir 由系统在空间紧张时清理，属于「诊断产物」该待的地方（不占 filesDir 的备份配额）。
 package com.example.zhengdao.baopu.promptexport
@@ -72,6 +79,15 @@ internal object PromptExport {
     /** 元信息（时间／模型／token 估算／注入包版本与条数／脱敏命中）。 */
     const val META_FILE = "last-system.meta.txt"
 
+    /** 1300：user 段正文（本轮用户消息，九个注入行头挂在这一段末尾）。 */
+    const val USER_FILE = "last-user.txt"
+
+    /** 1300：user 段元信息（字符数／脱敏命中／截断状态，与 system 元信息同口径）。 */
+    const val USER_META_FILE = "last-user.meta.txt"
+
+    /** 1300：导出件结构说明（哪段 system、哪段 user、注入行在哪段）。固定文本，一次写好。 */
+    const val STRUCTURE_FILE = "STRUCTURE.txt"
+
     /** 开关的 SP 文件与键（项目惯例：`zhengdao-*` 一个用途一个文件）。 */
     const val SWITCH_FILE = "zhengdao-inspect"
     const val SWITCH_KEY = "prompt_export"
@@ -97,6 +113,13 @@ internal object PromptExport {
 
     @Volatile
     private var lastMeta: String? = null
+
+    /** 1300：上次捕获到的 user 段正文与元信息（与 system 分开缓存，互不覆盖）。 */
+    @Volatile
+    private var lastUserBody: String? = null
+
+    @Volatile
+    private var lastUserMeta: String? = null
 
     // ── 纯判据（零 Context、零磁盘、零时钟）────────────────────────────
 
@@ -152,6 +175,37 @@ internal object PromptExport {
         append("脱敏: ${f.scrubHits} 处")
     }
 
+    /**
+     * 1300：导出件结构说明（判据③）。固定文本，逐字说明哪段 system、哪段 user、
+     * 九个注入行头在哪一段——让「看不到」不再被误读成「没有」。
+     *
+     * 九个行头照抄 1299 的十一行对照（派工单唯一真相源），顺序一致，不重排不增删：
+     * [神经读数]／[身体]／[状态]／[词档]／[比例]／[下体形状]／[体毛]／[外观读数]／[外观]。
+     */
+    val NINE_HEADS: List<String> = listOf(
+        "[神经读数]", "[身体]", "[状态]", "[词档]", "[比例]",
+        "[下体形状]", "[体毛]", "[外观读数]", "[外观]",
+    )
+
+    /** 结构说明正文（纯函数、无入参、恒定文本，判据可逐行钉）。 */
+    fun structureText(): String = buildString {
+        appendLine("# 1300 · 提示词导出件结构说明（发版门③ 取证口）")
+        appendLine("一次请求 = system 段 ＋ user 段；本目录四个文件，一次写齐、每轮覆盖：")
+        appendLine("")
+        appendLine("【system 段】$SYSTEM_FILE —— 拼好的 system 原文（人设/硬事实/规矩与坑账/运行时包）。")
+        appendLine("             $META_FILE —— 该段的元信息（时间/模型/通道/协议/token/注入包版本条数/脱敏命中）。")
+        appendLine("【user 段】  $USER_FILE —— 本轮用户消息原文；738 拼的注入行挂在这一段末尾。")
+        appendLine("             $USER_META_FILE —— 该段的元信息（字符数/脱敏命中/截断状态）。")
+        appendLine("")
+        appendLine("【注入行在哪段】user 段（$USER_FILE），不在 system 段。九个行头（1299 十一行对照原序）：")
+        NINE_HEADS.forEachIndexed { i, head ->
+            appendLine("  ${i + 1}. $head —— 有则逐字抄；取不到读数按注入层口径写 absent，同样抄（不省略）。")
+        }
+        appendLine("")
+        appendLine("【脱敏】Key/token 形态（sk-/Bearer/长 hex/长 base64）洗成 ***；方括号注入行结构原样保留。")
+        appendLine("【只读】导出件是调试自证副本，不回写提示词、不改请求体、不改 738 拼装。")
+    }
+
     /** 判据②那半句：判据条数与坑账条数（取不到时如实写「未知」，不写 0 冒充）。 */
     private fun countLine(p: PackFacts): String {
         val criteria = if (p.criteriaCount < 0) "未知" else "${p.criteriaCount} 条"
@@ -183,6 +237,19 @@ internal object PromptExport {
         if (!dir.isDirectory && !dir.mkdirs()) return false
         File(dir, SYSTEM_FILE).writeText(body, Charsets.UTF_8)
         File(dir, META_FILE).writeText(meta, Charsets.UTF_8)
+        true
+    }.getOrDefault(false)
+
+    /**
+     * 1300：写 user 段两份 + 结构说明（判据③）。[writeTo] 一个字不改——459 的既有语义
+     * （「关着一个字节都不写」、缓存不被污染）保持原样；user 段走这条独立的文件面。
+     * 结构说明是固定文本，每次随 user 段一起落，保证「有 user 段就有结构说明」。
+     */
+    fun writeUserTo(dir: File, body: String, meta: String): Boolean = runCatching {
+        if (!dir.isDirectory && !dir.mkdirs()) return false
+        File(dir, USER_FILE).writeText(body, Charsets.UTF_8)
+        File(dir, USER_META_FILE).writeText(meta, Charsets.UTF_8)
+        File(dir, STRUCTURE_FILE).writeText(structureText(), Charsets.UTF_8)
         true
     }.getOrDefault(false)
 
@@ -230,6 +297,64 @@ internal object PromptExport {
         lastBody = body
         lastMeta = meta
         return writeTo(dir, body, meta)
+    }
+
+    // ── 1300：user 段（本轮用户消息，含九个注入行头）────────────────────
+
+    /**
+     * user 段元信息（KV 行）。与 [metaOf] 同口径但不冒充：user 段没有「注入包版本」那一栏
+     * （那是 system 运行时包的事），只有字符数／脱敏命中／截断状态——判据不要求它也报模型 id。
+     */
+    fun userMetaOf(chars: Int, outChars: Int, truncated: Boolean, scrubHits: Int): String = buildString {
+        appendLine("# 1300 · 本轮 user 段（本轮用户消息；738 注入行挂在这一段末尾）")
+        appendLine("user: $chars 字符（脱敏后）· 导出 $outChars 字符 · ${if (truncated) "已截断" else "未截断"}")
+        append("脱敏: $scrubHits 处（Key/token 形态；方括号注入行结构不脱）")
+    }
+
+    /**
+     * 1300：捕获本轮 user 段原文（与 [capture] 平行的一条路，互不覆盖缓存）。
+     * @param userText 已拼好的本轮用户消息原文（调用方一个字都不许改）
+     */
+    fun captureUser(
+        ctx: Context,
+        userText: String,
+        modelId: String,
+        channelId: String,
+        protocol: String,
+        nowMs: Long = System.currentTimeMillis(),
+    ): Boolean = captureUserTo(
+        dir = dirOf(ctx),
+        userText = userText,
+        modelId = modelId,
+        channelId = channelId,
+        protocol = protocol,
+        on = enabledNow(ctx),
+        nowMs = nowMs,
+    )
+
+    /** [captureUser] 的文件面（JVM 可测）：[on] 为假 ⇒ 一个字节都不写。 */
+    @Synchronized
+    fun captureUserTo(
+        dir: File,
+        userText: String,
+        modelId: String,
+        channelId: String,
+        protocol: String,
+        on: Boolean,
+        nowMs: Long = System.currentTimeMillis(),
+    ): Boolean {
+        if (!on) return false
+        val scrubbed = scrub(userText)
+        val clipped = clip(scrubbed.text)
+        val meta = userMetaOf(
+            chars = scrubbed.text.length,
+            outChars = clipped.body.length,
+            truncated = clipped.truncated,
+            scrubHits = scrubbed.hits,
+        )
+        lastUserBody = clipped.body
+        lastUserMeta = meta
+        return writeUserTo(dir, clipped.body, meta)
     }
 
     /** 洗 → 截 → 算元信息（[capture] 与「导出上一次」共用同一份口径）。 */
@@ -281,7 +406,12 @@ internal object PromptExport {
     fun exportLastTo(dir: File): String? {
         val body = lastBody ?: return null
         val meta = lastMeta ?: return null
-        return if (writeTo(dir, body, meta)) File(dir, SYSTEM_FILE).absolutePath else null
+        if (!writeTo(dir, body, meta)) return null
+        // 1300：若本进程也捕获过 user 段，一并重落（system 路径仍是返回契约，459 不变）。
+        val ub = lastUserBody
+        val um = lastUserMeta
+        if (ub != null && um != null) writeUserTo(dir, ub, um)
+        return File(dir, SYSTEM_FILE).absolutePath
     }
 
     /** 测试专用：清掉「上一次」缓存（谁用谁还）。 */
@@ -289,5 +419,7 @@ internal object PromptExport {
     fun resetForTest() {
         lastBody = null
         lastMeta = null
+        lastUserBody = null
+        lastUserMeta = null
     }
 }

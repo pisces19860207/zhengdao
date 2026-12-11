@@ -306,6 +306,15 @@ internal class RunEngine(
      * 它只收不还：返回 Unit，没有任何回写提示词的通道（派工单边界「只读复制」）。
      */
     private val promptTap: ((String, Provider) -> Unit)? = null,
+    /**
+     * user 段抓取口（第一千三百批）：入参＝(这一步拼好的本轮用户消息原文, 当前通道)。
+     *
+     * 为什么和 [promptTap] 分开两根：459 的 system 抓取点与既有源级闸钉死（只许一处、
+     * 位置固定），一根改成「同时递两段」会破那条闸；1300 只**新增**这根平行口，默认 null
+     * ⇒ 所有既有调用点逐字节不变。注入行九个行头挂在 [rest]（本轮用户消息）末尾，
+     * 这里原样递出去，不改 738 拼装、不改请求体、不改 1185（派工单边界）。
+     */
+    private val userTap: ((String, Provider) -> Unit)? = null,
     private val log: (String) -> Unit = { RunLog.log(it) },
     /**
      * 会话任务队列（152批 F 可注入缝）：生产默认 [DefaultSessionRunQueue]（117批原实现）；
@@ -2731,6 +2740,11 @@ internal class RunEngine(
             // 位置刻意放在拼装完成之后、发请求之前：抄到的就是这一次请求的原文；
             // 它不参与任何判断——promptTap 默认 null 时这一行什么都不做。
             promptTap?.invoke(systemFinal, provider)
+            // 第一千三百批：把**这一步真正要发出去的** user 段（本轮用户消息，738 注入行挂在它末尾）
+            // 只读抄一份。位置与 system 抓取点相邻、都在发请求之前；userTap 默认 null 时什么都不做。
+            // 递的是 [rest] 原文（messages 那条 user 的 content 就是 `rest.ifBlank { "（继续）" }`），
+            // 不改拼装、不改请求体——导出器拿到的和模型看到的是同一段。
+            userTap?.invoke(rest.ifBlank { "（继续）" }, provider)
             val messages = buildList {
                 if (systemFinal.isNotBlank()) add(LlmMessage(LlmMessage.ROLE_SYSTEM, systemFinal))
                 // 图片必须挂在这一条 user 上（第二十四批 A 段的本意）。

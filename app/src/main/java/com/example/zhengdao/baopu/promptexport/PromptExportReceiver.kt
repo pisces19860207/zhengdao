@@ -40,7 +40,8 @@ class PromptExportReceiver : BroadcastReceiver() {
             if (path == null) {
                 "提示词导出：还没有捕获到任何一次请求（先跑一轮对话再来导）"
             } else {
-                "提示词导出：已写 $path（连同 ${PromptExport.META_FILE}）"
+                // 1300：本进程若也捕获过 user 段，exportLast 会连带重落 user 两份 + 结构说明。
+                "提示词导出：已写 $path（连同 ${PromptExport.META_FILE}；user 段见 ${PromptExport.USER_FILE}／${PromptExport.STRUCTURE_FILE}）"
             },
         )
     }
