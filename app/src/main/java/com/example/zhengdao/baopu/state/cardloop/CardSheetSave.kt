@@ -174,7 +174,13 @@ internal object CardSheetSave {
             }
         }
 
-        val frozen = sheet.copy(
+        // 1302：旧卡为底，只把草稿「确实有值」的格覆盖进来；草稿没值的格保留旧卡。
+        // Missing（首写）无底可合并，直接用草稿；Loaded/合并只在读卡成功时发生。
+        val merged = when (existing) {
+            is SheetLoadResult.Loaded -> mergeDraftInto(existing.sheet, sheet)
+            else -> sheet
+        }
+        val frozen = merged.copy(
             meta = SheetMeta(
                 writer = receipt.writer,
                 mode = receipt.mode,
@@ -197,6 +203,44 @@ internal object CardSheetSave {
             return SaveResult.Refused(CODE_WRITE_FAIL, "原子写失败（回读不一致或临时件建不出来）：$rel")
         }
         return SaveResult.Written(rel, revision, receipt.source(), back.sheet)
+    }
+
+    /**
+     * 1302 · 保存合并。旧卡 [base] 为底，只把草稿 [draft] 里**确实有值**的格覆盖进来；
+     * 草稿没值的格一律保留旧卡值。
+     *
+     * 「确实有值」＝该类 state=SET 且某字段的值列表非空（ZONE_COLORS 字段看 zoneColors 非空）。
+     * 草稿里 ABSENT 的类、SET 但某格空列表、或根本没这张键——都解释为「本次没碰这格」，保留旧值。
+     *
+     * **删除语义（红线的正面）**：空值／absent／被拒后无值一律不是删除，合并绝不因草稿缺格而丢旧卡值。
+     * 要删掉旧卡某格，必须走显式删格操作生成一个「带删除意图」的草稿——本合并层不替调用方删任何格；
+     * 也就是说，只有显式操作能造成删除，空值永远不能（F2 的机器落点）。
+     *
+     * 十类具名属性逐个合并，不引入 map 迭代次序；卡头 meta 由调用方按回执重写，不在这里动。
+     */
+    private fun mergeDraftInto(base: CharacterSheet, draft: CharacterSheet): CharacterSheet = base.copy(
+        identity = mergeClass(base.identity, draft.identity),
+        faceHead = mergeClass(base.faceHead, draft.faceHead),
+        skinSurface = mergeClass(base.skinSurface, draft.skinSurface),
+        body = mergeClass(base.body, draft.body),
+        bodyClosure = mergeClass(base.bodyClosure, draft.bodyClosure),
+        genital = mergeClass(base.genital, draft.genital),
+        bodyHair = mergeClass(base.bodyHair, draft.bodyHair),
+        clothing = mergeClass(base.clothing, draft.clothing),
+        voice = mergeClass(base.voice, draft.voice),
+        habits = mergeClass(base.habits, draft.habits),
+    )
+
+    /** 一类合并：旧值全留，草稿有值的键覆盖；state 由合并后是否非空决定。 */
+    private fun mergeClass(base: SheetClass, draft: SheetClass): SheetClass {
+        if (draft.state != SheetClassState.SET) return base
+        val values = LinkedHashMap(base.values)
+        draft.values.forEach { (id, v) -> if (v.isNotEmpty()) values[id] = v }
+        val zoneColors = LinkedHashMap(base.zoneColors)
+        zoneColors.putAll(draft.zoneColors)
+        val merged = values.filterValues { it.isNotEmpty() }
+        val state = if (merged.isEmpty() && zoneColors.isEmpty()) SheetClassState.ABSENT else SheetClassState.SET
+        return SheetClass(base.group, state, merged, draft.reason ?: base.reason, zoneColors)
     }
 
     /** 回执合法性：writer／mode 的取值域，以及「生成器必须带 seed」（1201 C10）。 */
