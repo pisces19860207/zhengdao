@@ -249,6 +249,23 @@ def cmd_preflight(argv: list[str]) -> int:
         elif p.returncode != 0:
             say(f"  ！check-inflight.py 异常退出（exit {p.returncode}），本次按无冲突继续", "yellow")
 
+    sec("5b. 账本状态 vs git 对账（1311 --check：行首状态该不该是「已合」，只读不写盘）")
+    if not inflight.is_file():
+        say("  ！tools/check-inflight.py 不存在，跳过账本对账", "yellow")
+    else:
+        p = subprocess.run(
+            [sys.executable, str(inflight), "--check"],
+            cwd=root, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+            text=True, encoding="utf-8", errors="replace",
+        )
+        if p.stdout and p.stdout.strip():
+            say(p.stdout.rstrip("\r\n"))  # 子脚本输出原样带出（表 + 四个数 + 只读自证）
+        if p.returncode == 1:
+            say("  ！（不阻塞开工）账本有行「git 已合但行首仍写在办」：先 --write --dry-run 看 before/after，"
+                "点头后再 --write --yes（写前自动留 在飞.md.bak）", "yellow")
+        elif p.returncode != 0:
+            say(f"  ！check-inflight.py --check 异常退出（exit {p.returncode}），本次跳过账本对账", "yellow")
+
     sec("6. 账本重复检测（防合并时「并列保留两份」：docs/FEATURE-LEDGER.md）")
     ledupe = Path(root) / "tools" / "check-ledger-dupe.py"
     if not ledupe.is_file():
