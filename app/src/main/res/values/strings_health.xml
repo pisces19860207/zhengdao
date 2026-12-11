@@ -6,9 +6,13 @@
     <string name="settings_health_run">体检一次</string>
     <string name="settings_health_run_desc">只读账本、不弹卡；跑完把单子写进决策中心（月度自动跑一次）</string>
     <!-- 单子上来就自带「体检：」前缀（HealthRun.headline），这里不再重复一个 ⇒ 真机读数：
-         「上次体检：4 处没接线、6 处未取样」，不是「上次体检：体检：…」 -->
-    <string name="settings_health_done">上次%1$s</string>
+         「上次体检：4 处没接线、6 处未取样（12-11 18:43:13）」，不是「上次体检：体检：…」。
+         1314：第二个参数是**这一趟开跑的时刻** —— headline 是确定性的，连跑两趟一字不差，
+         没有时刻用户就分不出"又跑了一趟"与"根本没跑"（1307 走查记的"点了零反应"）。 -->
+    <string name="settings_health_done">上次%1$s（%2$s）</string>
     <string name="settings_health_failed">没跑成：%1$s</string>
+    <!-- 1314：跑着的那一档 —— 点下去**当场**要有反应，不许"点完到跑完之间一个字都不变"。 -->
+    <string name="settings_health_running">正在体检…</string>
     <!-- 第四百九十九批：授权档（严格/标准/放权）的人改入口。档位只能人改（点一行循环切），
          切档落治理账；体检行与管线闸读同一份。放权档不等于没人管：硬红线照样拒、
          不可逆无回收站照样问，被放过的动作仍记账。 -->

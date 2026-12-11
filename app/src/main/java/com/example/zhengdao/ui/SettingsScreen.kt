@@ -51,6 +51,7 @@ import com.example.zhengdao.baopu.ProviderPrefs
 import com.example.zhengdao.baopu.agent.AskGovernance
 import com.example.zhengdao.baopu.agent.AskTier
 import com.example.zhengdao.baopu.inspect.HealthScheduler
+import com.example.zhengdao.core.TimeFormats
 import com.example.zhengdao.keepalive.CoroutineCrashHandler
 import com.example.zhengdao.ui.baopu.BaopuChannelSheet
 import com.example.zhengdao.ui.baopu.BaopuIntents
@@ -186,15 +187,30 @@ fun SettingsScreen() {
                 // 验收时不能等一个月 ⇒ 给一行"现在就跑"。跑的是同一条 [HealthScheduler.runNow]：
                 // 只读账本、不弹卡，结果写成账并进决策中心的延后队列。
                 // 反馈只写在这一行的 value 上（不弹 Toast／不弹卡，与体检本身的口径一致）。
+                //
+                // 1314（1307 真机走查三期「点了 3 次零反应」）：这里原来只在**跑完之后**才说话，
+                // 而且说的那句 `上次体检：N 处没接线、M 处未取样` 是**确定性的** —— 连跑两趟算出来的
+                // 一字不差 ⇒ 真机上这一行**逐像素不变**（实测 590,400 像素 0 差异，而 RunLog 证明
+                // 体检真跑了、账本 5→6 行）。用户看到的就是"点了没反应"。
+                // 两处最小补：① 跑着的时候给一档「正在体检…」（点下去当场有反应）；
+                //             ② 跑完的 note 带这一趟的**时刻**（连跑两趟分得出"又跑了一趟"）。
+                // 体检判据、落账、队列、通道配置流程一个字没动。
                 SettingRow(
                     label = stringResource(R.string.settings_health_run),
-                    value = healthNote ?: stringResource(R.string.settings_health_run_desc),
+                    value = if (healthBusy) {
+                        stringResource(R.string.settings_health_running)
+                    } else {
+                        healthNote ?: stringResource(R.string.settings_health_run_desc)
+                    },
                     valueMaxLines = 2,
                 ) {
                     if (!healthBusy) {
                         healthBusy = true
                         healthNote = null
                         scope.launch {
+                            // 时刻取**这一趟开跑前**的：与账本那行 id（health:<nowMs>）同一个量级，
+                            // 用户看到的时刻就是"我点的那一下"。
+                            val at = System.currentTimeMillis()
                             val r = withContext(Dispatchers.IO) {
                                 runCatching { HealthScheduler.runNow(ctx) }.getOrNull()
                             }
@@ -202,6 +218,7 @@ fun SettingsScreen() {
                                 r?.entry != null -> res.getString(
                                     R.string.settings_health_done,
                                     r.entry.headline,
+                                    TimeFormats.logStamp(at),
                                 )
                                 else -> res.getString(
                                     R.string.settings_health_failed,
