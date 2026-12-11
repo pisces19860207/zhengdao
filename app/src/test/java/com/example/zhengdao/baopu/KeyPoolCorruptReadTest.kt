@@ -148,8 +148,24 @@ class KeyPoolCorruptReadTest {
         val guards = src.lineSequence()
             .count { it.contains("poolWriteRefusal(") && !it.contains("internal fun") }
         assertTrue("加／删／禁用／保存四处都要先问判据，实测 $guards 处", guards >= 4)
-        assertTrue("读侧走三档 read()，不再用压成列表的 migrate",
-            src.contains("val read = KeyPool.read(p.getString(keysOf(id), null), p.getString(keyOf(id), null))"))
+        // 1304 返修复核（2026-12-12 蓝总管）：1304 把读路径从 `p.getString(...)` 换成
+        // `readKeySlot(...)`（先解密密文），这条断言的字面量随之过期。**断言的本意不变** ——
+        // 读侧仍走三档 `KeyPool.read()`、不许用把列表压扁的 `KeyPool.migrate()`。
+        // 所以：① 字面量跟着改；② 补一条只在「读侧区段」生效的反向检查。
+        // 反向检查的范围是 `fun storedKey(` 到 `fun rotateAfterFailure(` 之间：
+        // `rotateAfterFailure` 里的 `KeyPool.migrate` 是合法用法（它要拿到整池做轮换），
+        // 全仓一刀切会恒红——这是 1311/1279 那类「判据被自己的字面量骗过」的同款陷阱。
+        assertTrue(
+            "读侧走三档 read()，不再用压成列表的 migrate",
+            src.contains(
+                "val read = KeyPool.read(readKeySlot(context, keysOf(id)), readKeySlot(context, keyOf(id)))",
+            ),
+        )
+        val readZone = src.substringAfter("fun storedKey(").substringBefore("fun rotateAfterFailure(")
+        assertTrue(
+            "读侧（storedKey…keyPoolRead）不许出现压成列表的 KeyPool.migrate",
+            !readZone.contains("KeyPool.migrate("),
+        )
         listOf("addKey", "removeKey", "setKeyDisabled").forEach { fn ->
             val body = src.substringAfter("fun $fn(").substringBefore("\n    }")
             val guard = body.indexOf("poolWriteRefusal(read)")
