@@ -23,6 +23,9 @@ package com.example.zhengdao.baopu.state.appearance
 
 import com.example.zhengdao.baopu.authz.ActionStepClock
 import com.example.zhengdao.baopu.calibration.CalibrationWiring
+import com.example.zhengdao.baopu.injection.InjectionLine
+import com.example.zhengdao.baopu.injection.InjectionLineIds
+import com.example.zhengdao.baopu.injection.InjectionLines
 import java.util.concurrent.ConcurrentLinkedDeque
 
 /**
@@ -132,7 +135,16 @@ internal object AppearanceReadingRuntime {
     fun lines(): List<String> {
         val readings = readings()
         if (readings.isEmpty()) return emptyList()
-        val out = readings.map { "$LINE_HEAD ${it.line()}" }
+        val out = InjectionLines.render(readings.map { reading ->
+            InjectionLine(
+                id = InjectionLineIds.APPEARANCE_READ,
+                title = LINE_HEAD,
+                content = reading.line(),
+                source = "1042",
+                // 1042 的 Absent 自带理由：显式进 absentReason，不改既有输出字节。
+                absentReason = (reading as? AppearanceReading.Absent)?.reason ?: "",
+            )
+        })
         out.forEach { trace(it) }
         return out
     }

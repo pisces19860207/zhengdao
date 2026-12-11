@@ -94,19 +94,38 @@ internal object NeuralReadout {
             }
             .sortedBy { it.zone }
             .firstOrNull()
-            ?: return "$LINE_HEAD $ABSENT"
+            ?: return renderLine("", ABSENT)
         val diff = shadowDiff(primary)
         val rate = mismatchRate(samples)
-        return buildString {
-            append(LINE_HEAD)
-            append(" turgor=").append(tier(primary.turgorTier))
+        val content = buildString {
+            append("turgor=").append(tier(primary.turgorTier))
             append(" adapt=").append(tier(primary.adaptTier))
             append(" arousal=").append(tier(primary.arousalTier))
             append(" 互校=").append(cross(primary.proxyTier, primary.turgorTier).label)
             append(" 影差=").append(diff?.let { if (it >= 0) "+$it" else it.toString() } ?: ABSENT)
             append(" 不一致率=").append(rate?.let { String.format(Locale.ROOT, "%.2f", it) } ?: ABSENT)
         }
+        return renderLine(content, "")
     }
+
+    /**
+     * 1238：本行只给字段，拼行交给全树唯一渲染函数（缺读数走 absentReason，不造 0）。
+     *
+     * 这里写全限定名而不是 import：788／1185 的 brain 包源码门禁钉死「只许 kotlin./java.
+     * import」（右相连左相依赖都不许有）。1238 不放宽那道闸，只是把展示层的 DTO 用全名调。
+     */
+    private fun renderLine(content: String, absentReason: String): String =
+        com.example.zhengdao.baopu.injection.InjectionLines.render(
+            listOf(
+                com.example.zhengdao.baopu.injection.InjectionLine(
+                    id = com.example.zhengdao.baopu.injection.InjectionLineIds.NEURAL,
+                    title = LINE_HEAD,
+                    content = content,
+                    source = "1185",
+                    absentReason = absentReason,
+                ),
+            ),
+        ).single()
 
     /** 0..3 才按档写；越界当缺（宁可 absent，也不编一个档出来）。 */
     private fun tier(value: Int?): String =

@@ -11,6 +11,10 @@
 // 带上日期就会带数字，与判据六直接冲突；结论（[ProportionFinding]）另行带出处。
 package com.example.zhengdao.baopu.state.bodyparts
 
+import com.example.zhengdao.baopu.injection.InjectionLine
+import com.example.zhengdao.baopu.injection.InjectionLineIds
+import com.example.zhengdao.baopu.injection.InjectionLines
+
 /**
  * 一块比例块。八条不变量的读数放 [ratioBy]、身高放 [stature]，这几个只服务判据；
  * 对外只有四个档（身高／头身比／肩宽／体型）。缺项一律 null＝"未定"，不填默认值。
@@ -56,12 +60,22 @@ data class ProportionBlock(
 
     /** 唯一出口：一行四档，全行过三闸（不许数字、不许单位、不许判词）。 */
     fun line(): String {
-        val text = LINE_HEAD + " " + listOf(
+        val content = listOf(
             "身高档=" + (statureBand?.label ?: UNKNOWN),
             "头身比档=" + (headUnit?.label ?: UNKNOWN),
             "肩宽档=" + (shoulderBand?.label ?: UNKNOWN),
             "体型档=" + (build?.label ?: UNKNOWN),
         ).joinToString("；") + TAIL
+        val text = InjectionLines.render(
+            listOf(
+                InjectionLine(
+                    id = InjectionLineIds.PROPORTION,
+                    title = LINE_HEAD,
+                    content = content,
+                    source = "995",
+                ),
+            ),
+        ).single()
         ProportionGuard.rejectAll(text)
         return text
     }

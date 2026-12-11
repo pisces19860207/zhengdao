@@ -13,6 +13,9 @@
 package com.example.zhengdao.baopu.state.readback
 
 import com.example.zhengdao.baopu.body.AnatomyZone
+import com.example.zhengdao.baopu.injection.InjectionLine
+import com.example.zhengdao.baopu.injection.InjectionLineIds
+import com.example.zhengdao.baopu.injection.InjectionLines
 import com.example.zhengdao.baopu.state.form.BodyState
 import java.util.Locale
 
@@ -63,14 +66,19 @@ internal object BodyReadback {
         val shoulderCm = fmt(state.frame.ratios.shoulder.value * spec.heightCm)
         val chest = sectionWidth(state, SECTION_CHEST)
         val waist = sectionWidth(state, SECTION_WAIST)
-        return listOf(
-            "$INVARIANT_TAG ${height}cm",
-            "体脂${fat}%",
-            "肌肉档$muscle",
-            "肩峰宽${shoulderCm}cm",
-            "胸/腰:${chest}/${waist}cm",
-            "腹型/骨架/臀围:${ReadbackLines.UNWIRED}",
-        ).joinToString(" · ")
+        return renderOne(
+            id = InjectionLineIds.BODY,
+            title = INVARIANT_TAG,
+            content = listOf(
+                "${height}cm",
+                "体脂${fat}%",
+                "肌肉档$muscle",
+                "肩峰宽${shoulderCm}cm",
+                "胸/腰:${chest}/${waist}cm",
+                "腹型/骨架/臀围:${ReadbackLines.UNWIRED}",
+            ).joinToString(" · "),
+            source = "660",
+        )
     }
 
     /**
@@ -91,13 +99,28 @@ internal object BodyReadback {
      * 状态行：658 未合，四项全部留位，一个数字都不写。
      * 留位本身是判据要求的形状，不是"编造"——它明确说"未接入"。
      */
-    fun statusLine(): String = listOf(
-        "turgor", "出汗", "心率档", "疲劳",
-    ).joinToString(" · ") { "$it:${ReadbackLines.UNWIRED}" }.let { "$STATUS_TAG $it（658未合）" }
+    fun statusLine(): String = renderOne(
+        id = InjectionLineIds.STATUS,
+        title = STATUS_TAG,
+        content = listOf(
+            "turgor", "出汗", "心率档", "疲劳",
+        ).joinToString(" · ") { "$it:${ReadbackLines.UNWIRED}" } + "（658未合）",
+        source = "658",
+    )
 
     /** 词档行：13 区正名全部来自 669 词表 [zones]，本文件不含任何一个区名。 */
-    fun vocabLine(zones: List<AnatomyZone>): String =
-        "$VOCAB_TAG " + zones.joinToString("/") { it.name }
+    fun vocabLine(zones: List<AnatomyZone>): String = renderOne(
+        id = InjectionLineIds.VOCAB,
+        title = VOCAB_TAG,
+        content = zones.joinToString("/") { it.name },
+        source = "669",
+    )
+
+    /** 1238：本文件三行都只给字段，拼行交给全树唯一渲染函数（逐字节照旧）。 */
+    private fun renderOne(id: String, title: String, content: String, source: String): String =
+        InjectionLines.render(
+            listOf(InjectionLine(id = id, title = title, content = content, source = source)),
+        ).single()
 
     private fun sectionWidth(state: BodyState, id: String): String =
         sectionWidthValue(state, id).let { if (it.isNaN()) ReadbackLines.UNWIRED else fmt(it) }

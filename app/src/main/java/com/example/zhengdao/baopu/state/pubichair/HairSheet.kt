@@ -7,6 +7,10 @@
 // 自己掰正就看不到错了（错由 HairChecks 咬）。
 package com.example.zhengdao.baopu.state.pubichair
 
+import com.example.zhengdao.baopu.injection.InjectionLine
+import com.example.zhengdao.baopu.injection.InjectionLineIds
+import com.example.zhengdao.baopu.injection.InjectionLines
+
 internal object HairSheet {
 
     const val LINE_HEAD: String = "[体毛]"
@@ -16,10 +20,20 @@ internal object HairSheet {
 
     /** 体毛一行：分布／边界两轴**分列**，位点逐处写出，不合并成「形态」。 */
     fun line(claim: HairClaim): String {
-        val text = LINE_HEAD + " " + listOf(
+        val content = listOf(
             claim.declLabels(),
             "位点=" + claim.siteLabels(),
         ).joinToString("｜") + TAIL
+        val text = InjectionLines.render(
+            listOf(
+                InjectionLine(
+                    id = InjectionLineIds.HAIR,
+                    title = LINE_HEAD,
+                    content = content,
+                    source = "1010",
+                ),
+            ),
+        ).single()
         HairGuard.rejectDigits(text)
         return text
     }

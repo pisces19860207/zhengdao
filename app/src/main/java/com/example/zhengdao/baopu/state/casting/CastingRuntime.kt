@@ -13,6 +13,9 @@
 package com.example.zhengdao.baopu.state.casting
 
 import com.example.zhengdao.baopu.calibration.CalibrationWiring
+import com.example.zhengdao.baopu.injection.InjectionLine
+import com.example.zhengdao.baopu.injection.InjectionLineIds
+import com.example.zhengdao.baopu.injection.InjectionLines
 import com.example.zhengdao.baopu.state.anatomy.ExistingAnatomyMapping
 import com.example.zhengdao.baopu.state.anatomy.RegionId
 import com.example.zhengdao.baopu.state.anatomy.Resolution
@@ -82,10 +85,16 @@ internal object CastingRuntime {
     fun sceneNotes(): List<String> {
         val cards = runCatching { cardSource?.invoke() }.getOrDefault(emptyList()).orEmpty()
         if (cards.isEmpty()) return emptyList()
-        val out = ArrayList<String>(cards.size)
-        cards.forEach { card ->
-            val sheet = CastingSheet.of(card)
-            out += "$LINE_HEAD ${sheet.summary}"
+        val sheets = cards.map { CastingSheet.of(it) }
+        val out = InjectionLines.render(sheets.map { sheet ->
+            InjectionLine(
+                id = InjectionLineIds.APPEARANCE,
+                title = LINE_HEAD,
+                content = sheet.summary,
+                source = "817",
+            )
+        })
+        sheets.forEach { sheet ->
             trace("写前 role=${sheet.roleId} 档位数=${sheet.vector.size} 摘要=${sheet.summary}")
         }
         return out

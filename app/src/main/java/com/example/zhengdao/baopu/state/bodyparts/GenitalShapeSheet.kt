@@ -11,6 +11,10 @@
 // 但到了出线就会被打回：那一档的档名本来就出不了提示行。
 package com.example.zhengdao.baopu.state.bodyparts
 
+import com.example.zhengdao.baopu.injection.InjectionLine
+import com.example.zhengdao.baopu.injection.InjectionLineIds
+import com.example.zhengdao.baopu.injection.InjectionLines
+
 /**
  * 一条形状读数：五组形态档 ＋ 发育档 ＋ 时相 ＋ 几何层级。
  *
@@ -64,9 +68,19 @@ internal data class GenitalShapeBlock(
      * 全行过四闸（不许数字、不许单位、不许判词、不许三级几何词）。
      */
     fun line(): String {
-        val text = LINE_HEAD + " " + ShapeAxis.entries.joinToString("；") { axis ->
+        val content = ShapeAxis.entries.joinToString("；") { axis ->
             axis.label + "=" + labelOf(axis)
         } + "；层级=" + level.label + TAIL
+        val text = InjectionLines.render(
+            listOf(
+                InjectionLine(
+                    id = InjectionLineIds.GENITAL_SHAPE,
+                    title = LINE_HEAD,
+                    content = content,
+                    source = "867",
+                ),
+            ),
+        ).single()
         GenitalShapeGuard.rejectAll(text)
         return text
     }
