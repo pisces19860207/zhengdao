@@ -1,0 +1,76 @@
+{
+  "schema": "facts-bundle/v1",
+  "version": 1,
+  "files": [
+    {
+      "file": "anatomy-zones.json",
+      "bytes": 8388,
+      "sha256": "4610af4e91712abf1a21fd67304f93dbc3b14f74c8805ec08b5f6789dec1c05c"
+    },
+    {
+      "file": "anatomy-zones.md",
+      "bytes": 9102,
+      "sha256": "36840208d6847841b16871b055ce0e26c92f8123bc1645a887979be6589c1e76"
+    },
+    {
+      "file": "anti-slop-baseline.json",
+      "bytes": 3457,
+      "sha256": "53493767d51361722f9dfa2081ec546c46e66e98888564101416dcba5a4275de"
+    },
+    {
+      "file": "body-proportions.json",
+      "bytes": 19219,
+      "sha256": "17fd02442a05f16d9dd4789af43ef7fbaf862688a73a44a78a2734f64e60aaf9"
+    },
+    {
+      "file": "body-zones.json",
+      "bytes": 20462,
+      "sha256": "43985e13729d13326a1707c3a04da296870ab1c91f80738e89b0910eb0b15e68"
+    },
+    {
+      "file": "deictic-index.json",
+      "bytes": 17952,
+      "sha256": "8ce5366f542042c113a4a2b20d5f36dab7c35b3a4175bbc31477ac5c094bd32d"
+    },
+    {
+      "file": "deictic-index.md",
+      "bytes": 8232,
+      "sha256": "acd8b9164d25d467c0580014b9f4eb91725f28f49059d99032ee3028afb951cb"
+    },
+    {
+      "file": "fact-slices.json",
+      "bytes": 12513,
+      "sha256": "f9e5c2ab43ee75838af678419d063009da1779dfc7536f83d3d2e7d1586458ac"
+    },
+    {
+      "file": "facts.json",
+      "bytes": 27192,
+      "sha256": "8a4949a1b7ffddcf216653da1d804c3f77255645ad3d4ab65173ce3ea652474c"
+    },
+    {
+      "file": "male-body-v0.1.md",
+      "bytes": 14606,
+      "sha256": "7a8a1c0da678619a6143017a4739ea5f0e20029117e97c59c0017a359a826fe6"
+    },
+    {
+      "file": "observable-index.json",
+      "bytes": 16263,
+      "sha256": "e6b31cbd1a3db35f1f61a78dd8348034417074e92c02ef5e1a84377345a9f583"
+    },
+    {
+      "file": "observable-index.md",
+      "bytes": 11010,
+      "sha256": "68570a4ed97fc5027e8241cdf0d32f0a2d94dba06541b08ee6ec37710a542a8c"
+    },
+    {
+      "file": "silhouette-thresholds.md",
+      "bytes": 3926,
+      "sha256": "7dd841dfbfcf74a95137f274f4d5a7457656586bf8f320a3b0fb3a4113efbe1e"
+    },
+    {
+      "file": "variants.json",
+      "bytes": 7246,
+      "sha256": "ec0d7eb03fc050a4a353adebd4aee705a7c07faeac541420d0ebc61bde7f48ad"
+    }
+  ]
+}

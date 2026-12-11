@@ -36,6 +36,10 @@ class ZhengdaoApp : Application() {
             legacyLogsDir = { ZhengdaoDirs.logsDir(it) },
             adoptFile = ZhengdaoDirs::adoptFile,
         )
+        // 第一千三百零三批：facts 随包供给——首启把 assets/facts/ 的 14 件补进工作根 docs/facts/。
+        // 必须早于任何 AnatomyZones.load 消费者；只补缺失、已存在不覆盖；解析工作根与导出都在
+        // 后台线程（264 主线程读盘探针）；失败只记日志，缺文件的降级＋提示归 1292。
+        com.example.zhengdao.baopu.facts.FactsBundle.install(this)
         // 第一百六十九批 §3：完成通知只在后台发 ⇒ 这里装前台探针（只数 started，不做别的）。
         AppForeground.install(this)
         // 第六百八十五批：产物类型表自检——「台账准入 ⊆ 打开映射」这条不变式冷启断言一次。
