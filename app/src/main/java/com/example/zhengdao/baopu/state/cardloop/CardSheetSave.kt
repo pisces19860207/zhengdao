@@ -116,7 +116,7 @@ internal object CardSheetSave {
         }
         afterClaim()
         return try {
-            saveClaimed(root, sheet, receipt, target, rel)
+            saveClaimed(root, sheet, receipt, target, rel, draft.deleted)
         } finally {
             WorkScopeStore.releaseClaim(target)
         }
@@ -142,13 +142,15 @@ internal object CardSheetSave {
         else "卡实体里填了没有消费者的字段（ABSENT 只许缺席）：${absentFilled.sorted().joinToString("、")}"
     }
 
-    /** 目标独占区内：读旧卡 → 算 revision → 冻结 → 渲染 → 自读回 → 原子写。 */
+    /** 目标独占区内：读旧卡 → 算 revision → 冻结 → 合并 → 渲染 → 自读回 → 原子写。 */
     private fun saveClaimed(
         root: File,
         sheet: CharacterSheet,
         receipt: SaveReceipt,
         target: File,
         rel: String,
+        /** 1302：调用方显式表达的删除意图（[CardDraft.deleted]），合并时真删。 */
+        deleted: Set<String> = emptySet(),
     ): SaveResult {
         // 读旧卡算 revision：走装配层门面 CardSheetPort（本包不许直调 loadSheet，
         // 1207 的 R5 管的是调用点，与谁建了新包无关）。
@@ -174,10 +176,10 @@ internal object CardSheetSave {
             }
         }
 
-        // 1302：旧卡为底，只把草稿「确实有值」的格覆盖进来；草稿没值的格保留旧卡。
-        // Missing（首写）无底可合并，直接用草稿；Loaded/合并只在读卡成功时发生。
+        // 1302：旧卡为底，只把草稿「确实有值」的格覆盖进来；草稿没值的格保留旧卡，
+        // 草稿显式删掉的格（[deleted]）真删。Missing（首写）无底可合并，直接用草稿。
         val merged = when (existing) {
-            is SheetLoadResult.Loaded -> mergeDraftInto(existing.sheet, sheet)
+            is SheetLoadResult.Loaded -> mergeDraftInto(existing.sheet, sheet, deleted)
             else -> sheet
         }
         val frozen = merged.copy(
@@ -212,35 +214,46 @@ internal object CardSheetSave {
      * 「确实有值」＝该类 state=SET 且某字段的值列表非空（ZONE_COLORS 字段看 zoneColors 非空）。
      * 草稿里 ABSENT 的类、SET 但某格空列表、或根本没这张键——都解释为「本次没碰这格」，保留旧值。
      *
-     * **删除语义（红线的正面）**：空值／absent／被拒后无值一律不是删除，合并绝不因草稿缺格而丢旧卡值。
-     * 要删掉旧卡某格，必须走显式删格操作生成一个「带删除意图」的草稿——本合并层不替调用方删任何格；
-     * 也就是说，只有显式操作能造成删除，空值永远不能（F2 的机器落点）。
+     * **删除语义（R4 的正反两面）**：
+     *   · 正面：草稿 [CardDraft.deleted] 里的格是 [CardSheetEdit.clear] 记下的**显式删格意图**，
+     *     合并时真删——否则「撤回」这种显式动作会被合并层悄悄吞掉（丢弃不可见）。
+     *   · 反面：空值／absent／被拒后无值**一律不是删除**，合并绝不因草稿缺格而丢旧卡值（F2）。
+     * 两种「草稿里没有这张键」在 values 层长得一样，所以删除意图只能靠那个集合带出来；
+     * 本合并层自己从不产生删除意图，它只执行调用方显式表达过的那几条。
      *
      * 十类具名属性逐个合并，不引入 map 迭代次序；卡头 meta 由调用方按回执重写，不在这里动。
      */
-    private fun mergeDraftInto(base: CharacterSheet, draft: CharacterSheet): CharacterSheet = base.copy(
-        identity = mergeClass(base.identity, draft.identity),
-        faceHead = mergeClass(base.faceHead, draft.faceHead),
-        skinSurface = mergeClass(base.skinSurface, draft.skinSurface),
-        body = mergeClass(base.body, draft.body),
-        bodyClosure = mergeClass(base.bodyClosure, draft.bodyClosure),
-        genital = mergeClass(base.genital, draft.genital),
-        bodyHair = mergeClass(base.bodyHair, draft.bodyHair),
-        clothing = mergeClass(base.clothing, draft.clothing),
-        voice = mergeClass(base.voice, draft.voice),
-        habits = mergeClass(base.habits, draft.habits),
+    private fun mergeDraftInto(
+        base: CharacterSheet,
+        draft: CharacterSheet,
+        deleted: Set<String>,
+    ): CharacterSheet = base.copy(
+        identity = mergeClass(base.identity, draft.identity, deleted),
+        faceHead = mergeClass(base.faceHead, draft.faceHead, deleted),
+        skinSurface = mergeClass(base.skinSurface, draft.skinSurface, deleted),
+        body = mergeClass(base.body, draft.body, deleted),
+        bodyClosure = mergeClass(base.bodyClosure, draft.bodyClosure, deleted),
+        genital = mergeClass(base.genital, draft.genital, deleted),
+        bodyHair = mergeClass(base.bodyHair, draft.bodyHair, deleted),
+        clothing = mergeClass(base.clothing, draft.clothing, deleted),
+        voice = mergeClass(base.voice, draft.voice, deleted),
+        habits = mergeClass(base.habits, draft.habits, deleted),
     )
 
-    /** 一类合并：旧值全留，草稿有值的键覆盖；state 由合并后是否非空决定。 */
-    private fun mergeClass(base: SheetClass, draft: SheetClass): SheetClass {
-        if (draft.state != SheetClassState.SET) return base
+    /**
+     * 一类合并：旧值全留；草稿有值的键覆盖；[drop] 里的键真删（显式删格才进得来）。
+     * 删空的类回到 ABSENT——卡上不留一个「SET 但一格没有」的空壳。
+     */
+    private fun mergeClass(base: SheetClass, draft: SheetClass, drop: Set<String>): SheetClass {
+        val set = draft.state == SheetClassState.SET
         val values = LinkedHashMap(base.values)
-        draft.values.forEach { (id, v) -> if (v.isNotEmpty()) values[id] = v }
+        if (set) draft.values.forEach { (id, v) -> if (v.isNotEmpty()) values[id] = v }
+        drop.forEach { values.remove(it) }
         val zoneColors = LinkedHashMap(base.zoneColors)
-        zoneColors.putAll(draft.zoneColors)
+        if (set) zoneColors.putAll(draft.zoneColors)
         val merged = values.filterValues { it.isNotEmpty() }
         val state = if (merged.isEmpty() && zoneColors.isEmpty()) SheetClassState.ABSENT else SheetClassState.SET
-        return SheetClass(base.group, state, merged, draft.reason ?: base.reason, zoneColors)
+        return SheetClass(base.group, state, merged, if (set) draft.reason ?: base.reason else base.reason, zoneColors)
     }
 
     /** 回执合法性：writer／mode 的取值域，以及「生成器必须带 seed」（1201 C10）。 */

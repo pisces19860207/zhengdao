@@ -88,7 +88,12 @@ internal object CardSheetBridge {
      * 「漏标」在结构上不可能；能出错的只剩「映射表把某格说成没人读」，
      * 那一半由 [CardLoopChecks.r1Evidence] 用源码证据咬。
      */
-    fun draftOf(sheet: CharacterSheet, seed: Long? = null, version: String = ""): CardDraft {
+    fun draftOf(
+        sheet: CharacterSheet,
+        seed: Long? = null,
+        version: String = "",
+        deleted: Set<String> = emptySet(),
+    ): CardDraft {
         // 1260：分区色值也是「填了的格」——它在结构化槽里，不在 values 里，漏算就会把
         // 明明带值的 zoneColors 标成 absent（分流判据会红）。
         val mapped = sheet.groups.values.flatMap { cls ->
@@ -97,12 +102,14 @@ internal object CardSheetBridge {
         val all = SheetFields.ALL.map { it.id }
         val unknown = mapped - all.toSet()
         require(unknown.isEmpty()) { "卡上出现十类表外的字段：$unknown" }
+        // 1302：显式删掉的格不在 values 里，按缺席算；删除意图单独随 [deleted] 带出去。
         return CardDraft(
             sheet = sheet,
             mapped = mapped.toSet(),
             absent = all.toSet() - mapped.toSet(),
             seed = seed,
             version = version,
+            deleted = deleted,
         )
     }
 }

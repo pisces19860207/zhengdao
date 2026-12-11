@@ -54,7 +54,10 @@ internal object CardSheetEdit {
         // 1260：改别的格不许把同类的分区色值抹掉（结构化的那一份原样带过去）。
         val next = SheetClass(field.group, SheetClassState.SET, values, old.reason, old.zoneColors)
         val sheet = withClass(draft.sheet, field.group, next)
-        return EditResult.Applied(CardSheetBridge.draftOf(sheet, draft.seed, draft.version))
+        // 1302：又给了值＝撤销之前的删除意图（同一个 id 不许既删又填）。
+        return EditResult.Applied(
+            CardSheetBridge.draftOf(sheet, draft.seed, draft.version, deleted = draft.deleted - fieldId),
+        )
     }
 
     /**
@@ -62,6 +65,10 @@ internal object CardSheetEdit {
      *
      * 与 [set] 同一条纪律：字段必须在十类表里。这里**不查路由**——清的是已经落下的值，
      * 即便路由后来改成 ABSENT，也要允许把历史值撤掉；但只动**已存在**的键，不无中生有。
+     *
+     * 1302：这是**显式删格动作**。草稿里「没有这张键」既可能是「显式删」也可能是「本次没碰」，
+     * 保存合并分不开这两种（R4／F2 的分界正在这里）⇒ 删除意图记进 [CardDraft.deleted] 随身带走，
+     * 由 [CardSheetSave] 合并时真删。空值／缺席本身永远不算删除。
      */
     fun clear(draft: CardDraft, fieldId: String): EditResult {
         if (!SheetFields.known(fieldId)) {
@@ -69,7 +76,13 @@ internal object CardSheetEdit {
         }
         val field = SheetFields.field(fieldId)
         val old = draft.sheet.of(field.group)
-        if (fieldId !in old.values) return EditResult.Applied(draft)
+        val deleted = draft.deleted + fieldId
+        if (fieldId !in old.values) {
+            // 草稿里本来就没这格：仍把删除意图记下（旧卡上若还留着，保存时要撤掉）。
+            return EditResult.Applied(
+                CardSheetBridge.draftOf(draft.sheet, draft.seed, draft.version, deleted = deleted),
+            )
+        }
         val values = LinkedHashMap(old.values)
         values.remove(fieldId)
         val next = if (values.isEmpty() && old.zoneColors.isEmpty()) {
@@ -78,7 +91,7 @@ internal object CardSheetEdit {
             SheetClass(field.group, SheetClassState.SET, values, old.reason, old.zoneColors)
         }
         val sheet = withClass(draft.sheet, field.group, next)
-        return EditResult.Applied(CardSheetBridge.draftOf(sheet, draft.seed, draft.version))
+        return EditResult.Applied(CardSheetBridge.draftOf(sheet, draft.seed, draft.version, deleted = deleted))
     }
 
     /** 单格值校验：不合格返回理由，合格返回 null。三档各走一臂，避免单函数圈复杂度顶墙。 */

@@ -122,6 +122,17 @@ internal data class CardDraft(
     val seed: Long? = null,
     /** 生成器版本，手填卡为空串。 */
     val version: String = "",
+    /**
+     * 1302 · 这一版草稿**显式删掉**的格（R4「删除须有显式操作」的机器落点）。
+     *
+     * 只有 [CardSheetEdit.clear] 会往这里记：它是一次**显式删格动作**，意图必须与
+     * 「草稿里没这张键」区分开——后者的意思是「本次没碰这格」，保存合并时须保留旧卡值（F2）。
+     * 因为两者在 values 里长得一模一样（都没有这张键），删除意图只能靠这个集合带出去。
+     *
+     * 空值／缺席**永远**不是删除；[CardSheetEdit.set] 又把某个 id 塞回值时，会顺手从这里抹掉
+     * （改回值＝撤销删除意图）。保存时 [CardSheetSave.mergeDraftInto] 按它真删，其余一律保留。
+     */
+    val deleted: Set<String> = emptySet(),
 ) {
     init {
         require(sheet.schema.isNotBlank() && sheet.roleId.isNotBlank()) { "草稿缺卡头" }
