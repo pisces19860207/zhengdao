@@ -190,7 +190,7 @@ internal object PromptExport {
     /** 结构说明正文（纯函数、无入参、恒定文本，判据可逐行钉）。 */
     fun structureText(): String = buildString {
         appendLine("# 1300 · 提示词导出件结构说明（发版门③ 取证口）")
-        appendLine("一次请求 = system 段 ＋ user 段；本目录四个文件，一次写齐、每轮覆盖：")
+        appendLine("一次请求 = system 段 ＋ user 段；本目录五个文件，一次写齐、每轮覆盖：")
         appendLine("")
         appendLine("【system 段】$SYSTEM_FILE —— 拼好的 system 原文（人设/硬事实/规矩与坑账/运行时包）。")
         appendLine("             $META_FILE —— 该段的元信息（时间/模型/通道/协议/token/注入包版本条数/脱敏命中）。")
@@ -321,7 +321,6 @@ internal object PromptExport {
         modelId: String,
         channelId: String,
         protocol: String,
-        nowMs: Long = System.currentTimeMillis(),
     ): Boolean = captureUserTo(
         dir = dirOf(ctx),
         userText = userText,
@@ -329,7 +328,6 @@ internal object PromptExport {
         channelId = channelId,
         protocol = protocol,
         on = enabledNow(ctx),
-        nowMs = nowMs,
     )
 
     /** [captureUser] 的文件面（JVM 可测）：[on] 为假 ⇒ 一个字节都不写。 */
@@ -341,7 +339,6 @@ internal object PromptExport {
         channelId: String,
         protocol: String,
         on: Boolean,
-        nowMs: Long = System.currentTimeMillis(),
     ): Boolean {
         if (!on) return false
         val scrubbed = scrub(userText)

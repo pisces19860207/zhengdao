@@ -63,7 +63,6 @@ class PromptExportUserTest {
             channelId = "test-channel",
             protocol = "OPENAI_COMPAT",
             on = on,
-            nowMs = fixedMs,
         )
 
     private fun userBody(): String = File(dir, PromptExport.USER_FILE).readText()
