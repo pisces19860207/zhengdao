@@ -43,6 +43,14 @@ class FactsBundleTest {
     private fun sha(bytes: ByteArray): String =
         MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
 
+    /**
+     * 仓库形态：CRLF → LF（与 `tools/gen-facts-manifest.py` 同口径）。
+     * 清单按 LF 记字节数/sha，Windows 工作树检出的是 CRLF ⇒ 断言前必须归一（ci #2496 真因）。
+     */
+    private fun lf(bytes: ByteArray): ByteArray =
+        if (bytes.indexOf(0x0D) < 0) bytes
+        else bytes.toString(Charsets.UTF_8).replace("\r\n", "\n").toByteArray(Charsets.UTF_8)
+
     // ── R3：内置清单带版本 + sha256 ────────────────────────────────────────
 
     @Test
@@ -57,8 +65,9 @@ class FactsBundleTest {
             val asset = File(repo, "app/src/main/assets/facts/${e.file}").readBytes()
             val doc = File(repo, "docs/facts/${e.file}").readBytes()
             assertTrue("assets 与 docs 必须逐字相同：${e.file}", asset.contentEquals(doc))
-            assertEquals("字节数须与清单一致：${e.file}", e.bytes, asset.size.toLong())
-            assertEquals("sha256 须与清单一致：${e.file}", e.sha256, sha(asset))
+            val assetLf = lf(asset)
+            assertEquals("字节数须与清单一致（LF 形态）：${e.file}", e.bytes, assetLf.size.toLong())
+            assertEquals("sha256 须与清单一致（LF 形态）：${e.file}", e.sha256, sha(assetLf))
         }
     }
 

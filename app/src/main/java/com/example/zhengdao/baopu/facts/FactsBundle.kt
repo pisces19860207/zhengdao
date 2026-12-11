@@ -75,6 +75,18 @@ internal object FactsBundle {
         MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
 
     /**
+     * 仓库形态归一：CRLF → LF。
+     *
+     * 清单的 `bytes`／`sha256` 一律按 **LF 形态**记（`tools/gen-facts-manifest.py` 生成）。
+     * 为什么必须归一：`* text=auto` 下 Linux 检出是 LF、Windows 工作树是 CRLF，同一件差 N 个字节；
+     * 清单若按本机字节生成，Windows 打包的 assets 能过、CI 的 assets 全被判「校验不符」⇒ 一件都不导出
+     * （ci #2496 实测：8388 vs 8123，written=0）。APK 里的 assets 就是仓库形态，归一是唯一稳定的口径。
+     */
+    private fun lf(bytes: ByteArray): ByteArray =
+        if (bytes.indexOf(0x0D) < 0) bytes
+        else bytes.toString(Charsets.UTF_8).replace("\r\n", "\n").toByteArray(Charsets.UTF_8)
+
+    /**
      * 导出结果：written=本次新写；kept=已存在原样保留；rejected=校验不符未写；failed=IO 失败。
      * 只给计数与文件名，不给内容——调用方据此写一行可读日志。
      */
@@ -117,7 +129,7 @@ internal object FactsBundle {
                 kept += entry.file
                 continue
             }
-            val bytes = readAsset("$ASSETS_DIR/${entry.file}")
+            val bytes = readAsset("$ASSETS_DIR/${entry.file}")?.let { lf(it) }
             if (bytes == null || bytes.size.toLong() != entry.bytes || sha256(bytes) != entry.sha256) {
                 rejected += entry.file
                 continue

@@ -4,73 +4,73 @@
   "files": [
     {
       "file": "anatomy-zones.json",
-      "bytes": 8388,
-      "sha256": "4610af4e91712abf1a21fd67304f93dbc3b14f74c8805ec08b5f6789dec1c05c"
+      "sha256": "1574f257bc6b60624221ee1f3f9db3938e1a6ecd86207c9c57ad780e11521654",
+      "bytes": 8123
     },
     {
       "file": "anatomy-zones.md",
-      "bytes": 9102,
-      "sha256": "36840208d6847841b16871b055ce0e26c92f8123bc1645a887979be6589c1e76"
+      "sha256": "7357b39881fffa5da5d308a0f0d27e7cc2a3787909274d5e0f22d73057ae5457",
+      "bytes": 8971
     },
     {
       "file": "anti-slop-baseline.json",
-      "bytes": 3457,
-      "sha256": "53493767d51361722f9dfa2081ec546c46e66e98888564101416dcba5a4275de"
+      "sha256": "3c4d5a0a6757f998a79f7a9fa138f97ecaedae446441546de8a52125ecb2f110",
+      "bytes": 3404
     },
     {
       "file": "body-proportions.json",
-      "bytes": 19219,
-      "sha256": "17fd02442a05f16d9dd4789af43ef7fbaf862688a73a44a78a2734f64e60aaf9"
+      "sha256": "73d5ba8019aa7573ad154602f221c6e0ff53f6636b1d8dbfc1176445843640b5",
+      "bytes": 18656
     },
     {
       "file": "body-zones.json",
-      "bytes": 20462,
-      "sha256": "43985e13729d13326a1707c3a04da296870ab1c91f80738e89b0910eb0b15e68"
+      "sha256": "7f4f3239553dedd30d6b49b0b253aa03ef829945cff1e6e526d1224de88a7861",
+      "bytes": 19956
     },
     {
       "file": "deictic-index.json",
-      "bytes": 17952,
-      "sha256": "8ce5366f542042c113a4a2b20d5f36dab7c35b3a4175bbc31477ac5c094bd32d"
+      "sha256": "15a703af2c633275a4297f0eae35c532aac2734a3496f1b65d0b2c7e9481e8ee",
+      "bytes": 17648
     },
     {
       "file": "deictic-index.md",
-      "bytes": 8232,
-      "sha256": "acd8b9164d25d467c0580014b9f4eb91725f28f49059d99032ee3028afb951cb"
+      "sha256": "895b5d535b9560de743e7e659fb4b65811000ed66318aaeee8c1ca5ab9f21238",
+      "bytes": 8119
     },
     {
       "file": "fact-slices.json",
-      "bytes": 12513,
-      "sha256": "f9e5c2ab43ee75838af678419d063009da1779dfc7536f83d3d2e7d1586458ac"
+      "sha256": "1197e5eef6f42a17a8f7293835c966041d6d405a7866c4fd34ed970529ac4792",
+      "bytes": 12287
     },
     {
       "file": "facts.json",
-      "bytes": 27192,
-      "sha256": "8a4949a1b7ffddcf216653da1d804c3f77255645ad3d4ab65173ce3ea652474c"
+      "sha256": "fd14541e30d0aaa5900cef4cf7d04c9334f0ae5b9b537064620a8f25adb0b779",
+      "bytes": 26680
     },
     {
       "file": "male-body-v0.1.md",
-      "bytes": 14606,
-      "sha256": "7a8a1c0da678619a6143017a4739ea5f0e20029117e97c59c0017a359a826fe6"
+      "sha256": "766c2d3b99001ef94ca91646b26585adc056727d9b0cc318e1d3c8b50c170133",
+      "bytes": 14421
     },
     {
       "file": "observable-index.json",
-      "bytes": 16263,
-      "sha256": "e6b31cbd1a3db35f1f61a78dd8348034417074e92c02ef5e1a84377345a9f583"
+      "sha256": "ab2ae3d8233e529953965c1318081439be81c5ee4c076ddfd51faa1edd4ea602",
+      "bytes": 15795
     },
     {
       "file": "observable-index.md",
-      "bytes": 11010,
-      "sha256": "68570a4ed97fc5027e8241cdf0d32f0a2d94dba06541b08ee6ec37710a542a8c"
+      "sha256": "d81280cc69aabe27907e81f49f3301eaad34f0d5ae7c54e55c6c6bef297fe9de",
+      "bytes": 10911
     },
     {
       "file": "silhouette-thresholds.md",
-      "bytes": 3926,
-      "sha256": "7dd841dfbfcf74a95137f274f4d5a7457656586bf8f320a3b0fb3a4113efbe1e"
+      "sha256": "f3c16822aa7519bb0d4b1c1bd8aea89aed6c3cb9a751cd612bcc238a453408db",
+      "bytes": 3847
     },
     {
       "file": "variants.json",
-      "bytes": 7246,
-      "sha256": "ec0d7eb03fc050a4a353adebd4aee705a7c07faeac541420d0ebc61bde7f48ad"
+      "sha256": "998acfe18b159e4dd7f2d3d02c4e129158f58a53789c9ed2e91c3e8b25c51b8a",
+      "bytes": 7085
     }
   ]
 }

@@ -61,3 +61,19 @@
 | models/model-labels.json | GZ-AG | 模型显示名映射表（443 批：13 条映射 6 厂商，每条带 source+asOf；本仓自产、随包读一次） |
 | bridge/observe_v1.js | GZ-AG | 玄览 bridge：内置观察脚本 v1（645 批，随包 assets 一份；脚本 SHA-256 写死进端口门禁） |
 | policy/blacklist-manifest.json | GZ-AG | 抱朴黑名单唯一真源（943 批：934/935 同一口径同一处维护；随包只读，双向差集门禁对账） |
+
+| facts/anatomy-zones.json | GZ-AG | 解剖十三区事实账（1303 随包内置；docs/facts 同源） |
+| facts/anatomy-zones.md | GZ-AG | 解剖十三区人读版（1303 随包内置；docs/facts 同源） |
+| facts/anti-slop-baseline.json | GZ-AG | 反注水基线（1303 随包内置；docs/facts 同源） |
+| facts/body-proportions.json | GZ-AG | 体型比例事实账（1303 随包内置；docs/facts 同源） |
+| facts/body-zones.json | GZ-AG | 身体分区事实账（1303 随包内置；docs/facts 同源） |
+| facts/deictic-index.json | GZ-AG | 指示词索引（1303 随包内置；docs/facts 同源） |
+| facts/deictic-index.md | GZ-AG | 指示词索引人读版（1303 随包内置；docs/facts 同源） |
+| facts/fact-slices.json | GZ-AG | 事实切片表（1303 随包内置；docs/facts 同源） |
+| facts/facts.json | GZ-AG | 事实总账（1303 随包内置；docs/facts 同源） |
+| facts/male-body-v0.1.md | GZ-AG | 男性身体基准 v0.1（1303 随包内置；docs/facts 同源） |
+| facts/manifest.json | GZ-AG | facts 包清单：version＋逐件 sha256/字节数（LF 形态；tools/gen-facts-manifest.py 生成） |
+| facts/observable-index.json | GZ-AG | 可观察项索引（1303 随包内置；docs/facts 同源） |
+| facts/observable-index.md | GZ-AG | 可观察项索引人读版（1303 随包内置；docs/facts 同源） |
+| facts/silhouette-thresholds.md | GZ-AG | 轮廓阈值表（1303 随包内置；docs/facts 同源） |
+| facts/variants.json | GZ-AG | 变体表（1303 随包内置；docs/facts 同源） |
