@@ -456,4 +456,5 @@ R5 硬规七 · R6 报告首行 DONE）。
 | **1309** | `1309-早期单清算-2026-12-11.md` | 1000 号之前实际 **117 张**未完结（A 9／B 107／C 0／D 1／待判 0）；**一处改判**：902 原判 A、但 `SelfContactPairs.kt:58-62` 判同侧臂三段「天然相接不算自接触」⇒ 改 B；该销未销严格 0 条；重复单 2 对（522/678、783/892） |
 | **1286** | `1286-执行锚-交付-2026-12-10.md` | 执行锚：批准后先写「我要执行」、正常返回再写「已核对」；三态 未执行／已执行(结果未知)／已执行(已核对)，**有锚就不重做**；DB v26→v27；⚠️ 未验真机 `kill -9` 与真机老库升级 |
 | **1303** | `1303-facts随包-交付-2026-12-11.md` | 14 个 `docs/facts/*.json` 随 APK 发布（`assets/facts/`＋`manifest.json` sha256）；新 `baopu/facts/FactsBundle.kt` 首启后台补进 `<工作根>/docs/facts/`，**已存在不覆盖**；⚠️ 未跑真机（本环境无 adb） |
+| **1306** | `1306-改前证据-Key明文-2026-12-11.md`（＋`-终端取证.png`） | **改前证据（只读）**：明文 Key 在 `shared_prefs/zhengdao-baopu-provider.xml` 的 `user_keys_deepseek`／`user_keys_custom`（**同一条存两份**、sha256 前 16 位同 `281aeeec58e0abe0`），**不在 `zhengdao-settings.xml`（`sk-` = 0）**；复验判据 = **`grep -c 'sk-'` 归零 且 通道能发通一次请求** |
 <!-- 1220-TABLE-END -->
