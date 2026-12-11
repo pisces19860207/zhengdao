@@ -11,6 +11,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
 
 /**
  * 范围授权纯逻辑（ConfirmScope.kt）——无 Android、无引擎，JVM 直测。
@@ -202,6 +204,47 @@ class ConfirmScopeTest {
         assertEquals(ConfirmScope.THIS_SESSION, active.single().scope)
     }
 
+    // ── 1288：并发计数 / 审计保底 / 旁路淘汰（1285 探针 A3/A4/A6 的回归） ─────
+
+    @Test
+    fun `并发免卡放行_计数一次不丢`() {
+        val key = "browser_snapshot|{\"u\":\"https://a\"}"
+        ConfirmGrants.grant(9L, key, "browser_snapshot", ConfirmScope.THIS_SESSION)
+        val threads = 8
+        val per = 2000
+        val pool = Executors.newFixedThreadPool(threads)
+        val go = CountDownLatch(1)
+        val jobs = (0 until threads).map {
+            pool.submit {
+                go.await()
+                repeat(per) { ConfirmGrants.covers(9L, key, "browser_snapshot") }
+            }
+        }
+        go.countDown()
+        jobs.forEach { it.get() }
+        pool.shutdown()
+        assertEquals(
+            "16000 次并发放行，账本计数必须一次不丢（A3：改前峰值 15829）",
+            threads * per,
+            ConfirmGrants.activeGrants(9L).single().useCount,
+        )
+    }
+
+    @Test
+    fun `审计封顶_授权行保底不被挤空`() {
+        repeat(40) { i ->
+            ConfirmGrants.grant(11L, "browser_click|{\"i\":$i}", "browser_click", ConfirmScope.THIS_SESSION)
+        }
+        repeat(1200) { ConfirmGrants.covers(11L, "browser_click|{\"i\":0}", "browser_click") }
+        val audit = ConfirmGrants.auditFor(11L)
+        assertEquals("总量仍封顶在 500", 500, audit.size)
+        val granted = audit.count { it.decision == ConfirmAuditDecision.GRANTED }
+        assertTrue(
+            "授权行不许被 USED 挤空（A4：改前 GRANTED=0 而账本仍生效=1 ⇒ 查不到谁批的）",
+            granted >= 32,
+        )
+    }
+
     // ── 旁路：UI → 内核的作用域传递 ─────────────────────────────────────
 
     @Test
@@ -218,6 +261,18 @@ class ConfirmScopeTest {
         ConfirmScopeChoice.record("call-b", ConfirmScope.THIS_SKILL)
         assertEquals(ConfirmScope.THIS_SKILL, ConfirmScopeChoice.consume("call-b"))
         assertEquals(ConfirmScope.THIS_RUN, ConfirmScopeChoice.consume("call-a"))
+    }
+
+    @Test
+    fun `旁路满员_只清残留_不抹活卡已选范围`() {
+        ConfirmScopeChoice.record("live-card", ConfirmScope.THIS_SESSION)
+        repeat(16) { ConfirmScopeChoice.record("stray-$it", ConfirmScope.THIS_RUN) }
+        assertEquals(
+            "活卡已选的范围不许被 CAP 淘汰（A6：改前 consume(live-card)=null ⇒ 静默退化成仅这一次）",
+            ConfirmScope.THIS_SESSION,
+            ConfirmScopeChoice.consume("live-card"),
+        )
+        assertEquals("刚写进来的那条自己还在", ConfirmScope.THIS_RUN, ConfirmScopeChoice.consume("stray-15"))
     }
 
     @Test

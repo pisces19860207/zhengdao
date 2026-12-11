@@ -13,7 +13,9 @@ package com.example.zhengdao.baopu
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Collections
+import java.util.LinkedHashMap
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * 授权范围四档（派工单 §1；UI 明示，**默认仅这一次**）。
@@ -188,6 +190,17 @@ internal object ConfirmGrants {
     /** 审计上限（越界/授权都是低频事件，但手机进程不该无限长）。 */
     private const val AUDIT_CAP = 500
 
+    /**
+     * 审计里 [ConfirmAuditDecision.GRANTED] 行的保底条数（1288 定）。
+     *
+     * 为什么单独保底：AUDIT_CAP 本来是**总量**上限，`removeAt(0)` 却按时间先后一律裁，
+     * 于是一次密集放行就能把「谁授权的」全部挤出去——1285 探针 A4 实测 16000 次放行后
+     * GRANTED=0 而账本仍生效=1：授权还在用，出事了却查不到是哪次批准开的门。
+     * 授权行是本账**唯一不可再生**的事实（重批会换时间戳），所以淘汰时优先丢 USED 之类
+     * 可重新产生的流水。32 条远高于单会话的现实授权数，且只占上限的 6%，不挤占流水。
+     */
+    private const val GRANTED_FLOOR = 32
+
     private class Grant(
         val sessionId: Long,
         val key: String,
@@ -195,7 +208,14 @@ internal object ConfirmGrants {
         val scope: ConfirmScope,
         val grantedAt: Long,
     ) {
-        @Volatile var useCount: Int = 0
+        /**
+         * 免卡放行次数（**原子**：covers 可能被并行审批路径多线程同时命中）。
+         *
+         * 1285 探针 A3：`@Volatile Int` 的 `+=` 是读-改-写三步，16000 次并发实测峰值
+         * 只有 15829（1288 复跑 15825）⇒ 计数会少记。改用 [AtomicInteger] 的
+         * incrementAndGet 才是单步。
+         */
+        val useCount: AtomicInteger = AtomicInteger(0)
         @Volatile var lastUsedAt: Long = grantedAt
 
         /** 收尾类审计（撤销/失效/清单行共用一条构造；decision 说清是哪一种）。 */
@@ -206,7 +226,7 @@ internal object ConfirmGrants {
             key = key,
             scope = scope,
             decision = decision,
-            useCount = useCount,
+            useCount = useCount.get(),
         )
     }
 
@@ -227,7 +247,7 @@ internal object ConfirmGrants {
     fun covers(sessionId: Long, key: String, tool: String): Boolean {
         if (ConfirmRisk.isHighRisk(tool)) return false
         val g = sessions[sessionId]?.grants?.get(key) ?: return false
-        g.useCount += 1
+        val used = g.useCount.incrementAndGet()
         g.lastUsedAt = System.currentTimeMillis()
         record(
             ConfirmAuditEntry(
@@ -237,7 +257,7 @@ internal object ConfirmGrants {
                 key = key,
                 scope = g.scope,
                 decision = ConfirmAuditDecision.USED,
-                useCount = g.useCount,
+                useCount = used,
             ),
         )
         return true
@@ -261,7 +281,7 @@ internal object ConfirmGrants {
                 key = key,
                 scope = scope,
                 decision = ConfirmAuditDecision.GRANTED,
-                useCount = existing?.useCount ?: 0,
+                useCount = existing?.useCount?.get() ?: 0,
             ),
         )
     }
@@ -335,9 +355,25 @@ internal object ConfirmGrants {
 
     private fun record(entry: ConfirmAuditEntry) {
         val ledger = sessions.getOrPut(entry.sessionId) { SessionLedger() }
-        ledger.audit.add(entry)
-        while (ledger.audit.size > AUDIT_CAP) {
-            ledger.audit.removeAt(0)
+        // add + 裁剪要同一把锁：并行放行时两线程各自看到「没超」会一起写，封顶就失效。
+        synchronized(ledger.audit) {
+            ledger.audit.add(entry)
+            trim(ledger.audit)
+        }
+    }
+
+    /**
+     * 封顶裁剪：先丢最旧的**可再生产**流水，[ConfirmAuditDecision.GRANTED] 保底
+     * [GRANTED_FLOOR] 条（1288/A4）。
+     *
+     * 只在「整本账全是 GRANTED」时才动授权行——那时说明授权的种类自己就超过了总上限，
+     * 丢最旧的也是唯一选择；无论如何都留得住 [GRANTED_FLOOR] 条，因为
+     * [AUDIT_CAP] 远大于它。
+     */
+    private fun trim(audit: MutableList<ConfirmAuditEntry>) {
+        while (audit.size > AUDIT_CAP) {
+            val victim = audit.indexOfFirst { it.decision != ConfirmAuditDecision.GRANTED }
+            audit.removeAt(if (victim >= 0) victim else 0)
         }
     }
 }
@@ -362,21 +398,46 @@ internal object ConfirmScopeChoice {
 
     private const val CAP = 16
 
-    private val pending: ConcurrentHashMap<String, ConfirmScope> = ConcurrentHashMap()
+    /**
+     * 插入序的旁路表（LinkedHashMap）：淘汰要能确定地挑「哪一端」，不能靠哈希序碰运气。
+     * 读写全都过 [record]/[consume]/[discard]，统一 @Synchronized（本对象只在 UI→内核
+     * 的一次交互里用，锁成本可忽略）。
+     */
+    private val pending = LinkedHashMap<String, ConfirmScope>()
 
+    @Synchronized
     fun record(callId: String, scope: ConfirmScope) {
-        if (pending.size >= CAP) pending.clear()
+        if (pending.size >= CAP) evictOneStray(callId)
         pending[callId] = scope
     }
 
+    /**
+     * 满员时只清**一条非当前 callId** 的残留（1288/A6）。
+     *
+     * 原来满员 `clear()`：连活卡已选的范围一起抹（A6 实测 `consume(live-card)=null`）⇒
+     * 用户明明点了「本会话内」，内核只拿到 null，静默退化成「仅这一次」——一道**降权**，
+     * 且不留痕。
+     *
+     * 挑哪一条：从**最新**的一端挑（插入序末位优先）。当前 callId 永远不动（它就是活卡）；
+     * 更早的条目留着——它们可能正是那张选好了范围、还在等批准的卡，丢了就再也找不回来；
+     * 越新的残留越可能只是同一批点击的尾迹，卡还在屏上，重选一次即可。
+     */
+    private fun evictOneStray(callId: String) {
+        val victim = pending.keys.lastOrNull { it != callId } ?: return
+        pending.remove(victim)
+    }
+
     /** 取出并移除（没有 ⇒ null = 用户没选范围 = 仅这一次）。 */
+    @Synchronized
     fun consume(callId: String): ConfirmScope? = pending.remove(callId)
 
+    @Synchronized
     fun discard(callId: String) {
         pending.remove(callId)
     }
 
     /** 直测收尾（生产不调）。 */
+    @Synchronized
     fun resetForTest() {
         pending.clear()
     }
