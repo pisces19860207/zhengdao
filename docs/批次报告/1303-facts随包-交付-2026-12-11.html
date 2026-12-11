@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>交付报告</title><style>
+:root{--fg:#1a1a1a;--muted:#5b6470;--bg:#ffffff;--line:#e3e7ec;--accent:#0b63c5;
+--code-bg:#f5f7fa;--warn-bg:#fff8e6;--warn-line:#e6b445;--ok:#177245;--bad:#b3261e;}
+*{box-sizing:border-box}
+body{margin:0;padding:0;background:#eef1f5;color:var(--fg);
+font:15px/1.75 -apple-system,"Segoe UI","Noto Sans SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:1040px;margin:0 auto;background:var(--bg);padding:48px 56px 72px;
+box-shadow:0 1px 3px rgba(16,24,40,.08),0 12px 32px rgba(16,24,40,.06)}
+h1{font-size:27px;line-height:1.35;margin:0 0 18px;padding-bottom:14px;border-bottom:3px solid var(--accent)}
+h2{font-size:21px;margin:38px 0 14px;padding-left:11px;border-left:4px solid var(--accent)}
+h3{font-size:17px;margin:26px 0 10px;color:#243447}
+h4{font-size:15px;margin:20px 0 8px}
+p{margin:10px 0}
+hr{border:0;border-top:1px solid var(--line);margin:34px 0}
+a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(11,99,197,.3)}
+code{font-family:"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace;font-size:13px;
+background:var(--code-bg);border:1px solid var(--line);border-radius:4px;padding:1px 5px}
+pre{background:#0f1720;color:#dbe4ee;padding:16px 18px;border-radius:8px;overflow:auto;
+font-size:12.5px;line-height:1.6;margin:14px 0}
+pre code{background:none;border:0;padding:0;color:inherit;font-size:inherit}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:13.5px}
+th,td{border:1px solid var(--line);padding:8px 11px;text-align:left;vertical-align:top}
+th{background:#f2f5f9;font-weight:600;white-space:nowrap}
+tbody tr:nth-child(even){background:#fbfcfd}
+blockquote{margin:16px 0;padding:12px 16px;background:var(--warn-bg);
+border-left:4px solid var(--warn-line);border-radius:0 6px 6px 0}
+blockquote p{margin:6px 0}
+ul,ol{margin:10px 0;padding-left:26px}
+li{margin:5px 0}
+del{color:var(--muted)}
+.meta{color:var(--muted);font-size:13.5px}
+@media print{body{background:#fff}.wrap{box-shadow:none;max-width:none;padding:0}}
+</style></head><body><div class="wrap"><p>DONE · 1303 docs/facts 随包内置交付</p>
+<h1>第一千三百零三批 · <code>docs/facts/</code> 随包内置（APK 0 件 ⇒ 新装必崩）</h1>
+<ul><li>分支 <code>feat/facts-bundled</code>｜树 <code>wt-1303</code>｜开工基线 <code>origin/main = 161c5804e</code>（派工单钉的基线）；跑测期间主线前进 <code>e8fe528b6</code>→<code>57af47c65</code>→<code>c2330f695</code>，本单两次 rebase 到最新 <code>c2330f695</code>，最终 HEAD <code>89f84aa58</code>（新增的 1302/1286 只动 cardloop/agent/DB，与本单零相交，见文末&quot;基线前进&quot;）。</li><li>派工单：<code>_zd-private/docs/派工单-第一千三百零三批-facts随包内置.md</code></li><li>三选择：<strong>取 A 案（随包内置）</strong>——facts 是数据不是代码，14 件可由原文逐字打进 assets；B 案不可行（这些 json/md 是教材级口径，不是算法可确定性产出的）；C 案（用户导入）不能单独成立（新装没导入就崩，必须配 A 才不崩）。</li><li>三条硬口径：① facts 是数据，带版本＋sha256；② 缺失才写、已存在不覆盖；③ 绝不因缺文件崩（供给层不抛，降级归 1292）。</li></ul>
+<h2>一、病根 → 修法（对账 1296 设备实证）</h2>
+<table><thead><tr><th>#</th><th>病根（1296 实证）</th><th>修法与落点</th></tr></thead><tbody><tr><td>①</td><td>设备上 <code>docs/facts/</code> 14 件（anatomy-zones.json 8388B 等），APK <code>unzip -l</code> 340 条目里 <strong>0 件</strong></td><td>把 14 件逐字复制进 <code>app/src/main/assets/facts/</code>（14 件 + 清单，共 15 项；sha256/字节数逐件核过与 <code>docs/facts/</code> 相同）</td></tr><tr><td>②</td><td>崩点 <code>AnatomyZones.load:33</code>：<code>File(repoRoot, REL_PATH).readText()</code>，新装/清数据必 FileNotFound</td><td>新增供给层 <code>baopu/facts/FactsBundle.kt</code>：<code>install(context)</code> 在 <code>ZhengdaoApp.onCreate</code> 里 RunLog 之后启动后台线程，读 assets → <code>writeAtomic</code> 写到 <code>&lt;工作根&gt;/docs/facts/</code>；已存在 <code>isFile ⇒ kept</code>，绝不覆盖</td></tr><tr><td>③</td><td>版本/schema 无迹可查，升级认不出旧版</td><td><code>assets/facts/manifest.json</code>：<code>{&quot;schema&quot;:&quot;facts-bundle/v1&quot;,&quot;version&quot;:1,&quot;files&quot;:[14×(file,sha256,bytes)]}</code>；<code>parseManifest</code> fail-closed（7 类负例：schema 错/version 0/空 files/路径名/坏 sha/重复名/bytes 0 全拒）</td></tr><tr><td>④</td><td>内置件被改/被截断仍会写进工作根</td><td>导出前逐件核 字节数＋sha256；不符 ⇒ <code>rejected</code>，绝不写出；单件失败不影响其余</td></tr><tr><td>⑤</td><td>供给层若抛异常会拖垮启动</td><td><code>install</code> 整段 <code>runCatching</code> + 仅一行 RunLog；失败不阻断、不弹卡、不改 AnatomyZones（降级＋提示归 1292）</td></tr></tbody></table>
+<p><strong>为何不改 AnatomyZones</strong>：派工单边界明确&quot;不改 AnatomyZones 口径&quot;。供给做在它之外——先保证文件在工作根，load 原样读。第 8 步真读链 <code>ZoneDeficiency.explain → AnatomyZones.load</code> 逐字未动（源码门禁 R5 钉住）。</p>
+<h2>二、判据 R1–R7（全部真跑，证据等级①=真调用／②=源码门禁）</h2>
+<table><thead><tr><th>判据</th><th>结论</th><th>证据（真读数）</th></tr></thead><tbody><tr><td>R1 清数据新装 ⇒ 首启后 14 文件齐</td><td>过</td><td>JVM 用例 <code>R1清数据空工作根首启导出十四件且sha逐字对</code>：临时空工作根 → <code>export</code> → <code>written=14 / kept=0 / rejected=0 / failed=0</code>，<code>docs/facts/</code> 下 <code>listFiles().size==14</code>，逐件 sha256 对清单。R1 另钉随包资产 14 件与 <code>docs/facts/</code> 逐字节相同</td></tr><tr><td>R2 第 8 步不崩</td><td>过</td><td><code>R2首启导出后第八步读真源不崩且十三区齐</code>：导出后 <code>AnatomyZones.load(dir)</code> 返回 13 区、<code>ZoneDeficiency.explain(dir, emptySet())</code> 点名 13 区且顺序同源；负例 <code>R2负例空工作根第八步读真源必崩_证明供给不可省</code> 空根必抛（证明供给不可省）</td></tr><tr><td>R3 内置带版本＋sha256</td><td>过</td><td>清单 <code>schema=facts-bundle/v1 / version=1 / 14 件</code>，逐件 sha256+bytes 与资产逐字对；<code>R3清单锚点唯一</code> 用 <code>ContentAnchor</code> 钉 schema 锚恰一次（带负例 v9 必红）</td></tr><tr><td>R4 已存在不覆盖（用例）</td><td>过</td><td><code>R4已存在的件原样保留哪怕用户改过</code>：先放用户改过的 <code>anatomy-zones.json</code> → 导出后 <code>kept=1 / written=13</code>，用户文件内容逐字未动；变异 F2（去掉 <code>isFile</code> 闸）咬红本条</td></tr><tr><td>R5 与 1292 协作</td><td>过</td><td>源码门禁 <code>R5供给层不改AnatomyZones口径也不接降级</code>：<code>AnatomyZones.load:33</code> 与 <code>REL_PATH</code> 逐字未动；供给层不 import calibration、不定义 <code>degradeReason</code>；启动入口 <code>R5启动入口调用install且只补缺失</code> 钉 <code>ZhengdaoApp</code> 调 <code>FactsBundle.install(this)</code>、导出先判 <code>isFile</code>。<strong>分工</strong>：1292 管&quot;缺文件 ⇒ 降级＋提示不崩&quot;（另行交付），1303 只管&quot;给到&quot;；本层遇缺/校验失败只记日志不抛</td></tr><tr><td>R6 硬规七</td><td>过</td><td>新增顶层声明只有 <code>internal object FactsBundle</code> 一条，公开面零变化；<code>check-public-surface.py</code> policy 27/27 core 28/28；<code>check-entry-coverage.py --strict</code> 顶层公开面 1296／生产可达 1257（与开工基线一致，计数锁 4/4 命中，未写盘）</td></tr><tr><td>R7 首行 DONE</td><td>过</td><td>本报告首行；<code>R7报告首行DONE</code> 用例钉首行以 <code>DONE</code> 开头</td></tr></tbody></table>
+<h2>三、夹具咬红（4 个真变异，真改源码 → 真跑 Gradle → 真读红 → 字节级还原）</h2>
+<p>还原后 <code>FactsBundle.kt</code> sha256 恒为 <code>b105b60485500728886cd78cf4c05f8e5cec1a5a3bc30581da800c9ecbd8b0c7</code>（与备份同），无半改。</p>
+<table><thead><tr><th>夹具/变异</th><th>注入手法</th><th>咬到的红（哪条用例上）</th><th>红数</th></tr></thead><tbody><tr><td><strong>F1</strong> 清数据后 facts 仍空</td><td><code>export</code> 的 <code>writeAtomic(...)</code> 换成 <code>val ok = false</code></td><td><code>R1</code>、<code>R2</code>、<code>R4</code>、<code>写失败只记failed</code></td><td>9 测 4 红</td></tr><tr><td><strong>F2</strong> 覆盖了用户改过的</td><td><code>if (target.isFile)</code> 换成 <code>if (false)</code></td><td><code>R4</code>（仅此一条——R1 不红，证明其余 13 件照写）</td><td>9 测 1 红</td></tr><tr><td><strong>M3</strong> 版本闸失效</td><td><code>require(version &gt; 0)</code> → <code>&gt;= 0</code></td><td><code>R3清单负例</code>（version=0 不再被拒）</td><td>9 测 1 红</td></tr><tr><td><strong>M4</strong> sha 闸失效</td><td>校验条件去掉 <code>sha256(bytes)!=entry.sha256</code></td><td><code>F2夹具_内置件sha不符时拒绝写出</code>（等长错字节不再被拒）</td><td>9 测 1 红</td></tr></tbody></table>
+<p>红都咬在<strong>指定用例</strong>上，不只&quot;有红&quot;：F1 咬供给动作（R1/R2），F2 只咬覆盖（R4 单红），M3 只咬版本，M4 只咬 sha——证明四道锁各有独立用例守着，没有互相顶替。</p>
+<h2>四、真跑证据（Windows 11 / Gradle 9.6 / JDK 25 / <code>--max-workers=1</code> / daemon registry 隔离）</h2>
+<pre><code># 定向（首轮 16 测 1 红：ContentAnchor 的 SrcRoots 不解析 assets 路径，改直读文件后绿）
+./gradlew.bat :app:testDebugUnitTest --tests &quot;com.example.zhengdao.baopu.facts.*&quot; --offline
+  → 最终 BUILD SUCCESSFUL，16 tests / 0 failed
+
+# F1/F2/M3/M4 变异（上表）
+  → 每次 BUILD FAILED（预期红），用例级红数 4/1/1/1；四次还原后 sha 与基线一致
+
+# 全量（rebase 到 57af47c65 后 clean 跑，避免 UP-TO-DATE 假绿）
+./gradlew.bat :app:cleanTestDebugUnitTest :app:testDebugUnitTest --offline
+  → BUILD SUCCESSFUL in 29m 45s
+  → 1616 套 / 17819 tests / failures=0 / errors=0 / skipped=13
+
+# 复杂度硬墙与预算
+./gradlew.bat :app:detektReport :app:detektWall → BUILD SUCCESSFUL，188 smells（墙 188）
+python tools/check-detekt-budget.py → 通过：188/188；分区 引擎145/145 冻结UI43/44
+python tools/check-test-temp.py     → PASS：315/315（预算未升）
+python tools/check-entry-coverage.py --strict → 绿：1296/1257（4/4 命中）
+python tools/check-public-surface.py → 绿：policy 27/27 core 28/28
+python tools/check-inflight.py --paths ... → 与在飞表 2 行活动记录无相交
+python tools/check-dep-direction.py → 红 0
+python tools/check-lint-budget.py   → 0/0/0/0（基线未抬高，无压制；另 2 条网络/版本类不计预算）
+./gradlew.bat :app:lintDebug        → BUILD SUCCESSFUL in 30m 34s
+
+# 最后一次 rebase（c2330f695）后复跑定向，确认主线前进零影响
+./gradlew.bat :app:testDebugUnitTest --tests &quot;com.example.zhengdao.baopu.facts.*&quot; --offline
+  → BUILD SUCCESSFUL in 3m 34s（16 测全绿）</code></pre>
+<h2>五、R1 的 <code>ls</code> 读数（JVM 空工作根导出后，贴实测）</h2>
+<p><code>export</code> 向 <code>java.io.tmpdir/zd1303-facts-&lt;nanoTime&gt;/docs/facts/</code> 写入后逐件读回，14 件文件名＋字节数（与 <code>docs/facts/</code> 逐字节同、sha256 逐件对清单）：</p>
+<pre><code>anatomy-zones.json 8388B      anatomy-zones.md 9102B
+anti-slop-baseline.json 3457B body-proportions.json 19219B
+body-zones.json 20462B        deictic-index.json 17952B
+deictic-index.md 8232B        fact-slices.json 12513B
+facts.json 27192B             male-body-v0.1.md 14606B
+observable-index.json 16263B  observable-index.md 11010B
+silhouette-thresholds.md 3926B variants.json 7246B</code></pre>
+<p>合计 14 件；<code>written=14 / kept=0 / rejected=0 / failed=0</code>。清单本身 2212B（单独在 assets，不导出到工作根）。</p>
+<h2>六、诚实边界</h2>
+<ul><li><strong>未在真机跑</strong>：本环境 <code>adb</code> 不在 PATH、也没有连接设备 ⇒ R1/R2 用 JVM 真调用（临时工作根＋仓内 assets 直读）代替真机；生产链 <code>ZhengdaoApp.install → BaopuRuntime.workspaceRoot → export</code> 的&quot;首启后台导出&quot;行为由源码门禁钉住，但没有真机 <code>ls</code> 截图。这是本单最大的证据缺口，明说在此。</li><li><strong>导出时机</strong>：<code>install</code> 在 <code>ZhengdaoApp.onCreate</code> 起后台线程（遵守 264 主线程零读盘探针），不保证在任何第 8 步点击之前<strong>瞬时</strong>完成；但供给层是幂等的，且 1292 的降级保证&quot;即使还没给到也不崩&quot;——两单合起来闭合。</li><li><strong>版本语义</strong>：<code>version</code> 目前只用于识别/日志（&quot;升级能识别旧版&quot;已落地：清单带版本、解析拒 version≤0、日志打印 <code>v1</code>）；升级时若清单版本变化但目标文件已存在，按&quot;已存在不覆盖&quot;保留用户版，不强制刷新——这是派工单②的明确要求。</li><li><strong>lint</strong>：真跑 <code>:app:lintDebug</code> BUILD SUCCESSFUL（30m34s），预算 0/0/0/0、无压制、基线未抬高。</li><li><strong>基线前进</strong>：本单跑测期间 <code>origin/main</code> 从钉的 <code>161c5804e</code> 前进 5 笔到 <code>c2330f695</code>（1302 cardloop 两笔、1286 agent/DB 两笔、1287 测试修复一笔等），全部与 facts 供给链零相交；两次 rebase 均无冲突，最后一次 rebase 后定向 16 测复跑仍全绿。全量 17819/0、detekt 188/188、lint 0/0 的读数取自 <code>57af47c65</code> 基座；<code>c2330f695</code> 基座只复跑了定向测试（主线新增的是别处代码，未重跑 30 分钟全量三闸——按证据等级如实说明）。</li><li>分支 <code>feat/facts-bundled</code> 已提交（最终 <code>89f84aa58</code>，rebase 在 <code>c2330f695</code> 之上），<strong>未推、未建 PR</strong>；合并权在蓝总管。</li></ul></div></body></html>
