@@ -73,6 +73,35 @@ internal object CardLoopVerify {
         }
     }
 
+    /**
+     * 1320 · 卡值摘要的读侧原料：字段 id → 卡上的首值（缺就不出现，不补默认）。
+     *
+     * **只对从磁盘读回的 sheet 调用**（[reloaded] 的返回）：这是「值来自读盘」的机器约束——
+     * 本函数不碰草稿、不碰内存里的 draft，1320 的 UI 摘要因此拿不到没落盘的数。
+     * 值一个不改写，`176` 就是卡里写的 `176`（界面不自己算）。
+     */
+    fun values(sheet: CharacterSheet): Map<String, String> {
+        val out = LinkedHashMap<String, String>()
+        sheet.groups.forEach { (_, cls) ->
+            SheetFields.ofGroup(cls.group).forEach { f ->
+                if (f.kind == SheetFieldKind.ZONE_COLORS) return@forEach
+                cls.of(f.id).firstOrNull()?.takeIf { it.isNotBlank() }?.let { out[f.id] = it }
+            }
+        }
+        return out
+    }
+
+    /**
+     * 1320 · 卡头四件：谁写的／哪天／seed／第几版。缺就是 null（不补默认、不写 0 装成有值）。
+     * revision 只有在 >0 时才算「有值」——空模板的 0 是「还没被谁写过」，不是第 0 版。
+     */
+    fun metaParts(sheet: CharacterSheet): Map<String, String?> = linkedMapOf(
+        "revision" to sheet.meta.revision.takeIf { it > 0 }?.toString(),
+        "seed" to sheet.meta.seed?.toString(),
+        "writer" to sheet.meta.writer,
+        "asOf" to sheet.meta.asOf,
+    )
+
     /** 「source 冻结」那一行：卡从哪来、谁写的、哪天、第几版。报告与测试共用。 */
     fun frozenLine(sheet: CharacterSheet): String {
         val m = sheet.meta

@@ -30,6 +30,9 @@
     <string name="baopu_cardui_reload_same">Restart OK: both reads are byte-identical.</string>
     <string name="baopu_cardui_reload_diff">Restart mismatch: %1$s</string>
     <string name="baopu_cardui_reload_action">Check after restart</string>
+    <string name="baopu_cardui_summary_title">Card values</string>
+    <string name="baopu_cardui_summary_source">%1$s | source: %2$s</string>
+    <string name="baopu_cardui_summary_frozen">Frozen markers (revision / seed / who wrote / when)</string>
     <string name="baopu_cardui_change">Set</string>
 
     <!-- 1305: (1) invalid value explains itself in place (2) buttons name the action (3) save reports on the spot -->

@@ -408,7 +408,7 @@ private fun FreezeStep(saveMsg: String) {
     Text(stringResource(R.string.baopu_cardui_frozen), style = MaterialTheme.typography.labelSmall)
 }
 
-/** ⑧ 重开校验：两次读回逐字比；state=null 时点名缺失区 + 两道门 + 下一步。 */
+/** ⑧ 重开校验：两次读回逐字比；1320 起把**读回的卡值摘要**上屏；state=null 时点名缺失区＋两道门＋下一步。 */
 @Composable
 private fun ReloadStep(
     root: File,
@@ -433,7 +433,10 @@ private fun ReloadStep(
         modifier = Modifier.fillMaxWidth(),
     ) { Text(stringResource(R.string.baopu_cardui_reload_action)) }
     when (reload) {
-        is ReloadOutcome.Same -> Text(stringResource(R.string.baopu_cardui_reload_same), style = MaterialTheme.typography.bodySmall)
+        is ReloadOutcome.Same -> {
+            Text(stringResource(R.string.baopu_cardui_reload_same), style = MaterialTheme.typography.bodySmall)
+            CardValueBlock(reload.summary)
+        }
         is ReloadOutcome.Refused -> Text(
             text = stringResource(R.string.baopu_cardui_reload_diff, reload.why),
             style = MaterialTheme.typography.bodySmall,
@@ -442,6 +445,50 @@ private fun ReloadStep(
         null -> Unit
     }
     explain?.let { NullStateBlock(it) }
+}
+
+/**
+ * 1320 · 卡值摘要块：标题＋来源＋每行「中文名：值〔生效／暂不生效〕」＋冻结四件。
+ * 值全部来自 [com.example.zhengdao.baopu.state.cardsetup.CardValueSummary]（读盘），
+ * 本块只排版，不算值、不补「正常／默认」。
+ */
+@Composable
+private fun CardValueBlock(summary: com.example.zhengdao.baopu.state.cardsetup.CardValueSummary) {
+    Spacer(Modifier.height(8.dp))
+    Text(stringResource(R.string.baopu_cardui_summary_title), style = MaterialTheme.typography.titleSmall)
+    Text(
+        text = stringResource(R.string.baopu_cardui_summary_source, summary.rel, summary.source),
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    summary.rows.forEach { ValueRow(it) }
+    Spacer(Modifier.height(4.dp))
+    Text(stringResource(R.string.baopu_cardui_summary_frozen), style = MaterialTheme.typography.labelSmall)
+    summary.frozen.forEach { ValueRow(it) }
+}
+
+/** 一行卡值：值原样显示；[CardValueRow.effective] 非空才带生效标记（卡头项不带）。 */
+@Composable
+private fun ValueRow(row: com.example.zhengdao.baopu.state.cardsetup.CardValueRow) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 28.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = stringResource(R.string.baopu_cardui_field_value, row.cn, row.value),
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.weight(1f),
+        )
+        row.effective?.let { on ->
+            Text(
+                text = stringResource(if (on) R.string.baopu_cardui_effective else R.string.baopu_cardui_not_effective),
+                style = MaterialTheme.typography.labelSmall,
+                color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
 }
 
 /** state=null 的说明块：缺区中文名 + 两道门 + 下一步，三件都显示。 */

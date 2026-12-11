@@ -31,6 +31,10 @@
     <string name="baopu_cardui_reload_same">重开一致：两次读回逐字相同。</string>
     <string name="baopu_cardui_reload_diff">重开不一致：%1$s</string>
     <string name="baopu_cardui_reload_action">重开校验</string>
+    <!-- 1320 · 第 8 步把卡值摘要上屏（值来自读盘；缺值写"—"；无读者标"暂不生效"） -->
+    <string name="baopu_cardui_summary_title">卡值摘要</string>
+    <string name="baopu_cardui_summary_source">%1$s｜来源：%2$s</string>
+    <string name="baopu_cardui_summary_frozen">冻结标记（第几版／seed／谁写的／哪天）</string>
     <string name="baopu_cardui_change">改</string>
 
     <!-- 1305：① 非法值当场说原因 ② 按钮只写动作 ③ 点保存当场给回执 -->

@@ -72,6 +72,58 @@ internal data class EditItem(
 /** 一条流程回执：每一步都留下可贴进报告的读数行。 */
 internal data class SetupTrace(val step: SetupStep, val line: String)
 
+/**
+ * 1320 · 卡值摘要的一行。
+ *
+ * [cn] 是 SheetFields 的字段中文名（世界模型给的，UI 不写死）；[value] 是卡里原样的值，
+ * **缺值一律 [VALUE_MISSING]**——不许「正常／默认」这种拿话术补空缺；
+ * [effective] 是字段路由的投影：false＝660 读不到，UI 必须标「暂不生效」；
+ * null＝卡头项（rev／seed／谁写的／哪天），不适用「生效」这一说法。
+ */
+internal data class CardValueRow(
+    val fieldId: String?,
+    val cn: String,
+    val value: String,
+    val effective: Boolean?,
+) {
+    init {
+        require(cn.isNotBlank()) { "摘要行缺中文名" }
+        require(value.isNotBlank()) { "摘要行的值不许空——缺值写 $VALUE_MISSING" }
+    }
+
+    /** 这一行给 UI 的显示文案（值原样，不换算）。 */
+    fun line(): String = "$cn：$value"
+}
+
+/**
+ * 1320 · 卡值摘要。**全部值来自一次磁盘读回**：[source] 逐字标来源，R5／F2 咬它
+ * （把来源改成草稿即红——摘要不是拿内存 draft 拼出来的）。
+ * [rows] 是卡值（≥5 项才判过），[frozen] 是卡头冻结标记（rev／seed／谁写的／哪天）。
+ */
+internal data class CardValueSummary(
+    val rel: String,
+    val rows: List<CardValueRow>,
+    val frozen: List<CardValueRow>,
+    val source: String,
+) {
+    /** 一行读数：报告与测试共用（「暂不生效」在行内显式标出）。 */
+    fun line(): String = buildString {
+        append("卡值 ").append(rel).append("｜来源=").append(source).append("｜")
+        append(rows.joinToString("｜") { it.line() + if (it.effective == false) "（$VALUE_NO_EFFECT）" else "" })
+        append("｜")
+        append(frozen.joinToString("｜") { it.line() })
+    }
+}
+
+/** 缺值的唯一写法（R3／F3：不许「正常／默认」）。 */
+internal const val VALUE_MISSING: String = "—"
+
+/** 无读者格的唯一标签（R4：与 UI 字符串逐字同源）。 */
+internal const val VALUE_NO_EFFECT: String = "暂不生效"
+
+/** 摘要来源：从磁盘读回。只有这个值能过 R5（草稿即红）。 */
+internal const val VALUE_SOURCE_DISK: String = "card:disk"
+
 /** state=null 的降级说明：三件必须同时有（R6／F4）。 */
 internal data class NullStateExplain(
     /** 卡上已经填了色值的 zoneId。 */

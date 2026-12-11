@@ -58,6 +58,22 @@ internal object CardSetupFlow {
     val EDIT_FIELD_IDS: List<String> = listOf("heightCm", "bodyFatPct", "activity")
 
     /**
+     * 1320 · 第 8 步摘要显示哪几格：三数值＋四习惯格。
+     * 吸烟／饮酒／作息档是 1266 判「暂不读」的格（无闭集、无读者），摘要照样列出、缺值显示
+     * [VALUE_MISSING]，并标「暂不生效」——显示它们不是让用户去填（编辑闸照旧拒 ABSENT 格）。
+     */
+    val SUMMARY_FIELD_IDS: List<String> =
+        listOf("heightCm", "weightKg", "bodyFatPct", "activity", "smoking", "drinking", "schedule")
+
+    /** 1320 · 卡头四件的显示名（rev／seed／谁写的／哪天）；值由 1250 从卡头取，不补默认。 */
+    private val META_ROWS: List<Pair<String, String>> = listOf(
+        "revision" to "第几版",
+        "seed" to "seed",
+        "writer" to "谁写的",
+        "asOf" to "哪天",
+    )
+
+    /**
      * ③ 生成提案预览。seed 逐字进 proposal.line()（1202 的既有快照），UI 显示这一行即可，
      * 不另造 seed 显示逻辑。生成同样要显式授权（1202 的第一道闸）。
      */
@@ -127,9 +143,12 @@ internal object CardSetupFlow {
 
     /**
      * ⑧ 重开后一致：两次各自 new File（不复用对象），各取快照，逐字比。
-     * 返回两次读数供报告贴；不一样就报红码，不静默。
+     * 1320：两次读回后再各算一张**卡值摘要**（值来自磁盘），摘要也逐项比——
+     * 「同 seed、同 rev」不是看内存草稿，是看两次从卡文件读回来的同一份值。
+     * 返回两次读数与摘要供 UI 显示、报告贴。
      */
     fun reloadTwice(rootPath: String, work: String, roleId: String): ReloadOutcome {
+        val rel = com.example.zhengdao.baopu.state.cardsheet.CardSheetTemplate.cardRelPath(work, roleId)
         val first = CardLoopVerify.reloaded(File(rootPath), work, roleId)
             ?: return ReloadOutcome.Refused(CODE_RELOAD_MISSING, "第一次重开读不回卡")
         val snap1 = CardLoopVerify.snapshot(first)
@@ -139,7 +158,43 @@ internal object CardSetupFlow {
         if (snap1 != snap2) {
             return ReloadOutcome.Refused(CODE_RELOAD_DIFF, "两次重开快照不同：$snap1 ≠ $snap2")
         }
-        return ReloadOutcome.Same(snap1, snap2, CardLoopVerify.frozenLine(second))
+        val summary1 = summaryOf(rel, CardLoopVerify.values(first), CardLoopVerify.metaParts(first))
+        val summary2 = summaryOf(rel, CardLoopVerify.values(second), CardLoopVerify.metaParts(second))
+        if (summary1.rows != summary2.rows || summary1.frozen != summary2.frozen) {
+            return ReloadOutcome.Refused(
+                CODE_RELOAD_DIFF,
+                "两次读回的卡值不同：${summary1.line()} ≠ ${summary2.line()}",
+            )
+        }
+        return ReloadOutcome.Same(snap1, snap2, CardLoopVerify.frozenLine(second), summary2)
+    }
+
+    /**
+     * 1320 · 卡值摘要：**只吃读盘取回的原料**（[values]／[meta] 来自
+     * [CardLoopVerify.values]／[CardLoopVerify.metaParts]，即 [CardLoopVerify.reloaded] 的卡），
+     * 中文名取 SheetFields、生效性取字段路由（READ 才算生效）。UI 一个值都不自己算，
+     * 缺值一律 [VALUE_MISSING]、不补「正常／默认」。
+     */
+    fun summaryOf(rel: String, values: Map<String, String>, meta: Map<String, String?>): CardValueSummary {
+        val rows = SUMMARY_FIELD_IDS.map { id ->
+            val f = SheetFields.field(id)
+            CardValueRow(
+                fieldId = id,
+                cn = f.cn,
+                value = values[id]?.takeIf { it.isNotBlank() } ?: VALUE_MISSING,
+                effective = SheetConsumerTable.cell(id).route ==
+                    com.example.zhengdao.baopu.state.cardloop.FieldRoute.READ,
+            )
+        }
+        val frozen = META_ROWS.map { (key, cn) ->
+            CardValueRow(
+                fieldId = null,
+                cn = cn,
+                value = meta[key]?.takeIf { it.isNotBlank() } ?: VALUE_MISSING,
+                effective = null,
+            )
+        }
+        return CardValueSummary(rel, rows, frozen, VALUE_SOURCE_DISK)
     }
 
     /** 身子状态与降级原因：UI 不自己算，一律问 660 装配层。 */
@@ -170,9 +225,16 @@ internal sealed interface SaveOutcome {
     data class Refused(val code: String, val why: String) : SaveOutcome
 }
 
-/** ⑧ 重载结果。 */
+/** ⑧ 重载结果（1320：带一张从磁盘读回的卡值摘要）。 */
 internal sealed interface ReloadOutcome {
-    data class Same(val first: String, val second: String, val frozen: String) : ReloadOutcome
+    data class Same(
+        val first: String,
+        val second: String,
+        val frozen: String,
+        /** 1320 · 卡值摘要：来源标 card:disk，UI 只渲染、不算值。 */
+        val summary: CardValueSummary,
+    ) : ReloadOutcome
+
     data class Refused(val code: String, val why: String) : ReloadOutcome
 }
 
