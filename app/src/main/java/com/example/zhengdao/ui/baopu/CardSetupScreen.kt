@@ -11,9 +11,16 @@
 //
 // 追加（承 1260）：state=null 时第 8 步显示 [NullStateBlock]——点名缺失区中文名、说两道门、给下一步。
 //
+// 追加（承 1305，病根见 1290 §2 / 1298 复现矩阵）：
+//   ① 第 4 步被拒不再静默——拒因（CardSheetEdit 的 why）当场红字落在那一行下面；
+//   ② 按钮只写动作（「保存这版卡」／「重开校验」），结论只出现在结果行；
+//   ③ 第 6 步点保存当场给回执：先「保存中…」，落盘完把路径/版次/来源或拒因写在按钮下方。
+//   判定一个字没改：仍是 1250 的 CardSheetEdit／CardSheetSave，1267 的三道闸不动。
+//
 // 复杂度纪律：每一步一个独立 @Composable 小函数，主函数只做状态路由（detektWall 圈复杂度 ≤15）。
 package com.example.zhengdao.ui.baopu
 
+import android.content.Context
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -35,6 +42,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,6 +54,7 @@ import com.example.zhengdao.R
 import com.example.zhengdao.baopu.BaopuRuntime
 import com.example.zhengdao.baopu.calibration.WorkScopeSelection
 import com.example.zhengdao.baopu.state.cardloop.CardDraft
+import com.example.zhengdao.baopu.state.cardloop.EditResult
 import com.example.zhengdao.baopu.state.cardsetup.CardSetupFlow
 import com.example.zhengdao.baopu.state.cardsetup.EditItem
 import com.example.zhengdao.baopu.state.cardsetup.Grant
@@ -56,8 +65,12 @@ import com.example.zhengdao.baopu.state.cardsetup.SaveOutcome
 import com.example.zhengdao.baopu.state.cardsetup.SETUP_AS_OF
 import com.example.zhengdao.baopu.state.cardsetup.SetupStep
 import com.example.zhengdao.baopu.state.cardsetup.ZoneDeficiency
+import com.example.zhengdao.keepalive.CoroutineCrashHandler
 import com.example.zhengdao.ui.SectionCard
 import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** 设置页那一节：一行说明 ＋ 一个入口按钮；点开进八步向导。 */
 @Composable
@@ -93,6 +106,8 @@ private fun CardSetupDialog(onClose: () -> Unit) {
     var draft by remember { mutableStateOf<CardDraft?>(null) }
     var grant by remember { mutableStateOf(Grant.NONE) }
     var saveMsg by remember { mutableStateOf("") }
+    // 1305①：第 4 步的拒因按字段挂在这里，当场显示；不再借 saveMsg（那只在第 7 步出现）。
+    var editNote by remember { mutableStateOf<FieldNote?>(null) }
     var reload by remember { mutableStateOf<ReloadOutcome?>(null) }
     var explain by remember { mutableStateOf<NullStateExplain?>(null) }
 
@@ -118,13 +133,8 @@ private fun CardSetupDialog(onClose: () -> Unit) {
                         proposal = view
                         if (view is ProposalView.Ready) draft = view.draft
                     }
-                    SetupStep.EDIT -> EditStep(draft) { fieldId, value ->
-                        draft?.let { d ->
-                            when (val r = CardSetupFlow.edit(d, fieldId, value)) {
-                                is com.example.zhengdao.baopu.state.cardloop.EditResult.Applied -> draft = r.draft
-                                is com.example.zhengdao.baopu.state.cardloop.EditResult.Refused -> saveMsg = r.why
-                            }
-                        }
+                    SetupStep.EDIT -> EditStep(draft, editNote) { fieldId, value ->
+                        applyEdit(draft, fieldId, value, onDraft = { draft = it }, onNote = { editNote = it })
                     }
                     SetupStep.CONFIRM -> ConfirmStep(grant) { grant = it }
                     SetupStep.SAVE -> SaveStep(draft, grant, root, work, roleId, proposal, onSaved = { saveMsg = it })
@@ -230,19 +240,23 @@ private fun GenerateStep(
 
 /** ④ 逐字段编辑（先三项）：effective=false 的格标「暂不生效」——硬口径③的 UI 落点。 */
 @Composable
-private fun EditStep(draft: CardDraft?, onEdit: (String, String) -> Unit) {
+private fun EditStep(draft: CardDraft?, note: FieldNote?, onEdit: (String, String) -> Unit) {
     Text(stringResource(R.string.baopu_cardui_s4), style = MaterialTheme.typography.titleSmall)
     Spacer(Modifier.height(4.dp))
     val items: List<EditItem> = draft?.let { CardSetupFlow.editItems(it) }.orEmpty()
-    items.forEach { item -> EditRow(item, onEdit) }
+    items.forEach { item ->
+        // 拒因只挂在被拒的那一格下面，不串到别的格。
+        EditRow(item, note = note?.takeIf { it.fieldId == item.fieldId }?.why, onEdit = onEdit)
+    }
 }
 
 /**
  * 一行编辑项：左侧「中文名：当前值」，右侧生效标记（生效／暂不生效）。
  * 可编辑的三项点开有档位/输入；只读的提案三轴只显示，不收编辑（但它「暂不生效」必须可见）。
+ * 1305①：这一格被拒时，红字就落在这行下面——理由来自 CardSheetEdit 的 why，不许静默。
  */
 @Composable
-private fun EditRow(item: EditItem, onEdit: (String, String) -> Unit) {
+private fun EditRow(item: EditItem, note: String?, onEdit: (String, String) -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -276,10 +290,20 @@ private fun EditRow(item: EditItem, onEdit: (String, String) -> Unit) {
             onValueChange = { text = it },
             label = { Text(item.cn) },
             singleLine = true,
+            isError = note != null,
             modifier = Modifier.fillMaxWidth(),
             trailingIcon = {
-                TextButton(onClick = { if (text.isNotBlank()) onEdit(item.fieldId, text) }) { Text(stringResource(R.string.baopu_cardui_change)) }
+                // 空串也交给判定层：它会给「要么给值，要么 absent」的理由，UI 不吞点击。
+                TextButton(onClick = { onEdit(item.fieldId, text) }) { Text(stringResource(R.string.baopu_cardui_change)) }
             },
+        )
+    }
+    // 1305①：拒因一行，红字，紧贴被拒的那一格。
+    note?.let {
+        Text(
+            text = stringResource(R.string.baopu_cardui_edit_refused, it),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.error,
         )
     }
 }
@@ -300,7 +324,13 @@ private fun ConfirmStep(grant: Grant, onGrant: (Grant) -> Unit) {
     }
 }
 
-/** ⑥ 保存：只在确认态落盘；结果逐字显示（路径/版次/来源）。 */
+/**
+ * ⑥ 保存：只在确认态落盘；**点完当场回执**（1305③）。
+ *
+ * 按钮只写动作（「保存这版卡」），不写结论；落盘在 IO 线程上跑，先把「保存中…」交给界面，
+ * 再把结局（路径/版次/来源，或拒因）写在按钮下方——结果态才有结论，按钮上没有。
+ * 换了一版草稿就清掉旧回执：旧回执留着，等于替这一版先宣布结果。
+ */
 @Composable
 private fun SaveStep(
     draft: CardDraft?,
@@ -311,23 +341,62 @@ private fun SaveStep(
     proposal: ProposalView?,
     onSaved: (String) -> Unit,
     ) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope { CoroutineCrashHandler }
+    var phase by remember(draft) { mutableStateOf<SavePhase>(SavePhase.Idle) }
+
     Text(stringResource(R.string.baopu_cardui_s6), style = MaterialTheme.typography.titleSmall)
     Spacer(Modifier.height(4.dp))
     Button(
         onClick = {
             val d = draft ?: return@Button
-            if (work.isNullOrBlank()) return@Button
+            if (work.isNullOrBlank() || phase is SavePhase.Saving) return@Button
+            phase = SavePhase.Saving
             val seed = (proposal as? ProposalView.Ready)?.proposal?.seed
-            when (val w = CardSetupFlow.save(root, d, grant, SETUP_AS_OF, seed)) {
-                is SaveOutcome.Written -> onSaved(
-                    "已保存：" + w.rel + "｜rev=" + w.revision + "｜" + w.source,
-                )
-                is SaveOutcome.Refused -> onSaved(w.code + "：" + w.why)
+            scope.launch {
+                val outcome = withContext(Dispatchers.IO) {
+                    CardSetupFlow.save(root, d, grant, SETUP_AS_OF, seed)
+                }
+                val line = receiptLine(ctx, outcome)
+                phase = if (outcome is SaveOutcome.Written) SavePhase.Done(line) else SavePhase.Failed(line)
+                onSaved(line)
             }
         },
         modifier = Modifier.fillMaxWidth(),
-        enabled = draft != null && grant == Grant.CONFIRMED,
-    ) { Text(stringResource(R.string.baopu_cardui_s6)) }
+        enabled = draft != null && grant == Grant.CONFIRMED && phase !is SavePhase.Saving,
+    ) { Text(stringResource(R.string.baopu_cardui_save_action)) }
+    SaveFeedback(phase)
+}
+
+/** 保存那一步的结果态：保存中…／成功行／拒因行。三种都当场可见。 */
+@Composable
+private fun SaveFeedback(phase: SavePhase) {
+    when (phase) {
+        SavePhase.Idle -> Unit
+        SavePhase.Saving -> Text(
+            text = stringResource(R.string.baopu_cardui_saving),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        is SavePhase.Done -> Text(
+            text = phase.line,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.primary,
+        )
+        is SavePhase.Failed -> Text(
+            text = phase.line,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.error,
+        )
+    }
+}
+
+/** 保存结局 → 一行回执。成功与失败都带成因，不吞。 */
+private fun receiptLine(ctx: Context, outcome: SaveOutcome): String = when (outcome) {
+    is SaveOutcome.Written ->
+        ctx.getString(R.string.baopu_cardui_saved, outcome.rel, outcome.revision, outcome.source)
+    is SaveOutcome.Refused ->
+        ctx.getString(R.string.baopu_cardui_error, outcome.code, outcome.why)
 }
 
 /** ⑦ 冻结回执（显示保存那一步的地脚）。 */
@@ -362,7 +431,7 @@ private fun ReloadStep(
             onChecked(r, e)
         },
         modifier = Modifier.fillMaxWidth(),
-    ) { Text(stringResource(R.string.baopu_cardui_reload_same)) }
+    ) { Text(stringResource(R.string.baopu_cardui_reload_action)) }
     when (reload) {
         is ReloadOutcome.Same -> Text(stringResource(R.string.baopu_cardui_reload_same), style = MaterialTheme.typography.bodySmall)
         is ReloadOutcome.Refused -> Text(
@@ -386,6 +455,35 @@ private fun NullStateBlock(explain: NullStateExplain) {
     )
     Text(explain.twoGates, style = MaterialTheme.typography.labelSmall)
     Text(explain.nextStep, style = MaterialTheme.typography.labelSmall)
+}
+
+/** ④ 改一格：判定全交给 CardSetupFlow（1250 的 CardSheetEdit），这里只把结局分到两条路。 */
+private fun applyEdit(
+    draft: CardDraft?,
+    fieldId: String,
+    value: String,
+    onDraft: (CardDraft) -> Unit,
+    onNote: (FieldNote?) -> Unit,
+) {
+    val d = draft ?: return
+    when (val r = CardSetupFlow.edit(d, fieldId, value)) {
+        is EditResult.Applied -> {
+            onDraft(r.draft)
+            onNote(null)
+        }
+        is EditResult.Refused -> onNote(FieldNote(fieldId, r.why))
+    }
+}
+
+/** 第 4 步那一行的拒因：绑到具体字段，换了格就不串味。 */
+private data class FieldNote(val fieldId: String, val why: String)
+
+/** 第 6 步的三个态：点了就有字，不靠下一步给回执。 */
+private sealed interface SavePhase {
+    object Idle : SavePhase
+    object Saving : SavePhase
+    data class Done(val line: String) : SavePhase
+    data class Failed(val line: String) : SavePhase
 }
 
 /** 步骤导航：上一步 / 下一步 / 关闭。最后一步只留关闭。 */

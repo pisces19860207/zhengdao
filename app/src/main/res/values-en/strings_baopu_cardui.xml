@@ -29,7 +29,14 @@
     <string name="baopu_cardui_frozen">Frozen: the card header records who wrote it, when, which seed and which revision; the generator can no longer overwrite it.</string>
     <string name="baopu_cardui_reload_same">Restart OK: both reads are byte-identical.</string>
     <string name="baopu_cardui_reload_diff">Restart mismatch: %1$s</string>
+    <string name="baopu_cardui_reload_action">Check after restart</string>
     <string name="baopu_cardui_change">Set</string>
+
+    <!-- 1305: (1) invalid value explains itself in place (2) buttons name the action (3) save reports on the spot -->
+    <string name="baopu_cardui_edit_refused">Not changed: %1$s</string>
+    <string name="baopu_cardui_save_action">Save this card</string>
+    <string name="baopu_cardui_saving">Saving…</string>
+    <string name="baopu_cardui_saved">Saved: %1$s | rev=%2$d | %3$s</string>
     <string name="baopu_cardui_close">Close</string>
     <string name="baopu_cardui_next">Next</string>
     <string name="baopu_cardui_back">Back</string>

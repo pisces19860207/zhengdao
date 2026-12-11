@@ -30,7 +30,14 @@
     <string name="baopu_cardui_frozen">已冻结：卡头记了谁写的、哪天、哪个 seed、第几版；生成器不能再覆盖。</string>
     <string name="baopu_cardui_reload_same">重开一致：两次读回逐字相同。</string>
     <string name="baopu_cardui_reload_diff">重开不一致：%1$s</string>
+    <string name="baopu_cardui_reload_action">重开校验</string>
     <string name="baopu_cardui_change">改</string>
+
+    <!-- 1305：① 非法值当场说原因 ② 按钮只写动作 ③ 点保存当场给回执 -->
+    <string name="baopu_cardui_edit_refused">没改成：%1$s</string>
+    <string name="baopu_cardui_save_action">保存这版卡</string>
+    <string name="baopu_cardui_saving">保存中…</string>
+    <string name="baopu_cardui_saved">已保存：%1$s｜rev=%2$d｜%3$s</string>
     <string name="baopu_cardui_close">关闭</string>
     <string name="baopu_cardui_next">下一步</string>
     <string name="baopu_cardui_back">上一步</string>
