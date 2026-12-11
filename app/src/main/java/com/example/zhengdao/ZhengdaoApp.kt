@@ -40,6 +40,18 @@ class ZhengdaoApp : Application() {
         // 必须早于任何 AnatomyZones.load 消费者；只补缺失、已存在不覆盖；解析工作根与导出都在
         // 后台线程（264 主线程读盘探针）；失败只记日志，缺文件的降级＋提示归 1292。
         com.example.zhengdao.baopu.facts.FactsBundle.install(this)
+        // 第一千三百零四批（返修）：首启把**所有**明文 Key 格迁到密文文件——不只「被读到的那个
+        // 通道」。1306 实测同一 Key 存在 user_keys_deepseek 与 user_keys_custom 两处；只迁被
+        // 读到的那个 ⇒ 另一个明文永远留在 zhengdao-baopu-provider.xml（复验 grep -c 'sk-' 会红）。
+        // 扫全部键名（不是硬编码通道清单）；后台线程（264 主线程零读盘）；整段 runCatching，
+        // 失败只记一行日志（不含 Key 原文）、不抛、不阻断启动。
+        Thread {
+            runCatching {
+                com.example.zhengdao.baopu.ProviderPrefs.migrateAllPlaintextKeys(applicationContext)
+            }.onFailure {
+                RunLog.log("Key 加密迁移失败（不影响使用，下次启动再试）：${it.javaClass.simpleName}")
+            }
+        }.apply { isDaemon = true; name = "zhengdao-key-migrate" }.start()
         // 第一百六十九批 §3：完成通知只在后台发 ⇒ 这里装前台探针（只数 started，不做别的）。
         AppForeground.install(this)
         // 第六百八十五批：产物类型表自检——「台账准入 ⊆ 打开映射」这条不变式冷启断言一次。

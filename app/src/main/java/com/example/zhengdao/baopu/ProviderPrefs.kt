@@ -114,6 +114,28 @@ internal object ProviderPrefs {
         }
     }
 
+    /**
+     * 首启把**所有**明文 Key 格迁到密文文件——不论该通道是否被读过。
+     *
+     * 为什么不能只靠 [readKeySlot] 的惰性迁移：1306 实测同一条 Key 存在
+     * `user_keys_deepseek` 与 `user_keys_custom` 两处；用户升级后若只用 deepseek，
+     * `user_keys_custom` 的明文**永远不会被读** ⇒ 永远留在 `zhengdao-baopu-provider.xml`
+     * 里（1306 的复验判据 `grep -c 'sk-'` 归零就会红）。
+     *
+     * 扫的是 prefs 文件里的**全部键名**（[ProviderKeyMigration.plaintextSlots]），
+     * 不是硬编码的通道清单——老版本可能留下已不在 `Provider` 目录里的 id，硬编码必漏。
+     *
+     * 每一格仍走 [readKeySlot] 的既有判据（回读逐字一致才抹旧明文、失败保留明文）。
+     * 本函数只负责「**不漏格**」，不重写、不放松迁移判据（返修边界①②）。单格失败
+     * （Keystore 暂不可用等）只跳过该格、明文留着下次再迁，不影响其它格。
+     */
+    internal fun migrateAllPlaintextKeys(context: Context) {
+        val keyNames = ProviderKeyMigration.plaintextSlots(prefs(context).all.keys)
+        for (keyName in keyNames) {
+            runCatching { readKeySlot(context, keyName) }
+        }
+    }
+
     /** 当前通道（BaopuRuntime.provider() 的实现细节都委托到这里）。 */
     fun current(context: Context): Provider = resolve(
         channelId = prefs(context).getString(KEY_CHANNEL, null),

@@ -157,6 +157,52 @@ class ProviderKeyMigrationTest {
         assertEquals("旧明文就是原池子，Key 没丢", encoded, good.legacyLeft)
     }
 
+    // ── R1（返修核心）：扫全部 Key 格，不只「被读到的那个通道」 ──────────────────
+
+    @Test
+    fun R1_plaintextSlots扫全部Key格_不只看deepseek() {
+        // 1306 实测：同一条 Key 存 user_keys_deepseek 与 user_keys_custom 两处。
+        val keys = setOf(
+            "user_keys_deepseek", "user_keys_custom",
+            "user_key_cursor_deepseek", "user_key_cursor_custom",
+            "user_model_deepseek", "channel_id", "custom_base_url", "custom_model",
+        )
+        assertEquals(
+            "池子格 deepseek+custom 两处都必须选中；游标/模型/通道配置都不算",
+            listOf("user_keys_custom", "user_keys_deepseek"),
+            ProviderKeyMigration.plaintextSlots(keys),
+        )
+    }
+
+    @Test
+    fun R1_老格也选中_池子格与老格都在列() {
+        val keys = setOf("user_keys_a", "user_key_a", "user_keys_b")
+        assertEquals(
+            "老格 user_key_* 与池子格 user_keys_* 都要迁",
+            listOf("user_key_a", "user_keys_a", "user_keys_b"),
+            ProviderKeyMigration.plaintextSlots(keys),
+        )
+    }
+
+    @Test
+    fun R1_负例_只迁deepseek的实现必须被咬住() {
+        // 模拟 1304 被打回的那种「只看被读到的那个」的坏实现。
+        fun badSlots(all: Set<String>) = all.filter { it.startsWith("user_keys_") && it.contains("deepseek") }
+        val keys = setOf("user_keys_deepseek", "user_keys_custom")
+        assertFalse("坏实现必须漏掉 custom（这正是 1304 的缺口）", "user_keys_custom" in badSlots(keys))
+        assertTrue("真判据必须选中 custom", "user_keys_custom" in ProviderKeyMigration.plaintextSlots(keys))
+    }
+
+    @Test
+    fun R1_游标与模型与通道配置不是Key格() {
+        assertFalse("游标不是 Key", ProviderKeyMigration.isKeySlot("user_key_cursor_deepseek"))
+        assertFalse("模型选择不是 Key", ProviderKeyMigration.isKeySlot("user_model_deepseek"))
+        assertFalse("通道 id 不是 Key", ProviderKeyMigration.isKeySlot("channel_id"))
+        assertFalse("自定义 base 不是 Key", ProviderKeyMigration.isKeySlot("custom_base_url"))
+        assertTrue("池子格是 Key", ProviderKeyMigration.isKeySlot("user_keys_deepseek"))
+        assertTrue("老格是 Key", ProviderKeyMigration.isKeySlot("user_key_deepseek"))
+    }
+
     @Test
     fun 迁移幂等_密文在场时不动旧格也不重加密() {
         // plan 给 USE_CIPHER ⇒ readKeySlot 只清残留明文、不重写密文。

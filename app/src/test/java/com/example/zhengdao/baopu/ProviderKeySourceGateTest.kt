@@ -55,7 +55,8 @@ class ProviderKeySourceGateTest {
         assertTrue("必须有独立密文文件名常量", codePrefs.contains("SECURE_FILE = \"zhengdao-baopu-key\""))
         assertTrue("必须有密文 prefs 出口", codePrefs.contains("securePrefs(context)"))
         // 两格 Key 的读取都必须经 readKeySlot（原文直读已被 R1-a 单独判掉）。
-        assertEquals("storedKey + keyPoolRead + rotate 三处读取点都要走 readKeySlot", 3, readSlotLineCount(codePrefs))
+        // 4 = storedKey / keyPoolRead / rotate 三读取点 ＋ migrateAllPlaintextKeys 全量扫描点（返修新增）。
+        assertEquals("三读取点＋全量迁移扫描点都要走 readKeySlot", 4, readSlotLineCount(codePrefs))
         assertTrue("池子写口必须写密文 blob", codePrefs.contains("securePrefs(context).edit { putString(keysOf(id), blob) }"))
         assertTrue("写池子必须先加密", codePrefs.contains("cipher.encrypt(KeyPool.encode(kept))"))
     }
@@ -153,4 +154,53 @@ class ProviderKeySourceGateTest {
         assertTrue("protocolOf 仍在", codePrefs.contains("internal fun protocolOf("))
         assertTrue("routeCandidates 仍在", codePrefs.contains("internal fun routeCandidates("))
     }
+
+    // ── R1-d 首启全量迁移：扫全部键名、不硬编码通道、启动接线 ──────────────────────
+
+    private val zhengdaoApp by lazy { stripComments(SrcRoots.find("src/main/java/com/example/zhengdao/ZhengdaoApp.kt").readText()) }
+
+    @Test
+    fun R1_migrateAll扫全部键名不硬编码通道() {
+        val body = bodyOf(codePrefs, "internal fun migrateAllPlaintextKeys(")
+        assertTrue("必须遍历 prefs 文件里的全部键", body.contains("prefs(context).all.keys"))
+        assertTrue("必须用 plaintextSlots 筛出 Key 格（唯一判据）", body.contains("ProviderKeyMigration.plaintextSlots("))
+        assertFalse("不许硬编码 deepseek", body.contains("\"deepseek\""))
+        assertFalse("不许硬编码 custom", body.contains("\"custom\""))
+        assertTrue("每一格仍走 readKeySlot 的既有迁移判据", body.contains("readKeySlot(context, keyName)"))
+    }
+
+    @Test
+    fun R1_判别器咬得住只迁deepseek的坏实现() {
+        // 违规样本：硬编码 deepseek 的坏实现 —— 判别器必须咬住。
+        val bad = "for (k in prefs(context).all.keys) { if (k.contains(\"deepseek\")) readKeySlot(context, k) }"
+        assertTrue("硬编码通道的坏实现必须被咬住", bad.contains("\"deepseek\""))
+        // 真实现不含硬编码通道字面量。
+        assertFalse("真实现不含 deepseek 字面量", bodyOf(codePrefs, "internal fun migrateAllPlaintextKeys(").contains("\"deepseek\""))
+    }
+
+    @Test
+    fun R1_启动时后台线程调用migrateAll且runCatching() {
+        assertTrue(
+            "ZhengdaoApp.onCreate 必须调 migrateAllPlaintextKeys（否则惰性迁移仍会漏）",
+            zhengdaoApp.contains("ProviderPrefs.migrateAllPlaintextKeys("),
+        )
+        val at = zhengdaoApp.indexOf("migrateAllPlaintextKeys(")
+        // 窗口要覆盖整个 Thread { ... }.apply {...}.start() 块（start 在调用点之后约 150 字符）。
+        val around = zhengdaoApp.substring((at - 300).coerceAtLeast(0), (at + 400).coerceAtMost(zhengdaoApp.length))
+        assertTrue("必须在后台 Thread 里跑（不阻塞首启）", around.contains("Thread {"))
+        assertTrue("必须 .start()", around.contains(".start()"))
+        assertTrue("必须 runCatching 兜住（失败不抛、不阻断）", around.contains("runCatching"))
+    }
+
+    /** 某个函数体（到下一个成员 fun / 文件尾）。找不到声明直接抛，不许静默放行。 */
+    private fun bodyOf(src: String, decl: String): String {
+        val at = src.indexOf(decl)
+        require(at >= 0) { "找不到声明：$decl（判据必须红，不许静默放行）" }
+        val tail = src.substring(at + decl.length)
+        val m = NEXT_FUN.find(tail)
+        return if (m == null) tail else tail.substring(0, m.range.first)
+    }
+
+    /** 右边界：任意注解／修饰符后的成员 fun。 */
+    private val NEXT_FUN = Regex("""\n {4}(?:@\w+\s+)*(?:(?:private|internal|public|protected|override|suspend|inline)\s+)*fun """)
 }

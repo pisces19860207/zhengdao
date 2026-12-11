@@ -68,4 +68,26 @@ internal object ProviderKeyMigration {
      */
     fun mayErasePlaintext(encryptOk: Boolean, roundTripSame: Boolean): Boolean =
         encryptOk && roundTripSame
+
+    /**
+     * 从 prefs 的**全部键名**里挑出「Key 存储格」——首启全量迁移的入口判据。
+     *
+     * 本函数解决 1304 打回的那个缺口：惰性迁移只在 `readKeySlot(id)` 被调用时迁该 id，
+     * 而 1306 实测同一条 Key 存在 `user_keys_deepseek` 与 `user_keys_custom` 两处；
+     * 用户若只用其中一个，另一个的明文会永远留在 `zhengdao-baopu-provider.xml` 里。
+     * 所以扫的是**键名全集**（不是硬编码的通道清单——老版本可能留下已不在
+     * `Provider` 目录里的 id，硬编码清单必漏）。
+     *
+     * 只认两类格：池子格 `user_keys_$id`、老格 `user_key_$id`。
+     * 排除：`user_key_cursor_*`（轮询游标，不是 Key 原文）、`user_model_*`（模型选择）、
+     * `channel_id` / `custom_*`（通道配置）。注意 `user_keys_*` 不以 `user_key_` 开头，
+     * 两分支不重叠；`user_key_cursor_*` 以 `user_key_` 开头，必须显式排除。
+     */
+    fun plaintextSlots(allKeys: Set<String>): List<String> =
+        allKeys.asSequence().filter { isKeySlot(it) }.sorted().toList()
+
+    /** 一个键名是不是 Key 存储格（[plaintextSlots] 的唯一判据）。 */
+    fun isKeySlot(key: String): Boolean =
+        key.startsWith("user_keys_") ||
+            (key.startsWith("user_key_") && !key.startsWith("user_key_cursor_"))
 }
