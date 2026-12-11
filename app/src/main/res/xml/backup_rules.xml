@@ -29,4 +29,8 @@
          AES-GCM 加密，但密文跟着云备份走去另一台设备也解不开、还会变成"看似已授权"的
          脏状态；按文件名整份排除（见 baopu/mcp/McpTokenStoreAndroid.kt）。 -->
     <exclude domain="sharedpref" path="baopu_mcp_token.xml" />
+    <!-- 模型 Key 密文（第一千三百零四批）：值已是 AES-GCM 密文，但换了设备 Keystore
+         密钥带不走 ⇒ 备份恢复后只会得到「解不开的脏 Key」。按文件名整份排除，
+         换机后用户重新填一次比带着一堆解不开的密文干净（见 ProviderPrefs.kt）。 -->
+    <exclude domain="sharedpref" path="zhengdao-baopu-key.xml" />
 </full-backup-content>

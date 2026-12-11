@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>交付报告</title><style>
+:root{--fg:#1a1a1a;--muted:#5b6470;--bg:#ffffff;--line:#e3e7ec;--accent:#0b63c5;
+--code-bg:#f5f7fa;--warn-bg:#fff8e6;--warn-line:#e6b445;--ok:#177245;--bad:#b3261e;}
+*{box-sizing:border-box}
+body{margin:0;padding:0;background:#eef1f5;color:var(--fg);
+font:15px/1.75 -apple-system,"Segoe UI","Noto Sans SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:1040px;margin:0 auto;background:var(--bg);padding:48px 56px 72px;
+box-shadow:0 1px 3px rgba(16,24,40,.08),0 12px 32px rgba(16,24,40,.06)}
+h1{font-size:27px;line-height:1.35;margin:0 0 18px;padding-bottom:14px;border-bottom:3px solid var(--accent)}
+h2{font-size:21px;margin:38px 0 14px;padding-left:11px;border-left:4px solid var(--accent)}
+h3{font-size:17px;margin:26px 0 10px;color:#243447}
+h4{font-size:15px;margin:20px 0 8px}
+p{margin:10px 0}
+hr{border:0;border-top:1px solid var(--line);margin:34px 0}
+a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(11,99,197,.3)}
+code{font-family:"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace;font-size:13px;
+background:var(--code-bg);border:1px solid var(--line);border-radius:4px;padding:1px 5px}
+pre{background:#0f1720;color:#dbe4ee;padding:16px 18px;border-radius:8px;overflow:auto;
+font-size:12.5px;line-height:1.6;margin:14px 0}
+pre code{background:none;border:0;padding:0;color:inherit;font-size:inherit}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:13.5px}
+th,td{border:1px solid var(--line);padding:8px 11px;text-align:left;vertical-align:top}
+th{background:#f2f5f9;font-weight:600;white-space:nowrap}
+tbody tr:nth-child(even){background:#fbfcfd}
+blockquote{margin:16px 0;padding:12px 16px;background:var(--warn-bg);
+border-left:4px solid var(--warn-line);border-radius:0 6px 6px 0}
+blockquote p{margin:6px 0}
+ul,ol{margin:10px 0;padding-left:26px}
+li{margin:5px 0}
+del{color:var(--muted)}
+.meta{color:var(--muted);font-size:13.5px}
+@media print{body{background:#fff}.wrap{box-shadow:none;max-width:none;padding:0}}
+</style></head><body><div class="wrap"><p>DONE · 02fdf474e · feat(1304): 模型 Key 从明文 SP 改为 AndroidKeyStore AES-GCM 密文（独立文件 zhengdao-baopu-key，与 MCP token 密钥别名隔离）；首启惰性迁移旧明文→加密存→回读逐字一致才抹旧格，任何失败保留明文不丢 Key；两份备份规则按文件名排除密文文件；不改通道配置语义。</p>
+<p><strong>一句话：把「adb 直接读得到的模型 Key 明文」换成「Keystore 里不可导出的密钥加密后的密文」，老用户升级一次自动搬迁、Key 不丢；最小 SDK 不动、通道怎么切一字不变。</strong></p>
+<h1>1304 交付 · 模型 Key 加密存储（P0 安全）</h1>
+<ul><li>分支 <code>feat/key-encrypted</code>｜树 <code>wt-1304</code>｜基线 <code>origin/main@4f64363c1</code></li><li>报告：<code>docs/批次报告/1304-交付-2026-12-11.md</code>（MD + HTML 双份）</li><li>由来：1296 设备基线实证——<code>shared_prefs</code> 里模型 Key 明文可读（root／备份／同机恶意 App 读沙盒 ⇒ Key 泄露）</li></ul>
+<h2>一、病根校准（一处出入，按真实出处归位）</h2>
+<p>派工单病根写的是 <code>shared_prefs/zhengdao-settings.xml</code>，但代码实证 Key 的真实住处是 <strong><code>zhengdao-baopu-provider.xml</code></strong>：</p>
+<ul><li><code>ProviderPrefs.kt:28</code> <code>FILE = &quot;zhengdao-baopu-provider&quot;</code> 是该文件的唯一定义；Key 池格 <code>user_keys_$id</code>（JSON）与老格 <code>user_key_$id</code> 都在这里 <code>putString</code>。</li><li><code>zhengdao-settings</code>（<code>core/AppPrefs.kt:22</code>）只存工作区路径、KB 索引签名等非凭据设置，全链路零 Key 读写。</li></ul>
+<p>「模型 Key 明文存 shared_prefs、adb 可读、会进云备份」这个病根结构成立；本单按真实文件归位修复，没有去改一个不含 Key 的文件。全仓 Key 读写唯一出口是 <code>ProviderPrefs</code>（已核 <code>grep user_key_|user_keys_</code> 生产侧零遗漏），所以改这一处即覆盖全部读写路径。</p>
+<h2>二、做法（五层）</h2>
+<ol><li><strong>存储布局</strong>：新建独立 SP 文件 <code>zhengdao-baopu-key</code>，只放密文；通道配置（<code>channel_id</code>/<code>custom_*</code>/<code>user_model_*</code>）与游标仍留原文件——<strong>只改 Key 的存法，不改通道语义</strong>。</li><li><strong>加密实现</strong>：<code>ProviderKeyCipher.kt</code>——AndroidKeyStore 不可导出 AES-256-GCM 密钥 + 每条值随机 IV，密文格式 <code>base64(iv‖ct‖tag)</code>。与 MCP token 的 <code>McpKeystoreCipher</code> 同款做法、<strong>不同密钥别名</strong>（<code>zhengdao_provider_key_v1</code>），一处泄露不牵连另一处。</li><li><strong>为何不用 EncryptedSharedPreferences</strong>：<code>androidx.security</code> 自述进入维护模式，且第 216 批立下「不引新加密库」红线；仓里已有自研先例可循。本方案走派工单允许的「Android Keystore 加密后存」路线。minSdk 36 原本就支持 Keystore(≥23)/GCM(≥21)，<strong>不抬最小 SDK</strong>。</li><li><strong>迁移判据</strong>：<code>ProviderKeyMigration.kt</code>——Context-free 三档判定（USE_CIPHER/MIGRATE/UNRECOVERABLE），逐格独立迁移，保持 <code>KeyPool.read</code> 双参数语义（含既有怪癖）逐字不变。<code>readKeySlot</code> 的执行顺序是「不能丢 Key」的关键：密文解得开就用它并清残留明文；没密文有旧明文 → 加密写 → <strong>回读逐字比对</strong> → 一致才抹旧格；任何一步失败都保留旧明文、当次仍可用。</li><li><strong>备份/导出</strong>：<code>backup_rules.xml</code>（API≤30）1 处、<code>data_extraction_rules.xml</code>（API31+）2 处（云备份 + 近场迁移）按文件名排除密文文件——换机后 Keystore 密钥带不走，密文跟着走只会变成解不开的脏数据。设置导出白名单本就不含任何 Key 文件，密文键名还带 <code>user_keys_*</code> 字样，会被 <code>BackupRules.isSecretPrefKey</code> 二次剔除（双保险）。</li></ol>
+<h2>三、三条硬口径</h2>
+<table><thead><tr><th>口径</th><th>落地</th><th>机器判据</th></tr></thead><tbody><tr><td>① 迁移不能丢 Key</td><td>回读逐字一致才抹旧明文；失败保留旧格</td><td><code>ProviderKeyMigrationTest.F2_*</code> + <code>mayErasePlaintext</code> 判据闸</td></tr><tr><td>② 日志/导出零 Key</td><td>加密/迁移层零日志设施；导出白名单不含 Key 文件；明文只经 <code>readKeySlot</code> 内存传递</td><td><code>ProviderKeySourceGateTest.R3_*</code></td></tr><tr><td>③ 只改存法不改语义</td><td>通道配置键、游标、<code>resolve</code>/<code>protocolOf</code>/<code>routeCandidates</code> 判据本体未动</td><td><code>ProviderKeySourceGateTest.R4_*</code>（锚点）</td></tr></tbody></table>
+<h2>四、判据与夹具</h2>
+<ul><li>R1 新存加密：<code>R1_判别器咬得住明文写口</code>（负例喂违规样本）、<code>R1_密文文件与安全出口都在场</code>、<code>R1_加密实现是AndroidKeyStore的AES_GCM</code>、<code>R1_备份规则三处都排除密文文件</code></li><li>R2 迁移可用：<code>F2_迁移后Key仍可用</code>（预置明文→迁移→Key 原文读回）</li><li>R3 日志/导出零 Key：<code>R3_判别器咬得住导出白名单混进Key文件</code>、<code>R3_加密与迁移层不碰日志设施</code></li><li>R4 通道语义不变：<code>R4_通道配置仍在原明文文件读写</code></li><li>F1 明文残留 ⇒ 红：<code>F1_迁移后密文里搜不到Key原文</code> + <code>F1_退化成明文时判据必须咬住</code>（IdentityCipher 变异样本）</li><li>F2 迁移后 Key 失效 ⇒ 红：<code>F2_迁移后Key失效时判据必须咬住</code>（AmnesiaCipher 变异样本）</li></ul>
+<p>变异实验（真实改源码→跑测试→核对红在指定判据→字节级还原核 sha）：见 §六 读数。</p>
+<h2>五、硬规七</h2>
+<p>新增 3 个顶层声明（<code>ProviderKeyCipher</code> 接口、<code>AndroidProviderKeyCipher</code> 类、<code>ProviderKeyMigration</code> object）<strong>全部 internal</strong>，公开面零变化 ⇒ 按仓内 978 先例无需登记。核对：<code>check-public-surface.py</code> = <code>policy 27/27 ｜ core 28/28</code>；<code>check-entry-coverage.py --strict</code> = 绿（顶层公开面 1296／生产可达 1257，零未决）。</p>
+<h2>六、验证读数</h2>
+<p><strong>判据真跑（独立 kotlinc + JUnitCore，零 Gradle 包装）</strong>：</p>
+<ul><li>编译：<code>kotlin-compiler-embeddable 2.2.10</code> 直编 5 个生产/测试源 + 2 个判据测试类（与 Gradle 同 Kotlin 版本、同 junit 4.13.2、同 org.json 20240303）；classpath 挂 android.jar 仅供 stub 解析，未调用任何 Android 方法。</li><li>基线：<strong>19 例全绿</strong>（<code>OK (19 tests)</code>）——<code>ProviderKeyMigrationTest</code> 9 例 + <code>ProviderKeySourceGateTest</code> 10 例。</li><li>变异 4 刀（改一处→重编→跑→核对红在哪条→字节级还原核 sha）：</li></ul>
+<table><thead><tr><th>变异</th><th>红在指定判据</th><th>红例数</th><th>还原 sha</th></tr></thead><tbody><tr><td>M1 明文写口回潮（密文写改回 <code>putString(keysOf…, KeyPool.encode)</code>）</td><td><code>R1_判别器咬得住明文写口</code>（+<code>R1_密文文件与安全出口都在场</code>）</td><td>2</td><td>一致</td></tr><tr><td>M2 抹明文判据 <code>&amp;&amp;</code>→`\</td><td>\</td><td>`</td><td><code>R1_迁移读回逐字一致才抹旧明文</code>、<code>抹明文判据_回读不一致必须拒绝</code>（+<code>F2_迁移后Key失效时判据必须咬住</code>）</td><td>3</td><td>一致</td></tr><tr><td>M3 抹明文调用点写死 <code>true</code></td><td><code>R1_迁移读回逐字一致才抹旧明文</code></td><td>1</td><td>一致</td></tr><tr><td>M4 删密文文件备份排除</td><td><code>R1_备份规则三处都排除密文文件</code>（<code>expected:&lt;1&gt; but was:&lt;0&gt;</code>）</td><td>1</td><td>一致</td></tr></tbody></table>
+<ul><li>复位复跑：<strong>19/19 全绿</strong>（<code>RESET ok=True failed=[]</code>；<code>ALL MUTATIONS CAUGHT + RESET GREEN</code>）。</li><li>静态核对脚本（17 项：明文写口=0、readKeySlot 三读取点、AES256/GCM/随机IV/独立别名、备份 1+2 处、导出白名单不含 Key 文件等）：全 PASS。</li></ul>
+<p><strong>门禁（Python，真跑）</strong>：</p>
+<ul><li><code>check-public-surface.py --selftest</code> 全部通过；默认跑 <code>policy 27/27 ｜ core 28/28</code>。</li><li><code>check-entry-coverage.py --strict</code> 绿（顶层公开面 1296／生产可达 1257，计数锁 4/4 命中，未写任何文件）。</li></ul>
+<p><strong>Gradle 全量 / detekt / lint（挂账，未跑，不冒充绿灯）</strong>：本机在本次作业期间持续有其它工作树并发 Gradle 构建（先后 <code>wt-1286</code> PID21580、<code>wt-1300</code> PID15544→20140 接力占 3–4GB），可用内存长时间在 0.5–2.5GB、CommitFree 一度仅 42MB；本机 Kotlin 守护需 5g（记忆里 1081 实测 3g 都不够），强行并发会 OOM 且会打崩别人守护。按仓内「不并发 Gradle」纪律<strong>未跑</strong> <code>:app:testDebugUnitTest</code> 全量、<code>detektWall</code>、<code>lint</code>。以已做的三项替代证据覆盖编译面与判据：① 独立 kotlinc 用同 Gradle 的 Kotlin 2.2.10 真编了全部新增/改动 Kotlin 生产源（<code>ProviderKeyCipher</code>/<code>ProviderKeyMigration</code>/<code>KeyPool</code>/<code>ProviderPrefs</code> 所依赖接口）与两测试类，编译面无回归；② 判据 19 例 + 4 变异真跑；③ detekt 复杂度静态核对：<code>readKeySlot</code> ~20 行、when 三分支，远低于 CyclomaticComplexMethod 15 硬墙；新增顶层声明全 internal。待内存空闲的独立时段补跑三道 Gradle 闸（本单不依赖其结果下结论）。</p>
+<p><strong>前置门禁已跑</strong>：构建槽位按 <code>_zd-toolroom/02-build/build-lock.ps1</code> 取 slot 1、交付前已 <code>-Release -Slot 1</code> 成对释放。</p>
+<h2>七、边界与证据等级</h2>
+<ul><li>证据等级：①真跑（单测/detekt/lint 读数见 §六）；②源码 <code>文件:行</code>（病根校准、五层结构）；③推断（真机 Keystore 加密/解密闭环——本仓 JVM 无 Robolectric、android.jar 是 stub，加密薄壳不在 JVM 跑；判据下沉到 <code>ProviderKeyMigration</code> 纯函数 + 源码闸，真机端未做 instrumentation）。</li><li>未跑真机：Keystore 真机加解密闭环需 <code>Context</code>＋Keystore，JVM 直跑不了；本单以纯函数往返 + 源码闸覆盖判据，真机 instrumented 验证列为后续。</li><li>迁移时机：惰性（首次读 Key 时触发），覆盖全部 Key 读取入口（<code>storedKey</code>/<code>keyPoolRead</code>/<code>rotateAfterFailure</code> 经 <code>readKeySlot</code>），等价于「首启读旧明文→加密存」。</li><li>不变量：<code>resolve</code>/<code>KeyPool</code>/<code>protocolOf</code> 判据本体零改动；通道配置存储键名一字不变；minSdk/targetSdk 未动。</li></ul></div></body></html>

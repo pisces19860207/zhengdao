@@ -20,12 +20,21 @@ import com.example.zhengdao.baopu.consequence.CredentialKind
  * [resolve] / [fallbackFrom] 只吃字符串与 lambda，JVM 直测；薄壳只做 SP 读写。
  *
  * ## Key 的纪律
- * Key 只进 SP（App 私有目录），不进 RunLog、不进 baopu.db、不进崩溃上报。
- * 通道切换时引擎通知里只出现通道 id 与 label，永不出现 Key。
+ * 第一千三百零四批起：Key **只以 AndroidKeyStore AES-GCM 密文**落在独立 SP 文件
+ * （`zhengdao-baopu-key`，按文件名排除备份/迁移）；旧明文 `user_key_$id`/`user_keys_$id`
+ * 首启经 [readKeySlot] 迁移到密文后抹掉——迁移不能丢 Key（回读逐字一致才抹）。
+ * 原文不进 RunLog、不进 baopu.db、不进崩溃上报、不进设置导出；通道切换时引擎通知里
+ * 只出现通道 id 与 label，永不出现 Key。
  */
 internal object ProviderPrefs {
 
     private const val FILE = "zhengdao-baopu-provider"
+
+    // 第一千三百零四批（2026-12-11，P0 安全）：Key 原文不再住在这个文件里。
+    // 新文件只放 AndroidKeyStore AES-GCM 密文，按文件名排除云备份/近场迁移（见备份规则）；
+    // 通道配置（channel_id / custom_* / 游标）仍留在原文件——**存储方式变了、语义一字未动**。
+    private const val SECURE_FILE = "zhengdao-baopu-key"
+
     private const val KEY_CHANNEL = "channel_id"
     private const val KEY_CUSTOM_BASE = "custom_base_url"
     private const val KEY_CUSTOM_MODEL = "custom_model"
@@ -54,6 +63,56 @@ internal object ProviderPrefs {
 
     private fun prefs(context: Context) =
         context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+
+    /** 密文文件：只放 AES-GCM 密文，键名与旧格一一对应（`user_keys_$id` 等）。 */
+    private fun securePrefs(context: Context) =
+        context.applicationContext.getSharedPreferences(SECURE_FILE, Context.MODE_PRIVATE)
+
+    // 加密实现只在真机构造；JVM 单测只跑 [ProviderKeyMigration] 的纯判据与源码闸，
+    // 不 instantiate 本类（android.jar 是 stub）。用 lazy 避免测试类初始化时碰 Keystore。
+    private val cipher: ProviderKeyCipher by lazy { AndroidProviderKeyCipher() }
+
+    /**
+     * 读一格 Key 的**统一出口**：先读密文文件，解不开再回旧明文格迁移。
+     *
+     * 一「格」对应一个旧键名（[keysOf] 池子格 / [keyOf] 老格）。两格逐格独立走
+     * [ProviderKeyMigration.plan]，保持 KeyPool.read 的双参数语义逐字不变。
+     *
+     * 顺序是「不能丢 Key」的关键：
+     * ① 密文解得开 ⇒ 用它，且顺手清掉可能残留的旧明文（上次半途中断）；
+     * ② 没密文、有旧明文 ⇒ 加密写密文格 → **回读逐字比对** → 一致才抹旧明文；
+     * ③ 任何一步失败 ⇒ 旧明文原样留着、当次仍可用（下一次启动再迁）。
+     *
+     * @param legacyKey 旧明文格的键名（[keysOf] / [keyOf]）；密文格用同名
+     */
+    private fun readKeySlot(context: Context, legacyKey: String): String? {
+        val secure = securePrefs(context)
+        val legacy = prefs(context)
+        val blob = secure.getString(legacyKey, null)
+        val deciphered = if (blob == null) null else runCatching { cipher.decrypt(blob) }.getOrNull()
+        val plan = ProviderKeyMigration.plan(blob, deciphered, legacy.getString(legacyKey, null))
+        return when (plan.step) {
+            ProviderKeyMigration.Step.USE_CIPHER -> {
+                // 密文是真源；抹掉半途残留的旧明文（此时新密文已验证可解，抹了不丢 Key）。
+                if (legacy.getString(legacyKey, null) != null) {
+                    legacy.edit { remove(legacyKey) }
+                }
+                plan.plaintext
+            }
+            ProviderKeyMigration.Step.MIGRATE -> {
+                val plain = plan.plaintext!!
+                val enc = runCatching { cipher.encrypt(plain) }.getOrNull() ?: return plain
+                secure.edit { putString(legacyKey, enc) }
+                val back = runCatching { secure.getString(legacyKey, null)?.let { cipher.decrypt(it) } }.getOrNull()
+                if (ProviderKeyMigration.mayErasePlaintext(true, back == plain)) {
+                    legacy.edit { remove(legacyKey) }
+                }
+                plain
+            }
+            // ABSENT / UNRECOVERABLE：没有可返回的原文；调用方按「没存 Key」处理。
+            else -> null
+        }
+    }
 
     /** 当前通道（BaopuRuntime.provider() 的实现细节都委托到这里）。 */
     fun current(context: Context): Provider = resolve(
@@ -116,7 +175,9 @@ internal object ProviderPrefs {
         // 先查身份再读池——撤销当刻起给 null；key 原文依旧不进绑定表（handle 只有 providerId）。
         if (!ConsequenceWiring.credentialPermitted(CredentialKind.KEY_POOL, id)) return null
         val p = prefs(context)
-        val read = KeyPool.read(p.getString(keysOf(id), null), p.getString(keyOf(id), null))
+        // 第一千三百零四批：两格都经加密出口读（首启自动迁移旧明文）；KeyPool.read 的
+        // 双参数语义、坏池三档判定一字未动。光标仍在原文件（非敏感，不搬）。
+        val read = KeyPool.read(readKeySlot(context, keysOf(id)), readKeySlot(context, keyOf(id)))
         if (read is KeyPool.PoolRead.Corrupt) {
             // 改前：坏池被压成空池 ⇒ 回落到老格，把用户**早就删掉的那把**发进请求。
             // 现在坏池就当「这把 Key 拿不准」：不给 key、不回落老格。理由在本层不外传——
@@ -137,10 +198,8 @@ internal object ProviderPrefs {
      * 为什么要单独给这一层：[keyPool] 返回的是列表，坏池与空池在这里又混成一件事——
      * 写侧（加/删/禁用/保存）必须先看清档位，否则会把读坏了的那一格整池盖掉。
      */
-    fun keyPoolRead(context: Context, id: String): KeyPool.PoolRead {
-        val p = prefs(context)
-        return KeyPool.read(p.getString(keysOf(id), null), p.getString(keyOf(id), null))
-    }
+    fun keyPoolRead(context: Context, id: String): KeyPool.PoolRead =
+        KeyPool.read(readKeySlot(context, keysOf(id)), readKeySlot(context, keyOf(id)))
 
     /** 轮询走到哪一把（0 = 从头）。 */
     fun keyCursor(context: Context, id: String): Int = prefs(context).getInt(cursorOf(id), 0)
@@ -152,10 +211,16 @@ internal object ProviderPrefs {
     fun saveKeyPool(context: Context, id: String, entries: List<KeyPool.Entry>, cursor: Int = 0) {
         val p = prefs(context)
         val kept = entries.take(KeyPool.MAX_KEYS)
+        val blob = cipher.encrypt(KeyPool.encode(kept))
+        // 写密文、清旧明文放同一个 edit？不行——两个文件。先写密文成功，再抹旧明文：
+        // 顺序反了会「旧明文没了、新密文还没落」⇒ 丢 Key（1304 三条硬口径第①条）。
+        securePrefs(context).edit { putString(keysOf(id), blob) }
         p.edit {
-            putString(keysOf(id), KeyPool.encode(kept))
             putInt(cursorOf(id), if (kept.isEmpty()) 0 else cursor.mod(kept.size))
+            // 明文文件的两格都抹：老格 + 池子格（后者迁移后本应已清，这里是兜底——
+            // 将来若有调用方绕过 keyPoolRead 直接写，也不该在明文文件里留下 Key 池）。
             remove(keyOf(id))
+            remove(keysOf(id))
         }
     }
 
@@ -218,7 +283,7 @@ internal object ProviderPrefs {
         val outcome = KeyPool.classify(rawError)
         if (outcome == KeyPool.Outcome.NOT_ABOUT_KEY) return KeyRotation.NotKeyRelated
         val p = prefs(context)
-        val pool = KeyPool.migrate(p.getString(keysOf(id), null), p.getString(keyOf(id), null))
+        val pool = KeyPool.migrate(readKeySlot(context, keysOf(id)), readKeySlot(context, keyOf(id)))
         if (pool.isEmpty()) return KeyRotation.NotKeyRelated
         val now = System.currentTimeMillis()
         // 失败的就是"刚刚带出去的那把"：按原文定位；对不上（用户刚改过池子）⇒ 用当前游标那把。
