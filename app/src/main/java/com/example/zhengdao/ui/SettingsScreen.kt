@@ -51,6 +51,7 @@ import com.example.zhengdao.baopu.ProviderPrefs
 import com.example.zhengdao.baopu.agent.AskGovernance
 import com.example.zhengdao.baopu.agent.AskTier
 import com.example.zhengdao.baopu.inspect.HealthScheduler
+import com.example.zhengdao.baopu.science.time.RealClock
 import com.example.zhengdao.core.TimeFormats
 import com.example.zhengdao.keepalive.CoroutineCrashHandler
 import com.example.zhengdao.ui.baopu.BaopuChannelSheet
@@ -210,7 +211,10 @@ fun SettingsScreen() {
                         scope.launch {
                             // 时刻取**这一趟开跑前**的：与账本那行 id（health:<nowMs>）同一个量级，
                             // 用户看到的时刻就是"我点的那一下"。
-                            val at = System.currentTimeMillis()
+                            // 走注入钟（982 立的 Clock 口子）而不是系统墙钟直调：
+                            // `ClockInjectTest.C4` 是「全仓墙钟直调 ≤541」的防回潮闸，加一行直调就顶掉
+                            // 别人省下来的一格（1300 就为这个删过两处）。RealClock 是生产实现的同一只钟。
+                            val at = RealClock.nowMillis()
                             val r = withContext(Dispatchers.IO) {
                                 runCatching { HealthScheduler.runNow(ctx) }.getOrNull()
                             }
