@@ -46,4 +46,15 @@
     <string name="baopu_cardui_error">%1$s: %2$s</string>
     <string name="baopu_cardui_state_null">No body yet: %1$s</string>
     <string name="baopu_cardui_missing_zones">Missing zone colors: %1$s</string>
+
+    <!-- 1322 · five wizard inputs: occupation/adjective from 1202 vocabulary, seed reroll, 13-zone hex entry -->
+    <string name="baopu_cardui_occupation_label">Occupation (from the card vocabulary, pick one)</string>
+    <string name="baopu_cardui_adjective_label">Adjectives (from the card vocabulary, pick several)</string>
+    <string name="baopu_cardui_selected">✓ %1$s</string>
+    <string name="baopu_cardui_reroll">Reroll seed, regenerate proposal</string>
+    <string name="baopu_cardui_zone_title">Zone colors (13 zones, hex per row; leave blank to leave absent)</string>
+    <string name="baopu_cardui_zone_hex">%1$s color (#RRGGBB)</string>
+    <string name="baopu_cardui_zone_write">Write colors</string>
+    <string name="baopu_cardui_zone_no_source">Zone tables unavailable; per-zone color entry is disabled.</string>
+    <string name="baopu_cardui_zone_gen_absent">Generate a set: %1$s (not wired; no default colors added)</string>
 </resources>

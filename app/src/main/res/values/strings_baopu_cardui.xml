@@ -50,4 +50,15 @@
     <!-- state=null 的降级说明（承 1260）：点名缺失区、两道门、下一步 -->
     <string name="baopu_cardui_state_null">还没身子：%1$s</string>
     <string name="baopu_cardui_missing_zones">缺分区色值：%1$s</string>
+
+    <!-- 1322 · 向导补齐五入口：职业／形容词取自 1202 词表、seed 重抽记账、13 区逐行填色值 -->
+    <string name="baopu_cardui_occupation_label">职业（取自角色生成词表，选一个）</string>
+    <string name="baopu_cardui_adjective_label">形容词（取自角色生成词表，可多选）</string>
+    <string name="baopu_cardui_selected">✓ %1$s</string>
+    <string name="baopu_cardui_reroll">换一个 seed，重出提议</string>
+    <string name="baopu_cardui_zone_title">分区色值（13 区，逐行填 hex；不填即缺席）</string>
+    <string name="baopu_cardui_zone_hex">%1$s 色值（#RRGGBB）</string>
+    <string name="baopu_cardui_zone_write">写入色值</string>
+    <string name="baopu_cardui_zone_no_source">读不到分区口径表，暂不能逐区填色值。</string>
+    <string name="baopu_cardui_zone_gen_absent">用生成器给一套：%1$s（未接线，不替你编色）</string>
 </resources>

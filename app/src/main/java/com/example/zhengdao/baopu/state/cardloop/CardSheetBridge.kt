@@ -33,6 +33,17 @@ internal val GEN_TO_SHEET_FIELD: Map<String, String> = linkedMapOf(
     "body.fat" to "fat",
 )
 
+/**
+ * 第一千三百二十二批 · 录入落点（R2 的源码靶心）：三数值（含**体重**）＋ **13 区色值**。
+ *
+ * 生成器（1202）只产三轴与活动习惯，不产体重、也不产分区色值——这两类只能由用户在向导里填。
+ * [BODY_INPUT_FIELD_IDS] 点名体重落在 `body` 数值类；[ZONE_COLOR_FIELD_ID] 点名 13 区走
+ * `skinSurface.zoneColors` 结构化格（不是 values 里的一条单串）。缺格仍由 [draftOf] 算进 absent，
+ * **不补默认**：源表里没有这几个值时，草稿里它们就不在 mapped，装配层据此走「卡无身材数值／无肤色数据」。
+ */
+internal val BODY_INPUT_FIELD_IDS: List<String> = listOf("heightCm", "weightKg", "bodyFatPct")
+internal const val ZONE_COLOR_FIELD_ID: String = "zoneColors"
+
 internal object CardSheetBridge {
 
     /**

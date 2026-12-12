@@ -18,6 +18,7 @@ import com.example.zhengdao.baopu.state.cardsheet.SheetField
 import com.example.zhengdao.baopu.state.cardsheet.SheetFieldKind
 import com.example.zhengdao.baopu.state.cardsheet.SheetFields
 import com.example.zhengdao.baopu.state.cardsheet.SheetGroup
+import com.example.zhengdao.baopu.state.form.ZoneColor
 
 internal object CardSheetEdit {
 
@@ -58,6 +59,42 @@ internal object CardSheetEdit {
         return EditResult.Applied(
             CardSheetBridge.draftOf(sheet, draft.seed, draft.version, deleted = draft.deleted - fieldId),
         )
+    }
+
+    /**
+     * 1322 · 一次性写入 13 区色值（逐行填／生成器建议值经用户确认后都走这里）。
+     *
+     * 为什么单独开口而不复用 [set]：色值是结构化的「zoneId → ZoneColor(hex／source／asOf)」，
+     * [set] 的单串通道明确拒它（见 [badValue] 的 ZONE_COLORS 臂）——强塞会把结构压平、逼下游二次解析。
+     * 这里只做两件事：① 逐区过 [ZoneColor] 校验（hex 以 # 开头且十六进制、source／asOf 非空）；
+     * ② 整组替换 skinSurface.zoneColors 后交 [CardSheetBridge.draftOf] 重算 mapped／absent。
+     * **缺区不补**：传进来的 map 只有几区就只写几区，绝不替用户生成缺的那几区（R4）。
+     */
+    fun setZoneColors(
+        draft: CardDraft,
+        colors: Map<String, ZoneColor>,
+        source: String,
+        asOf: String,
+    ): EditResult {
+        if (colors.isEmpty()) {
+            return EditResult.Refused(CODE_BAD_VALUE, "分区色值给了空表：要么逐区填，要么别动（不补默认色）")
+        }
+        if (source.isBlank() || asOf.isBlank()) {
+            return EditResult.Refused(CODE_BAD_VALUE, "分区色值须带来源与日期（写进每个区的 source／asOf）")
+        }
+        // 逐区构造：ZoneColor 的 init 会校 hex 与 source／asOf；任一条不合法即整组拒，不写半组。
+        val checked = linkedMapOf<String, ZoneColor>()
+        for ((zoneId, c) in colors) {
+            if (zoneId.isBlank()) {
+                return EditResult.Refused(CODE_BAD_VALUE, "分区色值出现空 zoneId")
+            }
+            checked[zoneId] = runCatching { ZoneColor(c.hex.trim(), source, asOf) }
+                .getOrElse { return EditResult.Refused(CODE_BAD_VALUE, "区 $zoneId 色值不合法：${it.message}") }
+        }
+        val old = draft.sheet.skinSurface
+        val next = SheetClass(old.group, SheetClassState.SET, old.values, old.reason, checked)
+        val sheet = withClass(draft.sheet, SheetGroup.SKIN_SURFACE, next)
+        return EditResult.Applied(CardSheetBridge.draftOf(sheet, draft.seed, draft.version, draft.deleted))
     }
 
     /**

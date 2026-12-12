@@ -26,12 +26,17 @@
 // 读卡走 CardSheetPort（经 CardLoopVerify.reloaded），写卡走 CardSheetSave.save。
 package com.example.zhengdao.baopu.state.cardsetup
 
+import com.example.zhengdao.baopu.body.AnatomyZones
 import com.example.zhengdao.baopu.calibration.CalibrationBodySource
+import com.example.zhengdao.baopu.state.cardgen.AdjectiveTable
 import com.example.zhengdao.baopu.state.cardgen.CardGenerator
 import com.example.zhengdao.baopu.state.cardgen.CardProposal
 import com.example.zhengdao.baopu.state.cardgen.GenAuthorization
 import com.example.zhengdao.baopu.state.cardgen.GenOutcome
 import com.example.zhengdao.baopu.state.cardgen.GENERATOR_VERSION
+import com.example.zhengdao.baopu.state.cardgen.OccupationTable
+import com.example.zhengdao.baopu.state.cardgen.mix
+import com.example.zhengdao.baopu.state.form.ZoneColor
 import com.example.zhengdao.baopu.state.cardsheet.SheetFields
 import com.example.zhengdao.baopu.state.cardloop.CardDraft
 import com.example.zhengdao.baopu.state.cardloop.CardLoopVerify
@@ -53,9 +58,29 @@ internal object CardSetupFlow {
     const val CODE_SAVE_REFUSED = "SETUP-SAVE-REFUSED"
     const val CODE_RELOAD_MISSING = "SETUP-RELOAD-MISSING"
     const val CODE_RELOAD_DIFF = "SETUP-RELOAD-DIFF"
+    /** 1322③：体重范围——小于此值或大于上限都拒（合理区间，不写字面默认值）。 */
+    const val CODE_BAD_WEIGHT = "SETUP-BAD-WEIGHT"
+    const val WEIGHT_MIN_KG: Double = 20.0
+    const val WEIGHT_MAX_KG: Double = 300.0
+    /** 1322②b：1271 生成器未合入本基线时的显式状态——不补默认色。 */
+    const val ZONE_GEN_ABSENT = "absent(生成器未接线)"
 
-    /** UI 可编辑的三格：身高（数值）／体脂率（数值）／活动习惯（闭集）——先只做这三项（边界）。 */
-    val EDIT_FIELD_IDS: List<String> = listOf("heightCm", "bodyFatPct", "activity")
+    /** UI 可编辑的格：身高／**体重**／体脂率（数值）／活动习惯（闭集）。1322① 起体重有入口。 */
+    val EDIT_FIELD_IDS: List<String> = listOf("heightCm", "weightKg", "bodyFatPct", "activity")
+
+    /**
+     * 1322③／④ 职业与形容词的可选档：**逐字取自 1202 既有词表**，本单一个新档都不造（R5／F4）。
+     * 职业给农民／工人／学生／职员／兵士五档意图；1202 表里对应 `farmer`／`worker`／`student`／
+     * `cadre`(干部， nearest "职员")／`soldier`(士兵， "兵士")——档名与中文一律从表取，
+     * UI 显示的 [cn] 就是 1202 的 label，不在这行写死。
+     */
+    val OCCUPATION_CHOICE_IDS: List<String> = listOf("farmer", "worker", "student", "cadre", "soldier")
+    fun occupationChoices(): List<Pair<String, String>> =
+        OCCUPATION_CHOICE_IDS.map { it to OccupationTable.of(it).cn }
+
+    /** 形容词全量来自 1202 的 12 档，逐条取 label。 */
+    fun adjectiveChoices(): List<Pair<String, String>> =
+        AdjectiveTable.ALL.map { it.id to it.cn }
 
     /**
      * 1320 · 第 8 步摘要显示哪几格：三数值＋四习惯格。
@@ -77,8 +102,29 @@ internal object CardSetupFlow {
      * ③ 生成提案预览。seed 逐字进 proposal.line()（1202 的既有快照），UI 显示这一行即可，
      * 不另造 seed 显示逻辑。生成同样要显式授权（1202 的第一道闸）。
      */
-    fun propose(seed: Long, work: String, roleId: String, asOf: String): ProposalView {
-        val outcome = CardGenerator.generate(seed, GENERATOR_VERSION, "farmer", listOf("jieshi"), GenAuthorization.GRANTED)
+    fun propose(seed: Long, work: String, roleId: String, asOf: String): ProposalView =
+        propose(seed, work, roleId, asOf, DEFAULT_OCCUPATION_ID, DEFAULT_ADJECTIVE_IDS)
+
+    /** 1322③／④ 默认入口值——仍是 1202 词表里的既有档（farmer／jieshi），只作为"未选时"的提案起点。 */
+    private const val DEFAULT_OCCUPATION_ID: String = "farmer"
+    private val DEFAULT_ADJECTIVE_IDS: List<String> = listOf("jieshi")
+
+    /**
+     * 1322 参数化生成：职业与形容词由用户在向导里选，档名逐字来自 1202 表（[CardGenerator.generate]
+     * 内部再过一次 [OccupationTable.of]／[AdjectiveTable.of] 白名单，表外档当场拒）。seed 原样透传，
+     * 同 seed＋同职业＋同形容词 ⇒ 同一张卡；换 seed 或换选项 ⇒ 重出提议。
+     */
+    fun propose(
+        seed: Long,
+        work: String,
+        roleId: String,
+        asOf: String,
+        occupationId: String,
+        adjectiveIds: List<String>,
+    ): ProposalView {
+        val outcome = runCatching {
+            CardGenerator.generate(seed, GENERATOR_VERSION, occupationId, adjectiveIds, GenAuthorization.GRANTED)
+        }.getOrElse { return ProposalView.Refused(CODE_GEN_REFUSED, "职业/形容词档名不在 1202 词表：$it") }
         val proposal = when (outcome) {
             is GenOutcome.Single -> outcome.proposal
             is GenOutcome.TwoOptions -> outcome.occupationLed // 冲突两案取职业案；人可在 UI 换（本单最小）
@@ -122,9 +168,62 @@ internal object CardSetupFlow {
         )
     }
 
-    /** ④ 改一格：转调 1250 的 CardSheetEdit.set，不自己改卡。 */
-    fun edit(draft: CardDraft, fieldId: String, value: String): EditResult =
-        CardSheetEdit.set(draft, fieldId, value)
+    /** ④ 改一格：转调 1250 的 CardSheetEdit.set，不自己改卡；体重多过一道"合理区间"闸（1322①）。 */
+    fun edit(draft: CardDraft, fieldId: String, value: String): EditResult {
+        if (fieldId == "weightKg") {
+            val kg = value.trim().toDoubleOrNull()
+            if (kg == null || !kg.isFinite() || kg !in WEIGHT_MIN_KG..WEIGHT_MAX_KG) {
+                return EditResult.Refused(
+                    CODE_BAD_WEIGHT,
+                    "体重须是 $WEIGHT_MIN_KG–$WEIGHT_MAX_KG kg 的有限数值，实为「$value」",
+                )
+            }
+        }
+        return CardSheetEdit.set(draft, fieldId, value)
+    }
+
+    /**
+     * 1322②a · 逐行填入的 13 区色值整组落卡。转调 1250 的 [CardSheetEdit.setZoneColors]，
+     * 本层只做来源标注：用户手填 ⇒ source 固定 `card:user`、asOf 用向导当天，逐区写进 ZoneColor。
+     * 传几区写几区，缺区由编辑层与 660 的门 fail-closed，本层一个默认色都不补（R4）。
+     */
+    fun editZoneColors(draft: CardDraft, colors: Map<String, ZoneColor>): EditResult =
+        CardSheetEdit.setZoneColors(draft, colors, "card:user", SETUP_AS_OF)
+
+    /**
+     * 1322②a · 逐行填色值的 13 区清单：id 与中文名都从 669 真源（anatomy-zones.json）现取，
+     * 本单不复制第二份区表（与 [ZoneDeficiency] 同一真源）。读不到口径表 ⇒ 空表，UI 据实提示，
+     * 不拿假区名凑数。
+     */
+    fun zoneColorRows(root: File): List<Pair<String, String>> =
+        runCatching { AnatomyZones.load(root).map { it.zoneId to it.name } }.getOrNull() ?: emptyList()
+
+    /**
+     * 1322②b ·「用生成器给一套」的状态。1271 生成器未合入本基线（main 无该文件）⇒ 一律
+     * [ZoneGenState.Absent]，按钮点了也不写色值、不补默认；等 1271 合入后再在此处接线。
+     */
+    fun zoneGeneratorState(): ZoneGenState = ZoneGenState.Absent(ZONE_GEN_ABSENT)
+
+    /**
+     * 1322⑤ · 换一个 seed 重出提议，并把原 seed 记入账。
+     *
+     * 不读时钟、不用随机源：以「原 seed + 版本 + salt」经 1202 的确定性哈希 [mix] 派生，
+     * 再 `+1` 保证必与原 seed 不同（防「重抽还是同一张卡」F5）。返回 [RerollResult] 同时带
+     * 原 seed／新 seed／记账行与一次新提议，UI 只渲染、不算值。
+     */
+    fun rerollSeed(
+        oldSeed: Long,
+        work: String,
+        roleId: String,
+        asOf: String,
+        occupationId: String = DEFAULT_OCCUPATION_ID,
+        adjectiveIds: List<String> = DEFAULT_ADJECTIVE_IDS,
+    ): RerollResult {
+        var next = mix(oldSeed, GENERATOR_VERSION, "reroll-1322")
+        if (next == oldSeed) next += 1
+        val view = propose(next, work, roleId, asOf, occupationId, adjectiveIds)
+        return RerollResult(oldSeed, next, "seed 重抽记账：$oldSeed → $next", view)
+    }
 
     /**
      * ⑥＋⑦ 保存并冻结。第一道闸就是确认态：未确认 ⇒ 不调 save，卡一个字节都不写。
@@ -240,3 +339,19 @@ internal sealed interface ReloadOutcome {
 
 /** 身子状态（不把卡对象暴露给 UI）。 */
 internal data class BodyStatus(val hasState: Boolean, val degrade: String)
+
+/**
+ * 1322②b ·「用生成器给一套」的两态。1271 未接线时只有 [Absent]，显式标「生成器未接线」，
+ * 不许借此补默认色（R4）。合入后加 Ready(colors) 一臂并把 [CardSetupFlow.zoneGeneratorState] 接真生成器。
+ */
+internal sealed interface ZoneGenState {
+    data class Absent(val why: String) : ZoneGenState
+}
+
+/** 1322⑤ · 重抽 seed 的结果：原／新 seed ＋ 记账行 ＋ 一次新提议（同一份读数给 UI 与判据）。 */
+internal data class RerollResult(
+    val oldSeed: Long,
+    val newSeed: Long,
+    val ledgerLine: String,
+    val view: ProposalView,
+)

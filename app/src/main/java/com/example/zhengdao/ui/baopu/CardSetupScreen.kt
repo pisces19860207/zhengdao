@@ -102,12 +102,18 @@ private fun CardSetupDialog(onClose: () -> Unit) {
     var step by remember { mutableStateOf(SetupStep.PICK_WORK) }
     var roleId by remember { mutableStateOf("") }
     var seedText by remember { mutableStateOf("20261208") }
+    // 1322③⑤：职业／形容词来自 1202 词表（默认取表首档）；seed 可重抽，原 seed 记入账。
+    var occupationId by remember { mutableStateOf(CardSetupFlow.occupationChoices().first().first) }
+    var adjectiveIds by remember { mutableStateOf(listOf(CardSetupFlow.adjectiveChoices().first().first)) }
+    var rerollNote by remember { mutableStateOf("") }
     var proposal by remember { mutableStateOf<ProposalView?>(null) }
     var draft by remember { mutableStateOf<CardDraft?>(null) }
     var grant by remember { mutableStateOf(Grant.NONE) }
     var saveMsg by remember { mutableStateOf("") }
     // 1305①：第 4 步的拒因按字段挂在这里，当场显示；不再借 saveMsg（那只在第 7 步出现）。
     var editNote by remember { mutableStateOf<FieldNote?>(null) }
+    // 1322②：13 区色值那一块的拒因，与普通字段注记分开挂，不串味。
+    var zoneNote by remember { mutableStateOf<String?>(null) }
     var reload by remember { mutableStateOf<ReloadOutcome?>(null) }
     var explain by remember { mutableStateOf<NullStateExplain?>(null) }
 
@@ -128,14 +134,38 @@ private fun CardSetupDialog(onClose: () -> Unit) {
                 when (step) {
                     SetupStep.PICK_WORK -> PickWorkStep(work)
                     SetupStep.PICK_ROLE -> PickRoleStep(roleId) { roleId = it }
-                    SetupStep.GENERATE -> GenerateStep(seedText, proposal, work, roleId, root) { seed, view ->
+                    SetupStep.GENERATE -> GenerateStep(
+                        seedText, proposal, work, roleId, root, occupationId, adjectiveIds, rerollNote,
+                        onOccupation = { occupationId = it },
+                        onAdjective = { id ->
+                            // 多选 toggle：点已选的去掉、点未选的加上；至少保留一个（空集回退表首档）。
+                            val picked = if (id in adjectiveIds) adjectiveIds - id else adjectiveIds + id
+                            adjectiveIds = picked.ifEmpty { listOf(CardSetupFlow.adjectiveChoices().first().first) }
+                        },
+                        onReroll = {
+                            val seed = seedText.toLongOrNull() ?: 0L
+                            val r = CardSetupFlow.rerollSeed(
+                                seed, work.orEmpty(), roleId, SETUP_AS_OF, occupationId, adjectiveIds,
+                            )
+                            seedText = r.newSeed.toString()
+                            rerollNote = r.ledgerLine
+                            proposal = r.view
+                            if (r.view is ProposalView.Ready) draft = r.view.draft
+                        },
+                    ) { seed, view ->
                         seedText = seed
                         proposal = view
                         if (view is ProposalView.Ready) draft = view.draft
                     }
-                    SetupStep.EDIT -> EditStep(draft, editNote) { fieldId, value ->
-                        applyEdit(draft, fieldId, value, onDraft = { draft = it }, onNote = { editNote = it })
-                    }
+                    SetupStep.EDIT -> EditStep(
+                        draft, editNote, root, zoneNote,
+                        onEdit = { fieldId, value ->
+                            applyEdit(draft, fieldId, value, onDraft = { draft = it }, onNote = { editNote = it })
+                        },
+                        onZoneColors = { colors ->
+                            applyZoneColors(draft, colors, onDraft = { draft = it }, onNote = { zoneNote = it })
+                        },
+                    )
                     SetupStep.CONFIRM -> ConfirmStep(grant) { grant = it }
                     SetupStep.SAVE -> SaveStep(draft, grant, root, work, roleId, proposal, onSaved = { saveMsg = it })
                     SetupStep.FREEZE -> FreezeStep(saveMsg)
@@ -193,6 +223,12 @@ private fun GenerateStep(
     work: String?,
     roleId: String,
     root: File,
+    occupationId: String,
+    adjectiveIds: List<String>,
+    rerollNote: String,
+    onOccupation: (String) -> Unit,
+    onAdjective: (String) -> Unit,
+    onReroll: () -> Unit,
     onGenerated: (String, ProposalView) -> Unit,
 ) {
     Text(stringResource(R.string.baopu_cardui_s3), style = MaterialTheme.typography.titleSmall)
@@ -206,11 +242,33 @@ private fun GenerateStep(
         modifier = Modifier.fillMaxWidth(),
     )
     Spacer(Modifier.height(4.dp))
+    // 1322③／④ 职业与形容词选项：逐字来自 1202 词表（逻辑层给，UI 不写死）。
+    ChoicePicker(
+        labelRes = R.string.baopu_cardui_occupation_label,
+        choices = CardSetupFlow.occupationChoices(),
+        selected = { id -> id == occupationId },
+        onPick = onOccupation,
+    )
+    ChoicePicker(
+        labelRes = R.string.baopu_cardui_adjective_label,
+        choices = CardSetupFlow.adjectiveChoices(),
+        selected = { id -> id in adjectiveIds },
+        onPick = onAdjective,
+    )
+    Spacer(Modifier.height(4.dp))
+    // 1322⑤ 重抽 seed：原 seed 记入账，新提议当场出。
+    TextButton(onClick = onReroll, modifier = Modifier.fillMaxWidth()) {
+        Text(stringResource(R.string.baopu_cardui_reroll))
+    }
+    if (rerollNote.isNotBlank()) {
+        Text(rerollNote, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    Spacer(Modifier.height(4.dp))
     Button(
         onClick = {
             if (work.isNullOrBlank()) return@Button
             val seed = seedText.toLongOrNull() ?: 0L
-            val view = CardSetupFlow.propose(seed, work, roleId, SETUP_AS_OF)
+            val view = CardSetupFlow.propose(seed, work, roleId, SETUP_AS_OF, occupationId, adjectiveIds)
             onGenerated(seedText, view)
         },
         modifier = Modifier.fillMaxWidth(),
@@ -238,15 +296,108 @@ private fun GenerateStep(
     }
 }
 
-/** ④ 逐字段编辑（先三项）：effective=false 的格标「暂不生效」——硬口径③的 UI 落点。 */
+/**
+ * 1322③／④ · 一组 1202 档选项。档名（id 与中文）由逻辑层逐字给出，本函数只渲染：
+ * 选中的打勾，点一个回调一个——不在这里写死任何档名，也不编「其他／默认」。
+ */
 @Composable
-private fun EditStep(draft: CardDraft?, note: FieldNote?, onEdit: (String, String) -> Unit) {
+private fun ChoicePicker(
+    labelRes: Int,
+    choices: List<Pair<String, String>>,
+    selected: (String) -> Boolean,
+    onPick: (String) -> Unit,
+) {
+    Text(stringResource(labelRes), style = MaterialTheme.typography.labelSmall)
+    choices.forEach { (id, cn) ->
+        TextButton(onClick = { onPick(id) }) {
+            Text(if (selected(id)) stringResource(R.string.baopu_cardui_selected, cn) else cn)
+        }
+    }
+}
+
+/** ④ 逐字段编辑：effective=false 的格标「暂不生效」——硬口径③的 UI 落点；1322① 起含体重，② 追加 13 区色值。 */
+@Composable
+private fun EditStep(
+    draft: CardDraft?,
+    note: FieldNote?,
+    root: File,
+    zoneNote: String?,
+    onEdit: (String, String) -> Unit,
+    onZoneColors: (Map<String, com.example.zhengdao.baopu.state.form.ZoneColor>) -> Unit,
+) {
     Text(stringResource(R.string.baopu_cardui_s4), style = MaterialTheme.typography.titleSmall)
     Spacer(Modifier.height(4.dp))
     val items: List<EditItem> = draft?.let { CardSetupFlow.editItems(it) }.orEmpty()
     items.forEach { item ->
         // 拒因只挂在被拒的那一格下面，不串到别的格。
         EditRow(item, note = note?.takeIf { it.fieldId == item.fieldId }?.why, onEdit = onEdit)
+    }
+    ZoneColorsBlock(draft, root, zoneNote, onZoneColors)
+}
+
+/**
+ * 1322② · 13 区色值录入块：区 id／中文名从 669 真源现取（逻辑层 [CardSetupFlow.zoneColorRows]），逐行一个
+ * hex 输入框；「用生成器给一套」在 1271 未接线时显示 absent、一个默认色都不写。每行只在用户点「写入色值」
+ * 后整组交逻辑层（CardSheetEdit.setZoneColors 逐区校验 hex／source／asOf），空行不入组＝该区 absent。
+ */
+@Composable
+private fun ZoneColorsBlock(
+    draft: CardDraft?,
+    root: File,
+    zoneNote: String?,
+    onZoneColors: (Map<String, com.example.zhengdao.baopu.state.form.ZoneColor>) -> Unit,
+) {
+    Spacer(Modifier.height(8.dp))
+    Text(stringResource(R.string.baopu_cardui_zone_title), style = MaterialTheme.typography.titleSmall)
+    val rows = remember(root) { CardSetupFlow.zoneColorRows(root) }
+    if (rows.isEmpty()) {
+        Text(stringResource(R.string.baopu_cardui_zone_no_source), style = MaterialTheme.typography.labelSmall)
+        return
+    }
+    val texts = remember(draft) { mutableMapOf<String, String>() }
+    rows.forEach { (zoneId, cn) ->
+        OutlinedTextField(
+            value = texts[zoneId].orEmpty(),
+            onValueChange = { texts[zoneId] = it },
+            label = { Text(stringResource(R.string.baopu_cardui_zone_hex, cn)) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+    val gen = CardSetupFlow.zoneGeneratorState()
+    if (gen is com.example.zhengdao.baopu.state.cardsetup.ZoneGenState.Absent) {
+        Text(stringResource(R.string.baopu_cardui_zone_gen_absent, gen.why), style = MaterialTheme.typography.labelSmall)
+    }
+    TextButton(onClick = {
+        val picked = linkedMapOf<String, com.example.zhengdao.baopu.state.form.ZoneColor>()
+        rows.forEach { (zoneId, _) ->
+            val hex = texts[zoneId]?.trim().orEmpty()
+            if (hex.isNotEmpty()) {
+                runCatching { com.example.zhengdao.baopu.state.form.ZoneColor(hex, "card:user", SETUP_AS_OF) }
+                    .onSuccess { picked[zoneId] = it }
+            }
+        }
+        onZoneColors(picked)
+    }, modifier = Modifier.fillMaxWidth()) {
+        Text(stringResource(R.string.baopu_cardui_zone_write))
+    }
+    zoneNote?.let {
+        Text(stringResource(R.string.baopu_cardui_edit_refused, it), style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.error)
+    }
+}
+
+/** 1322②：色值写入拒因（绑到这一块，不与普通格注记串味）。 */
+private fun applyZoneColors(
+    draft: CardDraft?,
+    colors: Map<String, com.example.zhengdao.baopu.state.form.ZoneColor>,
+    onDraft: (CardDraft) -> Unit,
+    onNote: (String?) -> Unit,
+) {
+    val d = draft ?: return
+    when (val r = CardSetupFlow.editZoneColors(d, colors)) {
+        is EditResult.Applied -> { onDraft(r.draft); onNote(null) }
+        is EditResult.Refused -> onNote(r.why)
     }
 }
 
