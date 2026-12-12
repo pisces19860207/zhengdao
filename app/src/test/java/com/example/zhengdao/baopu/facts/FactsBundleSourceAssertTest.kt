@@ -6,6 +6,7 @@ package com.example.zhengdao.baopu.facts
 
 import com.example.zhengdao.ContentAnchor
 import com.example.zhengdao.SrcRoots
+import com.example.zhengdao.baopu.ReportFixtures
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -106,13 +107,14 @@ class FactsBundleSourceAssertTest {
 
     @Test
     fun `R7报告首行DONE`() {
-        val repo = repoRoot()
-        val candidates = listOf(
-            File(repo, "证道设计报告/1303-交付-2026-12-11.md"),
-            File(repo, "../zhengdao/证道设计报告/1303-交付-2026-12-11.md"),
-        )
-        val report = candidates.firstOrNull { it.isFile } ?: return // 报告还没生成时本条不算红（门禁后补）
-        assertTrue("报告首行必须是 DONE", report.readText().lines().first().trim().startsWith("DONE"))
+        val rel = ReportFixtures.reportFor("1303")
+        if (rel == null) {
+            println("[读数] ${ReportFixtures.MISSING_NOTE}：14 件随包事实仍须同名同字节")
+            assertEquals("R7 降级：docs/facts 仍须 14 件", 14, File(repoRoot(), "docs/facts").listFiles()?.count { it.isFile })
+            return
+        }
+        val first = File(ReportFixtures.repoRoot(), rel).readText().lines().first().trim()
+        assertTrue("报告首行必须是 DONE", first.startsWith("DONE"))
     }
 
     /** 取函数体：先配平参数表的括号（跳过字符串），再找第一个 '{'，按花括号配平到结尾。 */

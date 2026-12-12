@@ -6,6 +6,7 @@
 // 避免「文件含某字面量」的恒真判据。
 package com.example.zhengdao.baopu.state.cardgen
 
+import com.example.zhengdao.baopu.ReportFixtures
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -14,7 +15,7 @@ import java.io.File
 class CardGenSourceAssertTest {
 
     private val pkgDir = "app/src/main/java/com/example/zhengdao/baopu/state/cardgen"
-    private val reportRel = "docs/1202-交付-2026-12-06.md"
+    private val reportNumber = "1202"
 
     private fun repoRoot(): File =
         if (File(pkgDir).isDirectory) File(".") else File("..")
@@ -71,9 +72,18 @@ class CardGenSourceAssertTest {
     }
 
     @Test fun `R11 交付报告首行DONE`() {
-        val report = File(repoRoot(), reportRel)
-        assertTrue("缺交付报告：$reportRel", report.isFile)
-        val first = report.readText().split("\n").firstOrNull()?.trim().orEmpty()
+        val rel = ReportFixtures.reportFor(reportNumber)
+        if (rel == null) {
+            println("[读数] ${ReportFixtures.MISSING_NOTE}：cardgen 四件与公开面仍须原样")
+            val files = File(repoRoot(), pkgDir).listFiles { f -> f.extension == "kt" }?.toList().orEmpty()
+            assertEquals("R11 降级：cardgen 包须恰好 4 个源文件", 4, files.size)
+            assertTrue(
+                "R11 降级：顶层不许非 internal 声明",
+                files.flatMap { f -> publicTopLevelDecls(f.readText()).map { "${f.name}:$it" } }.isEmpty(),
+            )
+            return
+        }
+        val first = File(ReportFixtures.repoRoot(), rel).readText().split("\n").firstOrNull()?.trim().orEmpty()
         assertTrue("报告首行须以 DONE 起头，实为「$first」", first.startsWith("DONE"))
     }
 

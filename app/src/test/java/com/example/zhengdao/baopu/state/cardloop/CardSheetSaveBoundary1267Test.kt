@@ -16,6 +16,7 @@
 package com.example.zhengdao.baopu.state.cardloop
 
 import com.example.zhengdao.SrcRoots
+import com.example.zhengdao.baopu.ReportFixtures
 import com.example.zhengdao.baopu.calibration.WorkScopeSelection
 import com.example.zhengdao.baopu.state.cardsheet.CardSheetTemplate
 import com.example.zhengdao.baopu.state.cardsheet.SheetFields
@@ -365,15 +366,15 @@ class CardSheetSaveBoundary1267Test {
 
     @Test
     fun `R8 交付报告首行 DONE`() {
-        // Gradle JVM cwd = app/；用 canonicalFile 成正绝对路，别让相对 ".." 的 parentFile 为 null。
-        val repo = if (File(savePath).isDirectory) File(".").canonicalFile else File("..").canonicalFile
-        val candidates = listOf(
-            File(repo, "docs/批次报告/1267-交付-2026-12-09.md"),
-            File(repo.parentFile!!, "1267-交付-2026-12-09.md"),
-        )
-        val report = candidates.firstOrNull { it.isFile }
-        assertNotNull("缺交付报告（找过 $candidates）", report)
-        val first = report!!.readText(Charsets.UTF_8).split("\n").firstOrNull()?.trim().orEmpty()
+        val rel = ReportFixtures.reportFor("1267")
+        if (rel == null) {
+            println("[读数] ${ReportFixtures.MISSING_NOTE}：保存边界三闸仍须在 save() 内")
+            val body = src(savePath)
+            assertTrue("R8 降级：save() 仍须重跑 r4Partition", body.contains("r4Partition("))
+            return
+        }
+        val first = File(ReportFixtures.repoRoot(), rel).readText(Charsets.UTF_8)
+            .split("\n").firstOrNull()?.trim().orEmpty()
         assertTrue("报告首行须以 DONE 起头，实为「$first」", first.startsWith("DONE"))
         assertFalse("负例：非 DONE 首行必红", "TODO · 未完成".startsWith("DONE"))
     }

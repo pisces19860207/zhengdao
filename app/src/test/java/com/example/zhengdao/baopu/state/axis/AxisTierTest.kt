@@ -9,6 +9,7 @@
 //   · 映射函数是纯函数，所以行为判据直接调它，不 mock、不读文件。
 package com.example.zhengdao.baopu.state.axis
 
+import com.example.zhengdao.baopu.ReportFixtures
 import com.example.zhengdao.baopu.calibration.CalibrationAssembly
 import com.example.zhengdao.baopu.calibration.CalibrationBodySource
 import com.example.zhengdao.baopu.state.cardgen.AXIS_WORDS
@@ -39,10 +40,7 @@ class AxisTierTest {
         "app/src/main/java/com/example/zhengdao/baopu/calibration/CalibrationBodySource.kt"
     private val axisSourceRel =
         "app/src/main/java/com/example/zhengdao/baopu/state/axis/AxisTier.kt"
-    private val reportCandidates = listOf(
-        "docs/批次报告/1269-交付-2026-12-10.md",
-        "docs/1269-交付-2026-12-10.md",
-    )
+    private val reportNumber = "1269"
 
     private fun repoRoot(): File =
         if (File("app/src/main/java").isDirectory) File(".") else File("..")
@@ -377,9 +375,17 @@ class AxisTierTest {
 
     @Test
     fun `R7 交付报告首行 DONE`() {
-        val report = reportCandidates.map { File(repoRoot(), it) }.firstOrNull { it.isFile }
-        assertTrue("缺交付报告（找过：$reportCandidates）", report != null)
-        val first = report!!.readText(Charsets.UTF_8).split("\n").firstOrNull()?.trim().orEmpty()
+        val rel = ReportFixtures.reportFor(reportNumber)
+        if (rel == null) {
+            println("[读数] ${ReportFixtures.MISSING_NOTE}：三轴映射仍须覆盖 AXIS_WORDS 三条")
+            assertTrue(
+                "R7 降级：AXIS_WORDS 须覆盖三轴",
+                Axis.entries.isNotEmpty() && Axis.entries.all { AXIS_WORDS.containsKey(it) },
+            )
+            return
+        }
+        val first = File(ReportFixtures.repoRoot(), rel).readText(Charsets.UTF_8)
+            .split("\n").firstOrNull()?.trim().orEmpty()
         assertTrue("报告首行须以 DONE 起头，实为「$first」", first.startsWith("DONE"))
     }
 

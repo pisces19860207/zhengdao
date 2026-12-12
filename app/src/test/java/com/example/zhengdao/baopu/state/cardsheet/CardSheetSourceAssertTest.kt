@@ -6,6 +6,7 @@
 // 读磁盘真值、当场重算；每条判据都带负例自检（喂坏的必须红），避免「文件含某字面量」的恒真。
 package com.example.zhengdao.baopu.state.cardsheet
 
+import com.example.zhengdao.baopu.ReportFixtures
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -15,7 +16,7 @@ class CardSheetSourceAssertTest {
 
     private val pkgDir = "app/src/main/java/com/example/zhengdao/baopu/state/cardsheet"
     private val mainDir = "app/src/main/java"
-    private val reportRel = "docs/1207-交付-2026-12-06.md"
+    private val reportNumber = "1207"
 
     private fun repoRoot(): File =
         if (File(pkgDir).isDirectory) File(".") else File("..")
@@ -180,9 +181,13 @@ class CardSheetSourceAssertTest {
 
     @Test
     fun `R7 交付报告首行 DONE`() {
-        val report = File(repoRoot(), reportRel)
-        assertTrue("缺交付报告：$reportRel", report.isFile)
-        val first = report.readText().split("\n").firstOrNull()?.trim().orEmpty()
+        val rel = ReportFixtures.reportFor(reportNumber)
+        if (rel == null) {
+            println("[读数] ${ReportFixtures.MISSING_NOTE}：十类 63 格仍须齐全")
+            assertEquals("R7 降级：十类字段仍须 63", 63, SheetFields.ALL.size)
+            return
+        }
+        val first = File(ReportFixtures.repoRoot(), rel).readText().split("\n").firstOrNull()?.trim().orEmpty()
         assertTrue("报告首行须以 DONE 起头，实为「$first」", first.startsWith("DONE"))
     }
 

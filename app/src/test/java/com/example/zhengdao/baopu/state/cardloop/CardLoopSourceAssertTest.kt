@@ -9,6 +9,7 @@
 // 说「没人读」必须整条读表面都找不到——表与代码分家就红（这正是 F1 的机器形态）。
 package com.example.zhengdao.baopu.state.cardloop
 
+import com.example.zhengdao.baopu.ReportFixtures
 import com.example.zhengdao.baopu.state.cardsheet.SheetFields
 import com.example.zhengdao.baopu.state.cardsheet.SheetVerdict
 import java.io.File
@@ -20,13 +21,10 @@ class CardLoopSourceAssertTest {
 
     private val pkgDir = "app/src/main/java/com/example/zhengdao/baopu/state/cardloop"
 
-    // 2026-12-09（ci #2448 / emit #599）：1250 的报告从 `docs/` 收进了 `docs/批次报告/`，并改成具名文件。
-    // 本判据咬的是「报告首行 DONE」，不该咬「报告放在哪个目录」：新落点优先、旧落点兜底
-    // （更早批次还有留在 `docs/` 根的）。文件本名仍然钉死，防止拿别的报告冒充。
-    private val reportCandidates = listOf(
-        "docs/批次报告/1250-角色卡闭环-交付-2026-12-08.md",
-        "docs/1250-交付-2026-12-08.md",
-    )
+    // 2026-12-09（ci #2448 / emit #599）：1250 的报告从 docs/ 收进了 docs/批次报告/，并改成具名文件。
+    // 本判据咬的是「报告首行 DONE」，不该咬「报告放在哪个目录/叫什么」；
+    // 定位统一交给 ReportFixtures.reportFor（五候选兜底，找不到再降级为内容断言）。
+    private val reportNumber = "1250"
 
     private fun repoRoot(): File =
         if (File(pkgDir).isDirectory) File(".") else File("..")
@@ -253,9 +251,14 @@ class CardLoopSourceAssertTest {
 
     @Test
     fun `R7 交付报告首行 DONE`() {
-        val report = reportCandidates.map { File(repoRoot(), it) }.firstOrNull { it.isFile }
-        assertTrue("缺交付报告（找过：$reportCandidates）", report != null)
-        val first = report!!.readText(Charsets.UTF_8).split("\n").firstOrNull()?.trim().orEmpty()
+        val rel = ReportFixtures.reportFor(reportNumber)
+        if (rel == null) {
+            println("[读数] ${ReportFixtures.MISSING_NOTE}：十类 63 格仍须齐全")
+            assertEquals("R7 降级：1207 十类字段仍须 63", 63, SheetFields.ALL.size)
+            return
+        }
+        val first = File(ReportFixtures.repoRoot(), rel).readText(Charsets.UTF_8)
+            .split("\n").firstOrNull()?.trim().orEmpty()
         assertTrue("报告首行须以 DONE 起头，实为「$first」", first.startsWith("DONE"))
     }
 

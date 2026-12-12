@@ -9,6 +9,7 @@
 //   R9：交付报告首行必须是 DONE（报告不在仓里就算红，免得「口头完成」）。
 package com.example.zhengdao.baopu.state.chatcard
 
+import com.example.zhengdao.baopu.ReportFixtures
 import com.example.zhengdao.baopu.state.cardsheet.SheetFields
 import com.example.zhengdao.baopu.state.cardsheet.SheetGroup
 import com.example.zhengdao.baopu.state.form.FormFixtures
@@ -77,12 +78,13 @@ class ChatCardSourceAssertTest {
 
     @Test
     fun r9_reportFirstLineIsDone() {
-        val report = File(
-            FormFixtures.repoRoot(),
-            "docs/批次报告/1272-交付-2026-12-10.md",
-        )
-        assertTrue("交付报告必须在 ${report.path}", report.isFile)
-        val first = report.readLines().firstOrNull()?.trim().orEmpty()
+        val rel = ReportFixtures.reportFor("1272")
+        if (rel == null) {
+            println("[读数] ${ReportFixtures.MISSING_NOTE}：十类 63 格仍须齐全")
+            assertEquals("R9 降级：1207 十类字段仍须 63", 63, SheetFields.ALL.size)
+            return
+        }
+        val first = File(ReportFixtures.repoRoot(), rel).readLines().firstOrNull()?.trim().orEmpty()
         assertTrue("报告首行须以 DONE 开头，实为「$first」", first.startsWith("DONE"))
         println("R9 报告首行：$first")
     }

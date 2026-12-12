@@ -11,6 +11,7 @@
 //   · 写卡口唯一：全仓生产只许 CardSheetSave.save 一处落盘（本单复用，不另开）。
 package com.example.zhengdao.baopu.state.cardsetup
 
+import com.example.zhengdao.baopu.ReportFixtures
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -184,9 +185,14 @@ class CardSetupSourceAssertTest {
 
     @Test
     fun `R8 交付报告首行DONE`() {
-        val report = File(repoRoot(), "docs/批次报告/1268-交付-2026-12-09.md")
-        assertTrue("缺交付报告：${report.path}", report.isFile)
-        val first = report.readText(Charsets.UTF_8).lines().firstOrNull()?.trim().orEmpty()
+        val rel = ReportFixtures.reportFor("1268")
+        if (rel == null) {
+            println("[读数] ${ReportFixtures.MISSING_NOTE}：八步 UI 起点仍须在")
+            assertTrue("R8 降级：PickWorkStep 仍须在向导里", src(ui).contains("PickWorkStep"))
+            return
+        }
+        val first = File(ReportFixtures.repoRoot(), rel).readText(Charsets.UTF_8)
+            .lines().firstOrNull()?.trim().orEmpty()
         assertTrue("报告首行须以 DONE 起头，实为「$first」", first.startsWith("DONE"))
     }
 

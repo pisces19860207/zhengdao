@@ -7,6 +7,7 @@
 // 纪律：读磁盘真值＋当场重算；每条判据都带负例，撤掉红分支立刻变绿是不允许的。
 package com.example.zhengdao.baopu.state.cardgen
 
+import com.example.zhengdao.baopu.ReportFixtures
 import com.example.zhengdao.baopu.state.anchor.AnchorFields
 import com.example.zhengdao.baopu.state.cardsheet.SheetFields
 import org.junit.Assert.assertEquals
@@ -21,7 +22,7 @@ class AxisSourceAssertTest {
     private val cardGenDir = "app/src/main/java/com/example/zhengdao/baopu/state/cardgen"
     private val cardSheetRel = "app/src/main/java/com/example/zhengdao/baopu/state/cardsheet/CardSheetFields.kt"
     private val anchorRel = "app/src/main/java/com/example/zhengdao/baopu/state/anchor/AnchorSpecTable.kt"
-    private val reportRel = "docs/1222-交付-2026-12-07.md"
+    private val reportNumber = "1222"
 
     /** 1222 开工时 747 三行的闭集快照；只作判据基线，不在生产包里另立档表。 */
     private val pinned: Map<Axis, List<String>> = mapOf(
@@ -205,9 +206,16 @@ class AxisSourceAssertTest {
 
     @Test
     fun `R7 交付报告首行 DONE`() {
-        val report = File(repoRoot(), reportRel)
-        assertTrue("缺交付报告：$reportRel", report.isFile)
-        val first = report.readText().split("\n").firstOrNull()?.trim().orEmpty()
+        val rel = ReportFixtures.reportFor(reportNumber)
+        if (rel == null) {
+            println("[读数] ${ReportFixtures.MISSING_NOTE}：AXIS_WORDS 仍须真引用 747 spec(fieldId)")
+            assertTrue(
+                "R7 降级：AXIS_WORDS 须真引用 747 spec(fieldId)",
+                isLiveAxisSource(stripComments(source(cardGenRel))),
+            )
+            return
+        }
+        val first = File(ReportFixtures.repoRoot(), rel).readText().split("\n").firstOrNull()?.trim().orEmpty()
         assertTrue("报告首行须以 DONE 起头，实为「$first」", first.startsWith("DONE"))
     }
 

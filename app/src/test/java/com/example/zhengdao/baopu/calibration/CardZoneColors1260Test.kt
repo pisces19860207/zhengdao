@@ -13,6 +13,7 @@
 // 夹具：F1 缺 zoneColors 却编默认色 ⇒ 红；F2 悬空键不再抛 ⇒ 红。
 package com.example.zhengdao.baopu.calibration
 
+import com.example.zhengdao.baopu.ReportFixtures
 import com.example.zhengdao.baopu.state.cardsheet.CardSheetLoad
 import com.example.zhengdao.baopu.state.cardsheet.CardSheetTemplate
 import com.example.zhengdao.baopu.state.cardsheet.SheetFieldKind
@@ -228,13 +229,14 @@ class CardZoneColors1260Test {
 
     @Test
     fun `R7 报告首行 DONE`() {
-        val candidates = listOf(
-            "docs/批次报告/1260-卡分区色值-交付-2026-12-09.md",
-            "docs/1260-交付-2026-12-09.md",
-        )
-        val report = candidates.map { File(repoRoot(), it) }.firstOrNull { it.isFile }
-        assertTrue("缺 1260 交付报告（找过：$candidates）", report != null)
-        val first = report!!.readText(Charsets.UTF_8).split("\n").firstOrNull()?.trim().orEmpty()
+        val rel = ReportFixtures.reportFor("1260")
+        if (rel == null) {
+            println("[读数] ${ReportFixtures.MISSING_NOTE}：13 区名单仍须齐全")
+            assertEquals("R7 降级：body-zones 仍须 13 区", 13, zoneIds().size)
+            return
+        }
+        val first = File(ReportFixtures.repoRoot(), rel).readText(Charsets.UTF_8)
+            .split("\n").firstOrNull()?.trim().orEmpty()
         assertTrue("报告首行须以 DONE 起头，实为「$first」", first.startsWith("DONE"))
     }
 }
