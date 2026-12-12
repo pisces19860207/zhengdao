@@ -182,6 +182,12 @@ internal object CalibrationAssembly {
         CalibrationWiring.observableProvider = { factsJson(OBSERVABLE_NAME) }
         CalibrationWiring.factsProvider = { factsJson(FACT_SLICES_NAME) }
         CalibrationWiring.variantProvider = { factsJson(VARIANTS_NAME) }
+        // 1330 · [角色卡] 摘要接进 738 尾部（1215 辨识四组的唯一生产消费者，CONSUMER = b）。
+        // 走现成的多贡献者出口 addBodyLine（852/995/1103/1106/1125/神经读数同一条），不另开缝。
+        // 现读当前作品/角色卡：无作用域/缺卡/坏卡 ⇒ 空表；只 Loaded 才透传 1215 的 ≤2 行摘要。
+        CalibrationWiring.addBodyLine {
+            RecognizableNotes.lines(workspaceProvider?.invoke(), scopeSlug(), roleId())
+        }
     }
 
     /**
