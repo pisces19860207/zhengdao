@@ -251,6 +251,9 @@ internal object CardSheetSave {
         drop.forEach { values.remove(it) }
         val zoneColors = LinkedHashMap(base.zoneColors)
         if (set) zoneColors.putAll(draft.zoneColors)
+        // 1271：分区色值也要能逐区撤回。drop 里出现 zoneId 即删该区（before 本来没有该区时
+        // 撤回就靠这一行；1260 的字段与 SpecGuard 零改动，只是合并层终于执行删除意图）。
+        drop.forEach { zoneColors.remove(it) }
         val merged = values.filterValues { it.isNotEmpty() }
         val state = if (merged.isEmpty() && zoneColors.isEmpty()) SheetClassState.ABSENT else SheetClassState.SET
         return SheetClass(base.group, state, merged, if (set) draft.reason ?: base.reason else base.reason, zoneColors)
