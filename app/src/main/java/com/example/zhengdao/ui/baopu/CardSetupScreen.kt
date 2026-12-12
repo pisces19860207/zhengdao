@@ -76,6 +76,7 @@ import com.example.zhengdao.baopu.state.cardsetup.ReloadOutcome
 import com.example.zhengdao.baopu.state.cardsetup.SaveOutcome
 import com.example.zhengdao.baopu.state.cardsetup.SETUP_AS_OF
 import com.example.zhengdao.baopu.state.cardsetup.SetupStep
+import com.example.zhengdao.baopu.state.cardsetup.ZoneDeficiency
 import com.example.zhengdao.keepalive.CoroutineCrashHandler
 import com.example.zhengdao.ui.SectionCard
 import java.io.File

@@ -1,0 +1,43 @@
+repo: C:\Users\guoli\AndroidStudioProjects\wt-1326
+ps: 5.1.26100.10248 (PSEdition=Desktop)
+ps: PS5.1 compatibility mode (default entry is pwsh / PS7)
+boot: 2026-12-12T11:22:50Z (UTC), cross-boot cutoff 2026-12-12T11:20:50Z (lock older than this = leftover from a previous boot)
+repo: C:\Users\guoli\AndroidStudioProjects\wt-1326
+ps: 5.1.26100.10248 (PSEdition=Desktop)
+ps: PS5.1 compatibility mode (default entry is pwsh / PS7)
+anchor: lock binds to pid 20456 (proc start 2026-12-12T15:56:41.154Z) — guard will keep the slot while that process lives
+boot: 2026-12-12T11:22:50Z (UTC), cross-boot cutoff 2026-12-12T11:20:50Z (lock older than this = leftover from a previous boot)
+2026-12-12T23:56:43+08:00 queue: YOUR TURN (ticket t-1797091003408-20456-0d6u9c) — slot 1 granted to :app:testDebugUnitTest --tests com.example.zhengdao.baopu.facts.*; leaving the queue (next build must take a NEW ticket, 轮过了就重新排队)
+guard: pid 24260 keeps slot 1 alive (same-life-same-death; lease 120min when no anchor)
+release when done: -Release -Slot 1
+acquired: slot 1 pid=20456 host=小信多多 run=:app:testDebugUnitTest --tests com.example.zhengdao.baopu.facts.*
+Starting a Gradle Daemon, 3 busy Daemons could not be reused, use --status for details
+Calculating task graph as no cached configuration is available for tasks: :app:testDebugUnitTest --tests com.example.zhengdao.baopu.facts.*
+
+> Configure project :app
+WARNING: The option setting 'android.aapt2FromMavenOverride=C:/Users/guoli/AppData/Local/Android/Sdk/build-tools/36.0.0/aapt2.exe' is experimental.
+Add android.sync.suppressAgpWarnings=UNSUPPORTED_PROJECT_OPTION_USE to the gradle.properties file to suppress this warning.
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Could not determine the dependencies of task ':app:testDebugUnitTest'.
+> SDK location not found. Define a valid SDK location with an ANDROID_HOME environment variable or by setting the sdk.dir path in your project's local properties file at 'C:\Users\guoli\AndroidStudioProjects\wt-1326\local.properties'.
+
+* Try:
+> Run with --stacktrace option to get the stack trace.
+> Run with --info or --debug option to get more log output.
+> Run with --scan to get full insights from a Build Scan (powered by Develocity).
+> Get more help at https://help.gradle.org.
+
+Configuration cache entry stored.
+BUILD FAILED in 1m 23s
+repo: C:\Users\guoli\AndroidStudioProjects\wt-1326
+ps: 5.1.26100.10248 (PSEdition=Desktop)
+ps: PS5.1 compatibility mode (default entry is pwsh / PS7)
+boot: 2026-12-12T11:22:50Z (UTC), cross-boot cutoff 2026-12-12T11:20:50Z (lock older than this = leftover from a previous boot)
+released: slot 1 (was pid=20456 host=小信多多 run=:app:testDebugUnitTest --tests com.example.zhengdao.baopu.facts.* liveness=alive)
+holder-raw: slot 1 (C:\Users\guoli\AndroidStudioProjects\.build-slot-1)
+--- holder raw begin ---
+{"slot":1,"owner":20456,"ownerStart":"2026-12-12T15:56:41.154Z","run":":app:testDebugUnitTest --tests com.example.zhengdao.baopu.facts.*","startedAt":"2026-12-12T15:56:43.702Z","heartbeat":"2026-12-12T15:56:43.702Z","host":"小信多多","tree":"C:\\Users\\guoli\\AndroidStudioProjects\\wt-1326","leaseMin":120,"v":2}
+--- holder raw end ---

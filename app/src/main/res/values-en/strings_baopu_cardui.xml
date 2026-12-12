@@ -58,4 +58,6 @@
     <string name="baopu_cardui_zone_no_source">Zone tables unavailable; per-zone color entry is disabled.</string>
     <string name="baopu_cardui_zone_tone_label">Base skin tone (color anchor, not stored):</string>
     <string name="baopu_cardui_zone_gen">Generate a set</string>
+    <string name="baopu_cardui_zones_unavailable">The 13-zone data is not ready yet (%1$s) — this is not a missing file; try again shortly</string>
+    <string name="baopu_cardui_zones_missing">The 13-zone data could not be read (%1$s) — tap \"Verify built-in data and repair\" in Baopu settings</string>
 </resources>

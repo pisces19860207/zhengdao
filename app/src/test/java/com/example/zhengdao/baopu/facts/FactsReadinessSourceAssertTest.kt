@@ -22,6 +22,10 @@ class FactsReadinessSourceAssertTest {
     private val zoneDefPath = "app/src/main/java/com/example/zhengdao/baopu/state/cardsetup/ZoneDeficiency.kt"
     private val assemblyPath = "app/src/main/java/com/example/zhengdao/baopu/calibration/CalibrationAssembly.kt"
     private val cardUiPath = "app/src/main/java/com/example/zhengdao/ui/baopu/CardSetupScreen.kt"
+
+    // 1324 合入后（组合期零 IO）：读盘与「要不要多读 669 区表」一起搬进了 CardSetupIo（suspend + IO），
+    // 所以「三态入口」的**调用点**从界面文件移到了这里。界面拿到的已经是算好的三态对象。
+    private val cardIoPath = "app/src/main/java/com/example/zhengdao/ui/baopu/CardSetupIo.kt"
     private val appPath = "app/src/main/java/com/example/zhengdao/ZhengdaoApp.kt"
     private val wsPath = "app/src/main/java/com/example/zhengdao/baopu/BaopuWorkspace.kt"
     private val repairPath = "app/src/main/java/com/example/zhengdao/ui/baopu/FactsRepairSection.kt"
@@ -61,8 +65,13 @@ class FactsReadinessSourceAssertTest {
         assertTrue("直读版口径保留", zoneDef.contains("AnatomyZones.load(root)"))
 
         val ui = src(cardUiPath)
-        assertTrue("卡向导重开校验须走三态", ui.contains("ZoneDeficiency.explainOrUnavailable("))
+        // 1324 合入后，三态的判断搬进 CardSetupIo（界面里不许读盘）；调用点随之移过去，
+        // 但纪律没变：**必须走 explainOrUnavailable、且两边都不许直调直读版**。
+        val io = src(cardIoPath)
+        assertTrue("卡向导重开校验须走三态（调用点在 CardSetupIo）",
+            io.contains("ZoneDeficiency.explainOrUnavailable("))
         assertFalse("界面不许再直调直读版", ui.contains("ZoneDeficiency.explain(root"))
+        assertFalse("IO 层也不许直调直读版", io.contains("ZoneDeficiency.explain(root"))
         assertTrue("界面须有「没准备好」那一支", ui.contains("is ZoneDeficiency.Explain.Unavailable -> Text("))
         assertTrue("界面须有「真读不出来」那一支", ui.contains("is ZoneDeficiency.Explain.Missing -> Text("))
     }
