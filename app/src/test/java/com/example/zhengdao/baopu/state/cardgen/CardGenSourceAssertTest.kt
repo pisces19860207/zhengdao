@@ -40,7 +40,8 @@ class CardGenSourceAssertTest {
     @Test fun `R10 硬规七 四文件顶层声明全internal`() {
         val dir = File(repoRoot(), pkgDir)
         val files = dir.listFiles { f -> f.extension == "kt" }?.toList().orEmpty()
-        assertEquals("cardgen 包须恰好 4 个源文件", 4, files.size)
+        // 1202 的四件 ＋ 1271 的五个 CardZoneColor*（类型/生成/判据/账本/门面）＝ 9。
+        assertEquals("cardgen 包须恰好 9 个源文件（1271 加了 5 个）", 9, files.size)
         val violations = files.flatMap { f -> publicTopLevelDecls(f.readText()).map { "${f.name}:$it" } }
         assertTrue("公开面零变化：顶层不许非 internal 声明，实为 $violations", violations.isEmpty())
     }
@@ -76,7 +77,7 @@ class CardGenSourceAssertTest {
         if (rel == null) {
             println("[读数] ${ReportFixtures.MISSING_NOTE}：cardgen 四件与公开面仍须原样")
             val files = File(repoRoot(), pkgDir).listFiles { f -> f.extension == "kt" }?.toList().orEmpty()
-            assertEquals("R11 降级：cardgen 包须恰好 4 个源文件", 4, files.size)
+            assertEquals("R11 降级：cardgen 包须恰好 9 个源文件", 9, files.size)
             assertTrue(
                 "R11 降级：顶层不许非 internal 声明",
                 files.flatMap { f -> publicTopLevelDecls(f.readText()).map { "${f.name}:$it" } }.isEmpty(),

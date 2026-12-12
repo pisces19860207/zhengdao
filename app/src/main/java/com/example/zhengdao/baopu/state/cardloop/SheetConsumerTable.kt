@@ -9,7 +9,7 @@
 // init 里三条 require 是 R1 的结构落点：
 //   ① 盖住 SheetFields.ALL 的每一个 id（缺一格、多一格都装不上）；
 //   ② 每个 id 只出现一次；
-//   ③ 六列各有读者或明确写着「这一列现在不碰卡」——见 COLUMN_NOTE。
+//   ③ 每一列各有读者或明确写着「这一列现在不碰卡」——见 COLUMN_NOTE（1271 起六列变七列）。
 package com.example.zhengdao.baopu.state.cardloop
 
 import com.example.zhengdao.baopu.state.cardsheet.SheetFields
@@ -17,7 +17,7 @@ import com.example.zhengdao.baopu.state.cardsheet.SheetGroup
 
 internal object SheetConsumerTable {
 
-    /** 读者名册：这一列现在到底碰不碰卡（碰＝列里有 ≥1 个 READ 格）。 */
+    /** 读者名册：每一列现在到底碰不碰卡（碰＝列里有 ≥1 个 READ 格）；1271 起新增 COLOR_GEN 列。 */
     val COLUMN_NOTE: Map<LoopConsumer, String> = linkedMapOf(
         LoopConsumer.BODY_STATE to "碰卡：CalibrationBodySource.settingFromCard 取 15 格（4 数值＋三轴档＋下体七轴＋分区色值）",
         LoopConsumer.APPEARANCE to "间接碰卡：只经 BodyState.spec／frame 取 4 数值，卡上的档它一个都不认",
@@ -25,6 +25,7 @@ internal object SheetConsumerTable {
         LoopConsumer.BODY_HAIR to "不碰卡：HairClaim 全仓无构造点，[体毛] 行没有数据源",
         LoopConsumer.VOICE to "不碰卡：1015 声线卡未接线，[声线] 查恒 ABSENT",
         LoopConsumer.HABIT to "不碰卡：habit 包是自进化建议账（HabitCardStore），不是角色卡习惯",
+        LoopConsumer.COLOR_GEN to "碰卡：CardZoneColorFlow 取 baseSkinTone／ageBand／bodyFatPct／habits.activity 生成 13 区色值（1271）",
     )
 
     // ── 三种格的构造器（把「怎么用」写成必填，避免空格混进来）────────────────
@@ -61,7 +62,14 @@ internal object SheetConsumerTable {
         ),
         absent("name", "不读：姓名不进任何注入行与读数", "仓内无姓名的消费方；角色按 roleId 认"),
         absent("aliases", "不读：别名不进任何注入行", "仓内无别名的消费方"),
-        absent("ageBand", "不读：660/815 不收年龄档，体型由身高体重推", "BodyModel 的入参里没有年龄"),
+        // 1271：分区色值生成读它（年龄档取左相色阶）；660/815 仍不读。
+        read(
+            "app/src/main/java/com/example/zhengdao/baopu/state/cardgen/CardZoneColorFlow.kt",
+            "of(\"ageBand\")",
+            "ageBand",
+            "→1271 分区色值生成：年龄档只影响外观色阶（左相每档 5 点 L）",
+            LoopConsumer.COLOR_GEN,
+        ),
         absent(
             "originBand",
             "不读：地区档只影响词表方言，而方言表按作品取，不按角色",
@@ -80,10 +88,13 @@ internal object SheetConsumerTable {
         absent("facialHair", "不读：用户表，无闭集无读者", "无闭集且无读者"),
 
         // ③ 基础肤色与体表——660 要的是「13 区色值」，卡上基础色调够不上，区色另存 zoneColors（1260）
-        absent(
+        // 1271：分区色值生成以它为锚点色（660 仍不要它，进 660 的是 zoneColors）。
+        read(
+            "app/src/main/java/com/example/zhengdao/baopu/state/cardgen/CardZoneColorFlow.kt",
+            "of(\"baseSkinTone\")",
             "baseSkinTone",
-            "不读：660 的 SkinSpec 要 13 区 hex＋source＋asOf，基础色调填不出区色",
-            "基础色调不是区色；区色走 zoneColors（13 区结构），本格仍不进 660",
+            "→1271 分区色值生成：作锚点色（HSL）；区色仍走 zoneColors 进 660",
+            LoopConsumer.COLOR_GEN,
         ),
         absent("surfaceMarks", "不读：疤痣斑不进几何也不进读数", "无消费方"),
         absent("tattoo", "不读：1207 标 NONE", "无闭集且无读者"),
@@ -199,12 +210,13 @@ internal object SheetConsumerTable {
 
         // ⑩ 习惯——生成器产出的活动习惯落在这里；习惯列是自进化建议账，不是这张卡
         absent("gestures", "不读：940 每个人物自己的动作库，禁通用模板，无落码", "规格未落码"),
-        unwired(
+        // 1271：分区色值生成读它（劳作／训练／久坐只影响外观色阶）；habit 包仍不碰这张卡。
+        read(
+            "app/src/main/java/com/example/zhengdao/baopu/state/cardgen/CardZoneColorFlow.kt",
+            "of(\"activity\")",
             "activity",
-            LoopConsumer.HABIT,
-            "该读：→习惯列的三维（劳作／训练／久坐）；现在 habit 包只认自进化建议卡",
-            "HabitCardStore 是 AI 自进化的建议账，与角色卡 habits 类同名不同物，接上前必须先定口径",
-            token = "of(\"activity\")",
+            "→1271 分区色值生成：活动习惯只影响外观色阶；habit 包仍是自进化建议账",
+            LoopConsumer.COLOR_GEN,
         ),
         absent("smoking", "不读：作品级用户表", "无闭集且无读者"),
         absent("drinking", "不读：作品级用户表", "无闭集且无读者"),

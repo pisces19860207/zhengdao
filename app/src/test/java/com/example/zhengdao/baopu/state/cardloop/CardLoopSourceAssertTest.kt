@@ -51,8 +51,9 @@ class CardLoopSourceAssertTest {
         val f = CardLoopChecks.r1Evidence(SheetConsumerTable.ALL) { evidence(it) }
         assertTrue("R1 证据：" + f.map { it.line() }, f.none { it.verdict == SheetVerdict.RED })
         val readCount = SheetConsumerTable.ALL.count { it.read }
-        // 1222 的 11 → 1260 的 zoneColors 12 → 1269 三轴（frame／muscle／fat）15。
-        assertEquals("有人读的格数（4 数值＋三轴档＋七轴＋分区色值）", 15, readCount)
+        // 1222 的 11 → 1260 的 zoneColors 12 → 1269 三轴 15 → 1271 色值输入 18
+        // （ageBand／baseSkinTone／activity 由 CardZoneColorFlow 读，登进 COLOR_GEN 列）。
+        assertEquals("有人读的格数（4 数值＋三轴档＋七轴＋分区色值＋色值输入三格）", 18, readCount)
         println("[读数] R1 证据：$readCount 格有读点｜" + CardLoopChecks.summary(f))
     }
 
@@ -134,8 +135,8 @@ class CardLoopSourceAssertTest {
         // （projection 包内唯一认识卡的文件，只读 values/zoneColors/meta，无写入口，R13/R14 自门）。
         // 「多一个就要同步映射表」⇒ 这张表在此同步：两个生产读者，且新增读者仍会红。
         assertEquals(
-            "卡的生产读者目前只有 CalibrationBodySource ＋ 1282 投影桥（再多一个就要同步映射表）",
-            listOf("CalibrationBodySource.kt", "ProjectionBridge.kt"), names,
+            "卡的生产读者：CalibrationBodySource ＋ 1282 投影桥 ＋ 1271 色值生成（再多一个就要同步映射表）",
+            listOf("CalibrationBodySource.kt", "CardZoneColorFlow.kt", "ProjectionBridge.kt"), names,
         )
         println("[读数] 读表面 $names")
     }

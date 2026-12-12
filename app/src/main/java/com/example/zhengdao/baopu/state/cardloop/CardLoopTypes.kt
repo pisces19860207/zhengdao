@@ -58,6 +58,10 @@ internal enum class LoopConsumer(val cn: String, val anchor: String) {
         "习惯（活动习惯）",
         "app/src/main/java/com/example/zhengdao/baopu/habit/HabitWiring.kt",
     ),
+    COLOR_GEN(
+        "分区色值生成（1271）",
+        "app/src/main/java/com/example/zhengdao/baopu/state/cardgen/CardZoneColorFlow.kt",
+    ),
     ;
 }
 

@@ -188,9 +188,10 @@ class AxisSourceAssertTest {
     }
 
     @Test
-    fun `R6 cardgen 主源仍四件且顶层全 internal`() {
+    fun `R6 cardgen 主源九件且顶层全 internal`() {
         val files = File(repoRoot(), cardGenDir).listFiles { f -> f.extension == "kt" }?.toList().orEmpty()
-        assertEquals("cardgen 主源须恰好 4 件，实为 ${files.map { it.name }}", 4, files.size)
+        // 1202 四件 ＋ 1271 五个 CardZoneColor* ＝ 9（1271 报告 R6 自述“新文件 5 个”）。
+        assertEquals("cardgen 主源须恰好 9 件，实为 ${files.map { it.name }}", 9, files.size)
         val bad = files.flatMap { f -> publicTopLevelDecls(f.readText()).map { "${f.name}:$it" } }
         assertTrue("公开面零变化，实为 $bad", bad.isEmpty())
     }

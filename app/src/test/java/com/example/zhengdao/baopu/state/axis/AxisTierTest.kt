@@ -213,13 +213,14 @@ class AxisTierTest {
         )
 
     @Test
-    fun `R4 三轴三格已是有读者 分布 15 1 47`() {
+    fun `R4 三轴三格已是有读者 分布 18 0 45`() {
         val cells = SheetConsumerTable.ALL
         val t = tally(cells, SheetFields.ALL.map { it.id })
         assertEquals("字段总数", 63, t.all)
-        assertEquals("READ 12（1260）＋三轴 3 = 15", 15, t.read)
-        assertEquals("UNWIRED 只剩 activity", 1, t.unwired)
-        assertEquals("ABSENT 不变", 47, t.absent)
+        // 1271：ageBand／baseSkinTone／activity 由 CardZoneColorFlow 读 ⇒ READ 15＋3=18、UNWIRED 0。
+        assertEquals("READ 12（1260）＋三轴 3＋色值输入 3 = 18", 18, t.read)
+        assertEquals("UNWIRED 已无（activity 1271 起有读者）", 0, t.unwired)
+        assertEquals("ABSENT 63-18=45", 45, t.absent)
         assertEquals("三数之和须等于全量", t.all, t.read + t.unwired + t.absent)
         listOf("frame", "muscle", "fat").forEach { id ->
             val c = SheetConsumerTable.cell(id)
@@ -232,7 +233,7 @@ class AxisTierTest {
         }
     }
 
-    /** R4 的负例：把三格退回 UNWIRED 的假表 ⇒ 分布立刻不是 15/1/47。 */
+    /** R4 的负例：把三格退回 UNWIRED 的假表 ⇒ 分布立刻不是 18/0/45。 */
     @Test
     fun `R4 负例 三格退回UNWIRED必须被咬住`() {
         val fake = SheetConsumerTable.ALL.map { c ->
@@ -245,8 +246,8 @@ class AxisTierTest {
             }
         }
         val t = tally(fake, SheetFields.ALL.map { it.id })
-        assertEquals("退回后 READ 12", 12, t.read)
-        assertEquals("退回后 UNWIRED 4", 4, t.unwired)
+        assertEquals("退回后 READ 18-3=15", 15, t.read)
+        assertEquals("退回后 UNWIRED 0+3=3", 3, t.unwired)
     }
 
     // ── R5 frame／fat 未被强行换算 ─────────────────────────────────────────

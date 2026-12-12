@@ -83,11 +83,11 @@ class CardSetupFlowTest {
             "三轴 1269 起有读者，须标生效；仍标暂不生效的是 " + axes.filter { !it.effective }.map { it.fieldId },
             axes.all { it.effective },
         )
-        // 反向一条（不许省略）：仍标「暂不生效」的只许剩 activity——它走 HABIT 列、仍 UNWIRED。
-        // 少了这一条，「三轴全生效」与「UI 把暂不生效标记整个丢了」会同时为绿。
+        // 反向一条（不许省略）：1271 起 activity 也有读者（COLOR_GEN 列）⇒ 可编辑项**全部生效**。
+        // 少了这一条，「全生效」与「UI 把暂不生效标记整个丢了」会同时为绿。
         assertEquals(
-            "仍标暂不生效的只该剩 activity（HABIT 列未接）；实为",
-            setOf("activity"),
+            "1271 起可编辑项应全部生效（activity 也已登记读者）；实为",
+            emptySet<String>(),
             items.filter { !it.effective }.map { it.fieldId }.toSet(),
         )
 

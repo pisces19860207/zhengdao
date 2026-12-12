@@ -84,10 +84,12 @@ class CardValueSummaryTest {
         assertEquals("饮酒没填 ⇒ —", VALUE_MISSING, row(summary, "drinking").value)
         assertEquals("作息没填 ⇒ —", VALUE_MISSING, row(summary, "schedule").value)
 
-        // 生效性：三数值 READ；四习惯格 660 读不到 ⇒ 暂不生效
+        // 生效性：三数值 READ；activity 1271 起有读者（COLOR_GEN 列）⇒ 生效；
+        // 吸烟／饮酒／作息仍是 ABSENT ⇒ 暂不生效。
         assertTrue("身高有读者", row(summary, "heightCm").effective == true)
         assertTrue("体脂率有读者", row(summary, "bodyFatPct").effective == true)
-        listOf("activity", "smoking", "drinking", "schedule").forEach { id ->
+        assertTrue("activity 1271 起有读者", row(summary, "activity").effective == true)
+        listOf("smoking", "drinking", "schedule").forEach { id ->
             assertEquals("$id 须标暂不生效", false, row(summary, id).effective)
         }
 
@@ -177,7 +179,8 @@ class CardValueSummaryTest {
         assertTrue("两次不同须红：" + red2.map { it.line() }, red2.any { it.verdict == SetupVerdict.RED })
         println("[读数] R2 反向 " + red2.first { it.verdict == SetupVerdict.RED }.line())
 
-        val mislabeled = s.copy(rows = s.rows.map { if (it.fieldId == "activity") it.copy(effective = true) else it })
+        // 1271 起 activity 有读者；拿仍无读者的 smoking 造「无读者标生效」的假件。
+        val mislabeled = s.copy(rows = s.rows.map { if (it.fieldId == "smoking") it.copy(effective = true) else it })
         val red4 = CardSetupChecks.r4SummaryNoEffect(mislabeled)
         assertTrue("无读者标生效须红：" + red4.map { it.line() }, red4.any { it.verdict == SetupVerdict.RED })
         println("[读数] R4 反向 " + red4.first { it.verdict == SetupVerdict.RED }.line())
