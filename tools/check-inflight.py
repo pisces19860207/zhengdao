@@ -69,6 +69,21 @@ _REPO = Path(__file__).resolve().parent.parent
 # 优先读私有侧；不存在（CI / 他人克隆）再回落到公开仓占位。
 _PRIVATE = _REPO.parent / "_zd-private" / "docs" / "在飞.md"
 DEFAULT_TABLE = _PRIVATE if _PRIVATE.is_file() else _REPO / "docs" / "在飞.md"
+
+
+def _in_ci() -> bool:
+    """CI 里私有侧本来就取不到（另一个不公开的仓）⇒ 占位表回落是**预期行为**，不判错。"""
+    return bool(os.environ.get("CI") or os.environ.get("GITHUB_ACTIONS"))
+
+
+def _is_placeholder(path: Path) -> bool:
+    """这张表是不是公开仓那 15 行占位 —— 按内容判，不按文件名。"""
+    try:
+        head = path.read_text(encoding="utf-8", errors="replace")[:400]
+    except OSError:
+        return True
+    return "在飞表（占位）" in head
+
 _CELL_SPLIT = re.compile(r"[`'\",，、;；\s]+")  # 占用一格内的多个路径分隔符
 _SEP_CELL = re.compile(r":?-{2,}:?")           # 表格分隔行 |---|---|
 _REPO_NAMES = {"zhengdao", "zhengdao-term"}    # 前导仓库名（385 批）：zhengdao/tools/x ≡ tools/x
@@ -808,6 +823,22 @@ def main(argv: list[str]) -> int:
 
     table = Path(args.table).resolve() if args.table else DEFAULT_TABLE
     repo = Path(args.repo).resolve() if args.repo else _GIT_REPO
+
+    # 2026-12-13 立：**占位表不许当租约表用**（1316 发现的假绿）。
+    # 私有侧 `..\_zd-private\docs\在飞.md` 找不到时，旧行为是静默回落到公开仓的
+    # 15 行占位表 —— 那张表没有任何租约行，于是「不相交／没有在飞」恒为真。
+    # 工作树若建在 `AndroidStudioProjects` 之外（例：`%TEMP%` 下），`_REPO.parent`
+    # 就不再是工作区根，这条回落会**静默**发生、报出一个看起来很干净的绿。
+    # CI 里私有侧本来就取不到（另一个仓、不公开）⇒ CI 保持回落；本地则一律判错。
+    if not args.table and not _in_ci() and _is_placeholder(table):
+        print("[在飞] ✗ 读到的是公开仓占位表，不是真租约表：", file=sys.stderr)
+        print("       " + str(table), file=sys.stderr)
+        print("       原因：`..\\_zd-private\\docs\\在飞.md` 没找到（多半是本工作树建在", file=sys.stderr)
+        print("              `AndroidStudioProjects` 之外，`_REPO.parent` 已不是工作区根）。", file=sys.stderr)
+        print("       真表位置：C:\\Users\\guoli\\AndroidStudioProjects\\_zd-private\\docs\\在飞.md", file=sys.stderr)
+        print("       绕过：显式 `--table <真表>`（确知自己在干什么时）。", file=sys.stderr)
+        print("       **不要**把这张占位表的「没有相交」当证据 —— 它一行租约都没有。", file=sys.stderr)
+        return 2
     allow_path = Path(args.allowlist).resolve() if args.allowlist else None
 
     if args.write:
