@@ -82,3 +82,6 @@ val rSheet: Dp = 24.dp
 
 val ShapeCard = RoundedCornerShape(rCard)
 
+/** 8dp：chip／状态条边框（1315 治理中心块标签用；与 rChip 同口径，屏幕里不再自拼 RoundedCornerShape）。 */
+val ShapeChip = RoundedCornerShape(rChip)
+

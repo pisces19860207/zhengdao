@@ -116,7 +116,7 @@ import com.example.zhengdao.baopu.todo.TodoStore
 import com.example.zhengdao.keepalive.CoroutineCrashHandler
 import com.example.zhengdao.ui.SectionCard
 import com.example.zhengdao.ui.theme.ShapeCard
-import com.example.zhengdao.ui.theme.rChip
+import com.example.zhengdao.ui.theme.ShapeChip
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -668,7 +668,7 @@ private fun BoardTitleLine(view: GovBoard) {
             style = MaterialTheme.typography.labelSmall,
             color = BoardPalette.chalkDim,
             modifier = Modifier
-                .border(0.5.dp, BoardPalette.chalkDim, RoundedCornerShape(rChip))
+                .border(0.5.dp, BoardPalette.chalkDim, ShapeChip)
                 .padding(horizontal = 6.dp, vertical = 1.dp),
         )
     }
