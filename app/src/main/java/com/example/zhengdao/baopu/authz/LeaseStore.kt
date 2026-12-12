@@ -15,6 +15,7 @@
 package com.example.zhengdao.baopu.authz
 
 import java.io.File
+import java.util.LinkedHashMap
 import org.json.JSONObject
 
 /** 一张租约（内存权威；盘上的 `grant` 行是它的快照）。 */
@@ -344,12 +345,31 @@ internal object LeaseOfferChoice {
 
     private const val CAP = 16
 
-    private val pending = HashMap<String, LeaseOffer>()
+    /**
+     * 插入序的旁路表（LinkedHashMap）：淘汰要能确定地挑「哪一端」，不能靠哈希序碰运气。
+     * 只在 UI→内核的一次交互里用，锁成本可忽略。
+     */
+    private val pending = LinkedHashMap<String, LeaseOffer>()
 
     @Synchronized
     fun record(callId: String, offer: LeaseOffer) {
-        if (pending.size >= CAP) pending.clear()
+        if (pending.size >= CAP) evictOneStray(callId)
         pending[callId] = offer
+    }
+
+    /**
+     * 满员时只清**一条非当前 callId** 的残留（1288 挂的下一批，与 `ConfirmScopeChoice.evictOneStray` 同口径）。
+     *
+     * 原来满员 `pending.clear()`：连活卡已选的那条一起抹 ⇒ 用户明明点了「按建议改」，
+     * 内核 `consume(live-card)` 拿到 null，静默退化成「没选」——一道**降权**，且不留痕。
+     *
+     * 挑哪一条：从**最新**的一端挑（插入序末位优先）。当前 callId 永远不动（它就是活卡）；
+     * 更早的条目留着——它们可能正是那张选好了、还在等批准的卡；越新的残留越可能只是
+     * 同一批点击的尾迹，卡还在屏上，重选一次即可。
+     */
+    private fun evictOneStray(callId: String) {
+        val victim = pending.keys.lastOrNull { it != callId } ?: return
+        pending.remove(victim)
     }
 
     /** 取出并移除（没点 ⇒ null）。 */

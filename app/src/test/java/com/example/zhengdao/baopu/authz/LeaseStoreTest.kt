@@ -229,4 +229,46 @@ class LeaseStoreTest {
         LeaseStore.noteUsed(LeaseUse("nope", "files/delete", 1, "op-Z"), "delete_path", "ok", t0)
         assertTrue(LeaseLedger.rowsForOp("op-Z").isEmpty())
     }
+
+    // ── 1288 挂的下一批：LeaseOfferChoice 的旁路表满员语义 ──────────────────────
+
+    /**
+     * 满员时**只淘汰一条非当前 callId 的残留**，当前那条永远保留。
+     *
+     * 病根（1288/A6 对 `ConfirmScopeChoice` 的同款）：原来
+     * `if (pending.size >= CAP) pending.clear()` —— 清光之后 `pending[callId] = offer`
+     * 虽然还写进去，但**同一刻活卡那条**（另一个 callId）也被抹掉。之后内核
+     * `consume(live-card)` 拿到 null，静默退化成「没选」——一道降权，且不留痕。
+     *
+     * 本用例的判据：活卡那条 `consume` 必须拿得到；被淘汰的必须是**最老的别人**（stale-1），
+     * 而不是活卡或最新那条。
+     */
+    @Test
+    fun `旁路表_满员只淘汰非当前的残留_当前永远保留`() {
+        LeaseOfferChoice.resetForTest()
+        val scope = LeaseScope(LeaseScope.Kind.WORKSPACE, "")
+        fun offer(tag: String) = LeaseOffer("tool-$tag", scope, 1, ttl)
+
+        for (i in 1..16) LeaseOfferChoice.record("stale-$i", offer("$i"))
+        // 第 17 条是「活卡」：满员 ⇒ 触发淘汰，但活卡自己不许被淘汰
+        LeaseOfferChoice.record("live", offer("live"))
+
+        assertEquals("活卡那条必须还在", "tool-live", LeaseOfferChoice.consume("live")?.cls)
+        assertNull("最**新**的 stale-16 应被淘汰（末位优先：新残留更可能只是同批点击的尾迹）", LeaseOfferChoice.consume("stale-16"))
+        assertNotNull("更早的 stale-1 反而不该被连坐（它可能是另一张已选好、还在等批准的卡）", LeaseOfferChoice.consume("stale-1"))
+    }
+
+    /** 反复记录**同一个** callId 不该淘汰任何别人（它就是活卡本身，每次都在刷新自己）。 */
+    @Test
+    fun `旁路表_同一 callId 反复记录不淘汰别人`() {
+        LeaseOfferChoice.resetForTest()
+        val scope = LeaseScope(LeaseScope.Kind.WORKSPACE, "")
+        fun offer(tag: String) = LeaseOffer("tool-$tag", scope, 1, ttl)
+
+        for (i in 1..15) LeaseOfferChoice.record("stale-$i", offer("$i"))
+        repeat(5) { LeaseOfferChoice.record("live", offer("live-$it")) }
+
+        assertNotNull("stale-1 不该因为活卡反复记录被淘汰", LeaseOfferChoice.consume("stale-1"))
+        assertEquals("活卡存的是最后一次的值", "tool-live-4", LeaseOfferChoice.consume("live")?.cls)
+    }
 }
