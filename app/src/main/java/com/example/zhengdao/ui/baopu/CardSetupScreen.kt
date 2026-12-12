@@ -353,6 +353,27 @@ private fun EditStep(
 }
 
 /**
+ * 1324 收尾（detekt：`ZoneColorsBlock` 圈复杂度 15，阈值内 14）：把生成器三态映射抽成**纯函数**。
+ *
+ * 行为逐字照搬原来写在 onClick 里的那条 `when`：
+ *   - `Ready`   ⇒ 返回 13 区 hex（key＝区 id）＋ 空提示（成功不显示原因）；
+ *   - `Absent`  ⇒ 不填色、提示原样透出 `why`（「没有基础肤色不编色」那条合法缺省）；
+ *   - `Refused` ⇒ 不填色、提示拼「code：why」。
+ *
+ * 抽出来只为让组合函数少三条分支；映射本身没有新逻辑，也不碰 IO/线程。
+ */
+private fun zoneGenOutcome(
+    s: com.example.zhengdao.baopu.state.cardsetup.ZoneGenState,
+): Pair<Map<String, String>?, String> = when (s) {
+    is com.example.zhengdao.baopu.state.cardsetup.ZoneGenState.Ready ->
+        s.palette.colors.mapValues { it.value.hex } to ""
+    is com.example.zhengdao.baopu.state.cardsetup.ZoneGenState.Absent ->
+        null to s.why
+    is com.example.zhengdao.baopu.state.cardsetup.ZoneGenState.Refused ->
+        null to "${s.code}：${s.why}"
+}
+
+/**
  * 1322② · 13 区色值录入块：区 id／中文名从 669 真源现取（逻辑层 [CardSetupFlow.zoneColorRows]），逐行一个
  * hex 输入框；「用生成器给一套」**真调** 1271 的生成器（[CardSetupFlow.zoneGeneratorState]）——成功则把 13 个 hex
  * 填进输入框（用户仍可改，写不写由「写入色值」决定），卡没基础肤色则显式说 absent、不编默认色。
@@ -396,16 +417,12 @@ private fun ZoneColorsBlock(
             val d = draft ?: return@TextButton
             val tone0 = tone.ifBlank { null }
             scope.launch {
-                when (val s = CardSetupIo.zoneGen(root, d, seed, tone0)) {
-                    is com.example.zhengdao.baopu.state.cardsetup.ZoneGenState.Ready -> {
-                        s.palette.colors.forEach { (zone, c) -> texts[zone] = c.hex }
-                        genNote = ""
-                    }
-                    is com.example.zhengdao.baopu.state.cardsetup.ZoneGenState.Absent ->
-                        genNote = s.why
-                    is com.example.zhengdao.baopu.state.cardsetup.ZoneGenState.Refused ->
-                        genNote = "${s.code}：${s.why}"
-                }
+                // 1324 收尾（detekt：ZoneColorsBlock 圈复杂度 15>14）：三态映射抽成纯函数，
+                // 组合函数里不再留 when 的三条分支。行为逐字不变（Ready 填 13 个 hex 且清提示；
+                // Absent 只留 why；Refused 拼「code：why」）。
+                val (colors, note) = zoneGenOutcome(CardSetupIo.zoneGen(root, d, seed, tone0))
+                colors?.forEach { (zone, hex) -> texts[zone] = hex }
+                genNote = note
             }
         },
         modifier = Modifier.fillMaxWidth(),
