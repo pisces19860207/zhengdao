@@ -347,12 +347,28 @@ internal object CardSetupFlow {
         return CardValueSummary(rel, rows, frozen, VALUE_SOURCE_DISK)
     }
 
-    /** 身子状态与降级原因：UI 不自己算，一律问 660 装配层。 */
-    fun bodyStatus(root: File, work: String, roleId: String): BodyStatus {
-        val feed = CalibrationBodySource.feed(root, work, roleId)
+    /**
+     * 身子状态与降级原因：UI 不自己算，一律问 660 装配层。
+     *
+     * 1324：**一次取数拿齐**。原来这里是 `feed()` 拿状态、再 `degradeReason(root, work, roleId)`
+     * 拿原因——后者内部又完整 feed 一遍 ⇒ 一次界面读数做了两次取数（读卡两遍、facts 两遍、
+     * 660 装配两遍）。现在只 feed 一次，状态与原因都从**同一份** [CalibrationBodySource.BodyFeed]
+     * 推出：`hasState = feed.state != null`、原因走单参 [CalibrationBodySource.degradeReason]（纯映射）。
+     *
+     * [read] 是给「一次读取」这条判据留的计数缝：生产调用不传（默认就是
+     * [CalibrationBodySource.feed]），判据传一个会计数的同签名函数。它不改变任何判定，
+     * 也不构成第二条取数路径——本函数体里 `read(` 只出现一次。
+     */
+    fun bodyStatus(
+        root: File,
+        work: String,
+        roleId: String,
+        read: (File?, String?, String?) -> CalibrationBodySource.BodyFeed = CalibrationBodySource::feed,
+    ): BodyStatus {
+        val feed = read(root, work, roleId)
         return BodyStatus(
             hasState = feed.state != null,
-            degrade = CalibrationBodySource.degradeReason(root, work, roleId),
+            degrade = CalibrationBodySource.degradeReason(feed),
         )
     }
 }

@@ -424,9 +424,21 @@ internal object CalibrationBodySource {
     fun loadState(root: File?, work: String?, roleId: String?): BodyState? =
         feed(root, work, roleId).state
 
-    /** 带作用域降级原因：坏卡把 code 原样带出，不吞。 */
-    fun degradeReason(root: File?, work: String?, roleId: String?): String {
-        val f = feed(root, work, roleId)
+    /**
+     * 带作用域降级原因：坏卡把 code 原样带出，不吞。
+     *
+     * 1324：本函数自己取一次数——**这是它唯一的取数**。调用方若手上已经有一份 [BodyFeed]
+     * （例如 UI 要的「状态＋原因」是同一次装配的两面），必须走 [degradeReason] 的单参版，
+     * 不许为了问原因再取一遍（一次界面读数两次取数的病根就在这儿）。
+     */
+    fun degradeReason(root: File?, work: String?, roleId: String?): String =
+        degradeReason(feed(root, work, roleId))
+
+    /**
+     * 1324 · 从**已经取到的那一份**读数推降级原因：纯映射，不读盘、不装配。
+     * 三参版与本函数是同一份判定（三参版只是先 feed 一次再转进来），理由字面只此一处。
+     */
+    fun degradeReason(f: BodyFeed): String {
         return when (f.origin) {
             BodyOrigin.NONE -> "无 660 设定文件"
             BodyOrigin.CARD_INVALID -> "角色卡不合格：${f.codes.joinToString(",")}"

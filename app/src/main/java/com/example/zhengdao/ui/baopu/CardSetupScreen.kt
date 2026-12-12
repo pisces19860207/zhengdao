@@ -18,6 +18,15 @@
 //   判定一个字没改：仍是 1250 的 CardSheetEdit／CardSheetSave，1267 的三道闸不动。
 //
 // 复杂度纪律：每一步一个独立 @Composable 小函数，主函数只做状态路由（detektWall 圈复杂度 ≤15）。
+//
+// 追加（承 1324，病根见 1290 §2／1298 复现矩阵）：
+//   ① 组合期间零 IO —— 第 3 步的身子状态、第 4 步的 13 区清单不再在组合里读盘：
+//      produceState 挂键取一次，界面只收结果；读盘口全在 [CardSetupIo]（全 suspend，
+//      组合函数调不到它，靠类型兑现这条纪律）。
+//   ② 一次取数拿齐 —— 身子状态的「有没有」与「为什么没有」来自同一次 feed，
+//      不再出现「状态取一遍、降级原因再取一遍」。
+//   ③ 第 8 步的重开校验（两次读卡＋缺区说明）也搬进 IO；点了先把按钮锁住，跑完才放开。
+//   判定一个字没改：660 的装配、1250 的读卡、1267 的保存闸都不动，改的只是线程与次数。
 package com.example.zhengdao.ui.baopu
 
 import android.content.Context
@@ -42,6 +51,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -56,6 +66,7 @@ import com.example.zhengdao.baopu.BaopuRuntime
 import com.example.zhengdao.baopu.calibration.WorkScopeSelection
 import com.example.zhengdao.baopu.state.cardloop.CardDraft
 import com.example.zhengdao.baopu.state.cardloop.EditResult
+import com.example.zhengdao.baopu.state.cardsetup.BodyStatus
 import com.example.zhengdao.baopu.state.cardsetup.CardSetupFlow
 import com.example.zhengdao.baopu.state.cardsetup.EditItem
 import com.example.zhengdao.baopu.state.cardsetup.Grant
@@ -65,7 +76,6 @@ import com.example.zhengdao.baopu.state.cardsetup.ReloadOutcome
 import com.example.zhengdao.baopu.state.cardsetup.SaveOutcome
 import com.example.zhengdao.baopu.state.cardsetup.SETUP_AS_OF
 import com.example.zhengdao.baopu.state.cardsetup.SetupStep
-import com.example.zhengdao.baopu.state.cardsetup.ZoneDeficiency
 import com.example.zhengdao.keepalive.CoroutineCrashHandler
 import com.example.zhengdao.ui.SectionCard
 import java.io.File
@@ -287,8 +297,13 @@ private fun GenerateStep(
         )
         null -> Unit
     }
-    val status = CardSetupFlow.bodyStatus(root, work.orEmpty(), roleId)
-    if (!status.hasState) {
+    // 1324①：身子状态不在组合里现读。挂到 root/work/roleId 上，IO 里取一次，界面只收结果；
+    // 取数中（null）不冒充「未设定」——旧路径本来也要读完才有话可说，此后每帧与旧路径逐字相同。
+    val statusState = produceState<BodyStatus?>(initialValue = null, root, work, roleId) {
+        value = CardSetupIo.bodyStatus(root, work.orEmpty(), roleId)
+    }
+    val status = statusState.value
+    if (status != null && !status.hasState) {
         Text(
             text = stringResource(R.string.baopu_cardui_state_null, status.degrade),
             style = MaterialTheme.typography.labelSmall,
@@ -342,6 +357,9 @@ private fun EditStep(
  * hex 输入框；「用生成器给一套」**真调** 1271 的生成器（[CardSetupFlow.zoneGeneratorState]）——成功则把 13 个 hex
  * 填进输入框（用户仍可改，写不写由「写入色值」决定），卡没基础肤色则显式说 absent、不编默认色。
  * 每行只在用户点「写入色值」后整组交逻辑层（CardSheetEdit.setZoneColors 逐区校验 hex／source／asOf）。
+ *
+ * 1324①：区清单与生成器都要读 669 口径表——两处都改走 [CardSetupIo]（suspend、IO 线程），
+ * 本函数只在拿到结果后排版；清单未到时既不冒充「读不到」，也不在组合里补读。
  */
 @Composable
 private fun ZoneColorsBlock(
@@ -353,7 +371,10 @@ private fun ZoneColorsBlock(
 ) {
     Spacer(Modifier.height(8.dp))
     Text(stringResource(R.string.baopu_cardui_zone_title), style = MaterialTheme.typography.titleSmall)
-    val rows = remember(root) { CardSetupFlow.zoneColorRows(root) }
+    val rowsState = produceState<List<Pair<String, String>>?>(initialValue = null, root) {
+        value = CardSetupIo.zoneRows(root)
+    }
+    val rows = rowsState.value ?: return
     if (rows.isEmpty()) {
         Text(stringResource(R.string.baopu_cardui_zone_no_source), style = MaterialTheme.typography.labelSmall)
         return
@@ -361,6 +382,7 @@ private fun ZoneColorsBlock(
     val texts = remember { mutableStateMapOf<String, String>() }
     var genNote by remember { mutableStateOf("") }
     var tone by remember { mutableStateOf("") }
+    val scope = rememberCoroutineScope { CoroutineCrashHandler }
     // 基础肤色：逐字取 1207 词表，是生成器的色阶锚点（不落卡——那格 ABSENT）；选一个才能「给一套」。
     Text(stringResource(R.string.baopu_cardui_zone_tone_label), style = MaterialTheme.typography.labelSmall)
     CardSetupFlow.baseSkinToneChoices().forEach { t ->
@@ -372,15 +394,18 @@ private fun ZoneColorsBlock(
     TextButton(
         onClick = {
             val d = draft ?: return@TextButton
-            when (val s = CardSetupFlow.zoneGeneratorState(root, d, seed, baseSkinTone = tone.ifBlank { null })) {
-                is com.example.zhengdao.baopu.state.cardsetup.ZoneGenState.Ready -> {
-                    s.palette.colors.forEach { (zone, c) -> texts[zone] = c.hex }
-                    genNote = ""
+            val tone0 = tone.ifBlank { null }
+            scope.launch {
+                when (val s = CardSetupIo.zoneGen(root, d, seed, tone0)) {
+                    is com.example.zhengdao.baopu.state.cardsetup.ZoneGenState.Ready -> {
+                        s.palette.colors.forEach { (zone, c) -> texts[zone] = c.hex }
+                        genNote = ""
+                    }
+                    is com.example.zhengdao.baopu.state.cardsetup.ZoneGenState.Absent ->
+                        genNote = s.why
+                    is com.example.zhengdao.baopu.state.cardsetup.ZoneGenState.Refused ->
+                        genNote = "${s.code}：${s.why}"
                 }
-                is com.example.zhengdao.baopu.state.cardsetup.ZoneGenState.Absent ->
-                    genNote = s.why
-                is com.example.zhengdao.baopu.state.cardsetup.ZoneGenState.Refused ->
-                    genNote = "${s.code}：${s.why}"
             }
         },
         modifier = Modifier.fillMaxWidth(),
@@ -599,18 +624,29 @@ private fun ReloadStep(
     explain: NullStateExplain?,
     onChecked: (ReloadOutcome, NullStateExplain?) -> Unit,
 ) {
+    val scope = rememberCoroutineScope { CoroutineCrashHandler }
+    // 1324③：校验在 IO 上跑；跑着的时候按钮不可再点（第二次点击不会变成第二次读盘）。
+    var checking by remember { mutableStateOf(false) }
     Text(stringResource(R.string.baopu_cardui_s8), style = MaterialTheme.typography.titleSmall)
     Spacer(Modifier.height(4.dp))
     Button(
         onClick = {
-            if (work.isNullOrBlank()) return@Button
-            val r = CardSetupFlow.reloadTwice(root.absolutePath, work, roleId)
-            val e = if (draft?.sheet?.skinSurface?.zoneColors.isNullOrEmpty()) {
-                ZoneDeficiency.explain(root, emptySet())
-            } else null
-            onChecked(r, e)
+            if (work.isNullOrBlank() || checking) return@Button
+            // 要不要多读一次 669 区表，由草稿在内存里决定（纯判断，不读盘）。
+            val needExplain = draft?.sheet?.skinSurface?.zoneColors.isNullOrEmpty()
+            checking = true
+            scope.launch {
+                try {
+                    val r = CardSetupIo.reloadCheck(root, work, roleId, needExplain)
+                    onChecked(r.outcome, r.explain)
+                } finally {
+                    // 读盘出错也要解锁，别把按钮永久卡在 disabled（异常照旧交 CoroutineCrashHandler）。
+                    checking = false
+                }
+            }
         },
         modifier = Modifier.fillMaxWidth(),
+        enabled = !checking,
     ) { Text(stringResource(R.string.baopu_cardui_reload_action)) }
     when (reload) {
         is ReloadOutcome.Same -> {
