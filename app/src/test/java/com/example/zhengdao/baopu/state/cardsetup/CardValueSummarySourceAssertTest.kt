@@ -142,7 +142,10 @@ class CardValueSummarySourceAssertTest {
             val inDef = path.contains("/state/cardsheet/") || path.contains("/state/cardloop/")
             !inDef && code.contains("CharacterSheet")
         }.map { it.first.substringAfterLast('/') }.sorted()
-        assertEquals("引用卡对象的生产文件仍只许 CalibrationBodySource", listOf("CalibrationBodySource.kt"), cardTypeHits)
+        assertEquals(
+            "引用卡对象的生产文件：CalibrationBodySource ＋ 1282 只读投影桥",
+            listOf("CalibrationBodySource.kt", "ProjectionBridge.kt"), cardTypeHits,
+        )
         val loadHits = mainSources()
             .filter { (path, _) -> !path.endsWith("/state/cardsheet/CardSheetLoad.kt") }
             .filter { (_, code) -> code.contains("loadSheet(") }.map { it.first }

@@ -132,7 +132,13 @@ class CardLoopSourceAssertTest {
     fun `R1 读表面只有一个真消费者`() {
         assertTrue("读表面不该空（否则证据判恒真）", surface.isNotEmpty())
         val names = surface.keys.map { it.substringAfterLast('/') }.sorted()
-        assertEquals("卡的生产读者目前只有 CalibrationBodySource（多一个就要同步映射表）", listOf("CalibrationBodySource.kt"), names)
+        // 2026-12-12（ci #2520 / emit #671）：1282 的 ProjectionBridge 是**只读投影消费者**
+        // （projection 包内唯一认识卡的文件，只读 values/zoneColors/meta，无写入口，R13/R14 自门）。
+        // 「多一个就要同步映射表」⇒ 这张表在此同步：两个生产读者，且新增读者仍会红。
+        assertEquals(
+            "卡的生产读者目前只有 CalibrationBodySource ＋ 1282 投影桥（再多一个就要同步映射表）",
+            listOf("CalibrationBodySource.kt", "ProjectionBridge.kt"), names,
+        )
         println("[读数] 读表面 $names")
     }
 

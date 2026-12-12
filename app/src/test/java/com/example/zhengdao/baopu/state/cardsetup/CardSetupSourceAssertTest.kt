@@ -158,8 +158,8 @@ class CardSetupSourceAssertTest {
             !inDef && code.contains("CharacterSheet")
         }.map { it.first.substringAfterLast('/') }.sorted()
         assertEquals(
-            "引用卡对象的生产文件仍只许 CalibrationBodySource（新包/UI 不许直取卡对象）",
-            listOf("CalibrationBodySource.kt"), cardTypeHits,
+            "引用卡对象的生产文件：CalibrationBodySource ＋ 1282 只读投影桥（新包/UI 仍不许直取卡对象）",
+            listOf("CalibrationBodySource.kt", "ProjectionBridge.kt"), cardTypeHits,
         )
         // 排除定义方 CardSheetLoad.kt（它的 fun loadSheet(...) 是声明不是调用）——与 1250 的 R5 同口径
         val loadHits = mainSources()
