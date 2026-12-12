@@ -72,6 +72,52 @@ internal object ProviderPrefs {
     // 不 instantiate 本类（android.jar 是 stub）。用 lazy 避免测试类初始化时碰 Keystore。
     private val cipher: ProviderKeyCipher by lazy { AndroidProviderKeyCipher() }
 
+    // 第一千三百二十九批（P0 并发）：迁移线程与用户改 Key 的**唯一共用锁**。
+    // 所有 Key 池读写（readKeySlot / saveKeyPool / migrateAll）都进这把锁 ⇒
+    // 不可能「迁移读旧 → 用户存新 → 迁移写回旧」把新 Key 覆盖掉（判据④⑧）。
+    private val KEY_LOCK = Any()
+
+    /**
+     * 同步落盘写入/删除并拿布尔确认——1329 的核心修复。
+     *
+     * AndroidX KTX `edit {}` 走 `apply()`（异步），回读读到的是进程内存新值，不代表落盘；
+     * 且它不返回布尔，拿不到「是否真的写进磁盘」。这里显式取 editor、按动作分派、**commit 并返回布尔**。
+     * 失败返回 false ⇒ 调用方**绝不**往下抹旧明文（顺序硬约束）。
+     *
+     * 把写与删合成一个带动作分派的入口（而非两个「单 put / 单 remove」小函数）：
+     * 一是两处共用同一个 commit 确认语义、不许各自漂移；二是 editor 承接多种动作，
+     * 不存在「一次 put 就能用 edit{} 代替」的形态——那条 KTX 建议恰恰会把 commit 换成 apply，
+     * 与 1329 的持久化确认要求冲突（未压制该 lint 规则，也未改 lint 基线）。
+     */
+    private fun commitWrite(context: Context, file: String, key: String, value: String?, remove: Boolean): Boolean =
+        commitOn(
+            // edit() 的返回值直接作为实参交给 commitOn，editor 的 put/remove/commit 全在那边完成。
+            context.applicationContext.getSharedPreferences(file, Context.MODE_PRIVATE).edit(),
+            key, value, remove,
+        )
+
+    /**
+     * editor 的同步落盘出口：做一次 put/remove + **commit 并返回布尔确认**。
+     *
+     * 1329 要的是 commit() 的落盘确认；KTX `edit {}` 走 apply（异步、无布尔返回），会把
+     * 持久化确认换成假确认——正是本批要治的病根，故不采用该 KTX 建议（未压制规则、未改基线）。
+     */
+    private fun commitOn(editor: android.content.SharedPreferences.Editor, key: String, value: String?, remove: Boolean): Boolean {
+        when {
+            remove -> editor.remove(key)
+            value != null -> editor.putString(key, value)
+        }
+        return editor.commit()
+    }
+
+    /** 同步落盘写入并拿布尔确认（密文 blob / 迁移账本）。 */
+    private fun commitPut(context: Context, file: String, key: String, value: String): Boolean =
+        commitWrite(context, file, key, value, remove = false)
+
+    /** 同步落盘删除并拿布尔确认（抹旧明文同样要确认，避免半删状态）。 */
+    private fun commitRemove(context: Context, file: String, key: String): Boolean =
+        commitWrite(context, file, key, null, remove = true)
+
     /**
      * 读一格 Key 的**统一出口**：先读密文文件，解不开再回旧明文格迁移。
      *
@@ -85,27 +131,31 @@ internal object ProviderPrefs {
      *
      * @param legacyKey 旧明文格的键名（[keysOf] / [keyOf]）；密文格用同名
      */
-    private fun readKeySlot(context: Context, legacyKey: String): String? {
+    private fun readKeySlot(context: Context, legacyKey: String): String? = synchronized(KEY_LOCK) {
         val secure = securePrefs(context)
         val legacy = prefs(context)
         val blob = secure.getString(legacyKey, null)
         val deciphered = if (blob == null) null else runCatching { cipher.decrypt(blob) }.getOrNull()
         val plan = ProviderKeyMigration.plan(blob, deciphered, legacy.getString(legacyKey, null))
-        return when (plan.step) {
+        when (plan.step) {
             ProviderKeyMigration.Step.USE_CIPHER -> {
                 // 密文是真源；抹掉半途残留的旧明文（此时新密文已验证可解，抹了不丢 Key）。
+                // 1329：抹除也走 commit 确认，避免「明文半删」残留。
                 if (legacy.getString(legacyKey, null) != null) {
-                    legacy.edit { remove(legacyKey) }
+                    commitRemove(context, FILE, legacyKey)
                 }
                 plan.plaintext
             }
             ProviderKeyMigration.Step.MIGRATE -> {
                 val plain = plan.plaintext!!
-                val enc = runCatching { cipher.encrypt(plain) }.getOrNull() ?: return plain
-                secure.edit { putString(legacyKey, enc) }
+                val enc = runCatching { cipher.encrypt(plain) }.getOrNull() ?: return@synchronized plain
+                // 1329 顺序硬约束：① commit 拿持久化确认；② 确认成功后才回读；③ 一致才抹明文。
+                // commit() 返回 false ⇒ 密文未必落盘 ⇒ 一步都不往下走，旧明文原样留着。
+                val committed = commitPut(context, SECURE_FILE, legacyKey, enc)
+                if (!committed) return@synchronized plain
                 val back = runCatching { secure.getString(legacyKey, null)?.let { cipher.decrypt(it) } }.getOrNull()
                 if (ProviderKeyMigration.mayErasePlaintext(true, back == plain)) {
-                    legacy.edit { remove(legacyKey) }
+                    commitRemove(context, FILE, legacyKey)
                 }
                 plain
             }
@@ -129,11 +179,39 @@ internal object ProviderPrefs {
      * 本函数只负责「**不漏格**」，不重写、不放松迁移判据（返修边界①②）。单格失败
      * （Keystore 暂不可用等）只跳过该格、明文留着下次再迁，不影响其它格。
      */
-    internal fun migrateAllPlaintextKeys(context: Context) {
+    internal fun migrateAllPlaintextKeys(context: Context): KeyMigrationReport = synchronized(KEY_LOCK) {
+        val secure = securePrefs(context)
+        val plain = prefs(context)
         val keyNames = ProviderKeyMigration.plaintextSlots(prefs(context).all.keys)
+        // ③⑦ 迁移账本：上次没跑完（账本停在 INCOMPLETE）⇒ 本轮标记「续跑未完成迁移」。
+        val ledgerRaw = secure.getString(KeyMigrateLedger.KEY, null)
+        val resumedIncomplete = ProviderKeyMigrateSafe.isIncomplete(ledgerRaw)
+        var ledger = ProviderKeyMigrateSafe.ledgerStart(keyNames.size)
+        // 开跑先把账本写成 INCOMPLETE；崩在任意格 ⇒ 下次启动 isIncomplete 为真、能识别。
+        commitPut(context, SECURE_FILE, KeyMigrateLedger.KEY, ledger.encode())
+        val tally = KeyTally()
+        val failures = mutableListOf<KeyFail>()
         for (keyName in keyNames) {
-            runCatching { readKeySlot(context, keyName) }
+            // ⑤ 单格失败不再静默吞：一次归因、分别计数；失败只记 slot 名 + 失败类型。
+            val plainBefore = plain.getString(keyName, null)
+            val (result, kind) = try {
+                readKeySlot(context, keyName)
+                val inferred = ProviderKeyMigrateSafe.inferOutcome(
+                    plainBefore,
+                    plain.getString(keyName, null),
+                    secure.getString(keyName, null),
+                )
+                // 推断为失败但没有异常 ⇒ 归因为「持久化未确认」（明文还在 / 密文未落）。
+                inferred to if (inferred == SlotResult.FAILED) KeyFailKind.PERSIST else null
+            } catch (t: Throwable) {
+                SlotResult.FAILED to ProviderKeyMigrateSafe.classify(t)
+            }
+            ProviderKeyMigrateSafe.account(tally, failures, keyName, SlotOutcome(result, kind))
+            ledger = ProviderKeyMigrateSafe.ledgerAdvance(ledger, result == SlotResult.MIGRATED)
         }
+        // 全部处理完（含失败格）落 COMPLETE：失败格明文仍在，下轮按全量重扫再迁。
+        commitPut(context, SECURE_FILE, KeyMigrateLedger.KEY, ProviderKeyMigrateSafe.ledgerFinish(ledger).encode())
+        KeyMigrationReport(tally, failures, resumedIncomplete)
     }
 
     /** 当前通道（BaopuRuntime.provider() 的实现细节都委托到这里）。 */
@@ -230,13 +308,13 @@ internal object ProviderPrefs {
      * 写池子：写新格、**清掉老格**（一格一池两份真相就是漂移的开始），并把游标夹回范围内。
      * 空池 ⇒ 新格写 `"[]"`（"删光了"与"从来没填过"在读取端仍是两件事，见 KeyPool.encode）。
      */
-    fun saveKeyPool(context: Context, id: String, entries: List<KeyPool.Entry>, cursor: Int = 0) {
+    fun saveKeyPool(context: Context, id: String, entries: List<KeyPool.Entry>, cursor: Int = 0): Unit = synchronized(KEY_LOCK) {
         val p = prefs(context)
         val kept = entries.take(KeyPool.MAX_KEYS)
         val blob = cipher.encrypt(KeyPool.encode(kept))
-        // 写密文、清旧明文放同一个 edit？不行——两个文件。先写密文成功，再抹旧明文：
-        // 顺序反了会「旧明文没了、新密文还没落」⇒ 丢 Key（1304 三条硬口径第①条）。
-        securePrefs(context).edit { putString(keysOf(id), blob) }
+        // 1329（日常保存同此风险）：写密文、清旧明文分处两个文件，先 commit 密文拿落盘确认，
+        // 确认成功才抹明文；顺序反了/未确认就抹 ⇒ 「旧明文没了、新密文未落」⇒ 丢 Key。
+        if (!commitPut(context, SECURE_FILE, keysOf(id), blob)) return@synchronized
         p.edit {
             putInt(cursorOf(id), if (kept.isEmpty()) 0 else cursor.mod(kept.size))
             // 明文文件的两格都抹：老格 + 池子格（后者迁移后本应已清，这里是兜底——
@@ -244,6 +322,7 @@ internal object ProviderPrefs {
             remove(keyOf(id))
             remove(keysOf(id))
         }
+        Unit
     }
 
     /**

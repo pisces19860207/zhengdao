@@ -57,7 +57,10 @@ class ProviderKeySourceGateTest {
         // 两格 Key 的读取都必须经 readKeySlot（原文直读已被 R1-a 单独判掉）。
         // 4 = storedKey / keyPoolRead / rotate 三读取点 ＋ migrateAllPlaintextKeys 全量扫描点（返修新增）。
         assertEquals("三读取点＋全量迁移扫描点都要走 readKeySlot", 4, readSlotLineCount(codePrefs))
-        assertTrue("池子写口必须写密文 blob", codePrefs.contains("securePrefs(context).edit { putString(keysOf(id), blob) }"))
+        // 1329 返修：写口从 edit{}（apply 异步）改为 commit 确认；断言改到现状并补反向。
+        assertTrue("池子写口必须用 commit 拿落盘确认", codePrefs.contains("commitPut(context, SECURE_FILE, keysOf(id), blob)"))
+        assertTrue("commit 必须是真 commit 不是 apply", codePrefs.contains("return editor.commit()"))
+        assertFalse("不许退回 apply 形态的密文写口", codePrefs.contains("securePrefs(context).edit { putString(keysOf(id), blob) }"))
         assertTrue("写池子必须先加密", codePrefs.contains("cipher.encrypt(KeyPool.encode(kept))"))
     }
 

@@ -4,6 +4,7 @@ package com.example.zhengdao
 
 import android.app.Application
 import android.os.StrictMode
+import com.example.zhengdao.baopu.KeyMigrationReport
 import com.example.zhengdao.core.RunLog
 import com.example.zhengdao.core.ZhengdaoDirs
 
@@ -47,7 +48,8 @@ class ZhengdaoApp : Application() {
         // 失败只记一行日志（不含 Key 原文）、不抛、不阻断启动。
         Thread {
             runCatching {
-                com.example.zhengdao.baopu.ProviderPrefs.migrateAllPlaintextKeys(applicationContext)
+                val report = com.example.zhengdao.baopu.ProviderPrefs.migrateAllPlaintextKeys(applicationContext)
+                logKeyMigration(report)
             }.onFailure {
                 RunLog.log("Key 加密迁移失败（不影响使用，下次启动再试）：${it.javaClass.simpleName}")
             }
@@ -317,4 +319,21 @@ private class PruneScreenOffReceiver : android.content.BroadcastReceiver() {
             }
         }.apply { name = "zhengdao-prune-screen-off" }.start()
     }
+}
+
+/**
+ * 1329：把「Key 加密迁移计数」记成一行日志。
+ *
+ * 从 [ZhengdaoApp.onCreate] 的后台 Thread 里单独抽出来，是为了让 `migrateAllPlaintextKeys(...)`
+ * 调用点到 `.start()` 之间保持紧凑（既有源码闸按字符窗口钉住这段结构，见 ProviderKeySourceGateTest）。
+ *
+ * 只记数量与档位：成功 / 跳过 / 失败 + 是否续跑未完成迁移；失败明细只含 slot 名（如
+ * `user_keys_deepseek`）与失败类型枚举，**绝不含 Key 原文**——与 1304 的日志纪律一致。
+ */
+private fun logKeyMigration(report: KeyMigrationReport) {
+    RunLog.log(
+        "Key 加密迁移计数｜成功 ${report.tally.migrated}／跳过 ${report.tally.skipped}／" +
+            "失败 ${report.tally.failed}${if (report.resumedIncomplete) "｜续跑未完成迁移" else ""}" +
+            report.failures.joinToString("") { f -> "｜${f.slot}:${f.kind}" },
+    )
 }
