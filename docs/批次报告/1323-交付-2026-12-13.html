@@ -32,7 +32,7 @@ del{color:var(--muted)}
 .meta{color:var(--muted);font-size:13.5px}
 @media print{body{background:#fff}.wrap{box-shadow:none;max-width:none;padding:0}}
 </style></head><body><div class="wrap"><p>DONE · 1323 卡向导一条链：保存后补索引 → 列表可见 → 可切当前 → 第 2 步不空串开走</p>
-<ul><li>批次：1323</li><li>分支 / 工作树：<code>feat/card-index-flow</code> / <code>wt-1323</code></li><li>基线：开工 <code>origin/main</code> = <code>cd8a3c927</code>；rebase 后 <code>origin/main</code> = <code>0c5d74268</code>，本批提交 <code>3372e145c</code></li><li>报告：<code>docs/批次报告/1323-交付-2026-12-13.md</code></li><li>边界：只打通这一条链；不改 1249 作用域语义、不改 1255 存储格式、不动 1267 保存边界。</li></ul>
+<ul><li>批次：1323</li><li>分支 / 工作树：<code>feat/card-index-flow</code> / <code>wt-1323</code></li><li>基线：开工 <code>origin/main</code> = <code>cd8a3c927</code>；rebase 后 <code>origin/main</code> = <code>7c3760201</code>，本批两笔提交 <code>7a3e6a23f</code> / <code>ec1428c2e</code></li><li>报告：<code>docs/批次报告/1323-交付-2026-12-13.md</code></li><li>边界：只打通这一条链；不改 1249 作用域语义、不改 1255 存储格式、不动 1267 保存边界。</li></ul>
 <blockquote><p>rebase 说明：开工基线后 main 上 15 个提交改过同一批文件（1322/1322 返修/1271/1329 等）。 pre-commit 按规矩拦下旧基线提交；已 rebase 并手工合并两处冲突（WorkScopeSelection 导入、 向导 <code>when(step)</code> 的 1322 生成臂），保留双方改动后再跑全套闸。</p></blockquote>
 <h2>1. 病根与修法（一条链）</h2>
 <table><thead><tr><th>环</th><th>开工症状</th><th>本次落点</th></tr></thead><tbody><tr><td>① 保存 → 索引</td><td><code>CardSetupFlow.save()</code> 成功后没有刷 <code>_index.json</code></td><td>成功臂调 <code>WorkScopeSelection.refreshIndexAfterCard()</code></td></tr><tr><td>② 索引 → 名单</td><td><code>availableRoles()</code> 只读 <code>_index.json</code></td><td>增量补录后从同一份索引现取名单，随回执带回</td></tr><tr><td>③ 名单 → 当前</td><td>用户要回去重点作品才会重建</td><td>保存当屏给「切为当前角色」，走 1255 的唯一写入壳</td></tr><tr><td>④ 第 2 步</td><td><code>roleId</code> 初始化空串，无当前角色、无下拉</td><td>默认取 <code>currentRole()</code>；没有当前角色就列索引里现有角色并给提示，空串仍不放行</td></tr></tbody></table>
@@ -78,4 +78,4 @@ del{color:var(--muted)}
 <ul><li>时间线（本地 +08）：全量单测 01:21:15→01:49:15；detektWall 01:49:15→01:50:15；</li></ul>
 <p>detektReport 01:50:15→01:50:51；lint 首轮 01:50:51→02:35:41；修后门禁 02:49:17→02:56:25； 修后 lint 02:56:25→03:31:24。</p>
 <h2>10. 结论</h2>
-<p>R1–R8 全过，F1/F2/F3 三个夹具都真红过；1249/1255/1267 语义与格式未动； 本批提交 <code>3372e145c</code>（rebase 后），未推、未占 main，留给蓝总管合并。</p></div></body></html>
+<p>R1–R8 全过，F1/F2/F3 三个夹具都真红过；1249/1255/1267 语义与格式未动； 本批两笔提交 <code>7a3e6a23f</code> / <code>ec1428c2e</code>（rebase 后），未推、未占 main，留给蓝总管合并。</p></div></body></html>
