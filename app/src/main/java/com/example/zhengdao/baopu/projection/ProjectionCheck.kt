@@ -24,11 +24,15 @@ internal object ProjectionCheck {
     private val FACE_SHAPES = listOf("<circle", "<ellipse", "<path", "<line", "<polygon", "<image")
 
     fun check(html: String, v: ProjectionValues): List<ProjectionFinding> {
-        val out = mutableListOf<ProjectionFinding>()
         if (v.slot == ProjectionSlot.LULING) {
-            out.add(ProjectionFinding(P9_SLOT, "投影被送到了律令：只许放玄览"))
-            return out
+            return listOf(ProjectionFinding(P9_SLOT, "投影被送到了律令：只许放玄览"))
         }
+        return checkStamp(html, v) + checkAxes(html, v) + checkDrawings(html, v)
+    }
+
+    /** 四元组／stale：1282 拆分（原 check 圈复杂度 20 > 阈值 15）。行为逐字不变。 */
+    private fun checkStamp(html: String, v: ProjectionValues): List<ProjectionFinding> {
+        val out = mutableListOf<ProjectionFinding>()
         if (!html.contains("data-stamp=\"1\"") || !html.contains("rendererVersion=$RENDERER_VERSION")) {
             out.add(ProjectionFinding(P8_QUAD, "页面缺四元组（cardRevision／rendererVersion／asOf／hash）"))
         }
@@ -44,6 +48,12 @@ internal object ProjectionCheck {
                 )
             }
         }
+        return out
+    }
+
+    /** 三轴：缺档必须斜纹＋—，有档必须照抄档名。1282 拆分。 */
+    private fun checkAxes(html: String, v: ProjectionValues): List<ProjectionFinding> {
+        val out = mutableListOf<ProjectionFinding>()
         for (g in v.axes) {
             if (g.missing) {
                 if (!html.contains("data-axis=\"${g.key}\" data-missing=\"1\"")) {
@@ -53,6 +63,12 @@ internal object ProjectionCheck {
                 out.add(ProjectionFinding(F2_DEFAULT, "${g.key} 卡里是「${g.word}」，页面没照抄这个档名"))
             }
         }
+        return out
+    }
+
+    /** 画出来的东西：面部框／已有图源／#minor 下体／默认展开。1282 拆分。 */
+    private fun checkDrawings(html: String, v: ProjectionValues): List<ProjectionFinding> {
+        val out = mutableListOf<ProjectionFinding>()
         val face = between(html, "<g id=\"face\"", "</g>")
         if (face != null) {
             val hit = FACE_SHAPES.firstOrNull { face.contains(it) }
