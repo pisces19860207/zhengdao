@@ -628,6 +628,7 @@ private fun SaveStep(
  */
 @Composable
 private fun IndexBlock(index: IndexRefreshView?, roleId: String) {
+    // ctx 只给 1255 的写入壳用；文案一律走 stringResource（LocalContext 取文案不是配置感知的）。
     val ctx = LocalContext.current
     var switched by remember(index) { mutableStateOf<String?>(null) }
     when {
@@ -639,7 +640,7 @@ private fun IndexBlock(index: IndexRefreshView?, roleId: String) {
             }
             switched?.let { picked ->
                 Text(
-                    text = ctx.getString(
+                    text = stringResource(
                         if (picked == roleId) R.string.baopu_cardui_switch_done else R.string.baopu_cardui_switch_fail,
                         picked ?: "空",
                     ),
