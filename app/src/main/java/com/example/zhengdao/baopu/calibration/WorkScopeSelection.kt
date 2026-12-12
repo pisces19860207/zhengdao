@@ -203,6 +203,43 @@ internal object WorkScopeSelection {
     }
 
     /**
+     * 1323 · 卡保存成功后**只补缺失**地刷索引：把这张卡的 roleId 并进现有 `_index.json`，
+     * 别的角色项、别的文件、角色目录本身一律不动（不删、不 mkdirs、不整目录重建）。
+     *
+     * 与 [ensureIndex] 的分工：那一条是「选作品时按真目录对账」，会按目录重算整表；
+     * 本条是「刚写完一张卡」的增量补录——以现有索引为底，只 upsert 本次保存的角色，
+     * 免得为刷新一个角色把同作品其它人的条目顺手改掉。已有条目逐字保留（只改同一 roleId
+     * 的 sha256，因为卡内容刚变过），按 roleId 排序后仍走 1167 的 render + 原子写。
+     *
+     * 上下文拿不到（无作品／无角色／卡不在）一律返 FAILED 带理由，绝不静默用空串继续。
+     */
+    internal fun refreshIndexAfterCard(root: File, slug: String?, roleId: String?): IndexRebuild {
+        val work = WorkScopePaths.validSlug(slug)
+            ?: return IndexRebuild(IndexRebuildState.FAILED, detail = "索引未刷新：没有当前作品上下文")
+        val rid = WorkScopePaths.validRoleId(roleId)
+            ?: return IndexRebuild(IndexRebuildState.FAILED, detail = "索引未刷新：没有当前角色上下文")
+        val card = CardSheetTemplate.cardFile(root, work, rid)
+        if (!card.isFile) {
+            return IndexRebuild(IndexRebuildState.FAILED, detail = "索引未刷新：卡文件不存在（$work/$rid）")
+        }
+        val index = File(root, WorkScopePaths.indexRel(work))
+        val previous = runCatching { index.readText(Charsets.UTF_8) }.getOrNull()
+            ?.let { WorkScopeIndex.parse(it)?.roles }.orEmpty()
+        val text = runCatching { WorkScopeIndex.sha256(card.readText(Charsets.UTF_8)) }
+            .getOrElse {
+                return IndexRebuild(IndexRebuildState.FAILED, detail = "索引未刷新：卡读不动（$work/$rid）")
+            }
+            .let { sha -> WorkScopeIndex.render(work, (previous.filterNot { it.roleId == rid } + IndexEntry(rid, sha))) }
+        if (!WorkScopeStore.writeAtomic(index, text)) {
+            val failed = IndexRebuild(IndexRebuildState.FAILED, detail = "索引未重建：写入失败（$work）")
+            lastIndexRebuildDetail = failed.detail
+            return failed
+        }
+        lastIndexRebuildDetail = ""
+        return IndexRebuild(IndexRebuildState.REBUILT, text = text)
+    }
+
+    /**
      * 入册名单：**卡优先**（1207 的卡是这一轮的身子来源），缺卡才退 1167 的身体文件；
      * 两样都没有的角色不认领（缺谁由读取层逐角色报，不拿别人的身子补）。
      * 摘要仍走 1167 的公开规则（SHA-256），schema／字段名一字未改。

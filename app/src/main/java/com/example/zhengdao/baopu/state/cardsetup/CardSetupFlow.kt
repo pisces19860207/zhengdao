@@ -28,6 +28,7 @@ package com.example.zhengdao.baopu.state.cardsetup
 
 import com.example.zhengdao.baopu.body.AnatomyZones
 import com.example.zhengdao.baopu.calibration.CalibrationBodySource
+import com.example.zhengdao.baopu.calibration.WorkScopeSelection
 import com.example.zhengdao.baopu.state.cardgen.AdjectiveTable
 import com.example.zhengdao.baopu.state.cardgen.CardGenerator
 import com.example.zhengdao.baopu.state.cardgen.CardProposal
@@ -54,6 +55,7 @@ import com.example.zhengdao.baopu.state.cardloop.SaveGrant
 import com.example.zhengdao.baopu.state.cardloop.SaveReceipt
 import com.example.zhengdao.baopu.state.cardloop.SaveResult
 import com.example.zhengdao.baopu.state.cardloop.SheetConsumerTable
+import com.example.zhengdao.baopu.state.workscope.IndexRebuildState
 import java.io.File
 
 internal object CardSetupFlow {
@@ -286,9 +288,28 @@ internal object CardSetupFlow {
         }
         val receipt = SaveReceipt("user", "manual", asOf, seed)
         return when (val w = CardSheetSave.save(root, draft, SaveGrant.USER_CONFIRMED, receipt)) {
-            is SaveResult.Written -> SaveOutcome.Written(w.rel, w.revision, w.source)
+            is SaveResult.Written -> SaveOutcome.Written(
+                w.rel, w.revision, w.source,
+                // 1323：写卡成功后同一条链里补索引＋刷新名单，不让用户回去重点作品。
+                indexRefresh(root, draft.sheet.work, draft.sheet.roleId),
+            )
             is SaveResult.Refused -> SaveOutcome.Refused(CODE_SAVE_REFUSED, "${w.code}: ${w.why}")
         }
+    }
+
+    /**
+     * 1323 · 保存后的索引回执：先只补这一张卡的 roleId，再从 `_index.json` 现取名单。
+     * 取不到上下文就明确报「没刷出来」，不拿空名单冒充成功。
+     */
+    private fun indexRefresh(root: File, work: String, roleId: String): IndexRefreshView {
+        val rebuilt = WorkScopeSelection.refreshIndexAfterCard(root, work, roleId)
+        val roles = WorkScopeSelection.availableRoles(root, work)
+        return IndexRefreshView(
+            ok = rebuilt.state == IndexRebuildState.REBUILT && roleId in roles,
+            addedRole = roleId.takeIf { rebuilt.state == IndexRebuildState.REBUILT && roleId in roles },
+            roles = roles,
+            detail = rebuilt.detail,
+        )
     }
 
     /**
@@ -385,11 +406,58 @@ internal sealed interface ProposalView {
     data class Refused(val code: String, val why: String) : ProposalView
 }
 
-/** ⑥⑦ 保存结果。 */
+/** ⑥⑦ 保存结果。[index] 是 1323 同一条链里的索引补录回执（成功才算走完）。 */
 internal sealed interface SaveOutcome {
-    data class Written(val rel: String, val revision: Int, val source: String) : SaveOutcome
+    data class Written(
+        val rel: String,
+        val revision: Int,
+        val source: String,
+        val index: IndexRefreshView = IndexRefreshView(false, null, emptyList(), "索引未刷新"),
+    ) : SaveOutcome
+
     data class Refused(val code: String, val why: String) : SaveOutcome
 }
+
+/**
+ * 1323 · 保存后索引回执：只展示真读到的名单，不把「没刷出来」说成成功。
+ * [addedRole] 非空 ⇔ 新角色已经进 `_index.json` 且 `availableRoles` 能读到它。
+ */
+internal data class IndexRefreshView(
+    val ok: Boolean,
+    val addedRole: String?,
+    val roles: List<String>,
+    val detail: String,
+) {
+    fun line(): String =
+        if (ok) "索引已补进 $addedRole（可发现角色：${roles.joinToString("、")}）"
+        else "索引没刷出来：${detail.ifBlank { "新角色不在名单里" }}"
+}
+
+/**
+ * 1323 · 第 2 步角色取值的纯判定：有当前角色就当默认值；没有就给现有角色下拉，
+ * 同时留一句明确提示——空串不是「已经选好」，导航闸仍不放行。
+ */
+internal object RolePickFlow {
+    const val HINT_PICK = "还没选当前角色：点下面已有角色，或手填一个新角色 id 再走下一步。"
+    const val HINT_NONE = "这部作品还没有可发现角色：请手填一个新角色 id（留空不能走下一步）。"
+
+    fun of(currentRole: String?, available: List<String>): RolePickView {
+        val fromContext = com.example.zhengdao.baopu.state.workscope.WorkScopePaths.validRoleId(currentRole)
+        val choices = (available + listOfNotNull(fromContext)).distinct().sorted()
+        return RolePickView(
+            roleId = fromContext.orEmpty(),
+            choices = choices,
+            hint = if (fromContext != null) null else if (choices.isEmpty()) HINT_NONE else HINT_PICK,
+        )
+    }
+}
+
+/** 第 2 步的三件可见事实：默认值、可选名单、无上下文时的提示。 */
+internal data class RolePickView(
+    val roleId: String,
+    val choices: List<String>,
+    val hint: String?,
+)
 
 /** ⑧ 重载结果（1320：带一张从磁盘读回的卡值摘要）。 */
 internal sealed interface ReloadOutcome {

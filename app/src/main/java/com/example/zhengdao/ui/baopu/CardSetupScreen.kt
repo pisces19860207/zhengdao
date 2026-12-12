@@ -70,6 +70,9 @@ import com.example.zhengdao.baopu.state.cardsetup.BodyStatus
 import com.example.zhengdao.baopu.state.cardsetup.CardSetupFlow
 import com.example.zhengdao.baopu.state.cardsetup.EditItem
 import com.example.zhengdao.baopu.state.cardsetup.Grant
+import com.example.zhengdao.baopu.state.cardsetup.IndexRefreshView
+import com.example.zhengdao.baopu.state.cardsetup.RolePickFlow
+import com.example.zhengdao.baopu.state.cardsetup.RolePickView
 import com.example.zhengdao.baopu.state.cardsetup.NullStateExplain
 import com.example.zhengdao.baopu.state.cardsetup.ProposalView
 import com.example.zhengdao.baopu.state.cardsetup.ReloadOutcome
@@ -111,8 +114,12 @@ private fun CardSetupDialog(onClose: () -> Unit) {
     val ctx = LocalContext.current
     val root: File = remember { BaopuRuntime.workspaceRoot(ctx) }
     val work = remember { WorkScopeSelection.current() }
+    val rolePick: RolePickView = remember {
+        RolePickFlow.of(WorkScopeSelection.currentRole(), WorkScopeSelection.availableRoles(root, work))
+    }
     var step by remember { mutableStateOf(SetupStep.PICK_WORK) }
-    var roleId by remember { mutableStateOf("") }
+    // 1323：先读当前角色当默认值；没选过就从索引里的现有角色点一个，绝不空串开走。
+    var roleId by remember { mutableStateOf(rolePick.roleId) }
     var seedText by remember { mutableStateOf("20261208") }
     // 1322③⑤：职业／形容词来自 1202 词表（默认取表首档）；seed 可重抽，原 seed 记入账。
     var occupationId by remember { mutableStateOf(CardSetupFlow.occupationChoices().first().first) }
@@ -146,7 +153,7 @@ private fun CardSetupDialog(onClose: () -> Unit) {
 
                 when (step) {
                     SetupStep.PICK_WORK -> PickWorkStep(work)
-                    SetupStep.PICK_ROLE -> PickRoleStep(roleId) { roleId = it }
+                    SetupStep.PICK_ROLE -> PickRoleStep(roleId, rolePick) { roleId = it }
                     SetupStep.GENERATE -> GenerateStep(
                         seedText, proposal, work, roleId, root, occupationId, adjectiveIds, rerollNote,
                         onOccupation = { occupationId = it },
@@ -213,9 +220,12 @@ private fun PickWorkStep(work: String?) {
     )
 }
 
-/** ② 新建/选中男主：填 roleId（1249 作用域下的角色 id）。 */
+/**
+ * ② 新建/选中男主：roleId 默认取 1255 的当前角色；没选过就把 `_index.json` 里现有角色列出来点。
+ * 空串不是「选好了」——导航闸照旧不放行，界面另有明确提示。
+ */
 @Composable
-private fun PickRoleStep(roleId: String, onRole: (String) -> Unit) {
+private fun PickRoleStep(roleId: String, pick: RolePickView, onRole: (String) -> Unit) {
     Text(stringResource(R.string.baopu_cardui_s2), style = MaterialTheme.typography.titleSmall)
     Spacer(Modifier.height(4.dp))
     OutlinedTextField(
@@ -226,6 +236,22 @@ private fun PickRoleStep(roleId: String, onRole: (String) -> Unit) {
         singleLine = true,
         modifier = Modifier.fillMaxWidth(),
     )
+    if (pick.roleId.isNotBlank()) {
+        Text(
+            text = stringResource(R.string.baopu_cardui_role_current, pick.roleId),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+    pick.hint?.let {
+        Text(text = it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
+    }
+    if (pick.choices.isNotEmpty()) {
+        Text(stringResource(R.string.baopu_cardui_role_choices), style = MaterialTheme.typography.labelSmall)
+        pick.choices.forEach { rid ->
+            TextButton(onClick = { onRole(rid) }) { Text(rid) }
+        }
+    }
 }
 
 /** ③ 生成提案预览：seed 逐字来自生成器那一行；UI 只显示，不另算 seed。 */
@@ -568,6 +594,8 @@ private fun SaveStep(
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope { CoroutineCrashHandler }
     var phase by remember(draft) { mutableStateOf<SavePhase>(SavePhase.Idle) }
+    // 1323：保存回执把索引补录结果也带回来，成功行与「切为当前角色」都留在这一步。
+    var index by remember(draft) { mutableStateOf<IndexRefreshView?>(null) }
 
     Text(stringResource(R.string.baopu_cardui_s6), style = MaterialTheme.typography.titleSmall)
     Spacer(Modifier.height(4.dp))
@@ -582,6 +610,7 @@ private fun SaveStep(
                     CardSetupFlow.save(root, d, grant, SETUP_AS_OF, seed)
                 }
                 val line = receiptLine(ctx, outcome)
+                index = (outcome as? SaveOutcome.Written)?.index
                 phase = if (outcome is SaveOutcome.Written) SavePhase.Done(line) else SavePhase.Failed(line)
                 onSaved(line)
             }
@@ -590,6 +619,37 @@ private fun SaveStep(
         enabled = draft != null && grant == Grant.CONFIRMED && phase !is SavePhase.Saving,
     ) { Text(stringResource(R.string.baopu_cardui_save_action)) }
     SaveFeedback(phase)
+    IndexBlock(index, roleId)
+}
+
+/**
+ * 1323 · 保存后的索引回执与「切为当前角色」：两件都当场可见。
+ * 索引没补进新角色就红字说明，不假装成功；切当前角色走 1255 的唯一写入壳。
+ */
+@Composable
+private fun IndexBlock(index: IndexRefreshView?, roleId: String) {
+    val ctx = LocalContext.current
+    var switched by remember(index) { mutableStateOf<String?>(null) }
+    when {
+        index == null -> Unit
+        index.ok -> {
+            Text(index.line(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+            TextButton(onClick = { switched = WorkScopeSelection.selectRole(ctx, roleId) }) {
+                Text(stringResource(R.string.baopu_cardui_switch_action))
+            }
+            switched?.let { picked ->
+                Text(
+                    text = ctx.getString(
+                        if (picked == roleId) R.string.baopu_cardui_switch_done else R.string.baopu_cardui_switch_fail,
+                        picked ?: "空",
+                    ),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (picked == roleId) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                )
+            }
+        }
+        else -> Text(index.line(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+    }
 }
 
 /** 保存那一步的结果态：保存中…／成功行／拒因行。三种都当场可见。 */

@@ -19,6 +19,9 @@
     <string name="baopu_cardui_work_none">先在上一节「当前作品」选一部作品，再回来生成角色卡。</string>
     <string name="baopu_cardui_role_label">男主角色 id</string>
     <string name="baopu_cardui_role_placeholder">例如：沈砚</string>
+    <!-- 1323：第 2 步预填当前角色；没有当前角色就列已有角色，不空串开走 -->
+    <string name="baopu_cardui_role_current">当前角色（已预填）：%1$s</string>
+    <string name="baopu_cardui_role_choices">已有角色（点一个）：</string>
     <string name="baopu_cardui_seed_label">生成 seed（同一数字出同一张卡）</string>
     <string name="baopu_cardui_generate">生成提案</string>
     <string name="baopu_cardui_preview">提案预览（含 seed）：%1$s</string>
@@ -46,6 +49,11 @@
     <string name="baopu_cardui_next">下一步</string>
     <string name="baopu_cardui_back">上一步</string>
     <string name="baopu_cardui_error">%1$s：%2$s</string>
+
+    <!-- 1323：保存后同一条链补索引 + 明确提示是否切为当前角色 -->
+    <string name="baopu_cardui_switch_action">切为当前角色</string>
+    <string name="baopu_cardui_switch_done">已切到当前角色：%1$s</string>
+    <string name="baopu_cardui_switch_fail">没能切成当前角色：%1$s</string>
 
     <!-- state=null 的降级说明（承 1260）：点名缺失区、两道门、下一步 -->
     <string name="baopu_cardui_state_null">还没身子：%1$s</string>

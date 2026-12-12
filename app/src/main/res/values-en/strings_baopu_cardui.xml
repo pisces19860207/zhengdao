@@ -18,6 +18,9 @@
     <string name="baopu_cardui_work_none">Pick a work in the "Current work" section above first, then come back to create a card.</string>
     <string name="baopu_cardui_role_label">Male lead role id</string>
     <string name="baopu_cardui_role_placeholder">e.g. Shen Yan</string>
+    <!-- Batch 1323: step 2 defaults to the current role; otherwise list existing roles. -->
+    <string name="baopu_cardui_role_current">Current role (default): %1$s</string>
+    <string name="baopu_cardui_role_choices">Existing roles (tap one):</string>
     <string name="baopu_cardui_seed_label">Generation seed (same number yields the same card)</string>
     <string name="baopu_cardui_generate">Generate proposal</string>
     <string name="baopu_cardui_preview">Proposal preview (with seed): %1$s</string>
@@ -44,6 +47,11 @@
     <string name="baopu_cardui_next">Next</string>
     <string name="baopu_cardui_back">Back</string>
     <string name="baopu_cardui_error">%1$s: %2$s</string>
+
+    <!-- Batch 1323: refresh the index after save, then offer to make the role current. -->
+    <string name="baopu_cardui_switch_action">Make current role</string>
+    <string name="baopu_cardui_switch_done">Current role set to: %1$s</string>
+    <string name="baopu_cardui_switch_fail">Could not set current role: %1$s</string>
     <string name="baopu_cardui_state_null">No body yet: %1$s</string>
     <string name="baopu_cardui_missing_zones">Missing zone colors: %1$s</string>
 
