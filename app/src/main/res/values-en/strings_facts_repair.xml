@@ -7,8 +7,8 @@
     <string name="baopu_facts_repair_action">Verify built-in data and repair</string>
     <string name="baopu_facts_repair_desc">Restore missing files, replace corrupt ones with the built-ins; anything you edited yourself is left untouched</string>
     <string name="baopu_facts_repair_busy">Verifying…</string>
-    <string name="baopu_facts_repair_done">Done: %1$d restored, %2$d repaired, %3$d kept as-is</string>
-    <string name="baopu_facts_repair_bad">%1$d built-in file(s) failed verification (not written)</string>
-    <string name="baopu_facts_repair_io_fail">%1$d file(s) could not be written; try again later</string>
+    <string name="baopu_facts_repair_done">Done — restored: %1$d, repaired: %2$d, kept as-is: %3$d</string>
+    <string name="baopu_facts_repair_bad">Built-in files that failed verification (not written): %1$d</string>
+    <string name="baopu_facts_repair_io_fail">Files that could not be written (try again later): %1$d</string>
     <string name="baopu_facts_repair_failed">Verification did not run (%1$s); existing data is unaffected</string>
 </resources>

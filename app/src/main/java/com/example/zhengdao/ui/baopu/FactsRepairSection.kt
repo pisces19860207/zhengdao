@@ -8,7 +8,6 @@
 package com.example.zhengdao.ui.baopu
 
 import android.content.Context
-import android.content.res.Resources
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -29,7 +28,6 @@ import kotlinx.coroutines.withContext
 @Composable
 internal fun FactsRepairSection() {
     val ctx = LocalContext.current
-    val res = ctx.resources
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
     var note by remember { mutableStateOf<String?>(null) }
@@ -47,7 +45,7 @@ internal fun FactsRepairSection() {
                 busy = true
                 note = null
                 scope.launch {
-                    note = repairNote(ctx, res)
+                    note = repairNote(ctx)
                     busy = false
                 }
             },
@@ -56,13 +54,13 @@ internal fun FactsRepairSection() {
 }
 
 /** 真跑一遍校验修复并翻成人话（IO 线程；异常只变成一句回执，不冒泡到界面）。 */
-private suspend fun repairNote(ctx: Context, res: Resources): String = withContext(Dispatchers.IO) {
+private suspend fun repairNote(ctx: Context): String = withContext(Dispatchers.IO) {
     runCatching { FactsBundle.verifyAndRepairInWorkspace(ctx) }.map { r ->
-        val done = res.getString(R.string.baopu_facts_repair_done, r.filled.size, r.repaired.size, r.kept.size)
+        val done = ctx.getString(R.string.baopu_facts_repair_done, r.filled.size, r.repaired.size, r.kept.size)
         when {
-            r.rejected.isNotEmpty() -> done + "｜" + res.getString(R.string.baopu_facts_repair_bad, r.rejected.size)
-            r.failed.isNotEmpty() -> done + "｜" + res.getString(R.string.baopu_facts_repair_io_fail, r.failed.size)
+            r.rejected.isNotEmpty() -> done + "｜" + ctx.getString(R.string.baopu_facts_repair_bad, r.rejected.size)
+            r.failed.isNotEmpty() -> done + "｜" + ctx.getString(R.string.baopu_facts_repair_io_fail, r.failed.size)
             else -> done
         }
-    }.getOrElse { res.getString(R.string.baopu_facts_repair_failed, it.javaClass.simpleName) }
+    }.getOrElse { ctx.getString(R.string.baopu_facts_repair_failed, it.javaClass.simpleName) }
 }
