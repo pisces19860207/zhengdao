@@ -23,7 +23,6 @@ import com.example.zhengdao.baopu.calibration.CalibrationBodySource
 import com.example.zhengdao.baopu.state.cardloop.CardDraft
 import com.example.zhengdao.baopu.state.cardsetup.BodyStatus
 import com.example.zhengdao.baopu.state.cardsetup.CardSetupFlow
-import com.example.zhengdao.baopu.state.cardsetup.NullStateExplain
 import com.example.zhengdao.baopu.state.cardsetup.ReloadOutcome
 import com.example.zhengdao.baopu.state.cardsetup.ZoneDeficiency
 import com.example.zhengdao.baopu.state.cardsetup.ZoneGenState
@@ -64,7 +63,8 @@ internal object CardSetupIo {
         needExplain: Boolean,
     ): ReloadCheck = withContext(Dispatchers.IO) {
         val outcome = CardSetupFlow.reloadTwice(root.absolutePath, work, roleId)
-        val explain = if (needExplain) ZoneDeficiency.explain(root, emptySet()) else null
+        // 1326①：改成三态入口 —— 「还没供给完」不再显示成「缺区」（原来 explain() 只认文件在不在）。
+        val explain = if (needExplain) ZoneDeficiency.explainOrUnavailable(root, emptySet()) else null
         ReloadCheck(outcome, explain)
     }
 
@@ -79,5 +79,5 @@ internal object CardSetupIo {
         }
 }
 
-/** ⑧ 一次重开校验的两件结果：两次读回的结论 ＋（卡缺色值时）缺区说明。 */
-internal data class ReloadCheck(val outcome: ReloadOutcome, val explain: NullStateExplain?)
+/** ⑧ 一次重开校验的两件结果：两次读回的结论 ＋（卡缺色值时）三态缺区说明（1326①）。 */
+internal data class ReloadCheck(val outcome: ReloadOutcome, val explain: ZoneDeficiency.Explain?)

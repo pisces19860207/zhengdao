@@ -25,6 +25,7 @@ import com.example.zhengdao.core.AppPrefs
 import com.example.zhengdao.core.EnvironmentScope
 import com.example.zhengdao.core.RunLog
 import com.example.zhengdao.core.WorkspaceTruth
+import com.example.zhengdao.baopu.facts.FactsBundle
 import java.io.File
 
 /**
@@ -116,6 +117,8 @@ object BaopuWorkspace {
     /** 设为仅 App 私有。 */
     fun setPrivate(ctx: Context) {
         AppPrefs.prefs(ctx).edit { putString(KEY_MODE, "private").remove(KEY_PATH) }
+        // 1326②：换工作区也算一次供给触发——新工作根不会因为「冷启时 install 调过」就自动有 14 件。
+        FactsBundle.ensureProvisioned(ctx, "切到仅 App 私有")
     }
 
     /** 仅 App 私有（没授权时的回落落点）。 */
@@ -124,6 +127,7 @@ object BaopuWorkspace {
     /** 设为默认工作区（`Download/证道`）。 */
     fun setDefault(ctx: Context) {
         AppPrefs.prefs(ctx).edit { putString(KEY_MODE, "default").remove(KEY_PATH) }
+        FactsBundle.ensureProvisioned(ctx, "切回默认工作区")
     }
 
     /**
@@ -136,6 +140,8 @@ object BaopuWorkspace {
             putString(KEY_MODE, "custom")
             putString(KEY_PATH, path.trimEnd('/'))
         }
+        // 1326②：同上——切到自定义目录也要给新根一份 14 件（后台线程，失败只记日志）。
+        FactsBundle.ensureProvisioned(ctx, "切到自定义工作区")
         return true
     }
 

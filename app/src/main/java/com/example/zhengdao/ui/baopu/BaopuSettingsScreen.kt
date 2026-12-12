@@ -687,6 +687,12 @@ internal fun BaopuSettingsScreen(
             Spacer(Modifier.height(12.dp))
             CardSetupSection()
 
+            // ── 1326③ · 内置资料（docs/facts 14 件）校验并修复 ──
+            // 定位：facts 是「存在就保留」（保护用户改动）⇒ 坏文件不会自愈；这里给一个**显式**动作：
+            // 只补缺失、只换损坏，能解析的一律保留。与「切工作区自动供给」是两条路，同一份判据。
+            Spacer(Modifier.height(12.dp))
+            FactsRepairSection()
+
             // ── 事件触发（第三百九十九批：手机侧"自己接活"）──
             // 定位：**源级开关**（派工单 §二①「每个触发源必须显式开启（默认全关），且可随时关」）。
             // 写口只有 TriggerSwitch.set 一处；关掉的源在 TriggerPass 里整个不存在——

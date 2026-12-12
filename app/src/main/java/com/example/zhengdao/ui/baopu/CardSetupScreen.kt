@@ -126,7 +126,8 @@ private fun CardSetupDialog(onClose: () -> Unit) {
     // 1322②：13 区色值那一块的拒因，与普通字段注记分开挂，不串味。
     var zoneNote by remember { mutableStateOf<String?>(null) }
     var reload by remember { mutableStateOf<ReloadOutcome?>(null) }
-    var explain by remember { mutableStateOf<NullStateExplain?>(null) }
+    // 1326①：三态（Ready／Unavailable／Missing）——「还没供给完」不能显示成「缺区」。
+    var explain by remember { mutableStateOf<ZoneDeficiency.Explain?>(null) }
 
     Dialog(onDismissRequest = onClose) {
         Surface(
@@ -638,8 +639,8 @@ private fun ReloadStep(
     roleId: String,
     draft: CardDraft?,
     reload: ReloadOutcome?,
-    explain: NullStateExplain?,
-    onChecked: (ReloadOutcome, NullStateExplain?) -> Unit,
+    explain: ZoneDeficiency.Explain?,
+    onChecked: (ReloadOutcome, ZoneDeficiency.Explain?) -> Unit,
 ) {
     val scope = rememberCoroutineScope { CoroutineCrashHandler }
     // 1324③：校验在 IO 上跑；跑着的时候按钮不可再点（第二次点击不会变成第二次读盘）。
@@ -654,6 +655,9 @@ private fun ReloadStep(
             checking = true
             scope.launch {
                 try {
+                    // 1324：读盘走 CardSetupIo（suspend + IO），组合期零 IO。
+                    // 1326①：三态（Ready／Unavailable／Missing）由 reloadCheck 内部用
+                    //        ZoneDeficiency.explainOrUnavailable 算 —— 「还没供给完」不再显示成「缺区」。
                     val r = CardSetupIo.reloadCheck(root, work, roleId, needExplain)
                     onChecked(r.outcome, r.explain)
                 } finally {
@@ -724,9 +728,27 @@ private fun ValueRow(row: com.example.zhengdao.baopu.state.cardsetup.CardValueRo
     }
 }
 
-/** state=null 的说明块：缺区中文名 + 两道门 + 下一步，三件都显示。 */
+/** state=null 的三态说明块：读到才点名缺区；没供给完／真缺各说各的（1326①）。 */
 @Composable
-private fun NullStateBlock(explain: NullStateExplain) {
+private fun NullStateBlock(state: ZoneDeficiency.Explain) {
+    when (state) {
+        is ZoneDeficiency.Explain.Ready -> MissingZonesBlock(state.explain)
+        is ZoneDeficiency.Explain.Unavailable -> Text(
+            text = stringResource(R.string.baopu_cardui_zones_unavailable, state.reason),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        is ZoneDeficiency.Explain.Missing -> Text(
+            text = stringResource(R.string.baopu_cardui_zones_missing, state.detail),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.error,
+        )
+    }
+}
+
+/** 读到了（且卡上确实没填色值）：缺区中文名 + 两道门 + 下一步，三件都显示。 */
+@Composable
+private fun MissingZonesBlock(explain: NullStateExplain) {
     Spacer(Modifier.height(8.dp))
     Text(
         text = stringResource(R.string.baopu_cardui_missing_zones, explain.missingCn.joinToString("/")),

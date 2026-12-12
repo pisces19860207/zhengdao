@@ -14,7 +14,7 @@ package com.example.zhengdao.baopu.calibration
 import android.content.Context
 import com.example.zhengdao.baopu.BaopuRuntime
 import com.example.zhengdao.baopu.body.AnatomyZone
-import com.example.zhengdao.baopu.body.AnatomyZones
+import com.example.zhengdao.baopu.facts.FactsGate
 import com.example.zhengdao.baopu.state.bodyparts.GenitalShapeFeed
 import com.example.zhengdao.baopu.state.bodyparts.GenitalShapeRuntime
 import com.example.zhengdao.baopu.state.bodyparts.ProportionCatalog
@@ -41,6 +41,8 @@ private data class Snapshot(
     /** 1200：由 `_index.json` 显式指认的 roleId → BodyState；无作用域时为空表。 */
     val states: Map<String, BodyState>,
     val zones: List<AnatomyZone>,
+    /** 1326：词表读不到时**为什么**读不到（null＝读到了）。空表不许一律说成「669缺失」。 */
+    val zonesNote: String?,
     val halted: Boolean,
 )
 
@@ -56,6 +58,9 @@ internal object CalibrationAssembly {
     const val REL_HALT = "抱朴记忆/校准/应急关闭.json"
     private const val CALIB_DIR = "抱朴记忆/校准"
     private const val PREPUCE_ZONE = "prepuce"
+
+    /** 1326：真的缺/坏时才用的那一句（与「没供给完」分开说）。 */
+    private const val ZONES_MISSING = "669缺失"
 
     const val ID_RANGE = "SENS-RANGE"
     const val ID_GIRTH = "SENS-GIRTH"
@@ -240,7 +245,8 @@ internal object CalibrationAssembly {
     }
 
     private fun vocabLine(s: Snapshot): String {
-        if (s.zones.isEmpty()) return "${BodyReadback.VOCAB_TAG} ${ReadbackLines.UNWIRED}（669缺失）"
+        // 1326①：空表有两种来路，话得分开说——「还没供给完」不是「669缺失」。
+        if (s.zones.isEmpty()) return "${BodyReadback.VOCAB_TAG} ${ReadbackLines.UNWIRED}（${s.zonesNote ?: ZONES_MISSING}）"
         return ReadbackLines.clip(BodyReadback.vocabLine(s.zones))
     }
 
@@ -315,6 +321,9 @@ internal object CalibrationAssembly {
         roles.forEach { rid -> feeds[rid] = CalibrationBodySource.feed(root, slug, rid) }
         val states = LinkedHashMap<String, BodyState>()
         feeds.forEach { (rid, f) -> f.state?.let { states[rid] = it } }
+        // 1326①：词表经消费侧唯一门读——先问供给相位再谈文件。
+        // 冷启抢跑 ⇒ Unavailable（还没供给完）；已就绪但文件不在/解析不过 ⇒ Missing（真的缺/坏）。
+        val zoneRead = if (root == null) null else FactsGate.zones(root)
         return Snapshot(
             fingerprint = stamp,
             setting = if (slug == null) legacy?.setting else feeds.values.firstNotNullOfOrNull { it.setting },
@@ -322,7 +331,8 @@ internal object CalibrationAssembly {
             // 多男主各取各的在 states 里，全局行不替任何一个人认领（不串值）。
             state = if (slug == null) legacy?.state else states.values.singleOrNull(),
             states = states,
-            zones = if (root == null) emptyList() else runCatching { AnatomyZones.load(root) }.getOrDefault(emptyList()),
+            zones = (zoneRead as? FactsGate.ZonesRead.Ready)?.zones ?: emptyList(),
+            zonesNote = zoneRead?.let { FactsGate.noteOf(it) },
             halted = haltFileOf(root)?.let { CalibrationGovernance.sealOk(it) } == true,
         )
     }

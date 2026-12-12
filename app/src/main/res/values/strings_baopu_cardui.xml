@@ -51,6 +51,10 @@
     <string name="baopu_cardui_state_null">还没身子：%1$s</string>
     <string name="baopu_cardui_missing_zones">缺分区色值：%1$s</string>
 
+    <!-- 1326①：13 区资料两态分开说——「还没供给完」不是「缺文件」 -->
+    <string name="baopu_cardui_zones_unavailable">13 区资料还没准备好（%1$s）——不是缺文件，稍后重试</string>
+    <string name="baopu_cardui_zones_missing">13 区资料读不出来（%1$s）——可在抱朴设置里点「校验内置资料并修复」</string>
+
     <!-- 1322 · 向导补齐五入口：职业／形容词取自 1202 词表、seed 重抽记账、13 区逐行填色值 -->
     <string name="baopu_cardui_occupation_label">职业（取自角色生成词表，选一个）</string>
     <string name="baopu_cardui_adjective_label">形容词（取自角色生成词表，可多选）</string>

@@ -13,6 +13,16 @@
 //   ③ 与 1292 协作：本层只管"给到"；缺文件/校验失败时不写、不抛到调用方之外，
 //      降级＋提示归 1292。本层绝不因缺文件崩，也不改 AnatomyZones 的任何口径。
 //
+// 第一千三百二十六批 · 三件补强（供给层的三个缺口，判据 R1–R7）：
+//   ① 就绪屏障：install 起的是 daemon thread、调完就返回 ⇒「启动时调过」不等于「读的时候已经有了」。
+//      本层现在给 Phase／Readiness／awaitReady 三种读数，消费侧（FactsGate）就绪前一律 UNAVAILABLE，
+//      **不许把「没供给完」解释成「缺文件」**。
+//   ② 换工作区也供给一次：ensureProvisioned（BaopuWorkspace 三个写口各调一次），
+//      新工作根不必重启就有这 14 件。
+//   ③ 校验/修复入口：verifyAndRepair —— 只补缺失、只换损坏；能解析的一律保留（用户改过的算）。
+// 三条硬口径：①启动时调过≠读时已有 ②读不到不许当缺文件（UNAVAILABLE 与真缺分开）
+//   ③修复只碰损坏/缺失，用户改过的一律保留。
+//
 // 顶层声明全 internal（硬规七）：公开面零变化。
 package com.example.zhengdao.baopu.facts
 
@@ -158,37 +168,288 @@ internal object FactsBundle {
         return if (ok) Outcome.WRITTEN else Outcome.FAILED
     }
 
+    // ── 就绪屏障（第一千三百二十六批）────────────────────────────────────────
+    //
+    // 病根：install 起的是 daemon thread，调完就返回 ⇒「启动时调过」不等于「读的时候已经有了」；
+    // 而消费侧一律「读不到就当缺文件」⇒ 冷启抢跑时把「还没供给完」误判成「资料缺失」。
+    // 这里只回答两个问题：①这次供给跑到哪了 ②这个工作根现在能不能读。文件在不在由消费侧再判。
+
+    /** 本进程内供给相位（与「文件在不在」是两件事）。 */
+    enum class Phase { NOT_STARTED, PROVISIONING, READY, FAILED }
+
+    /** 消费侧读数：PROVISIONING/FAILED 一律按 UNAVAILABLE 说，绝不当「缺文件」。 */
+    enum class Readiness { PROVISIONING, READY, FAILED }
+
+    private val gate = Object()
+    private var phase: Phase = Phase.NOT_STARTED
+
+    /** 相位对应的那个工作根（换根后旧根的读数一律回到 PROVISIONING）。 */
+    private var phaseRoot: File? = null
+
+    /** 正在供给的根（单写者：同一时刻只允许一次供给）。 */
+    private var provisioning: File? = null
+
+    /** 最近一次失败的类型名（只留类型，不留消息——消息里可能带路径）。 */
+    @Volatile
+    private var failureKind: String? = null
+
+    fun phase(): Phase = synchronized(gate) { phase }
+
+    fun failureKind(): String? = failureKind
+
+    /**
+     * 这个工作根现在能不能读：只有 READY 才允许消费侧判「缺文件」。
+     * 没跑过／正在跑／换了根还没供给 ⇒ PROVISIONING（消费侧必须说 UNAVAILABLE）。
+     */
+    fun readinessFor(workspaceRoot: File): Readiness = synchronized(gate) { readinessLocked(workspaceRoot) }
+
+    /**
+     * 就绪屏障：最多等 [timeoutMs]，等到就给当时的相位，等不到给 PROVISIONING。
+     * **超时不是就绪**——「等过了还没好」不等于「文件缺」。
+     */
+    fun awaitReady(workspaceRoot: File, timeoutMs: Long): Readiness {
+        val deadline = System.currentTimeMillis() + timeoutMs.coerceAtLeast(0L)
+        synchronized(gate) {
+            while (true) {
+                val now = readinessLocked(workspaceRoot)
+                if (now != Readiness.PROVISIONING) return now
+                val left = deadline - System.currentTimeMillis()
+                if (left <= 0L) return Readiness.PROVISIONING
+                gate.wait(left)
+            }
+        }
+    }
+
+    private fun readinessLocked(workspaceRoot: File): Readiness {
+        val root = phaseRoot
+        if (root == null || !samePath(root, workspaceRoot)) return Readiness.PROVISIONING
+        return when (phase) {
+            Phase.READY -> Readiness.READY
+            Phase.FAILED -> Readiness.FAILED
+            else -> Readiness.PROVISIONING
+        }
+    }
+
+    /** 路径同一性：只比字符串（绝对路径＋去尾斜杠），不碰盘——canonicalPath 是读盘（264）。 */
+    private fun samePath(a: File, b: File): Boolean =
+        a.absolutePath.trimEnd('/', '\\') == b.absolutePath.trimEnd('/', '\\')
+
+    /**
+     * 供一次：同步执行并维护相位（[install]／[ensureProvisioned] 的后台线程调它；测试可直接调）。
+     * 清单读不到/解析不了 ⇒ 相位 FAILED 并**向上抛**——供给层不吞，调用方那一侧只记一行。
+     */
+    fun provision(
+        workspaceRoot: File,
+        readAsset: (String) -> ByteArray?,
+        writeAtomic: (File, String, (File, String) -> Unit) -> Boolean,
+    ): Result {
+        beginProvisioning(workspaceRoot)
+        return try {
+            val result = export(workspaceRoot, readAsset, writeAtomic)
+            endProvisioning(workspaceRoot, Phase.READY, null)
+            result
+        } catch (t: Throwable) {
+            endProvisioning(workspaceRoot, Phase.FAILED, t.javaClass.simpleName)
+            throw t
+        }
+    }
+
+    /**
+     * 单写者：同一时刻只允许一次供给（后来的调用等前一次收尾）。
+     * 为什么串行：冷启与「切工作区」会同时喊供给，两个线程各写一半最容易留下半份资料。
+     */
+    private fun beginProvisioning(root: File) {
+        synchronized(gate) {
+            while (provisioning != null) gate.wait()
+            provisioning = root
+            phaseRoot = root
+            phase = Phase.PROVISIONING
+            failureKind = null
+            gate.notifyAll()
+        }
+    }
+
+    private fun endProvisioning(root: File, next: Phase, failure: String?) {
+        synchronized(gate) {
+            provisioning = null
+            phaseRoot = root
+            phase = next
+            failureKind = failure
+            gate.notifyAll()
+        }
+    }
+
+    /**
+     * 修复完成＝这个根已经供给过：相位标 READY/FAILED。
+     * **不碰单写者位**：真有供给在跑时，让那一次自己收尾（否则会放进第二个写者）。
+     */
+    private fun markSupplied(root: File, ok: Boolean) {
+        synchronized(gate) {
+            if (provisioning != null) return
+            phaseRoot = root
+            phase = if (ok) Phase.READY else Phase.FAILED
+            failureKind = null
+            gate.notifyAll()
+        }
+    }
+
+    /** 测试收尾：相位回到「没供给过」（不碰文件）。 */
+    fun resetReadinessForTest() {
+        synchronized(gate) {
+            provisioning = null
+            phaseRoot = null
+            phase = Phase.NOT_STARTED
+            failureKind = null
+            gate.notifyAll()
+        }
+    }
+
     /**
      * 生产安装入口：首启把缺失的 facts 导出到工作根。只读 assets + 写工作根，主线程零 IO
      * （丢后台线程，遵守 264 主线程读盘探针）；任何失败只落一行日志，绝不阻断启动、绝不抛
-     * （缺文件的降级＋提示归 1292）。
+     * （缺文件的降级＋提示归 1292；「没供给完」与「真的缺」的区分归本批的就绪屏障）。
      */
-    fun install(context: Context) {
-        Thread {
-            runCatching {
-                val appCtx = context.applicationContext
-                // 工作根解析也在后台：BaopuWorkspace.hostDir 会读 SharedPreferences + mkdirs。
-                val workspaceRoot = com.example.zhengdao.baopu.BaopuRuntime.workspaceRoot(appCtx)
-                val assets = appCtx.assets
-                val result = export(
-                    workspaceRoot,
-                    readAsset = { rel ->
-                        runCatching { assets.open(rel).use { it.readBytes() } }.getOrNull()
-                    },
-                    writeAtomic = { target, text, hook ->
-                        com.example.zhengdao.baopu.state.workscope.WorkScopeStore.writeAtomic(target, text, hook)
-                    },
-                )
-                com.example.zhengdao.core.RunLog.log(
-                    "facts 随包供给 v${VERSION}：新写 ${result.written.size}／保留 ${result.kept.size}／" +
-                        "校验拒 ${result.rejected.size}／失败 ${result.failed.size}" +
-                        (if (result.ok) "" else "｜细节 ${result.rejected + result.failed}"),
-                )
-            }.onFailure { e ->
-                com.example.zhengdao.core.RunLog.log(
-                    "facts 随包供给失败（降级由 1292 管）：${e.javaClass.simpleName}: ${e.message}",
-                )
+    fun install(context: Context) = supplyAsync(context, "冷启")
+
+    /**
+     * 换了工作区再供给一次（1326②）：新工作根不会因为「冷启时 install 调过」就自动有这 14 件。
+     * 与 [install] 同一条路、同一把单写者闸——只是**触发时机**多了一个。
+     */
+    fun ensureProvisioned(context: Context, reason: String = "工作区切换") = supplyAsync(context, reason)
+
+    private fun supplyAsync(context: Context, reason: String) {
+        val appCtx = context.applicationContext
+        Thread { supply(appCtx, reason) }
+            .apply { isDaemon = true; name = "zhengdao-facts-bundle" }.start()
+    }
+
+    private fun supply(appCtx: Context, reason: String) {
+        runCatching {
+            // 工作根解析也在后台：BaopuRuntime.workspaceRoot → BaopuWorkspace.hostDir 读 SP + mkdirs。
+            val workspaceRoot = com.example.zhengdao.baopu.BaopuRuntime.workspaceRoot(appCtx)
+            val result = provision(workspaceRoot, assetReader(appCtx), workScopeWriter())
+            com.example.zhengdao.core.RunLog.log(
+                "facts 随包供给[$reason] v${VERSION}：新写 ${result.written.size}／保留 ${result.kept.size}／" +
+                    "校验拒 ${result.rejected.size}／失败 ${result.failed.size}" +
+                    (if (result.ok) "" else "｜细节 ${result.rejected + result.failed}"),
+            )
+        }.onFailure { e ->
+            com.example.zhengdao.core.RunLog.log(
+                "facts 随包供给失败[$reason]（降级由 1292 管）：${e.javaClass.simpleName}: ${e.message}" +
+                    "｜相位 ${phase()}／${failureKind() ?: "-"}",
+            )
+        }
+    }
+
+    /** assets 读口（生产）：读不到返回 null，语义与 [export] 的注入参数一致。 */
+    private fun assetReader(appCtx: Context): (String) -> ByteArray? = { rel ->
+        runCatching { appCtx.assets.open(rel).use { it.readBytes() } }.getOrNull()
+    }
+
+    /** 落盘口（生产）：与 1267 的 WorkScopeStore.writeAtomic 同一个实现，不另写一套。 */
+    private fun workScopeWriter(): (File, String, (File, String) -> Unit) -> Boolean = { target, text, hook ->
+        com.example.zhengdao.baopu.state.workscope.WorkScopeStore.writeAtomic(target, text, hook)
+    }
+
+    // ── 校验 / 修复（1326③）────────────────────────────────────────────────
+
+    /** 修复回执：filled＝缺失补回；repaired＝坏件换回内置；kept＝原样保留（含用户改过的）。 */
+    data class RepairReport(
+        val filled: List<String> = emptyList(),
+        val repaired: List<String> = emptyList(),
+        val kept: List<String> = emptyList(),
+        val rejected: List<String> = emptyList(),
+        val failed: List<String> = emptyList(),
+    ) {
+        val ok: Boolean get() = rejected.isEmpty() && failed.isEmpty()
+        val touched: List<String> get() = filled + repaired
+    }
+
+    /**
+     * 校验并修复：**只碰缺失与损坏**，能解析的一律原样保留（用户改过的也算）。
+     *
+     * 「损坏」只看三件可判的事实：空文件、非 UTF-8（解出替换符）、json 解析不过。
+     * markdown 的「内容截断」判不出来 ⇒ **不猜、不覆盖**（宁可留一份用户版本，也不替他改回去）。
+     */
+    fun verifyAndRepair(
+        workspaceRoot: File,
+        readAsset: (String) -> ByteArray?,
+        writeAtomic: (File, String, (File, String) -> Unit) -> Boolean,
+    ): RepairReport {
+        val manifestJson = readAsset(MANIFEST_ASSET)?.toString(Charsets.UTF_8)
+            ?: throw IllegalArgumentException("内置 facts 清单不存在：$MANIFEST_ASSET")
+        val manifest = parseManifest(manifestJson)
+        val targetDir = File(workspaceRoot, REL_DIR)
+        val filled = mutableListOf<String>()
+        val repaired = mutableListOf<String>()
+        val kept = mutableListOf<String>()
+        val rejected = mutableListOf<String>()
+        val failed = mutableListOf<String>()
+        for (entry in manifest.files) {
+            when (repairOne(targetDir, entry, readAsset, writeAtomic)) {
+                Repair.FILLED -> filled += entry.file
+                Repair.REPAIRED -> repaired += entry.file
+                Repair.KEPT -> kept += entry.file
+                Repair.REJECTED -> rejected += entry.file
+                Repair.FAILED -> failed += entry.file
             }
-        }.apply { isDaemon = true; name = "zhengdao-facts-bundle" }.start()
+        }
+        return RepairReport(filled, repaired, kept, rejected, failed)
+    }
+
+    /** 单件修复结果；[verifyAndRepair] 只按它归桶。 */
+    private enum class Repair { FILLED, REPAIRED, KEPT, REJECTED, FAILED }
+
+    /**
+     * 修一件：内置件先过 sha/字节数闸（包被改过就拒，绝不写）；目标不存在 ⇒ FILLED；
+     * 存在但损坏 ⇒ REPAIRED；存在且能解析 ⇒ KEPT（**不写盘**）。
+     */
+    private fun repairOne(
+        targetDir: File,
+        entry: Entry,
+        readAsset: (String) -> ByteArray?,
+        writeAtomic: (File, String, (File, String) -> Unit) -> Boolean,
+    ): Repair {
+        val builtin = readAsset("$ASSETS_DIR/${entry.file}")?.let { lf(it) } ?: return Repair.REJECTED
+        if (builtin.size.toLong() != entry.bytes || sha256(builtin) != entry.sha256) return Repair.REJECTED
+        val target = File(targetDir, entry.file)
+        val existing = if (target.isFile) runCatching { target.readBytes() }.getOrNull() else null
+        if (existing != null && !damaged(entry.file, existing)) return Repair.KEPT
+        if (!writeOne(target, builtin, writeAtomic)) return Repair.FAILED
+        return if (existing == null) Repair.FILLED else Repair.REPAIRED
+    }
+
+    private fun writeOne(
+        target: File,
+        bytes: ByteArray,
+        writeAtomic: (File, String, (File, String) -> Unit) -> Boolean,
+    ): Boolean {
+        val parent = target.parentFile ?: return false
+        if (!parent.isDirectory && !parent.mkdirs()) return false
+        return writeAtomic(target, bytes.toString(Charsets.UTF_8)) { f, t -> f.writeText(t, Charsets.UTF_8) }
+    }
+
+    /** 损坏判据（只判能判的）：空／空白／非 UTF-8（解出替换符）／json 解析不过。 */
+    private fun damaged(name: String, bytes: ByteArray): Boolean {
+        if (bytes.isEmpty()) return true
+        val text = bytes.toString(Charsets.UTF_8)
+        if (text.isBlank() || text.contains('\uFFFD')) return true
+        return name.endsWith(".json") && runCatching { JSONObject(text) }.isFailure
+    }
+
+    /**
+     * 生产修复入口（设置页「校验内置资料并修复」调它，跑在 IO 线程）：
+     * 修完即视作该根供给过一次 ⇒ 相位标 READY/FAILED，消费侧不必等下一次冷启。
+     */
+    fun verifyAndRepairInWorkspace(context: Context): RepairReport {
+        val appCtx = context.applicationContext
+        val workspaceRoot = com.example.zhengdao.baopu.BaopuRuntime.workspaceRoot(appCtx)
+        val report = verifyAndRepair(workspaceRoot, assetReader(appCtx), workScopeWriter())
+        markSupplied(workspaceRoot, report.ok)
+        com.example.zhengdao.core.RunLog.log(
+            "facts 校验修复：补 ${report.filled.size}／修 ${report.repaired.size}／保留 ${report.kept.size}／" +
+                "校验拒 ${report.rejected.size}／失败 ${report.failed.size}",
+        )
+        return report
     }
 }

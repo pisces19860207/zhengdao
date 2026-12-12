@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 第一千三百二十六批 · 内置资料「校验并修复」入口的文案（R4）。 -->
+<resources>
+    <string name="baopu_facts_repair_card">内置资料（docs/facts 14 件）</string>
+    <string name="baopu_facts_repair_action">校验内置资料并修复</string>
+    <string name="baopu_facts_repair_desc">缺的补回、坏的换回内置；你自己改过的一律不动</string>
+    <string name="baopu_facts_repair_busy">正在校验…</string>
+    <string name="baopu_facts_repair_done">校验完成：补回 %1$d 件、修复 %2$d 件、原样保留 %3$d 件</string>
+    <string name="baopu_facts_repair_bad">另有 %1$d 件内置件校验不符（未写盘）</string>
+    <string name="baopu_facts_repair_io_fail">另有 %1$d 件写入失败，稍后再试</string>
+    <string name="baopu_facts_repair_failed">校验没跑成（%1$s），不影响现有资料</string>
+</resources>
