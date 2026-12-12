@@ -91,11 +91,28 @@ internal object ZoneColorFlow {
         gate(ctx)?.let { return ZoneLandResult.Refused(CODE_NO_CONTEXT, it) }
         val work = WorkScopePaths.validSlug(ctx.work)!!
         val role = WorkScopePaths.validRoleId(ctx.roleId)!!
-        val ledger = when (val l = ZoneColorLedger.load(root, work, role)) {
-            is ZoneLedgerLoad.Ok -> l.ledger
-            is ZoneLedgerLoad.Missing -> return ZoneLandResult.Refused(CODE_NO_GRANT, "没有授权记录——先授权再生成")
-            is ZoneLedgerLoad.Bad -> return ZoneLandResult.Refused(CODE_LEDGER_BAD, l.why)
+        return withLedger(
+            root, work, role,
+            onMissing = { ZoneLandResult.Refused(CODE_NO_GRANT, "没有授权记录——先授权再生成") },
+            onBad = { ZoneLandResult.Refused(CODE_LEDGER_BAD, it) },
+        ) { ledger ->
+            landOnLedger(root, ledger, work, role, seed, version, asOf, era, token, zoneIds)
         }
+    }
+
+    /** 账本已读出来后的落卡：查授权 → 读卡 → 生成 → 分派四种结果。 */
+    private fun landOnLedger(
+        root: File,
+        ledger: ZoneLedger,
+        work: String,
+        role: String,
+        seed: Long,
+        version: String,
+        asOf: String,
+        era: WorkEra,
+        token: String?,
+        zoneIds: List<String>,
+    ): ZoneLandResult {
         val grant = grantOf(ledger, token, seed, version)
             ?: return ZoneLandResult.Refused(CODE_NO_GRANT, "没有可用的一次性授权——先授权再生成")
         if (grant.status != ZoneGrantStatus.GRANTED) {
@@ -205,15 +222,25 @@ internal object ZoneColorFlow {
         gate(ctx)?.let { return ZoneUndoResult.Refused(CODE_NO_CONTEXT, it) }
         val work = WorkScopePaths.validSlug(ctx.work)!!
         val role = WorkScopePaths.validRoleId(ctx.roleId)!!
-        val ledger = when (val l = ZoneColorLedger.load(root, work, role)) {
-            is ZoneLedgerLoad.Ok -> l.ledger
-            is ZoneLedgerLoad.Missing -> return ZoneUndoResult.Refused(CODE_NO_BATCH, "没有这批补卡")
-            is ZoneLedgerLoad.Bad -> return ZoneUndoResult.Refused(CODE_LEDGER_BAD, l.why)
+        return withLedger(
+            root, work, role,
+            onMissing = { ZoneUndoResult.Refused(CODE_NO_BATCH, "没有这批补卡") },
+            onBad = { ZoneUndoResult.Refused(CODE_LEDGER_BAD, it) },
+        ) { ledger ->
+            undoOnLedger(root, ledger, work, role, batchId, asOf)
         }
-        val batch = ledger.patches.filter {
-            it.batchId == batchId &&
-                (it.status == ZonePatchStatus.APPLIED || it.status == ZonePatchStatus.PLANNED)
-        }
+    }
+
+    /** 账本已读出来后的撤回：找批次 → 读卡 → 还原仍等于当初落值的区 → 记账。 */
+    private fun undoOnLedger(
+        root: File,
+        ledger: ZoneLedger,
+        work: String,
+        role: String,
+        batchId: String,
+        asOf: String,
+    ): ZoneUndoResult {
+        val batch = batchOf(ledger, batchId)
         if (batch.isEmpty()) return ZoneUndoResult.Refused(CODE_NO_BATCH, "这批补卡已撤过或不存在")
         val sheet = when (val loaded = CardSheetPort.load(root, work, role)) {
             is SheetLoadResult.Loaded -> loaded.sheet
@@ -229,33 +256,41 @@ internal object ZoneColorFlow {
                 return ZoneUndoResult.Refused(CODE_SAVE_FAILED, "撤回没写成：${w.code}: ${w.why}")
             }
         }
-        val updated = ledger.copy(
-            grants = ledger.grants.map {
-                if (it.batchId == batchId && it.status != ZoneGrantStatus.REVOKED) {
-                    it.copy(status = ZoneGrantStatus.REVOKED)
-                } else {
-                    it
-                }
-            },
-            patches = ledger.patches.map {
-                if (it.batchId == batchId &&
-                    (it.status == ZonePatchStatus.APPLIED || it.status == ZonePatchStatus.PLANNED)
-                ) {
-                    it.copy(status = ZonePatchStatus.UNDONE)
-                } else {
-                    it
-                }
-            },
-        )
-        if (!ZoneColorLedger.save(root, updated)) {
+        if (!ZoneColorLedger.save(root, markUndone(ledger, batchId))) {
             return ZoneUndoResult.Refused(CODE_LEDGER_FAIL, "账本写不进去，撤回没记账")
         }
-        val hint = if (plan.cleared.isEmpty()) {
-            "没有可撤的区（后来改过的不动）"
-        } else {
-            "已撤回：" + plan.cleared.joinToString(" · ")
-        }
-        return ZoneUndoResult.Done(hint, plan.cleared, 1)
+        return ZoneUndoResult.Done(undoHint(plan.cleared), plan.cleared, 1)
+    }
+
+    private fun batchOf(ledger: ZoneLedger, batchId: String): List<ZonePatchRow> = ledger.patches.filter {
+        it.batchId == batchId &&
+            (it.status == ZonePatchStatus.APPLIED || it.status == ZonePatchStatus.PLANNED)
+    }
+
+    /** 一批的账本收口：授权 revoked，仍 applied/planned 的 patch 全标 undone（后来已撤的不动）。 */
+    private fun markUndone(ledger: ZoneLedger, batchId: String): ZoneLedger = ledger.copy(
+        grants = ledger.grants.map {
+            if (it.batchId == batchId && it.status != ZoneGrantStatus.REVOKED) {
+                it.copy(status = ZoneGrantStatus.REVOKED)
+            } else {
+                it
+            }
+        },
+        patches = ledger.patches.map {
+            if (it.batchId == batchId &&
+                (it.status == ZonePatchStatus.APPLIED || it.status == ZonePatchStatus.PLANNED)
+            ) {
+                it.copy(status = ZonePatchStatus.UNDONE)
+            } else {
+                it
+            }
+        },
+    )
+
+    private fun undoHint(cleared: List<String>): String = if (cleared.isEmpty()) {
+        "没有可撤的区（后来改过的不动）"
+    } else {
+        "已撤回：" + cleared.joinToString(" · ")
     }
 
     /** 撤回的纯计算：逐区比对「现在还是不是当初落下的值」。 */
@@ -322,6 +357,20 @@ internal object ZoneColorFlow {
         var i = 2
         while (ledger.grants.any { it.batchId == "$base#$i" }) i++
         return "$base#$i"
+    }
+
+    /** 读账本的三态收口：Missing / Bad 交给调用方换成各自的拒绝，Ok 才进业务。 */
+    private fun <T> withLedger(
+        root: File,
+        work: String,
+        role: String,
+        onMissing: () -> T,
+        onBad: (String) -> T,
+        onOk: (ZoneLedger) -> T,
+    ): T = when (val loaded = ZoneColorLedger.load(root, work, role)) {
+        is ZoneLedgerLoad.Ok -> onOk(loaded.ledger)
+        is ZoneLedgerLoad.Missing -> onMissing()
+        is ZoneLedgerLoad.Bad -> onBad(loaded.why)
     }
 
     private fun gate(ctx: ZoneContext): String? {
