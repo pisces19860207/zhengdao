@@ -40,6 +40,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -158,7 +159,7 @@ private fun CardSetupDialog(onClose: () -> Unit) {
                         if (view is ProposalView.Ready) draft = view.draft
                     }
                     SetupStep.EDIT -> EditStep(
-                        draft, editNote, root, zoneNote,
+                        draft, editNote, root, seedText.toLongOrNull() ?: 0L, zoneNote,
                         onEdit = { fieldId, value ->
                             applyEdit(draft, fieldId, value, onDraft = { draft = it }, onNote = { editNote = it })
                         },
@@ -321,6 +322,7 @@ private fun EditStep(
     draft: CardDraft?,
     note: FieldNote?,
     root: File,
+    seed: Long,
     zoneNote: String?,
     onEdit: (String, String) -> Unit,
     onZoneColors: (Map<String, com.example.zhengdao.baopu.state.form.ZoneColor>) -> Unit,
@@ -332,18 +334,20 @@ private fun EditStep(
         // 拒因只挂在被拒的那一格下面，不串到别的格。
         EditRow(item, note = note?.takeIf { it.fieldId == item.fieldId }?.why, onEdit = onEdit)
     }
-    ZoneColorsBlock(draft, root, zoneNote, onZoneColors)
+    ZoneColorsBlock(draft, root, seed, zoneNote, onZoneColors)
 }
 
 /**
  * 1322② · 13 区色值录入块：区 id／中文名从 669 真源现取（逻辑层 [CardSetupFlow.zoneColorRows]），逐行一个
- * hex 输入框；「用生成器给一套」在 1271 未接线时显示 absent、一个默认色都不写。每行只在用户点「写入色值」
- * 后整组交逻辑层（CardSheetEdit.setZoneColors 逐区校验 hex／source／asOf），空行不入组＝该区 absent。
+ * hex 输入框；「用生成器给一套」**真调** 1271 的生成器（[CardSetupFlow.zoneGeneratorState]）——成功则把 13 个 hex
+ * 填进输入框（用户仍可改，写不写由「写入色值」决定），卡没基础肤色则显式说 absent、不编默认色。
+ * 每行只在用户点「写入色值」后整组交逻辑层（CardSheetEdit.setZoneColors 逐区校验 hex／source／asOf）。
  */
 @Composable
 private fun ZoneColorsBlock(
     draft: CardDraft?,
     root: File,
+    seed: Long,
     zoneNote: String?,
     onZoneColors: (Map<String, com.example.zhengdao.baopu.state.form.ZoneColor>) -> Unit,
 ) {
@@ -354,7 +358,36 @@ private fun ZoneColorsBlock(
         Text(stringResource(R.string.baopu_cardui_zone_no_source), style = MaterialTheme.typography.labelSmall)
         return
     }
-    val texts = remember(draft) { mutableMapOf<String, String>() }
+    val texts = remember { mutableStateMapOf<String, String>() }
+    var genNote by remember { mutableStateOf("") }
+    var tone by remember { mutableStateOf("") }
+    // 基础肤色：逐字取 1207 词表，是生成器的色阶锚点（不落卡——那格 ABSENT）；选一个才能「给一套」。
+    Text(stringResource(R.string.baopu_cardui_zone_tone_label), style = MaterialTheme.typography.labelSmall)
+    CardSetupFlow.baseSkinToneChoices().forEach { t ->
+        TextButton(onClick = { tone = t }) {
+            Text(if (t == tone) stringResource(R.string.baopu_cardui_selected, t) else t)
+        }
+    }
+    // 一键「用生成器给一套」：真调 1271；成功即填入 13 个 hex（用户可改），失败/absent 显式说原因。
+    TextButton(
+        onClick = {
+            val d = draft ?: return@TextButton
+            when (val s = CardSetupFlow.zoneGeneratorState(root, d, seed, baseSkinTone = tone.ifBlank { null })) {
+                is com.example.zhengdao.baopu.state.cardsetup.ZoneGenState.Ready -> {
+                    s.palette.colors.forEach { (zone, c) -> texts[zone] = c.hex }
+                    genNote = ""
+                }
+                is com.example.zhengdao.baopu.state.cardsetup.ZoneGenState.Absent ->
+                    genNote = s.why
+                is com.example.zhengdao.baopu.state.cardsetup.ZoneGenState.Refused ->
+                    genNote = "${s.code}：${s.why}"
+            }
+        },
+        modifier = Modifier.fillMaxWidth(),
+    ) { Text(stringResource(R.string.baopu_cardui_zone_gen)) }
+    if (genNote.isNotBlank()) {
+        Text(genNote, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
     rows.forEach { (zoneId, cn) ->
         OutlinedTextField(
             value = texts[zoneId].orEmpty(),
@@ -363,10 +396,6 @@ private fun ZoneColorsBlock(
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
-    }
-    val gen = CardSetupFlow.zoneGeneratorState()
-    if (gen is com.example.zhengdao.baopu.state.cardsetup.ZoneGenState.Absent) {
-        Text(stringResource(R.string.baopu_cardui_zone_gen_absent, gen.why), style = MaterialTheme.typography.labelSmall)
     }
     TextButton(onClick = {
         val picked = linkedMapOf<String, com.example.zhengdao.baopu.state.form.ZoneColor>()

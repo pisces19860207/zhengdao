@@ -20,6 +20,7 @@ import com.example.zhengdao.baopu.body.AnatomyZones
 import com.example.zhengdao.baopu.calibration.CalibrationBodySource
 import com.example.zhengdao.baopu.state.cardgen.AdjectiveTable
 import com.example.zhengdao.baopu.state.cardgen.OccupationTable
+import com.example.zhengdao.baopu.state.cardgen.ZONE_COLOR_VERSION
 import com.example.zhengdao.baopu.state.cardloop.CardDraft
 import com.example.zhengdao.baopu.state.cardloop.EditResult
 import com.example.zhengdao.baopu.state.cardloop.ZONE_COLOR_FIELD_ID
@@ -120,9 +121,12 @@ class CardInputComplete1322Test {
         val editIdsLine = flow.substringAfter("val EDIT_FIELD_IDS").substringBefore("\n")
         assertTrue("体重须进可编辑格（$editIdsLine）", editIdsLine.contains("weightKg"))
         assertTrue("体重须有范围校验", flow.contains("WEIGHT_MIN_KG") && flow.contains("WEIGHT_MAX_KG"))
-        // ② 13 区：逐行填入口 ＋ 生成器状态
+        // ② 13 区：逐行填入口 ＋ ②b 真调 1271 生成器（不是桩）
         assertTrue("须有逐区色值写入口", flow.contains("fun editZoneColors("))
-        assertTrue("须有生成器未接线状态", flow.contains("fun zoneGeneratorState()") && flow.contains("ZoneGenState.Absent"))
+        assertTrue(
+            "②b 须真调 1271 的 CardZoneColorGen.generate（不是无条件 Absent 的桩）",
+            flow.contains("CardZoneColorGen.generate("),
+        )
         // ③ 职业 ④ 形容词：可选项函数
         assertTrue("职业须可选", flow.contains("fun occupationChoices()"))
         assertTrue("形容词须可选", flow.contains("fun adjectiveChoices()"))
@@ -133,7 +137,7 @@ class CardInputComplete1322Test {
         val ui = stripComments(src(uiKt))
         listOf(
             "occupationChoices()", "adjectiveChoices()", "baopu_cardui_reroll",
-            "ZoneColorsBlock(", "baopu_cardui_zone_gen_absent",
+            "ZoneColorsBlock(", "baopu_cardui_zone_gen", "baseSkinToneChoices()",
         ).forEach { token -> assertTrue("UI 缺入口/标注 $token", ui.contains(token)) }
         assertTrue("UI 须有数值格输入分支（体重走这里）", ui.contains("item.options.isEmpty()"))
         println("[读数] R1 五入口齐：体重框/13区逐行+生成器absent/职业/形容词/重抽seed（逻辑层+UI）")
@@ -166,6 +170,46 @@ class CardInputComplete1322Test {
     fun `R2 负例 去掉13区映射必红`() {
         val fake = stripComments(src(bridgeKt)).replace("ZONE_COLOR_FIELD_ID", "REMOVED_FIELD_ID")
         assertTrue("去掉 13 区映射须被判据抓到", !fake.contains("ZONE_COLOR_FIELD_ID"))
+    }
+
+    // ── R2b 生成器真接线：真调 1271（不是桩）──────────────────────────
+
+    /**
+     * 返修判据（用户打回第③条）：从「桩在不在」改成「生成器被调没被调」。
+     * 旧断言 `ZoneGenState.Absent + 未接线` 把暂时的桩钉成必须存在的东西 ⇒ 本条取而代之：
+     * 源码须出现 CardZoneColorGen.generate、且不许再有无条件 Absent 的桩；行为上真跑两种输入。
+     */
+    @Test
+    fun `R2b 用生成器给一套真调1271`() {
+        val flow = stripComments(src(flowKt))
+        assertTrue("②b 须真调 CardZoneColorGen.generate", flow.contains("CardZoneColorGen.generate("))
+        assertFalse("不许再有无条件 Absent 的桩（ZONE_GEN_ABSENT）", flow.contains("ZONE_GEN_ABSENT"))
+
+        val root = newRoot()
+        val draft = freshDraft()
+
+        // 负例：卡没基础肤色、也不传 ⇒ 生成器返回 Absent（真 absence，不是桩，也不编色）
+        val absent = CardSetupFlow.zoneGeneratorState(root, draft, seed)
+        println("[读数] R2b 无底色 ⇒ ${absent::class.simpleName}")
+        assertTrue("无基础肤色须 Absent（不是桩、也不是编色）", absent is ZoneGenState.Absent)
+
+        // 正例：传一个基础肤色（色阶锚点，不落卡）⇒ 真生成 13 区
+        val tone = CardSetupFlow.baseSkinToneChoices().first()
+        val ready = CardSetupFlow.zoneGeneratorState(root, draft, seed, baseSkinTone = tone)
+        println("[读数] R2b 底色=$tone ⇒ ${ready::class.simpleName}")
+        assertTrue("有底色须产出 Ready，实为 $ready", ready is ZoneGenState.Ready)
+        ready as ZoneGenState.Ready
+        assertEquals("须产出 13 区", 13, ready.palette.colors.size)
+        assertEquals("区键须与真源一致", zoneIds().toSet(), ready.palette.colors.keys)
+        assertEquals(
+            "每区 source 须是 generated(seed,version)",
+            "generated($seed,$ZONE_COLOR_VERSION)",
+            ready.palette.colors.values.first().source,
+        )
+
+        // 同 seed 同底色可复现（确定性，不是随机源）
+        val again = CardSetupFlow.zoneGeneratorState(root, draft, seed, baseSkinTone = tone) as ZoneGenState.Ready
+        assertEquals("同 seed 同底色须逐字可复现", ready.palette.line(), again.palette.line())
     }
 
     // ── R3 靶心：新建卡走完八步 ⇒ BodyState 装得起来 ───────────────────

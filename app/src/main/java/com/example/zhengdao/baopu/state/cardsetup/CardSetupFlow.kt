@@ -31,11 +31,17 @@ import com.example.zhengdao.baopu.calibration.CalibrationBodySource
 import com.example.zhengdao.baopu.state.cardgen.AdjectiveTable
 import com.example.zhengdao.baopu.state.cardgen.CardGenerator
 import com.example.zhengdao.baopu.state.cardgen.CardProposal
+import com.example.zhengdao.baopu.state.cardgen.CardZoneColorGen
 import com.example.zhengdao.baopu.state.cardgen.GenAuthorization
 import com.example.zhengdao.baopu.state.cardgen.GenOutcome
 import com.example.zhengdao.baopu.state.cardgen.GENERATOR_VERSION
 import com.example.zhengdao.baopu.state.cardgen.OccupationTable
+import com.example.zhengdao.baopu.state.cardgen.WorkEra
+import com.example.zhengdao.baopu.state.cardgen.ZONE_COLOR_VERSION
+import com.example.zhengdao.baopu.state.cardgen.ZoneGenInputs
+import com.example.zhengdao.baopu.state.cardgen.ZoneOutcome
 import com.example.zhengdao.baopu.state.cardgen.mix
+import com.example.zhengdao.baopu.state.cardsheet.SheetGroup
 import com.example.zhengdao.baopu.state.form.ZoneColor
 import com.example.zhengdao.baopu.state.cardsheet.SheetFields
 import com.example.zhengdao.baopu.state.cardloop.CardDraft
@@ -62,8 +68,9 @@ internal object CardSetupFlow {
     const val CODE_BAD_WEIGHT = "SETUP-BAD-WEIGHT"
     const val WEIGHT_MIN_KG: Double = 20.0
     const val WEIGHT_MAX_KG: Double = 300.0
-    /** 1322②b：1271 生成器未合入本基线时的显式状态——不补默认色。 */
-    const val ZONE_GEN_ABSENT = "absent(生成器未接线)"
+    /** 1322②b：色值生成器接线后的两类失败（不是「未接线」——1271 已合入，真调它）。 */
+    const val CODE_ZONE_NO_TABLE = "SETUP-ZONE-NO-TABLE"
+    const val CODE_ZONE_BAD_INPUT = "SETUP-ZONE-BAD-INPUT"
 
     /** UI 可编辑的格：身高／**体重**／体脂率（数值）／活动习惯（闭集）。1322① 起体重有入口。 */
     val EDIT_FIELD_IDS: List<String> = listOf("heightCm", "weightKg", "bodyFatPct", "activity")
@@ -199,10 +206,54 @@ internal object CardSetupFlow {
         runCatching { AnatomyZones.load(root).map { it.zoneId to it.name } }.getOrNull() ?: emptyList()
 
     /**
-     * 1322②b ·「用生成器给一套」的状态。1271 生成器未合入本基线（main 无该文件）⇒ 一律
-     * [ZoneGenState.Absent]，按钮点了也不写色值、不补默认；等 1271 合入后再在此处接线。
+     * 1322②b ·「用生成器给一套」——**真调** 1271 的 [CardZoneColorGen.generate]（不再是无条件 Absent 的桩）。
+     *
+     * 输入取卡里真有的格（ageBand／bodyFatPct／activity）＋作品年代；**基础肤色**优先用 [baseSkinTone]
+     * （UI 让用户选的临时输入，只决定色阶锚点、**不落卡**——1207 里这格是 ABSENT，1267 保存口会拒写它），
+     * 未传则从卡取（卡里通常 absent ⇒ 返回 Absent，这正是「没有基础肤色不编色」的合法缺省）。
+     * 13 区清单从 669 真源现取（唯一真源 body-zones.json），本层不内置第二份。
+     *
+     * 四态返回照生成器：Generated ⇒ [ZoneGenState.Ready]（UI 一键填入，用户仍可改）；
+     * 无基础肤色 ⇒ [ZoneGenState.Absent]（真 absence，不编默认色）；其余（版本／区表／左右相不一致／越界）
+     * ⇒ [ZoneGenState.Refused] 带 code。
      */
-    fun zoneGeneratorState(): ZoneGenState = ZoneGenState.Absent(ZONE_GEN_ABSENT)
+    fun zoneGeneratorState(
+        root: File,
+        draft: CardDraft,
+        seed: Long,
+        asOf: String = SETUP_AS_OF,
+        baseSkinTone: String? = null,
+    ): ZoneGenState {
+        val zoneIds = runCatching { AnatomyZones.load(root).map { it.zoneId } }.getOrNull().orEmpty()
+        if (zoneIds.isEmpty()) {
+            return ZoneGenState.Refused(CODE_ZONE_NO_TABLE, "读不到 13 区口径表（anatomy-zones.json），不能生成色值")
+        }
+        val inputs = runCatching {
+            ZoneGenInputs(
+                baseSkinTone = baseSkinTone?.takeIf { it.isNotBlank() }
+                    ?: draft.sheet.of(SheetGroup.SKIN_SURFACE).of("baseSkinTone").firstOrNull(),
+                ageBand = draft.sheet.of(SheetGroup.IDENTITY).of("ageBand").firstOrNull(),
+                bodyFatPct = draft.sheet.of(SheetGroup.BODY).of("bodyFatPct").firstOrNull()?.toDoubleOrNull(),
+                activity = draft.sheet.of(SheetGroup.HABITS).of("activity").firstOrNull(),
+                // 卡上没有「年代」格：取零偏移中性（RECENT），不替用户编年代（不写进卡）。
+                era = WorkEra.RECENT,
+            )
+        }.getOrElse { return ZoneGenState.Refused(CODE_ZONE_BAD_INPUT, "色值生成输入不合法：${it.message}") }
+
+        return when (val r = CardZoneColorGen.generate(seed, ZONE_COLOR_VERSION, asOf, inputs, zoneIds)) {
+            is ZoneOutcome.Generated -> ZoneGenState.Ready(r.palette)
+            is ZoneOutcome.Absent -> ZoneGenState.Absent(r.why)
+            is ZoneOutcome.NeedsReview -> ZoneGenState.Refused(r.code, r.why)
+            is ZoneOutcome.StrongSign -> ZoneGenState.Refused("ZONE-STRONG-SIGN", r.why)
+            is ZoneOutcome.Refused -> ZoneGenState.Refused(r.code, r.why)
+        }
+    }
+
+    /**
+     * 1322②b · 基础肤色的可选项：逐字取 1207 的 `baseSkinTone` 词表（白／黄／麦色／深），本层不写死。
+     * 这是生成器的色阶锚点输入，**不入卡**（那格 ABSENT）；选一个才能「用生成器给一套」。
+     */
+    fun baseSkinToneChoices(): List<String> = SheetFields.field("baseSkinTone").words()
 
     /**
      * 1322⑤ · 换一个 seed 重出提议，并把原 seed 记入账。
@@ -341,11 +392,14 @@ internal sealed interface ReloadOutcome {
 internal data class BodyStatus(val hasState: Boolean, val degrade: String)
 
 /**
- * 1322②b ·「用生成器给一套」的两态。1271 未接线时只有 [Absent]，显式标「生成器未接线」，
- * 不许借此补默认色（R4）。合入后加 Ready(colors) 一臂并把 [CardSetupFlow.zoneGeneratorState] 接真生成器。
+ * 1322②b ·「用生成器给一套」的三态（1271 已接线）。
+ * [Ready] 带 13 区色值提议（UI 一键填入、用户仍可改）；[Absent] 是真 absence（如卡没基础肤色，不编默认色）；
+ * [Refused] 带 code（版本／区表／左右相不一致等）。**不再有无条件的「未接线」态**。
  */
 internal sealed interface ZoneGenState {
+    data class Ready(val palette: com.example.zhengdao.baopu.state.cardgen.ZonePalette) : ZoneGenState
     data class Absent(val why: String) : ZoneGenState
+    data class Refused(val code: String, val why: String) : ZoneGenState
 }
 
 /** 1322⑤ · 重抽 seed 的结果：原／新 seed ＋ 记账行 ＋ 一次新提议（同一份读数给 UI 与判据）。 */

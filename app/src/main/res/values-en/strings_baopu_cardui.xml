@@ -56,5 +56,6 @@
     <string name="baopu_cardui_zone_hex">%1$s color (#RRGGBB)</string>
     <string name="baopu_cardui_zone_write">Write colors</string>
     <string name="baopu_cardui_zone_no_source">Zone tables unavailable; per-zone color entry is disabled.</string>
-    <string name="baopu_cardui_zone_gen_absent">Generate a set: %1$s (not wired; no default colors added)</string>
+    <string name="baopu_cardui_zone_tone_label">Base skin tone (color anchor, not stored):</string>
+    <string name="baopu_cardui_zone_gen">Generate a set</string>
 </resources>

@@ -60,5 +60,6 @@
     <string name="baopu_cardui_zone_hex">%1$s 色值（#RRGGBB）</string>
     <string name="baopu_cardui_zone_write">写入色值</string>
     <string name="baopu_cardui_zone_no_source">读不到分区口径表，暂不能逐区填色值。</string>
-    <string name="baopu_cardui_zone_gen_absent">用生成器给一套：%1$s（未接线，不替你编色）</string>
+    <string name="baopu_cardui_zone_tone_label">基础肤色（色阶锚点，不落卡）：</string>
+    <string name="baopu_cardui_zone_gen">用生成器给一套</string>
 </resources>
