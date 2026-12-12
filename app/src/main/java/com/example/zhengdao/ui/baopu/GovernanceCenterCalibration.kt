@@ -32,7 +32,11 @@ import com.example.zhengdao.ui.SectionCard
  */
 @Composable
 internal fun CalibrationSection(summary: String?) {
-    SectionCard(title = stringResource(R.string.gc_calibration_title)) {
+    SectionCard(
+        title = stringResource(R.string.gc_calibration_title),
+        // 1315：只读块（本块零写口、无开关）——右上明说「只读」，点标题没有任何动作。
+        tag = stringResource(R.string.gc_tag_readonly),
+    ) {
         Text(
             text = stringResource(R.string.gc_calibration_hint),
             style = MaterialTheme.typography.labelSmall,

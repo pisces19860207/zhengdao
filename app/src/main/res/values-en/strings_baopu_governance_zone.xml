@@ -117,4 +117,10 @@
     <string name="gc_ledger_group_frozen">Frozen</string>
     <string name="gc_ledger_group_withdrawn">Withdrawn</string>
     <string name="gc_ledger_group_archived">Archived</string>
+
+    <!-- 1315 (2026-12-11, walkthrough round 3 item 1): every block either expands or says it is read-only. -->
+    <string name="gc_tag_readonly">Read-only</string>
+    <string name="gc_tag_adjustable">Adjustable</string>
+    <string name="gc_legend_tags">A card tagged Read-only does not expand when you tap its title; Adjustable means it holds switches inside; To-do and Ledger expand/collapse on tap.</string>
+    <string name="gc_legend_decisions">Decisions are made in Decision Center (shield in the Baopu top bar): Royal desk / To authorize / Suggestions / Proposals / History</string>
 </resources>

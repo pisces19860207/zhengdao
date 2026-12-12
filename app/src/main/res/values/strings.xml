@@ -742,7 +742,6 @@
     <string name="baopu_drawer_preview_clear">清空预览缓存</string>
     <string name="baopu_drawer_preview_clear_desc">删掉已经放进去的卡片（最多 8 张）</string>
     <string name="baopu_switch_ws_title">切工作区并开新会话</string>
-    <string name="baopu_switch_ws_body">切到「%1$s」并在那里开一个新会话？当前会话不会关；这个选择对新会话生效。</string>
     <string name="baopu_switch_ws_confirm">切过去</string>
     <string name="baopu_switch_ws_cancel">取消</string>
     <string name="baopu_switch_ws_failed">这个路径不能当工作区（只能是共享存储里的文件夹）</string>
@@ -750,6 +749,19 @@
     <string name="baopu_delete_session_confirm">移入回收站</string>
     <string name="baopu_delete_session_cancel">先不删</string>
     <string name="baopu_delete_session_failed">没删成功（会话没动），再试一次</string>
+    <!-- 1315（2026-12-11 · 走查三期②）：点工作区名不再「关抽屉＋一条 toast＋落到设置页」，
+         改成一张切换页：先写清「当前 X → 切到 Y」，再让人按。 -->
+    <string name="baopu_switch_ws_from_body">当前工作区：%1$s\n→ 切到：%2$s\n\n切过去会在这个文件夹里新开一个会话；当前会话不会关，已有会话仍留在各自的工作区。</string>
+    <string name="baopu_switch_ws_here_title">当前工作区</string>
+    <string name="baopu_switch_ws_here_body">已经在「%1$s」里，不用切换。\n%2$s\n\n新会话和产物都落在这个文件夹；这里不会把你跳到别的页。</string>
+    <!-- 1315（走查三期③）：长按／右滑出同一个菜单，删除排在最后且红字。 -->
+    <string name="baopu_session_menu_hint">长按或右滑这一行都出这个菜单。删除只是移入回收站，消息和产物都还在。</string>
+    <string name="baopu_session_menu_rename">重命名…</string>
+    <string name="baopu_session_menu_delete">移到回收站…</string>
+    <string name="baopu_session_rename_title">重命名会话</string>
+    <string name="baopu_session_rename_hint">最多 40 字。留空保存不了：空标题会自动取首条消息当标题。</string>
+    <string name="baopu_session_rename_save">保存</string>
+    <string name="baopu_session_rename_failed">没改成（库写不进去），标题没动</string>
     <!-- 第二百一十批 · 抽屉「定时任务」行 ── -->
     <string name="baopu_drawer_sched">定时任务</string>
     <string name="baopu_drawer_sched_desc">到点让抱朴自动跑一句话</string>

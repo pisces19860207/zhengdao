@@ -143,4 +143,13 @@
     <string name="gc_ledger_group_frozen">冻结</string>
     <string name="gc_ledger_group_withdrawn">撤</string>
     <string name="gc_ledger_group_archived">已归档</string>
+
+    <!-- 1315（2026-12-11 · 真机走查三期①）：每块要么能展开、要么明说只读。
+         走查里「模型小黑板」「执行体」点了完全不变——用户分不清"只读"还是"坏了"。
+         两个标只在**块标题右上**出现；「待办」「账本」不给标（它们已经写着「展开／收回」）。 -->
+    <string name="gc_tag_readonly">只读</string>
+    <string name="gc_tag_adjustable">可调</string>
+    <!-- 顶部两行说明：第一行解释标，第二行指出决策中心在哪（走查里"5 个页签从盾牌进"没人找得到）。 -->
+    <string name="gc_legend_tags">卡片右上标「只读」＝点标题不展开；标「可调」＝里面有开关；「待办」「账本」点标题展开／收回。</string>
+    <string name="gc_legend_decisions">要拍板请去决策中心（抱朴页顶栏盾牌）：御案 / 待授权 / 建议 / 提案 / 记录</string>
 </resources>

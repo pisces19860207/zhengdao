@@ -41,6 +41,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import com.example.zhengdao.BuildConfig
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.res.stringResource
@@ -64,6 +65,7 @@ import com.example.zhengdao.ui.baopu.ModelSheetDraft
 import com.example.zhengdao.ui.baopu.TasteSettingsScreen
 import com.example.zhengdao.ui.theme.AppearancePrefs
 import com.example.zhengdao.ui.theme.rCard
+import com.example.zhengdao.ui.theme.rChip
 import com.example.zhengdao.ui.theme.rDialog
 import com.example.zhengdao.ui.util.pressClickable
 import kotlinx.coroutines.Dispatchers
@@ -501,16 +503,40 @@ fun SettingsScreen() {
  * 分组卡片（iOS 设置语言）：标题在卡片外做小号灰标签，卡片本身是白底 + 0.5dp 发丝描边 + 16dp 圆角。
  * 旧版把标题塞进卡片里、且是 16sp 半粗——十几张卡读下来每张都是"标题 + 一堆小字"，
  * 分组反而没有层级。标题移到卡外后，视线先落到组标签、再落到这一组的内容。
+ *
+ * 1315（2026-12-11 · 真机走查三期①）加 [tag]：标题右侧一枚小标签（「只读」「可调」）。
+ * 病根是治理中心里「点了没反应」的块——用户分不清"只读"和"坏了"。标只说明这张卡**会不会展开**，
+ * 默认 null＝不画（既有调用一字不动）。判定：标签是**旁证**，不给卡片本身加点击——
+ * 加了点击才是把只读卡做成"能点"。
  */
 @Composable
-internal fun SectionCard(title: String, content: @Composable () -> Unit) {
+internal fun SectionCard(
+    title: String,
+    tag: String? = null,
+    content: @Composable () -> Unit,
+) {
     Column(modifier = Modifier.fillMaxWidth()) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(start = 4.dp, bottom = 6.dp),
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
+            )
+            if (tag != null) {
+                Text(
+                    text = tag,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier
+                        .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(rChip))
+                        .padding(horizontal = 6.dp, vertical = 1.dp),
+                )
+            }
+        }
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(rCard),

@@ -62,7 +62,11 @@ internal fun AuditSection(summary: String?, wsRoot: File) {
     var busy by remember { mutableStateOf(false) }
     var doneLine by remember { mutableStateOf<String?>(null) }
     var failLine by remember { mutableStateOf<String?>(null) }
-    SectionCard(title = stringResource(R.string.gc_audit_title)) {
+    SectionCard(
+        title = stringResource(R.string.gc_audit_title),
+        // 1315：这块点标题不展开（只有底下「导出核对包」一个写口）——右上明说「只读」。
+        tag = stringResource(R.string.gc_tag_readonly),
+    ) {
         Text(
             text = stringResource(R.string.gc_audit_hint),
             style = MaterialTheme.typography.labelSmall,

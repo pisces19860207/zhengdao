@@ -243,11 +243,14 @@ class BaopuSessionTreeTest {
     }
 
     @Test
-    fun `W2_未授权那一行点了也去设置页_与文件夹行同一个落点`() {
-        // 未授权行的"点它去设置页"不是另开一支：所有文件夹行都走 onWorkspaceTap，那一支落设置页。
+    fun `W2_未授权那一行点了也去同一个切换页_不再直接落设置页`() {
+        // 未授权行的"点它"不是另开一支：所有文件夹行都走 onWorkspaceTap。
+        // 1315（走查三期②）：那一支不再「一条 toast ＋ 直接落到设置页」，改成同一张「切换工作区」页
+        // （页上写「当前工作区 X → 切到 Y」）——判据 R3。
         val tap = bodyOf(screenCode, "onWorkspaceTap = { path ->")
-        assertTrue("点文件夹行必须开抱朴设置页（那张「工作区」卡在里面）", tap.contains("showSettings = true"))
-        assertTrue("跳之前先给那句提示", tap.contains("showWorkspacePath(path)"))
+        assertTrue("点文件夹行要先关抽屉（与其它点项同口径）", tap.contains("drawerState.close()"))
+        assertTrue("点文件夹行要出切换页（写清当前 → 目标）", tap.contains("switchTarget = node"))
+        assertFalse("不许再点一下就落到设置页（走查里就是这一下把人吓着了）", tap.contains("showSettings = true"))
     }
 
     // ── W3：点文件夹行＝临时提示＋落点，不许常驻 ─────────────────────────
@@ -663,14 +666,14 @@ class BaopuSessionTreeTest {
         // 工作区三条腿（当前行 / 确认卡 / 选文件夹）共用页面上那一个 `openInWorkspace`。
         val runHere = bodyOf(screenCode, "onWorkspaceRunHere = { node ->")
         assertTrue("当前工作区直接开新会话（走单入口）", runHere.contains("openInWorkspace(NewSessionWhere.Stay)"))
-        assertTrue("别的文件夹先挂起问人", runHere.contains("runHereNode = node"))
+        assertTrue("别的文件夹先挂起问人", runHere.contains("switchTarget = node"))
         assertFalse("不许在这一支里直接改工作区", runHere.contains("Workspace.setCustom"))
         assertFalse("也不许在这一支里自己开新会话（只许走入口）", runHere.contains("controller.newSession()"))
     }
 
     @Test
     fun `A9_切工作区要确认_并且留痕`() {
-        val confirm = bodyOf(screenCode, "runHereNode?.let { node ->")
+        val confirm = bodyOf(screenCode, "switchTarget?.let { node ->")
         assertTrue("确认后才切（走单入口）", confirm.contains("openInWorkspace("))
         assertTrue("默认工作区那一行走 setDefault 分支", confirm.contains("NewSessionWhere.DefaultWorkspace"))
         assertTrue("真文件夹那一行走 Folder 分支", confirm.contains("NewSessionWhere.Folder(node.fullPath)"))
@@ -746,8 +749,9 @@ class BaopuSessionTreeTest {
         val zh = repoFile("src/main/res/values/strings.xml").readText()
         val en = repoFile("src/main/res/values-en/strings.xml").readText()
         listOf(
-            "baopu_switch_ws_title", "baopu_switch_ws_body", "baopu_switch_ws_confirm",
+            "baopu_switch_ws_title", "baopu_switch_ws_from_body", "baopu_switch_ws_confirm",
             "baopu_switch_ws_cancel", "baopu_switch_ws_failed",
+            "baopu_switch_ws_here_title", "baopu_switch_ws_here_body",
         ).forEach { key ->
             assertTrue("中文缺 $key", zh.contains("name=\"$key\""))
             assertTrue("英文缺 $key", en.contains("name=\"$key\""))
@@ -836,8 +840,11 @@ class BaopuSessionTreeTest {
         assertFalse("设置页不该再有会话记录卡", settings.contains("R.string.baopu_session_manage_card"))
         // 删除入口搬到抽屉：长按会话行 ⇒ 确认卡 ⇒ controller.deleteSession（走修好 compression 的那个）
         // 2026-10-19：回调多带一个工作区名（确认框要写清删的是哪一行），形状随之变了
-        assertTrue("会话行要支持长按", drawerCode.contains("onLongClick = { onLongPress(row, workspaceLabel) }"))
-        assertTrue("抽屉要收长按回调", drawerCode.contains("onSessionLongPress"))
+        // 1315（2026-12-11 · 走查三期③）：长按**不再直接删除**，改成出菜单（重命名在第一、删除在最后）。
+        //   这条断言的口径随之改：仍钉「会话行支持长按」「抽屉收长按回调」「确认卡还在」「确认后真删」，
+        //   强度不降——只是长按的落点从 onLongPress 换成 openMenu → onSessionMenu。
+        assertTrue("会话行要支持长按（1315 起长按出菜单）", drawerCode.contains("onLongClick = { openMenu() }"))
+        assertTrue("抽屉要收长按回调", drawerCode.contains("onSessionMenu"))
         assertTrue("页面要有删除确认卡", screenCode.contains("R.string.baopu_delete_session_title"))
         assertTrue("确认后真删", screenCode.contains("controller.deleteSession(id)"))
         assertFalse("设置页不再有一条条删的入口（删除口只在抽屉长按＋页面确认卡；442批：旧式 || 恒真）", settings.contains("deleteSession("))

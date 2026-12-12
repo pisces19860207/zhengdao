@@ -294,11 +294,17 @@ internal fun BaopuScreen(
     var showSessionLibrary by remember { mutableStateOf(false) }
     // 第二百零五批：技能列表页（抽屉「技能」进；三组＋反思器候选卡的壳）。
     var showSkillLibrary by remember { mutableStateOf(false) }
-    // 「在这个工作区开新会话」：当前工作区直接开；别的文件夹要先问人（切工作区是全局动作）。
-    var runHereNode by remember { mutableStateOf<DrawerWorkspaceNode?>(null) }
+    // 1315：点文件夹行／按「圆里加号」都落到这一张「切换工作区」页上——
+    // 页里写清「当前工作区 X → 切到 Y」，人按了才切（不是点一下名字就把人挪走）。
+    var switchTarget by remember { mutableStateOf<DrawerWorkspaceNode?>(null) }
     // 「工作区」标题右侧的 ＋：选一个文件夹加进来（落点与设置页那张卡同一套选择器）。
     var addWorkspaceOpen by remember { mutableStateOf(false) }
-    // 长按会话行 ⇒ 删除确认（设置页那套平铺列表已删，删除只在这里）
+    // 长按／右滑会话行 ⇒ 菜单（1315：不再是"长按＝直接删"）
+    var menuRow by remember { mutableStateOf<DrawerSessionRow?>(null) }
+    var menuRowWs by remember { mutableStateOf("") }
+    // 菜单里选「重命名」⇒ 这一个对话框
+    var renameRow by remember { mutableStateOf<DrawerSessionRow?>(null) }
+    // 菜单里选「移到回收站」⇒ 原来那张删除确认卡（破坏性动作仍要二次确认）
     var deleteRow by remember { mutableStateOf<DrawerSessionRow?>(null) }
     // 2026-10-19：确认框要写清工作区名（行上不带分组键，W4）
     var deleteRowWs by remember { mutableStateOf("") }
@@ -524,10 +530,12 @@ internal fun BaopuScreen(
                     // 第一百二十一批：回收站「彻底删除」接控制器口子（purgeSession 转正）——
                     // 两击确认在面板里，硬删 SQL 只走 deleteSessionStatements 一处。
                     onPurgeSession = { controller.purgeSession(it) },
-                    onSessionLongPress = { row, ws ->
-                        scope.launch { drawerState.close() }
-                        deleteRow = row
-                        deleteRowWs = ws
+                    // 1315：长按／右滑＝出这一行的菜单（重命名在第一、移到回收站在最后）。
+                    // **不关抽屉**：菜单就浮在抽屉上，改完名字列表当场重读（drawerTick++）；
+                    // 只有选了「移到回收站」才关抽屉走原来那张确认卡。
+                    onSessionMenu = { row, ws ->
+                        menuRow = row
+                        menuRowWs = ws
                     },
                     // 文件夹行右侧的「圆里加号」＝在这个工作区里干活（开新会话）。
                     // 第四百三十四批：这一支与下面两条腿（确认卡 / 选文件夹）同属**一个入口**
@@ -537,7 +545,7 @@ internal fun BaopuScreen(
                         if (node.isCurrent) {
                             openInWorkspace(NewSessionWhere.Stay)
                         } else {
-                            runHereNode = node   // 别的文件夹：先问人，别默默把人挪到别处
+                            switchTarget = node   // 别的文件夹：先问人，别默默把人挪到别处
                         }
                     },
                     // 标题右侧的 ＋＝选文件夹加进工作区。
@@ -563,11 +571,19 @@ internal fun BaopuScreen(
                         scope.launch { drawerState.close() }
                         showGovernanceCenter = true
                     },
-                    // 点文件夹行＝临时提示完整路径 ＋ 落点抱朴设置页（那张「工作区」卡在这一页里）。
+                    // 点文件夹行（1315）：不再"关抽屉＋一条 toast＋落到设置页"——
+                    // 这一下就是要切工作区，所以先把「当前工作区 X → 切到 Y」写成一张页，
+                    // 人按了「切过去」才真的切（切过去仍走同一个 openInWorkspace 入口）。
                     onWorkspaceTap = { path ->
-                        scope.launch { drawerState.close() }
-                        showWorkspacePath(path)
-                        showSettings = true
+                        val node = drawerNodes.firstOrNull { it.fullPath == path }
+                        if (node != null) {
+                            // 先关抽屉再出页：与其它「点项先关抽屉」同口径，不是把人留在半开的抽屉上。
+                            scope.launch { drawerState.close() }
+                            switchTarget = node
+                        } else {
+                            // 树里找不到这一行（极端竞态）：只提示路径，不猜、不乱切。
+                            showWorkspacePath(path)
+                        }
                     },
                     // 长按文件夹行＝只看路径，不跳页（派工单 §7 的「长按提示」）。
                     onWorkspaceHold = showWorkspacePath,
@@ -1730,9 +1746,46 @@ internal fun BaopuScreen(
                     onDismiss = { controller.closeArtifact() },
                 )
             }
-            // ── 「在这个工作区开新会话」（文件夹行右侧的圆里加号）──────────────
-            // 切工作区是**全局**动作（全局只有一个 Workspace），所以别的文件夹必须先问人：
-            // 默默把用户挪到另一个目录、还在那里发一条消息，是最不该有的惊喜。
+            // ── 会话行菜单（1315）：长按／右滑都出这一张，先给「重命名」，删除在最后 ──────
+            // 判据 R4：长按不再是"直接弹删除"。这里也不关抽屉——改完名列表当场重读，人看得见。
+            menuRow?.let { row ->
+                SessionRowMenuDialog(
+                    title = row.title,
+                    onRename = {
+                        menuRow = null
+                        renameRow = row
+                    },
+                    onDelete = {
+                        // 破坏性动作走原来那道确认卡：关抽屉 ⇒ 问人 ⇒ 确认才真删。
+                        val ws = menuRowWs
+                        menuRow = null
+                        scope.launch { drawerState.close() }
+                        deleteRow = row
+                        deleteRowWs = ws
+                    },
+                    onDismiss = { menuRow = null },
+                )
+            }
+            renameRow?.let { row ->
+                SessionRenameDialog(
+                    initial = row.title,
+                    onSave = { title ->
+                        renameRow = null
+                        if (controller.renameSession(row.id, title)) {
+                            // 改名成功才重读：失败时列表保持原样，配下面那条 toast（不许"看着改了"）。
+                            drawerTick++
+                        } else {
+                            Toast.makeText(
+                                context,
+                                res.getString(R.string.baopu_session_rename_failed),
+                                Toast.LENGTH_SHORT,
+                            ).show()
+                        }
+                    },
+                    onDismiss = { renameRow = null },
+                )
+            }
+            // ── 会话删除确认卡（走修好 compression 的 deleteSession）────────────────
             deleteRow?.let { row ->
                 AlertDialog(
                     onDismissRequest = { deleteRow = null },
@@ -1752,28 +1805,63 @@ internal fun BaopuScreen(
                     },
                 )
             }
-            runHereNode?.let { node ->
+            // ── 「切换工作区」页（1315）：点文件夹名／按「圆里加号」都落到这里 ────────
+            // 判据 R3：**「当前工作区 X → 切到 Y」同屏写在一起**，再给人一个明确的按钮。
+            // 已是当前工作区 ⇒ 只报状态（不假装"切了一下"、也不跳设置页），按钮只有「知道了」。
+            switchTarget?.let { node ->
+                val currentLabel = drawerNodes.firstOrNull { it.isCurrent }?.label.orEmpty()
                 AlertDialog(
-                    onDismissRequest = { runHereNode = null },
-                    title = { Text(stringResource(R.string.baopu_switch_ws_title)) },
-                    text = { Text(stringResource(R.string.baopu_switch_ws_body, node.label)) },
+                    onDismissRequest = { switchTarget = null },
+                    title = {
+                        Text(
+                            stringResource(
+                                if (node.isCurrent) {
+                                    R.string.baopu_switch_ws_here_title
+                                } else {
+                                    R.string.baopu_switch_ws_title
+                                },
+                            )
+                        )
+                    },
+                    text = {
+                        Text(
+                            if (node.isCurrent) {
+                                stringResource(R.string.baopu_switch_ws_here_body, currentLabel, node.fullPath)
+                            } else {
+                                // 目标路径单起一行：两个名字都在这一句里，路径跟着目标走（别让人猜切到哪）。
+                                stringResource(
+                                    R.string.baopu_switch_ws_from_body,
+                                    currentLabel,
+                                    node.label,
+                                ) + "\n" + node.fullPath
+                            }
+                        )
+                    },
                     confirmButton = {
-                        TextButton(
-                            onClick = {
-                                runHereNode = null
-                                // 第四百三十四批：切工作区＋留痕＋开新会话那一串收进 `BaopuNewSession`
-                                // （默认工作区那一行不是「自定义路径」⇒ 走 mode=default，其余走 setCustom，
-                                // 两条都要留痕——原来这三行在三个地方各抄一遍）。
-                                openInWorkspace(
-                                    if (node.unknown) NewSessionWhere.DefaultWorkspace
-                                    else NewSessionWhere.Folder(node.fullPath)
-                                )
-                            },
-                        ) { Text(stringResource(R.string.baopu_switch_ws_confirm)) }
+                        if (node.isCurrent) {
+                            TextButton(onClick = { switchTarget = null }) {
+                                Text(stringResource(R.string.common_got_it))
+                            }
+                        } else {
+                            TextButton(
+                                onClick = {
+                                    switchTarget = null
+                                    // 第四百三十四批：切工作区＋留痕＋开新会话那一串收进 `BaopuNewSession`
+                                    // （默认工作区那一行不是「自定义路径」⇒ 走 mode=default，其余走 setCustom，
+                                    // 两条都要留痕——原来这三行在三个地方各抄一遍）。
+                                    openInWorkspace(
+                                        if (node.unknown) NewSessionWhere.DefaultWorkspace
+                                        else NewSessionWhere.Folder(node.fullPath)
+                                    )
+                                },
+                            ) { Text(stringResource(R.string.baopu_switch_ws_confirm)) }
+                        }
                     },
                     dismissButton = {
-                        TextButton(onClick = { runHereNode = null }) {
-                            Text(stringResource(R.string.baopu_switch_ws_cancel))
+                        if (!node.isCurrent) {
+                            TextButton(onClick = { switchTarget = null }) {
+                                Text(stringResource(R.string.baopu_switch_ws_cancel))
+                            }
                         }
                     },
                 )

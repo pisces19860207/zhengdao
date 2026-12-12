@@ -4533,8 +4533,29 @@ internal class BaopuChatController(
         return ok
     }
 
-    /** 从回收站恢复一个会话（第四十七批）；返回是否成功。 */
-    fun restoreSession(sid: Long): Boolean = runCatching {
+    /**
+     * 重命名一个会话（1315 · 走查三期③）：只改库里**已有的** `session.title` 一列，不加字段、不加表。
+     *
+     * 三条口径：
+     * 1. **只动 title**：不碰 `updated_at`——改名不是"又聊了一轮"，列表顺序不该因此往前跳；
+     * 2. **空标题不许存**：空串在列表里会退回"取首条消息当标题"，等于改名没生效（看着成功、其实是假的）；
+     * 3. **Future 必须 .get()**（同 [deleteSession] 那条教训）：不等落库就返回，界面会先显示新名、
+     *    库失败后又被旧名盖回来。失败返回 false，由界面提示，不静默。
+     *
+     * @return true＝库真的写进去了；false＝参数空或写失败
+     */
+    fun renameSession(sid: Long, title: String): Boolean {
+        val clean = title.trim()
+        if (clean.isEmpty()) return false
+        return runCatching {
+            db.write { d ->
+                val stmt = com.example.zhengdao.baopu.BaopuSql.renameSession(sid, clean)
+                d.execSQL(stmt.sql, stmt.args)
+            }.get()
+        }.isSuccess
+    }
+
+    /** 从回收站恢复一个会话（第四十七批）；返回是否成功。 */    fun restoreSession(sid: Long): Boolean = runCatching {
         db.write { d ->
             val stmt = com.example.zhengdao.baopu.BaopuSql.restoreSession(sid, clock.nowMillis())
             d.execSQL(stmt.sql, stmt.args)

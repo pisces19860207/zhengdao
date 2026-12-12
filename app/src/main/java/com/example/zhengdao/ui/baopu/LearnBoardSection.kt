@@ -104,7 +104,12 @@ internal fun LearnBoardSection() {
     }
     LearnToasts()
 
-    SectionCard(title = stringResource(R.string.learn_section_title)) {
+    SectionCard(
+        title = stringResource(R.string.learn_section_title),
+        // 1315：这一块不是静态只读卡——第一行就是观察开关，底下还有清空两口。
+        // 标「可调」＝这里能改设置，但不展开（点标题没有第二层）。
+        tag = stringResource(R.string.gc_tag_adjustable),
+    ) {
         Row(
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
             verticalAlignment = Alignment.CenterVertically,

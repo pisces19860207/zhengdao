@@ -55,6 +55,7 @@ package com.example.zhengdao.ui.baopu
 
 import android.content.Context
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -66,6 +67,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -114,6 +116,7 @@ import com.example.zhengdao.baopu.todo.TodoStore
 import com.example.zhengdao.keepalive.CoroutineCrashHandler
 import com.example.zhengdao.ui.SectionCard
 import com.example.zhengdao.ui.theme.ShapeCard
+import com.example.zhengdao.ui.theme.rChip
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -252,6 +255,31 @@ internal fun GovernanceCenterScreen(
     )
 }
 
+/**
+ * 顶上两行说明（1315 · 走查三期①②）。
+ *
+ * 只解释、不取数：两行都是资源文案，读屏的人先知道"哪些块点了会开、哪些不会"，
+ * 再知道"要拍板去哪"（决策中心五页签在抱朴页顶栏盾牌后面）。
+ * 位置放在滚动区第一项（不是顶栏）：它是**首次进屏才要读**的字，滚下去就该让位；
+ * 顶栏常驻会把这两行一直占着标题区。
+ */
+@Composable
+private fun GovLegendNote() {
+    Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+        Text(
+            text = stringResource(R.string.gc_legend_tags),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            text = stringResource(R.string.gc_legend_decisions),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 3.dp),
+        )
+    }
+}
+
 /** 整屏骨架（浮层 ＋ 顶栏 ＋ 七块滚动区）：只是排版，不取数、不判断。 */
 @Composable
 private fun GovFrame(
@@ -276,6 +304,10 @@ private fun GovFrame(
             Column(Modifier.fillMaxSize()) {
                 GovTopBar(onDismiss)
                 LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+                    // 1315：顶上两行说明——第一行讲标（哪些块会展开、哪些不会），
+                    // 第二行讲**这屏和决策中心的分工**（走查三期里没人找得到那五个页签）。
+                    item { GovLegendNote() }
+                    item { Spacer(Modifier.height(10.dp)) }
                     item { ReadingSection(snapshot) }
                     item { Spacer(Modifier.height(14.dp)) }
                     item { GoalSection(snapshot) }
@@ -466,7 +498,10 @@ private fun ReadingSection(snapshot: GovSnapshot) {
             // ——同一条 listOfNotNull 老规矩：没改判过整行不出现。
             listOfNotNull(GovernanceCenterRules.companion(root))
     }
-    SectionCard(title = stringResource(R.string.gc_section_reading)) {
+    SectionCard(
+        title = stringResource(R.string.gc_section_reading),
+        tag = stringResource(R.string.gc_tag_readonly),
+    ) {
         if (readings == null) {
             LoadingLine()
             return@SectionCard
@@ -503,7 +538,10 @@ private fun ReadingSection(snapshot: GovSnapshot) {
 @Composable
 private fun GoalSection(snapshot: GovSnapshot) {
     val reading = remember(snapshot) { GovernanceCenterRules.goal(snapshot.root) }
-    SectionCard(title = stringResource(R.string.gc_section_goal)) {
+    SectionCard(
+        title = stringResource(R.string.gc_section_goal),
+        tag = stringResource(R.string.gc_tag_readonly),
+    ) {
         if (!snapshot.ready) {
             LoadingLine()
             return@SectionCard
@@ -536,7 +574,10 @@ private fun ExecutorSection(snapshot: GovSnapshot) {
     val exec = remember(snapshot) {
         GovernanceCenterRules.executor(snapshot.root, snapshot.credentialCount, snapshot.revokedAtMs)
     }
-    SectionCard(title = stringResource(R.string.gc_section_executor)) {
+    SectionCard(
+        title = stringResource(R.string.gc_section_executor),
+        tag = stringResource(R.string.gc_tag_readonly),
+    ) {
         if (!snapshot.ready) {
             LoadingLine()
             return@SectionCard
@@ -595,22 +636,42 @@ private fun BoardSection(snapshot: GovSnapshot, onClear: () -> Unit) {
     }
 }
 
-/** 板面顶上一行：「模型小黑板」＋（有这件文件时）「 · 最近更新 HH:mm」。 */
+/**
+ * 板面顶上一行：「模型小黑板」＋（有这件文件时）「 · 最近更新 HH:mm」＋ 右上「只读」。
+ *
+ * 1315：这块是**只读镜像**（只有右下「清空」一个由人按的写口）——顶上明说「只读」，
+ * 免得人点板面以为能编辑（走查三期①：点了完全不变，分不清"只读"还是"坏了"）。
+ * 标走板面自己的 chalkDim 色，不引主题色：深绿底上主题灰读不清（同 P2 那条口径）。
+ */
 @Composable
 private fun BoardTitleLine(view: GovBoard) {
-    BoardText(
-        text = if (view.updatedClock.isEmpty()) {
-            stringResource(R.string.gc_section_board)
-        } else {
-            stringResource(
-                R.string.gc_board_header,
-                stringResource(R.string.gc_section_board),
-                view.updatedClock,
-            )
-        },
-        style = MaterialTheme.typography.labelMedium,
-        color = BoardPalette.chalkDim,
-    )
+    Row(
+        Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        BoardText(
+            text = if (view.updatedClock.isEmpty()) {
+                stringResource(R.string.gc_section_board)
+            } else {
+                stringResource(
+                    R.string.gc_board_header,
+                    stringResource(R.string.gc_section_board),
+                    view.updatedClock,
+                )
+            },
+            style = MaterialTheme.typography.labelMedium,
+            color = BoardPalette.chalkDim,
+        )
+        Spacer(Modifier.weight(1f))
+        Text(
+            text = stringResource(R.string.gc_tag_readonly),
+            style = MaterialTheme.typography.labelSmall,
+            color = BoardPalette.chalkDim,
+            modifier = Modifier
+                .border(0.5.dp, BoardPalette.chalkDim, RoundedCornerShape(rChip))
+                .padding(horizontal = 6.dp, vertical = 1.dp),
+        )
+    }
 }
 
 /** 板面正文：读不出／空板（占位）／有字，三态分开（空与读不出是两件事）。 */
@@ -705,7 +766,10 @@ private fun BoardClearDialog(onDismiss: () -> Unit, onConfirm: () -> Unit) {
  */
 @Composable
 private fun ActivitySection(snapshot: GovSnapshot, onClear: () -> Unit) {
-    SectionCard(title = stringResource(R.string.gc_section_activity)) {
+    SectionCard(
+        title = stringResource(R.string.gc_section_activity),
+        tag = stringResource(R.string.gc_tag_readonly),
+    ) {
         if (!snapshot.ready) {
             LoadingLine()
             return@SectionCard

@@ -412,23 +412,30 @@ private fun WorkspaceRow(
  *
  * 当前会话行的高亮是**另一种强度**（W6）：文字走主色＋加粗，不铺底色——
  * 与工作区行的整行填充刻意不同，一眼分得清"你在哪个文件夹"和"你开着哪一条"。
+ *
+ * 1315（2026-12-11 · 走查三期③）：长按**不再直接弹「删除这个会话？」**，
+ * 而是出这一行的菜单（重命名在第一、删除在最后）；右滑也出同一个菜单。
+ * 三条原因写在 [SessionRowMenuDialog] 上；这里只负责把两个手势接到同一个回调。
  */
 @Composable
 private fun SessionRow(
     row: DrawerSessionRow,
     onOpen: (Long) -> Unit,
-    /** 长按＝删除这个会话（2026-10-18：设置页那张「会话记录」并联列表删掉了，删除改在这里）。 */
-    onLongPress: (DrawerSessionRow, String) -> Unit,
+    /** 长按／右滑 ⇒ 出这一行的菜单（1315 起不再直接删除；破坏性动作不许放第一位）。 */
+    onMenu: (DrawerSessionRow, String) -> Unit,
     /** 这一行所属工作区名（2026-10-19：确认框要写清，防"分不清删哪一行"）。 */
     workspaceLabel: String = "",
 ) {
     val current = highlightOf(row) == Highlight.SESSION_CURRENT
+    val openMenu = { onMenu(row, workspaceLabel) }
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            // 右滑出菜单（1315）：只认向右的横移，向左的交还给抽屉自己（左滑关抽屉仍可用）。
+            .rightSwipeToMenu("session-${row.id}") { openMenu() }
             .combinedClickable(
                 onClick = { onOpen(row.id) },
-                onLongClick = { onLongPress(row, workspaceLabel) },
+                onLongClick = { openMenu() },
             )
             // 缩进＝文件夹行下面一层（BAO_SESSION_INDENT_DP）：从属关系靠缩进，不靠颜色。
             // 上下 7dp 让行高 ≈34dp：会话行是**扫读列表**，不是触控主目标（点开会话另有整行热区）；
@@ -468,7 +475,8 @@ private fun SessionRow(
  *             （第二百五十一批：「换通道」那一行搬去律令了，它原来也吃这个 busy ——
  *             限制本身没变，只是"跑到一半"这件事现在只发生在抱朴页里。）
  * @param nodes [buildWorkspaceTree] 算好的工作区树（顺序、名字、高亮都在纯函数里定了）。
- * @param onWorkspaceTap 点文件夹行：交出这一行的完整路径（临时提示＋设置页「工作区」卡落点）。
+ * @param onWorkspaceTap 点文件夹行：交出这一行的完整路径（1315 起＝打开「切换工作区」那一页，
+ *             页上写清「当前工作区 X → 切到 Y」；不再是"关抽屉＋一条 toast＋落到设置"）。
  * @param onWorkspaceHold 长按文件夹行：只给那句临时提示。
  * @param onScheduleTasks 第二百一十批：「定时任务」行——点开进 ScheduleTasksActivity
  *             （状态文字由纯函数算，读盘在 IO 上做）。第二百五十一批起律令里那一行已删，
@@ -482,8 +490,8 @@ internal fun BaopuDrawer(
     nodes: List<DrawerWorkspaceNode>,
     onNewSession: () -> Unit,
     onOpenSession: (Long) -> Unit,
-    /** 长按会话行：删除确认（不再有设置页那套平铺列表）。 */
-    onSessionLongPress: (DrawerSessionRow, String) -> Unit,
+    /** 长按／右滑会话行：出这一行的菜单（1315 起不再直接删除；删除在菜单最后一位）。 */
+    onSessionMenu: (DrawerSessionRow, String) -> Unit,
     onWorkspaceTap: (String) -> Unit,
     onWorkspaceHold: (String) -> Unit,
     /** 文件夹行右侧的「圆里加号」：在这个工作区里开新会话（不是当前工作区时由页面先问人）。 */
@@ -672,7 +680,7 @@ internal fun BaopuDrawer(
                 SessionRow(
                     row = row,
                     onOpen = onOpenSession,
-                    onLongPress = onSessionLongPress,
+                    onMenu = onSessionMenu,
                     workspaceLabel = node.label,
                 )
             }

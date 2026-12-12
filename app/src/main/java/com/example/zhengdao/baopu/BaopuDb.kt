@@ -614,6 +614,16 @@ internal object BaopuSql {
         arrayOf<String?>(nowMs.toString(), sid.toString()),
     )
 
+    /**
+     * 重命名（1315）：只改 title，**不动 updated_at**。
+     * 改名不是"又聊了一轮"：跟着刷 updated_at 会让这一行在抽屉里跳到最上面，
+     * 排序读起来像"刚刚聊过"——假账。软删/恢复那两条刷 updated_at 是对的（它们确实是状态变更）。
+     */
+    fun renameSession(sid: Long, title: String): Stmt = Stmt(
+        "UPDATE session SET title = ? WHERE id = ?",
+        arrayOf<String?>(title, sid.toString()),
+    )
+
     fun listDeletedSessions(): Stmt = Stmt(
         "SELECT id, title, updated_at, msg_count FROM session " +
             "WHERE deleted_at IS NOT NULL ORDER BY deleted_at DESC",
