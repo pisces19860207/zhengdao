@@ -96,6 +96,7 @@ internal object ChatCardLedger {
                 otherValue = obj.optString("otherValue", "").takeIf { it.isNotBlank() && it != "null" },
                 requiresConfirm = obj.optBoolean("requiresConfirm", false),
                 note = obj.optString("note", ""),
+                dedupeKey = obj.optString("dedupeKey", ""),
             )
         }.getOrNull()
     }
@@ -138,7 +139,8 @@ internal object ChatCardLedger {
                 append("\"beforeValue\": ").append(if (e.beforeValue == null) "null" else q(e.beforeValue)).append(", ")
                 append("\"otherValue\": ").append(if (e.otherValue == null) "null" else q(e.otherValue)).append(", ")
                 append("\"requiresConfirm\": ").append(e.requiresConfirm).append(", ")
-                append("\"note\": ").append(q(e.note))
+                append("\"note\": ").append(q(e.note)).append(", ")
+                append("\"dedupeKey\": ").append(q(e.dedupeKey))
                 append("}")
                 append(if (i == ledger.entries.lastIndex) "\n" else ",\n")
             }

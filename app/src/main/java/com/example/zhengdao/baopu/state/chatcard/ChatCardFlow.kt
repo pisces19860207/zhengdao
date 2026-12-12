@@ -31,6 +31,7 @@ import com.example.zhengdao.baopu.state.cardsheet.CardSheetTemplate
 import com.example.zhengdao.baopu.state.cardsheet.SheetFields
 import com.example.zhengdao.baopu.state.cardsheet.SheetLoadResult
 import java.io.File
+import java.security.MessageDigest
 
 internal object ChatCardFlow {
 
@@ -69,11 +70,20 @@ internal object ChatCardFlow {
             is LedgerLoad.Bad -> return ChatTurn.Refused(CODE_LEDGER_BAD, l.why)
         }
 
+        // 1325 幂等：同一句（同一作品／角色／同一天）重复发送，账本里已经有指纹 ⇒ 整轮不写。
+        // 放在三态之前：pending 分支本来不查账本，不短路就会重复记「待核」。
+        val dedupe = dedupeKeyOf(role, text, asOf)
+        if (ledger0.entries.any { it.dedupeKey.isNotBlank() && it.dedupeKey == dedupe }) {
+            return ChatTurn.Nothing(null)
+        }
+
         val batchId = "$turnId@$asOf"
         val plan = Plan(base)
         facts.forEach { classify(it, plan, ledger0, batchId, turnId, asOf) }
         applyCardFacts(plan, batchId, turnId, asOf)
-        if (plan.applied.isEmpty() && plan.pending.isEmpty()) return ChatTurn.Nothing(null) // 一致：真零写
+        plan.applied.indices.forEach { i -> plan.applied[i] = plan.applied[i].copy(dedupeKey = dedupe) }
+        plan.pending.indices.forEach { i -> plan.pending[i] = plan.pending[i].copy(dedupeKey = dedupe) }
+        if (plan.applied.size + plan.pending.size == 0) return ChatTurn.Nothing(null) // 一致：真零写
 
         val persisted = persist(root, work, role, plan, ledger0, asOf)
         if (persisted is Persist.Failed) return ChatTurn.Refused(CODE_SAVE_FAILED, persisted.why)
@@ -348,6 +358,132 @@ internal object ChatCardFlow {
             }
         })
 
+    // ── 第一千三百二十五批 · 未完成批次与恢复 ────────────────────────────
+
+    /**
+     * 幂等指纹：SHA-256 前 8 字节（16 位 hex），输入是 `roleId|asOf|原话(trim)`。
+     * 同一句、同一角色、同一天 ⇒ 同一指纹；换一天重说是新的一句，不吞。
+     */
+    private fun dedupeKeyOf(role: String, text: String, asOf: String): String {
+        val raw = "$role|$asOf|${text.trim()}"
+        val digest = MessageDigest.getInstance("SHA-256").digest(raw.toByteArray(Charsets.UTF_8))
+        return buildString(16) {
+            digest.take(8).forEach { b -> append((b.toInt() and 0xff).toString(16).padStart(2, '0')) }
+        }
+    }
+
+    /**
+     * 启动识别：账本里还留着 planned 的批次，就是「卡可能已写、最终回执没落」的未完成批次。
+     * 读不了账本时返回空表——不冒充「已完成」，也不覆盖坏账本；调用方另有诊断行可读。
+     */
+    fun unfinished(root: File, ctx: ChatContext): List<UnfinishedBatch> {
+        val work = ChatCardGate.workOf(ctx) ?: return emptyList()
+        val role = ChatCardGate.roleOf(ctx) ?: return emptyList()
+        val ledger = when (val l = ChatCardLedger.load(root, work, role)) {
+            is LedgerLoad.Ok -> l.ledger
+            else -> return emptyList()
+        }
+        return ledger.entries
+            .filter { it.status == ChatEntryStatus.PLANNED }
+            .groupBy({ it.batchId }, { it.fieldId ?: it.label })
+            .map { (batchId, fields) -> UnfinishedBatch(batchId, fields.size, fields.distinct()) }
+    }
+
+    /**
+     * 恢复二选一。两条路都不碰 1272 的三态判定，只把卡／账本各自的中间态收口：
+     *  · ADOPT_CARD       按卡为准：卡里的值已是真相，账本 planned 追认为 applied；
+     *  · ROLLBACK_LEDGER  按账本回滚：卡上仍是当初计划值的格清回去，账本 planned 标 undone。
+     */
+    fun recover(
+        root: File,
+        ctx: ChatContext,
+        batchId: String,
+        asOf: String,
+        choice: RecoveryChoice,
+    ): ChatRecovery {
+        ChatCardGate.refusal(ctx)?.let { return ChatRecovery.Refused(ChatCardGate.codeOf(ctx), it) }
+        val work = ChatCardGate.workOf(ctx)!!
+        val role = ChatCardGate.roleOf(ctx)!!
+        val ledger = when (val l = ChatCardLedger.load(root, work, role)) {
+            is LedgerLoad.Ok -> l.ledger
+            is LedgerLoad.Missing -> return ChatRecovery.Refused(CODE_NO_BATCH, "没有这批补卡")
+            is LedgerLoad.Bad -> return ChatRecovery.Refused(CODE_LEDGER_BAD, l.why)
+        }
+        val batch = ledger.entries.filter { it.batchId == batchId && it.status == ChatEntryStatus.PLANNED }
+        if (batch.isEmpty()) {
+            return ChatRecovery.Refused(CODE_NO_BATCH, "这批没有未完成的计划条（已处理或不存在）")
+        }
+        return when (choice) {
+            RecoveryChoice.ADOPT_CARD -> adoptPlanned(root, work, role, ledger, batchId, batch.size)
+            RecoveryChoice.ROLLBACK_LEDGER -> rollbackPlanned(root, work, role, ledger, batchId, batch, asOf)
+        }
+    }
+
+    /** 按卡为准：只追认账本，卡一个字节不动。 */
+    private fun adoptPlanned(
+        root: File,
+        work: String,
+        role: String,
+        ledger: ChatLedger,
+        batchId: String,
+        size: Int,
+    ): ChatRecovery {
+        val updated = ChatLedger(work, role, ledger.entries.map {
+            if (it.batchId == batchId && it.status == ChatEntryStatus.PLANNED) {
+                it.copy(status = ChatEntryStatus.APPLIED)
+            } else {
+                it
+            }
+        })
+        if (!ChatCardLedger.save(root, updated)) {
+            return ChatRecovery.Refused(CODE_SAVE_FAILED, "账本写不进去，没追认")
+        }
+        return ChatRecovery.Done("已按卡为准：$batchId 共 $size 条已追认", batchId, RecoveryChoice.ADOPT_CARD, size)
+    }
+
+    /** 按账本回滚：卡上仍是计划值的格清回去，账本 planned 标 undone。 */
+    private fun rollbackPlanned(
+        root: File,
+        work: String,
+        role: String,
+        ledger: ChatLedger,
+        batchId: String,
+        batch: List<ChatEntry>,
+        asOf: String,
+    ): ChatRecovery {
+        val base = baseDraft(root, work, role)
+            ?: return ChatRecovery.Refused(CODE_CARD_INVALID, "卡不合格，无法回滚")
+        val cleared = clearApplied(batch, base)
+        if (cleared.displays.isNotEmpty()) {
+            val w = CardSheetSave.save(
+                root, cleared.draft, SaveGrant.USER_CONFIRMED, SaveReceipt("user", "manual", asOf, null),
+            )
+            if (w is SaveResult.Refused) {
+                return ChatRecovery.Refused(CODE_SAVE_FAILED, "回滚没写成：${w.code}: ${w.why}")
+            }
+        }
+        val updated = ChatLedger(work, role, ledger.entries.map {
+            if (it.batchId == batchId && it.status == ChatEntryStatus.PLANNED) {
+                it.copy(status = ChatEntryStatus.UNDONE)
+            } else {
+                it
+            }
+        })
+        if (!ChatCardLedger.save(root, updated)) {
+            return ChatRecovery.Refused(CODE_SAVE_FAILED, "账本写不进去，回滚没记账")
+        }
+        val detail = if (cleared.displays.isEmpty()) {
+            "（卡上无可撤值）"
+        } else {
+            "（卡：${cleared.displays.joinToString(" · ")}）"
+        }
+        return ChatRecovery.Done(
+            "已按账本回滚：$batchId 共 ${batch.size} 条已撤销$detail",
+            batchId, RecoveryChoice.ROLLBACK_LEDGER, batch.size,
+        )
+    }
+
+
     /** 当前卡上的值（只给读数／跨章节判据用；读不到返回空表，不造默认值）。 */
     fun currentValues(root: File, ctx: ChatContext): Map<String, String> {
         val work = ChatCardGate.workOf(ctx) ?: return emptyMap()
@@ -433,4 +569,27 @@ internal object ChatCardFlow {
         }
         return parts.joinToString("；").ifBlank { null }
     }
+}
+
+/**
+ * 第一千三百二十五批 · 接线薄壳。
+ *
+ * 真实入口 `BaopuChatController.send` 调 [contextOf]：作品／角色任一拿不到 ⇒ null ⇒ **不调捕获**，
+ * 绝不传空进账本。测试夹具也走这里，所以「生产调用点存在」由结构判据单独钉住（只测调用不算）。
+ * 本对象定义在 [ChatCardFlow] 同一文件：chatcard 包仍是 6 个源文件、顶层声明全 internal。
+ */
+internal object ChatCardWiring {
+
+    /** 拿不到上下文就返回 null；空串与 null 一样算「没选」。 */
+    fun contextOf(work: String?, roleId: String?): ChatContext? =
+        if (work.isNullOrBlank() || roleId.isNullOrBlank()) null else ChatContext(work, roleId)
+
+    /** 唯一捕获出口：生产发送路径与行为夹具走同一条线。 */
+    fun capture(
+        root: File,
+        ctx: ChatContext,
+        text: String,
+        asOf: String,
+        turnId: String,
+    ): ChatTurn = ChatCardFlow.onUtterance(root, ctx, text, asOf, turnId)
 }

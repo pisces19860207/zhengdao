@@ -109,8 +109,14 @@ internal data class ChatEntry(
     val asOf: String,
     val beforeValue: String? = null,
     val otherValue: String? = null,
-    val requiresConfirm: Boolean = false,
+    val     requiresConfirm: Boolean = false,
     val note: String = "",
+    /**
+     * 第一千三百二十五批 · 幂等指纹：hash(原话)+roleId+asOf。
+     * 同一句重复发送，账本里已经有同指纹的条目 ⇒ 整轮短路，一条都不补。
+     * 旧账本没有这个键 ⇒ 默认空串兼容（空串永不参与去重）。
+     */
+    val dedupeKey: String = "",
 ) {
     init {
         require(batchId.isNotBlank() && turnId.isNotBlank()) { "条目缺批次／轮次" }
@@ -148,6 +154,43 @@ internal data class ChatLedger(
         it.status != ChatEntryStatus.UNDONE && it.status != ChatEntryStatus.FAILED &&
             (if (fieldId != null) it.fieldId == fieldId else it.fieldId == null && it.label == label)
     }
+}
+
+/**
+ * 第一千三百二十五批 · 未完成批次：账本里仍有 planned 条目。
+ *
+ * 这是「先记计划 → 写卡 → 记最终回执」三步走到第二步之后被杀的磁盘形态：
+ * 卡里可能已经有值，但账本没追认。**不许静默当成功**，必须交给作者二选一。
+ */
+internal data class UnfinishedBatch(
+    val batchId: String,
+    val planned: Int,
+    val fields: List<String>,
+)
+
+/** 恢复二选一：按卡为准（追认账本）／按账本回滚（清卡并标 undone）。 */
+internal enum class RecoveryChoice(val wire: String) {
+    ADOPT_CARD("adopt-card"),
+    ROLLBACK_LEDGER("rollback-ledger"),
+    ;
+
+    companion object {
+        fun ofWire(raw: String): RecoveryChoice? = entries.firstOrNull { it.wire == raw }
+    }
+}
+
+/** 一次恢复的回执。 */
+internal sealed interface ChatRecovery {
+    val hint: String?
+
+    data class Refused(val code: String, override val hint: String?) : ChatRecovery
+
+    data class Done(
+        override val hint: String,
+        val batchId: String,
+        val choice: RecoveryChoice,
+        val changed: Int,
+    ) : ChatRecovery
 }
 
 /** 一轮对话的处理结果。hint 非空时对话层原样显示**一行**，不问、不弹卡。 */

@@ -308,6 +308,13 @@ internal class BaopuChatController(
     private val engine = BaopuRuntime.engine(appCtx)
     private val store: MemoryStore = BaopuRuntime.memoryStore(appCtx)
 
+    /** 1325：对话补卡轮次序号，与 sessionId 拼成 turnId；同一会话内严格递增，重发不会撞批。 */
+    private val chatCardSeq = java.util.concurrent.atomic.AtomicLong(0)
+
+    /** 1325 · 启动扫到的未完成批次提示；二选一走 [chatCardAdopt]／[chatCardRollback]。 */
+    var chatCardUnfinishedHint: String? by mutableStateOf(null)
+        private set
+
     /** pending 列（430 起含出处两列）的存取（控制器重建确认卡与销卡都经它；清库由引擎负责）。 */
     private val pendingStore: PendingStore = SessionPendingStore(db)
 
@@ -338,6 +345,8 @@ internal class BaopuChatController(
     )
 
     init {
+        // 第一千三百二十五批 · 启动扫未完成批次：卡已写、账本回执未落的不当成功，只提示二选一。
+        chatCardScanUnfinished()
         // 第二百零七批 · 首启种子安装（幂等：已装/已拒绝/被用户改过 ⇒ 各自跳过，不覆盖）。
         // IO 上跑、绝不拦着进抱朴；装成了几条说一句便签（**不弹卡**），失败只落 RunLog（不静默）。
         // 第四百九十批 · 同一个机会窗口里先跑版本迁移：老手机上「未被人改过的旧种子」升到内置新版，
@@ -3883,6 +3892,78 @@ internal class BaopuChatController(
     }
 
     /**
+     * 第一千三百二十五批 · 对话补卡接线（[send] 唯一调用点）。
+     *
+     * 作品／角色从 1249/1255 的同一套上下文缝读；任一是 null／空 ⇒ 直接返回，
+     * **连 onUtterance 都不调**（派工单「拿不到上下文就不调」）。磁盘 IO 走 Dispatchers.IO，
+     * 一行 hint 回主线程贴；捕获失败只落日志，绝不拦这句话进引擎。
+     */
+    private fun chatCardTurn(text: String) {
+        val ctx = com.example.zhengdao.baopu.state.chatcard.ChatCardWiring.contextOf(
+            com.example.zhengdao.baopu.calibration.WorkScopeSelection.current(),
+            com.example.zhengdao.baopu.calibration.WorkScopeSelection.currentRole(),
+        ) ?: return
+        val asOf = java.time.Instant.ofEpochMilli(clock.nowMillis())
+            .atZone(java.time.ZoneId.systemDefault()).toLocalDate().toString()
+        val turnId = "s${sessionId ?: 0}#${chatCardSeq.incrementAndGet()}"
+        val root = workspaceRoot
+        scope.launch(Dispatchers.IO) {
+            runCatching {
+                com.example.zhengdao.baopu.state.chatcard.ChatCardWiring.capture(root, ctx, text, asOf, turnId)
+            }.onSuccess { out ->
+                out.hint?.let { line -> main.post { engine.showNotice(line) } }
+            }.onFailure { e ->
+                com.example.zhengdao.core.RunLog.log("对话补卡：捕获失败 ${e.javaClass.simpleName}: ${e.message}")
+            }
+        }
+    }
+
+    /** 1325 · 启动识别：卡已写、账本回执未落的批次不能静默当成功，提示作者二选一。 */
+    private fun chatCardScanUnfinished() {
+        scope.launch {
+            val batches = withContext(Dispatchers.IO) {
+                val ctx = com.example.zhengdao.baopu.state.chatcard.ChatCardWiring.contextOf(
+                    com.example.zhengdao.baopu.calibration.WorkScopeSelection.current(),
+                    com.example.zhengdao.baopu.calibration.WorkScopeSelection.currentRole(),
+                ) ?: return@withContext emptyList()
+                com.example.zhengdao.baopu.state.chatcard.ChatCardFlow.unfinished(workspaceRoot, ctx)
+            }
+            if (batches.isEmpty()) return@launch
+            chatCardUnfinishedHint = "对话补卡有 ${batches.size} 批未完成（卡已写、回执未落）：" +
+                batches.joinToString("、") { it.batchId } + "。请选「按卡为准」或「按账本回滚」。"
+            engine.showNotice(chatCardUnfinishedHint!!)
+        }
+    }
+
+    /** 二选一之一：按卡为准——账本 planned 追认 applied，卡一个字节不动。 */
+    fun chatCardAdopt(batchId: String) = chatCardRecover(batchId, com.example.zhengdao.baopu.state.chatcard.RecoveryChoice.ADOPT_CARD)
+
+    /** 二选一之二：按账本回滚——卡上仍是计划值的格清回去，账本 planned 标 undone。 */
+    fun chatCardRollback(batchId: String) = chatCardRecover(batchId, com.example.zhengdao.baopu.state.chatcard.RecoveryChoice.ROLLBACK_LEDGER)
+
+    private fun chatCardRecover(
+        batchId: String,
+        choice: com.example.zhengdao.baopu.state.chatcard.RecoveryChoice,
+    ) {
+        scope.launch(Dispatchers.IO) {
+            val ctx = com.example.zhengdao.baopu.state.chatcard.ChatCardWiring.contextOf(
+                com.example.zhengdao.baopu.calibration.WorkScopeSelection.current(),
+                com.example.zhengdao.baopu.calibration.WorkScopeSelection.currentRole(),
+            ) ?: return@launch
+            val asOf = java.time.Instant.ofEpochMilli(clock.nowMillis())
+                .atZone(java.time.ZoneId.systemDefault()).toLocalDate().toString()
+            val out = com.example.zhengdao.baopu.state.chatcard.ChatCardFlow.recover(
+                workspaceRoot, ctx, batchId, asOf, choice,
+            )
+            val left = com.example.zhengdao.baopu.state.chatcard.ChatCardFlow.unfinished(workspaceRoot, ctx).size
+            main.post {
+                engine.showNotice(out.hint ?: "恢复没给回执")
+                chatCardUnfinishedHint = if (left == 0) null else "还有 $left 批对话补卡未完成"
+            }
+        }
+    }
+
+    /**
      * 第六百四十七批：一轮 L1 漏斗读数（**唯一**接线点，与调解器同一道、同一理由：
      * send 是「用户亲口说一句话」的唯一入口）。判定纯、IO 壳里走 Dispatchers.IO；
      * 只记读数不拦消息——这句话后面照常进引擎（装配改动留给后续单，判据⑤）。
@@ -3933,6 +4014,10 @@ internal class BaopuChatController(
             sessionId = sessionId ?: com.example.zhengdao.baopu.MediatorWiring.NO_SESSION,
             now = clock.nowMillis(),
         )
+        // 第一千三百二十五批 · 对话补卡的唯一生产接线点：每轮用户话后捕获一次。
+        // 作品／角色从 1249/1255 的同一套上下文缝读；拿不到时 chatCardTurn 直接不调捕获。
+        // 这里只加一行普通调用（不给 send 增加圈复杂度）；磁盘 IO 与提示都在壳层小函数里。
+        chatCardTurn(text)
         // 第五百零七批收口 §二：本轮三数（问卡 N／被压 M／必问 K）跟调解器的回合同源同清——
         // send 是 onUserTurn 的唯一调用点，beginTurn 只许在这里调（别处清会让守恒对不上）。
         com.example.zhengdao.baopu.agent.AskGovernance.beginTurn()
