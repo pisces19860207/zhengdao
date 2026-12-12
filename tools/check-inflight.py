@@ -29,10 +29,17 @@
     白名单内且理由非空 ⇒ 单列「已裁定保留」一节、不计入待改、--write 永不改；
     理由为空 = 无效，仍按待改算（白名单不是免罪符）。
 
+三态（1328；每份输出末尾固定一行 `[在飞] 状态=X｜…`，机器可 grep、人一眼可分）
+    OK           账本可用、读完了、没有漂移（无相交／--check 无不一致）
+    MISMATCH     账本可用、读完了、有漂移（有相交／有「git 已合但账上仍写在办」的行）
+    UNAVAILABLE  账本不可用（私有侧读不到、只读到公开仓占位表、仓库或 origin/main 查不到）
+                 —— **这一条不是「没有冲突」**：一行租约都没读到，说什么都不能算绿。
+
 退出码
-    0 = 无相交（或表为空/表不存在）；--check 下 = 账与 git 无不一致；--write 下 = 正常完成
-    1 = 有相交（打印冲突两行的批次、会话、相交路径）；--check 下 = 有「git 已合但账上仍写在办」的行
-    2 = 用法/环境错误（仓库或账本不存在、origin/main 查不到、逐字断言未通过、写后复核不一致）
+    0 = OK（无相交／--check 账与 git 无不一致/--write 正常完成）
+    1 = MISMATCH（有相交／有「git 已合但账上仍写在办」的行／表被销行脚本打断）
+    2 = UNAVAILABLE（账本不可用、仓库或 origin/main 查不到、--write 自检未过而未写盘）
+    3 = 用法错误（--dry-run 与 --yes 同给、--write 没先 dry-run 也没 --yes）
 
 相交判断（按 / 分段做**目录前缀**判断，不是字符串 startsWith：ui/a 不会误判 ui/ab）
     比较前先归一（2026-11-02 · 385 批）：去包裹符与 *强调*、截掉（注解尾巴、反斜杠→/、
@@ -76,17 +83,58 @@ def _in_ci() -> bool:
     return bool(os.environ.get("CI") or os.environ.get("GITHUB_ACTIONS"))
 
 
+_PLACEHOLDER_MARK = "在飞表（占位）"  # 公开仓那 15 行占位表的抬头（按内容判，不按文件名）
+
+
+def is_placeholder_text(head: str) -> bool:
+    """纯判据：这 400 字是不是公开仓占位表的抬头（selftest 免落盘复用）。"""
+    return _PLACEHOLDER_MARK in head
+
+
 def _is_placeholder(path: Path) -> bool:
     """这张表是不是公开仓那 15 行占位 —— 按内容判，不按文件名。"""
     try:
         head = path.read_text(encoding="utf-8", errors="replace")[:400]
     except OSError:
         return True
-    return "在飞表（占位）" in head
+    return is_placeholder_text(head)
 
 _CELL_SPLIT = re.compile(r"[`'\",，、;；\s]+")  # 占用一格内的多个路径分隔符
 _SEP_CELL = re.compile(r":?-{2,}:?")           # 表格分隔行 |---|---|
 _REPO_NAMES = {"zhengdao", "zhengdao-term"}    # 前导仓库名（385 批）：zhengdao/tools/x ≡ tools/x
+
+
+# ─────────────── 1328：三态（OK ／ MISMATCH ／ UNAVAILABLE） ───────────────
+# 病根（1316 实测）：树建在 `AndroidStudioProjects` 之外时 `_REPO.parent` 不再是工作区根，
+# 私有账本解析不到 ⇒ 回落到公开仓占位表 ⇒ 对着一张 0 行租约的表说「无不一致」，报出一个很干净的假绿。
+# 硬口径：①「读不到账本」和「账本没有冲突」必须两种颜色 ②只改状态表达与定性，不改对账算法
+# ③公开占位表可以留着给人看，但**不许参与「绿」的判定**。
+STATE_OK = "OK"
+STATE_MISMATCH = "MISMATCH"
+STATE_UNAVAILABLE = "UNAVAILABLE"
+_STATE_GLOSS = {
+    STATE_OK: "账本可用、读完了、没有漂移",
+    STATE_MISMATCH: "账本可用、读完了、有漂移（明细见上）",
+    STATE_UNAVAILABLE: "账本不可用 —— 这一条**不是**「没有冲突」",
+}
+
+
+def emit_state(state: str, note: str = "") -> None:
+    """每份输出末尾固定一行，三态机器可 grep；UNAVAILABLE 一律写明为什么读不到。"""
+    line = f"[在飞] 状态={state}｜{_STATE_GLOSS[state]}"
+    if note:
+        line += f"｜{note}"
+    print(line)
+
+
+def emit_unavailable(table: Path, why: str) -> None:
+    """账本不可用：说清读到的是哪张表、真表该在哪、为什么这一趟不算绿。"""
+    print(f"[在飞] ✗ 账本不可用（UNAVAILABLE）：{table}")
+    print(f"       原因：{why}")
+    print(f"       本树该读的真表：{_PRIVATE}")
+    print("       绕过：确知自己在干什么时，显式 `--table <真表>`。")
+    print("       **不要**把「没读到冲突」当成「没有冲突」——账本没到手，租约/对账结论一律不成立。")
+    emit_state(STATE_UNAVAILABLE, "本次没有核对，租约/对账结论一律不成立")
 
 
 def norm(path: str) -> list[str]:
@@ -186,14 +234,17 @@ def check_table(rows: list[dict], table: Path) -> int:
     act = active_rows(rows)
     if not act:
         print(f"✓ 在飞表 {table} 无活动行（空表或已全部销账），无需核对")
+        emit_state(STATE_OK, f"活动行 0｜表 {table.name}")
         return 0
     conflicts = find_conflicts(act)
     if not conflicts:
         print(f"✓ 在飞表 {len(act)} 行活动记录，两两占用无相交")
+        emit_state(STATE_OK, f"活动行 {len(act)}｜两两占用无相交")
         return 0
     print(f"✗ 在飞表存在占用相交，共 {len(conflicts)} 处；相交范围不许同时开工：")
     for c in conflicts:
         print(f"  - [{c[0]}｜{c[1]}] {c[2]}  ×  [{c[3]}｜{c[4]}] {c[5]}  → 相交于 {c[6]}")
+    emit_state(STATE_MISMATCH, f"活动行 {len(act)}｜占用相交 {len(conflicts)} 处")
     return 1
 
 
@@ -209,13 +260,16 @@ def check_paths(rows: list[dict], given: list[str], table: Path) -> int:
                     conflicts.append((r["batch"], r["session"], p, "（本次要动的）", "手工给定", g, _common(cp, cg)))
     if not act:
         print(f"✓ 在飞表 {table} 无活动行（空表或已全部销账），无需核对")
+        emit_state(STATE_OK, f"给定 {len(given)} 个路径｜活动行 0")
         return 0
     if not conflicts:
         print(f"✓ 给定 {len(given)} 个路径与在飞表 {len(act)} 行活动记录无相交")
+        emit_state(STATE_OK, f"给定 {len(given)} 个路径｜活动行 {len(act)}｜无相交")
         return 0
     print(f"✗ 给定路径与在飞表存在占用相交，共 {len(conflicts)} 处；相交范围不许同时开工：")
     for c in conflicts:
         print(f"  - [{c[0]}｜{c[1]}] {c[2]}  ×  [{c[3]}｜{c[4]}] {c[5]}  → 相交于 {c[6]}")
+    emit_state(STATE_MISMATCH, f"给定 {len(given)} 个路径｜占用相交 {len(conflicts)} 处")
     return 1
 
 
@@ -414,15 +468,18 @@ def check_ledger(table: Path, repo: Path, show_all: bool = False, with_line: boo
     """
     if not table.is_file():
         print(f"✗ 账本不存在：{table}")
+        emit_unavailable(table, "文件不在（私有侧没同步过来，或 --table 指错了）")
         return 2
     if not (repo / ".git").exists():
         print(f"✗ 仓库不存在或不是 git 仓：{repo}")
+        emit_state(STATE_UNAVAILABLE, f"仓库不可用：{repo}｜这次没有对账")
         return 2
 
     head = subprocess.run(["git", "-C", str(repo), "rev-parse", "origin/main"],
                           capture_output=True, text=True, encoding="utf-8", errors="replace")
     if head.returncode != 0:
         print(f"✗ 查不到 origin/main（{repo}）：{(head.stderr or '').strip()}")
+        emit_state(STATE_UNAVAILABLE, "查不到 origin/main ⇒ 判不了「已合/未合」，这次没有对账")
         return 2
 
     md_before = _sha256(table)
@@ -569,9 +626,11 @@ def check_ledger(table: Path, repo: Path, show_all: bool = False, with_line: boo
         print(f"→ 待改「已合」{len(to_fix)} 行（第二段 --write 才动；本段只报）")
         if kept:
             print(f"  另：已裁定保留 {len(kept)} 行（白名单理由非空，不计入待改）")
+        emit_state(STATE_MISMATCH, f"待改「已合」{len(to_fix)} 行｜已裁定保留 {len(kept)} 行")
         return 1
     print("✓ 账与 git 无不一致（在办行都已能在 git 里对上）")
     print(f"→ 待改「已合」0 行｜已裁定保留 {len(kept)} 行（白名单理由非空，不计入）")
+    emit_state(STATE_OK, f"待改「已合」0 行｜已裁定保留 {len(kept)} 行｜提交 {len(commits)} 条")
     return 0
 
 
@@ -629,9 +688,11 @@ def write_ledger(table: Path, repo: Path, dry_run: bool, only: set[str] | None =
     """
     if not table.is_file():
         print(f"✗ 账本不存在：{table}")
+        emit_unavailable(table, "文件不在（私有侧没同步过来，或 --table 指错了）")
         return 2
     if not (repo / ".git").exists():
         print(f"✗ 仓库不存在：{repo}")
+        emit_state(STATE_UNAVAILABLE, f"仓库不可用：{repo}｜本次未写盘、未对账")
         return 2
 
     allow = load_allowlist(allowlist_path or _DEFAULT_ALLOWLIST)
@@ -712,22 +773,26 @@ def write_ledger(table: Path, repo: Path, dry_run: bool, only: set[str] | None =
     if not all_ok:
         print()
         print("✗ 有行的逐字断言未通过，已中止，未写盘")
+        emit_state(STATE_UNAVAILABLE, "写入自检未过（账本与预期不符）｜0 字节落盘")
         return 2
 
     if dry_run:
         print()
         print(f"dry-run 结束：0 字节落盘（sha256 仍 {_sha256(table)[:16]}）")
+        emit_state(STATE_OK, f"dry-run：可改 {len(plan)} 行、拦下 {len(blocked)} 行｜0 字节落盘")
         return 0
 
     if not plan:
         print()
         print("没有可改的行，未写盘")
+        emit_state(STATE_OK, "可改 0 行｜未写盘")
         return 0
 
     bak = table.with_name(table.name + ".bak")
     shutil.copy2(table, bak)
     if _sha256(bak) != before_sha:
         print(f"✗ .bak 校验失败（{bak}），已中止，未写盘")
+        emit_state(STATE_UNAVAILABLE, ".bak 校验失败｜未写盘")
         return 2
 
     tmp = table.with_name(table.name + ".tmp1311")
@@ -749,8 +814,10 @@ def write_ledger(table: Path, repo: Path, dry_run: bool, only: set[str] | None =
           f"｜实际改动 {len(changed)} 行，与计划 {len(expect)} 行{'一致' if ok_changed else '不一致！'}")
     if not (ok_lines and ok_changed and ok_content):
         print("✗ 写后复核未通过：用 .bak 回滚（copy .bak 覆盖原文件）")
+        emit_state(STATE_UNAVAILABLE, "写后复核未通过（账本已不可信）｜按 .bak 回滚")
         return 2
     print(f"✓ 已写入 {len(plan)} 行；账本 sha256 {before_sha[:16]} → {_sha256(table)[:16]}")
+    emit_state(STATE_OK, f"已写 {len(plan)} 行（状态词 →「已合」）｜写后复核通过")
     return 0
 
 
@@ -792,6 +859,19 @@ def selftest() -> int:
     expect(("352", "zhengdao/tools/", "zhengdao/tools/check-inflight.py") in triples,
            "表级：352 × 385（zhengdao/tools/check-inflight.py）判相交")
     expect(len(conflicts) == 2, f"表级：恰好 2 处冲突（实测 {len(conflicts)}）")
+    # 1328 三态：占位表认得出（它永远不许进「绿」那一支）＋ 每份输出都有状态行
+    expect(is_placeholder_text("# 在飞表（占位）\n\n> 实际租约表已移到私有侧"), "占位表抬头 ⇒ 认得出（UNAVAILABLE）")
+    expect(not is_placeholder_text("# 在飞表\n\n| 批次 | 承接会话 | 占用文件或目录 | 基线 commit | 开工时间 | 状态 |"),
+           "真表抬头 ⇒ 不当占位")
+    expect({STATE_OK, STATE_MISMATCH, STATE_UNAVAILABLE} == set(_STATE_GLOSS), "三态齐全，且只有三态")
+    import io
+    from contextlib import redirect_stdout
+    buf = io.StringIO()
+    with redirect_stdout(buf):
+        emit_state(STATE_UNAVAILABLE, "夹具")
+    line = buf.getvalue().strip()
+    expect(line.startswith("[在飞] 状态=UNAVAILABLE｜") and "不是" in line,
+           f"状态行可 grep 且 UNAVAILABLE 自带否证：{line[:46]}…")
     print("自测" + ("：全部通过" if ok else "：存在失败"))
     return 0 if ok else 1
 
@@ -801,7 +881,7 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--paths", action="append", default=[], metavar="A,B",
                     help="给定路径（逗号分隔，可多次给出）：检查它们是否与表中活动行相交")
     ap.add_argument("--table", default=None, metavar="FILE",
-                    help="在飞表文件（默认私有侧 docs/在飞.md，不存在回落公开仓占位）")
+                    help="在飞表文件（默认私有侧 docs/在飞.md；读不到私有侧一律判 UNAVAILABLE，不拿占位表凑绿）")
     ap.add_argument("--selftest", action="store_true", help="跑内置判据自测（385 批），不读在飞表")
     ap.add_argument("--check", action="store_true",
                     help="账本状态 vs git 对账：每行单号查 origin/main 是否已有该号提交（只读）")
@@ -824,20 +904,24 @@ def main(argv: list[str]) -> int:
     table = Path(args.table).resolve() if args.table else DEFAULT_TABLE
     repo = Path(args.repo).resolve() if args.repo else _GIT_REPO
 
-    # 2026-12-13 立：**占位表不许当租约表用**（1316 发现的假绿）。
+    # 1328：**占位表不许参与「绿」的判定**（1316 发现的假绿）。
     # 私有侧 `..\_zd-private\docs\在飞.md` 找不到时，旧行为是静默回落到公开仓的
-    # 15 行占位表 —— 那张表没有任何租约行，于是「不相交／没有在飞」恒为真。
+    # 15 行占位表 —— 那张表没有任何租约行，于是「不相交／没有冲突」恒为真。
     # 工作树若建在 `AndroidStudioProjects` 之外（例：`%TEMP%` 下），`_REPO.parent`
     # 就不再是工作区根，这条回落会**静默**发生、报出一个看起来很干净的绿。
-    # CI 里私有侧本来就取不到（另一个仓、不公开）⇒ CI 保持回落；本地则一律判错。
-    if not args.table and not _in_ci() and _is_placeholder(table):
-        print("[在飞] ✗ 读到的是公开仓占位表，不是真租约表：", file=sys.stderr)
-        print("       " + str(table), file=sys.stderr)
-        print("       原因：`..\\_zd-private\\docs\\在飞.md` 没找到（多半是本工作树建在", file=sys.stderr)
-        print("              `AndroidStudioProjects` 之外，`_REPO.parent` 已不是工作区根）。", file=sys.stderr)
-        print("       真表位置：C:\\Users\\guoli\\AndroidStudioProjects\\_zd-private\\docs\\在飞.md", file=sys.stderr)
-        print("       绕过：显式 `--table <真表>`（确知自己在干什么时）。", file=sys.stderr)
-        print("       **不要**把这张占位表的「没有相交」当证据 —— 它一行租约都没有。", file=sys.stderr)
+    # 现在：只要读到的是占位表（不管默认回落还是 --table 显式指过去）⇒ 一律 UNAVAILABLE，
+    # 不打 ✓、不报「无相交」。CI 是唯一例外（私有仓本来就不在 CI 里）：照实打 UNAVAILABLE，
+    # 但退码不拦 CI（既定设计）⇒ 退 0 而不是 2；颜色/状态仍由 `[在飞] 状态=` 那行承担。
+    if _is_placeholder(table):
+        emit_unavailable(
+            table,
+            "私有侧 `..\\_zd-private\\docs\\在飞.md` 没找到，回落到了公开仓占位表"
+            if not args.table else "显式 `--table` 指到的仍是公开仓占位表（0 行租约）",
+        )
+        if _in_ci() and not args.table:
+            print("[在飞] CI：私有账本本来就不在 CI 里（另一仓、不公开）⇒ 按既定设计退 0；"
+                  "状态仍是 UNAVAILABLE，别拿这一趟当租约证据。")
+            return 0
         return 2
     allow_path = Path(args.allowlist).resolve() if args.allowlist else None
 
@@ -845,10 +929,10 @@ def main(argv: list[str]) -> int:
         only = {t.strip().lower() for t in re.split(r"[,，;；\s]+", args.only) if t.strip()} or None
         if args.dry_run and args.yes:
             print("✗ --dry-run 与 --yes 只能给一个")
-            return 2
+            return 3
         if not (args.dry_run or args.yes):
             print("✗ --write 需要先 --dry-run 看 before/after，或显式 --yes 才真写（真写会留 .bak）")
-            return 2
+            return 3
         return write_ledger(table, repo, dry_run=args.dry_run, only=only, allowlist_path=allow_path)
 
     if args.check:
@@ -863,6 +947,7 @@ def main(argv: list[str]) -> int:
         if stray:
             print(f"✗ 在飞表里夹着 {len(stray)} 条列表行（表格结构被销行脚本打断）：行号 {stray}")
             print("  多半是「按第一处含批次的行」替换所致；请把表格行恢复、列表行另置。")
+            emit_state(STATE_MISMATCH, f"表结构被打断：{len(stray)} 条列表行夹在表格里")
             return 1
 
     paths: list[str] = []

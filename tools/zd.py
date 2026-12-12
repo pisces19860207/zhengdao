@@ -14,6 +14,8 @@
     python tools/zd.py hooks-status
 
 preflight 第 5 段会顺带跑 tools/check-inflight.py（在飞表占用核对，表：docs/在飞.md，规矩：docs/协作规约.md §11）；
+第 5b 段跑它的 `--check`（账本行首状态 vs git 对账）——**定性 advisory：只提示，不阻塞开工**，
+每一档都明写状态（OK ／ MISMATCH ／ UNAVAILABLE），不再出现「既不入 blockers 又不标 advisory」的悬空提示；
 第 6 段跑 tools/check-ledger-dupe.py（账本重复章节/行数异常 ⇒ 阻塞，防"合并时并列保留两份"）。
 第 7 段跑 tools/check-test-platform-gate.py（测试源码里的平台形状 ⇒ 阻塞，362 批：今天 ci #1747 那类「本机绿、CI 红」）。
 
@@ -246,12 +248,20 @@ def cmd_preflight(argv: list[str]) -> int:
             say(p.stdout.rstrip("\r\n"))  # 子脚本输出原样带出
         if p.returncode == 1:
             blockers.append("在飞表存在占用相交（见上方输出）——相交范围不许同时开工，先协调或换范围")
+        elif p.returncode == 2:
+            # 1328：读不到账本 ≠ 没有冲突。旧文案「本次按无冲突继续」正是在这里把 UNAVAILABLE 说成绿。
+            say("  ✗ 状态=UNAVAILABLE：没读到真账本，占用**未核对** —— 这不等于「没有冲突」", "red")
+            blockers.append("在飞表不可用（UNAVAILABLE）——读不到私有账本，谁在改哪些文件无从核对；"
+                            "先按上方提示把表路径修好（树要建在 AndroidStudioProjects 同级）再开工")
         elif p.returncode != 0:
-            say(f"  ！check-inflight.py 异常退出（exit {p.returncode}），本次按无冲突继续", "yellow")
+            say(f"  ！check-inflight.py 用法错误（exit {p.returncode}），占用未核对", "yellow")
 
-    sec("5b. 账本状态 vs git 对账（1311 --check：行首状态该不该是「已合」，只读不写盘）")
+    # 1328：5b 定性＝advisory（只提示，不阻塞开工）。口径来自 1311：销账判断权在验收会话，
+    # 账本行首状态写慢了不该拦住开工；但「既不阻塞又不标 advisory」不行——每一档都要有落点。
+    sec("5b. 账本状态 vs git 对账（1311 --check：行首状态该不该是「已合」，只读不写盘）"
+        "｜定性 advisory：只提示、不阻塞开工")
     if not inflight.is_file():
-        say("  ！tools/check-inflight.py 不存在，跳过账本对账", "yellow")
+        say("  ！tools/check-inflight.py 不存在，账本未对账｜[5b] 状态=UNAVAILABLE｜advisory（不阻塞开工）", "yellow")
     else:
         p = subprocess.run(
             [sys.executable, str(inflight), "--check"],
@@ -259,12 +269,18 @@ def cmd_preflight(argv: list[str]) -> int:
             text=True, encoding="utf-8", errors="replace",
         )
         if p.stdout and p.stdout.strip():
-            say(p.stdout.rstrip("\r\n"))  # 子脚本输出原样带出（表 + 四个数 + 只读自证）
-        if p.returncode == 1:
-            say("  ！（不阻塞开工）账本有行「git 已合但行首仍写在办」：先 --write --dry-run 看 before/after，"
-                "点头后再 --write --yes（写前自动留 在飞.md.bak）", "yellow")
-        elif p.returncode != 0:
-            say(f"  ！check-inflight.py --check 异常退出（exit {p.returncode}），本次跳过账本对账", "yellow")
+            say(p.stdout.rstrip("\r\n"))  # 子脚本输出原样带出（表 + 四个数 + 只读自证 + 状态行）
+        if p.returncode == 0:
+            say("  [5b] 状态=OK｜advisory（不阻塞开工）：账本可用，在办行逐行都对得上", "green")
+        elif p.returncode == 1:
+            say("  [5b] 状态=MISMATCH｜advisory（不阻塞开工）：账本有行「git 已合但行首仍写在办」："
+                "先 --write --dry-run 看 before/after，点头后再 --write --yes（写前自动留 在飞.md.bak）", "yellow")
+        elif p.returncode == 2:
+            say("  [5b] 状态=UNAVAILABLE｜advisory（不阻塞开工）：账本不可用，本次**没有对账** —— "
+                "不等于「账与 git 无不一致」；表路径见上一条", "yellow")
+        else:
+            say(f"  [5b] 状态=UNAVAILABLE｜advisory（不阻塞开工）：工具没跑成（exit {p.returncode}），"
+                "本次**没有对账**", "yellow")
 
     sec("6. 账本重复检测（防合并时「并列保留两份」：docs/FEATURE-LEDGER.md）")
     ledupe = Path(root) / "tools" / "check-ledger-dupe.py"
