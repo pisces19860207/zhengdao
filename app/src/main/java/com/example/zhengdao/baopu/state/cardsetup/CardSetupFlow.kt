@@ -192,12 +192,59 @@ internal object CardSetupFlow {
     }
 
     /**
-     * 1322②a · 逐行填入的 13 区色值整组落卡。转调 1250 的 [CardSheetEdit.setZoneColors]，
-     * 本层只做来源标注：用户手填 ⇒ source 固定 `card:user`、asOf 用向导当天，逐区写进 ZoneColor。
+     * 1322②a · 1342 订正过的逐区色值落卡。转调 1250 的 [CardSheetEdit.setZoneColorsTagged]，
+     * **保留每区自己的 source／asOf**——本层不再把整组盖成 `card:user`。
+     *
+     * 病根（1342 开工前真跑核过）：原来这里写死 `"card:user"`，UI 也写死一次 ⇒ 生成器给的值
+     * 一进卡就冒充「用户手填」。现在来源由 [zoneColorsForWrite] 按事实逐区算好，本层只做透传。
      * 传几区写几区，缺区由编辑层与 660 的门 fail-closed，本层一个默认色都不补（R4）。
      */
     fun editZoneColors(draft: CardDraft, colors: Map<String, ZoneColor>): EditResult =
-        CardSheetEdit.setZoneColors(draft, colors, "card:user", SETUP_AS_OF)
+        CardSheetEdit.setZoneColorsTagged(draft, colors)
+
+    /**
+     * 1342 · 把 13 行输入框的文本折成「逐区色值」，**每区按事实标来源**（整组一个 source 是病根）。
+     *
+     * 判法只看两件已在手上的事实，不猜：
+     *   · 这一区在生成批里、且文本仍等于生成值的 hex ⇒ 原始来源＝生成器（`generated(seed,ver)`）；
+     *   · 这一区在生成批里、但文本已被改 ⇒ 这一区归用户（`user(edited)`），批次仍在；
+     *   · 这一区不在生成批里（没点生成器／生成没给这一区）⇒ 用户从头手填（`card:user`）；
+     * 三种都打上 `acceptedByUser`：能走到这一步，就是用户点了「写入色值」这个确认动作。
+     *
+     * hex 不合法的行照旧跳过（与 1322 UI 的 runCatching 同口径），让编辑层与 660 的门去拒缺区。
+     * [asOf] 用向导当天，写进每区；[suggestion] 是生成批（zoneId → 生成器给的 ZoneColor），可为空。
+     */
+    fun zoneColorsForWrite(
+        suggestion: Map<String, ZoneColor>,
+        texts: Map<String, String>,
+        asOf: String = SETUP_AS_OF,
+    ): Map<String, ZoneColor> {
+        val out = LinkedHashMap<String, ZoneColor>()
+        texts.forEach { (zoneId, raw) ->
+            val hex = raw.trim()
+            if (zoneId.isBlank() || hex.isEmpty()) return@forEach
+            runCatching { ZoneColor(hex, sourceFor(suggestion[zoneId], hex), asOf) }
+                .onSuccess { out[zoneId] = it }
+        }
+        return out
+    }
+
+    /**
+     * 1342 · 一行「现在点写入会记成什么」——UI 只渲染这个结论，不自己在界面上判来源。
+     * 返回 null＝这一行还是空的（空行不落卡，也不标来源）。
+     */
+    fun zoneWriteFacts(zoneId: String, suggestion: Map<String, ZoneColor>, text: String): ZoneColorProvenance.Facts? {
+        val hex = text.trim()
+        if (zoneId.isBlank() || hex.isEmpty()) return null
+        return ZoneColorProvenance.factsOf(sourceFor(suggestion[zoneId], hex))
+    }
+
+    /** 三种来源标注的唯一取舍处（[zoneColorsForWrite] 与 [zoneWriteFacts] 共用，不各写一遍）。 */
+    private fun sourceFor(suggestion: ZoneColor?, hex: String): String = when {
+        suggestion == null -> ZoneColorProvenance.typed()
+        hex.equals(suggestion.hex, ignoreCase = true) -> ZoneColorProvenance.accepted(suggestion.source)
+        else -> ZoneColorProvenance.edited()
+    }
 
     /**
      * 1322②a · 逐行填色值的 13 区清单：id 与中文名都从 669 真源（anatomy-zones.json）现取，

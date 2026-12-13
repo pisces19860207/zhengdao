@@ -91,6 +91,34 @@ internal object CardSheetEdit {
             checked[zoneId] = runCatching { ZoneColor(c.hex.trim(), source, asOf) }
                 .getOrElse { return EditResult.Refused(CODE_BAD_VALUE, "区 $zoneId 色值不合法：${it.message}") }
         }
+        return applyZones(draft, checked)
+    }
+
+    /**
+     * 1342 · 同一结构写入口，但**保留每区自己的 source／asOf**（来源由调用方按事实逐区标好）。
+     *
+     * 与 [setZoneColors] 的唯一差别：不把整组盖成同一个 source。1322 的病根就在「整组一个 source」：
+     * 生成器给的 13 个值经 UI 一点「写入色值」，全被盖成 `card:user`。
+     * 校验口径与 [setZoneColors] 逐字一致：空表拒、空 zoneId 拒、任一区不合法即整组拒（不写半组），
+     * 缺区不补（传几区写几区）。
+     */
+    fun setZoneColorsTagged(draft: CardDraft, colors: Map<String, ZoneColor>): EditResult {
+        if (colors.isEmpty()) {
+            return EditResult.Refused(CODE_BAD_VALUE, "分区色值给了空表：要么逐区填，要么别动（不补默认色）")
+        }
+        val checked = linkedMapOf<String, ZoneColor>()
+        for ((zoneId, c) in colors) {
+            if (zoneId.isBlank()) {
+                return EditResult.Refused(CODE_BAD_VALUE, "分区色值出现空 zoneId")
+            }
+            checked[zoneId] = runCatching { ZoneColor(c.hex.trim(), c.source.trim(), c.asOf.trim()) }
+                .getOrElse { return EditResult.Refused(CODE_BAD_VALUE, "区 $zoneId 色值不合法：${it.message}") }
+        }
+        return applyZones(draft, checked)
+    }
+
+    /** 两个分区色值写入口共用的收口：整组替换 skinSurface.zoneColors 后重算 mapped／absent。 */
+    private fun applyZones(draft: CardDraft, checked: Map<String, ZoneColor>): EditResult {
         val old = draft.sheet.skinSurface
         val next = SheetClass(old.group, SheetClassState.SET, old.values, old.reason, checked)
         val sheet = withClass(draft.sheet, SheetGroup.SKIN_SURFACE, next)

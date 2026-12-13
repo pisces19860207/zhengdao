@@ -74,4 +74,9 @@
     <string name="baopu_cardui_zone_no_source">读不到分区口径表，暂不能逐区填色值。</string>
     <string name="baopu_cardui_zone_tone_label">基础肤色（色阶锚点，不落卡）：</string>
     <string name="baopu_cardui_zone_gen">用生成器给一套</string>
+    <!-- 1342：13 区色值一行一条来源提示，写入前就能看见会记成什么 -->
+    <string name="baopu_cardui_zone_from_gen">来源：生成器建议（你确认，未改）</string>
+    <string name="baopu_cardui_zone_edited">来源：你改过的（原为生成器建议）</string>
+    <string name="baopu_cardui_zone_typed">来源：你手填</string>
+    <string name="baopu_cardui_zone_unknown">来源：未标注</string>
 </resources>

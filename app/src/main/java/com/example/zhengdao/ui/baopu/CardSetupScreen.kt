@@ -392,9 +392,11 @@ private fun EditStep(
  */
 private fun zoneGenOutcome(
     s: com.example.zhengdao.baopu.state.cardsetup.ZoneGenState,
-): Pair<Map<String, String>?, String> = when (s) {
+): Pair<Map<String, com.example.zhengdao.baopu.state.form.ZoneColor>?, String> = when (s) {
     is com.example.zhengdao.baopu.state.cardsetup.ZoneGenState.Ready ->
-        s.palette.colors.mapValues { it.value.hex } to ""
+        // 1342：把生成批**连 source 一起**带上来，不再压成 hex——压了就分不清「生成器给的」与
+        // 「用户改过的」，而那正是本单要留的两个事实。
+        s.palette.colors to ""
     is com.example.zhengdao.baopu.state.cardsetup.ZoneGenState.Absent ->
         null to s.why
     is com.example.zhengdao.baopu.state.cardsetup.ZoneGenState.Refused ->
@@ -405,7 +407,8 @@ private fun zoneGenOutcome(
  * 1322② · 13 区色值录入块：区 id／中文名从 669 真源现取（逻辑层 [CardSetupFlow.zoneColorRows]），逐行一个
  * hex 输入框；「用生成器给一套」**真调** 1271 的生成器（[CardSetupFlow.zoneGeneratorState]）——成功则把 13 个 hex
  * 填进输入框（用户仍可改，写不写由「写入色值」决定），卡没基础肤色则显式说 absent、不编默认色。
- * 每行只在用户点「写入色值」后整组交逻辑层（CardSheetEdit.setZoneColors 逐区校验 hex／source／asOf）。
+ * 每行只在用户点「写入色值」后整组交逻辑层：来源由 [CardSetupFlow.zoneColorsForWrite] 逐区按事实
+ * 标好（生成器给的／用户改过的／用户手填），[CardSetupFlow.editZoneColors] 只透传，不再整组盖一个 source。
  *
  * 1324①：区清单与生成器都要读 669 口径表——两处都改走 [CardSetupIo]（suspend、IO 线程），
  * 本函数只在拿到结果后排版；清单未到时既不冒充「读不到」，也不在组合里补读。
@@ -430,6 +433,10 @@ private fun ZoneColorsBlock(
     }
     val texts = remember { mutableStateMapOf<String, String>() }
     var genNote by remember { mutableStateOf("") }
+    // 1342：生成批原样留着（每区连 source／批次标签一起），它和输入框文本一比就知道哪几区被改过。
+    var suggestion by remember {
+        mutableStateOf<Map<String, com.example.zhengdao.baopu.state.form.ZoneColor>>(emptyMap())
+    }
     var tone by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope { CoroutineCrashHandler }
     // 基础肤色：逐字取 1207 词表，是生成器的色阶锚点（不落卡——那格 ABSENT）；选一个才能「给一套」。
@@ -449,7 +456,11 @@ private fun ZoneColorsBlock(
                 // 组合函数里不再留 when 的三条分支。行为逐字不变（Ready 填 13 个 hex 且清提示；
                 // Absent 只留 why；Refused 拼「code：why」）。
                 val (colors, note) = zoneGenOutcome(CardSetupIo.zoneGen(root, d, seed, tone0))
-                colors?.forEach { (zone, hex) -> texts[zone] = hex }
+                // 成功才替换生成批：失败（absent／refused）时保留上一批，输入框里已有的值不会被清掉。
+                colors?.let { picked ->
+                    suggestion = picked
+                    picked.forEach { (zone, color) -> texts[zone] = color.hex }
+                }
                 genNote = note
             }
         },
@@ -459,24 +470,12 @@ private fun ZoneColorsBlock(
         Text(genNote, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     rows.forEach { (zoneId, cn) ->
-        OutlinedTextField(
-            value = texts[zoneId].orEmpty(),
-            onValueChange = { texts[zoneId] = it },
-            label = { Text(stringResource(R.string.baopu_cardui_zone_hex, cn)) },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-        )
+        ZoneColorRow(zoneId, cn, texts[zoneId].orEmpty(), suggestion) { texts[zoneId] = it }
     }
     TextButton(onClick = {
-        val picked = linkedMapOf<String, com.example.zhengdao.baopu.state.form.ZoneColor>()
-        rows.forEach { (zoneId, _) ->
-            val hex = texts[zoneId]?.trim().orEmpty()
-            if (hex.isNotEmpty()) {
-                runCatching { com.example.zhengdao.baopu.state.form.ZoneColor(hex, "card:user", SETUP_AS_OF) }
-                    .onSuccess { picked[zoneId] = it }
-            }
-        }
-        onZoneColors(picked)
+        // 1342：逐区按事实标来源——生成批仍是 generated(seed,ver)、改过的区 user(edited)、
+        // 手填的 card:user；三种都带 acceptedByUser。整组盖一个 source 正是 1322 的病根。
+        onZoneColors(CardSetupFlow.zoneColorsForWrite(suggestion, texts.toMap()))
     }, modifier = Modifier.fillMaxWidth()) {
         Text(stringResource(R.string.baopu_cardui_zone_write))
     }
@@ -484,6 +483,49 @@ private fun ZoneColorsBlock(
         Text(stringResource(R.string.baopu_cardui_edit_refused, it), style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.error)
     }
+}
+
+/**
+ * 1342 · 一行色值：输入框 ＋ 来源提示。
+ *
+ * 提示不是 UI 自己猜的：`zoneWriteFacts` 按「生成批 vs 当前文本」给出事实，这里只把三档事实
+ * 翻成文案（生成器建议／你改过的／你手填）。抽成独立函数是为了 `ZoneColorsBlock` 的圈复杂度不涨。
+ */
+@Composable
+private fun ZoneColorRow(
+    zoneId: String,
+    cn: String,
+    text: String,
+    suggestion: Map<String, com.example.zhengdao.baopu.state.form.ZoneColor>,
+    onChange: (String) -> Unit,
+) {
+    OutlinedTextField(
+        value = text,
+        onValueChange = onChange,
+        label = { Text(stringResource(R.string.baopu_cardui_zone_hex, cn)) },
+        singleLine = true,
+        modifier = Modifier.fillMaxWidth(),
+    )
+    val facts = CardSetupFlow.zoneWriteFacts(zoneId, suggestion, text)
+    if (facts != null) {
+        Text(
+            text = stringResource(zoneFactsLabel(facts)),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+/** 1342：三档来源事实 → 文案资源（UI 走资源，中英两套各一份）。 */
+private fun zoneFactsLabel(
+    facts: com.example.zhengdao.baopu.state.cardsetup.ZoneColorProvenance.Facts,
+): Int = when {
+    facts.editedByUser -> R.string.baopu_cardui_zone_edited
+    facts.original == com.example.zhengdao.baopu.state.cardsetup.ZoneColorProvenance.Origin.GENERATED ->
+        R.string.baopu_cardui_zone_from_gen
+    facts.original == com.example.zhengdao.baopu.state.cardsetup.ZoneColorProvenance.Origin.USER ->
+        R.string.baopu_cardui_zone_typed
+    else -> R.string.baopu_cardui_zone_unknown
 }
 
 /** 1322②：色值写入拒因（绑到这一块，不与普通格注记串味）。 */
