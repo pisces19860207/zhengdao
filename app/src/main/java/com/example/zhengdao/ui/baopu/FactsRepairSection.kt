@@ -21,6 +21,7 @@ import com.example.zhengdao.baopu.facts.FactsBundle
 import com.example.zhengdao.keepalive.CoroutineCrashHandler
 import com.example.zhengdao.ui.SectionCard
 import com.example.zhengdao.ui.SettingRow
+import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -29,6 +30,14 @@ import kotlinx.coroutines.withContext
 @Composable
 internal fun FactsRepairSection() {
     val ctx = LocalContext.current
+    // 1326：文案在组合期取**模板**（stringResource 是组合期 API），IO 里只填 %d；
+    // 不许拿 LocalContext 变量去 getString（check-localcontext-res.py 钉着，压制零容忍）。
+    val texts = RepairTexts(
+        done = stringResource(R.string.baopu_facts_repair_done),
+        bad = stringResource(R.string.baopu_facts_repair_bad),
+        ioFail = stringResource(R.string.baopu_facts_repair_io_fail),
+        failed = stringResource(R.string.baopu_facts_repair_failed),
+    )
     // 1326：UI 作用域统一装崩溃处理器（CoroutineCrashHandlerTest 钉着全仓不许裸 remember scope——
     // 注意那条闸扫的是原文，注释里也别写出裸调用的字面量）。
     val scope = rememberCoroutineScope { CoroutineCrashHandler }
@@ -48,7 +57,7 @@ internal fun FactsRepairSection() {
                 busy = true
                 note = null
                 scope.launch {
-                    note = repairNote(ctx)
+                    note = repairNote(ctx, texts)
                     busy = false
                 }
             },
@@ -56,14 +65,18 @@ internal fun FactsRepairSection() {
     }
 }
 
+/** 回执文案模板：组合期取好，IO 里只填数（Composable 里不碰 LocalContext 取资源）。 */
+private data class RepairTexts(val done: String, val bad: String, val ioFail: String, val failed: String)
+
 /** 真跑一遍校验修复并翻成人话（IO 线程；异常只变成一句回执，不冒泡到界面）。 */
-private suspend fun repairNote(ctx: Context): String = withContext(Dispatchers.IO) {
+private suspend fun repairNote(ctx: Context, texts: RepairTexts): String = withContext(Dispatchers.IO) {
+    fun fill(tpl: String, vararg args: Any): String = String.format(Locale.getDefault(), tpl, *args)
     runCatching { FactsBundle.verifyAndRepairInWorkspace(ctx) }.map { r ->
-        val done = ctx.getString(R.string.baopu_facts_repair_done, r.filled.size, r.repaired.size, r.kept.size)
+        val done = fill(texts.done, r.filled.size, r.repaired.size, r.kept.size)
         when {
-            r.rejected.isNotEmpty() -> done + "｜" + ctx.getString(R.string.baopu_facts_repair_bad, r.rejected.size)
-            r.failed.isNotEmpty() -> done + "｜" + ctx.getString(R.string.baopu_facts_repair_io_fail, r.failed.size)
+            r.rejected.isNotEmpty() -> done + "｜" + fill(texts.bad, r.rejected.size)
+            r.failed.isNotEmpty() -> done + "｜" + fill(texts.ioFail, r.failed.size)
             else -> done
         }
-    }.getOrElse { ctx.getString(R.string.baopu_facts_repair_failed, it.javaClass.simpleName) }
+    }.getOrElse { fill(texts.failed, it.javaClass.simpleName) }
 }
