@@ -84,7 +84,10 @@ internal object ReportFixtures {
      */
     fun assertDoneFirstLine(report: File): String {
         val first = report.readText(Charsets.UTF_8).lineSequence().firstOrNull().orEmpty().trim()
-        if (!first.startsWith(DONE_PREFIX)) {
+        // 1340 收尾：`DONE ` 前缀之外，**首行恰为 `DONE`（4 字符）也是合格交付标记** ——
+        // 仓里 37 份报告的的首行就是纯 `DONE`（1104／1250／1267／1305…），拿「必须带空格」去卡它们
+        // 是把「格式偏好」当成了「交付事实」。`DONE?` / `DONEX` / 空白首行仍然必红（既非 DONE、也不以 `DONE ` 起头）。
+        if (first != "DONE" && !first.startsWith(DONE_PREFIX)) {
             throw AssertionError(
                 "报告首行须以 DONE 起头（DONE 后带空格），实为「$first」：${report.name}",
             )

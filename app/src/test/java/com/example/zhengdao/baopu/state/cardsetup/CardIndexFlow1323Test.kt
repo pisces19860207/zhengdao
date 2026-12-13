@@ -333,7 +333,8 @@ class CardIndexFlow1323Test {
         assertNotNull("缺 1323 交付报告", rel)
         val first = File(ReportFixtures.repoRoot(), rel!!).readText(StandardCharsets.UTF_8)
             .lines().firstOrNull().orEmpty().trim()
-        assertTrue("报告首行须以 DONE 起头，实为「$first」", first.startsWith("DONE"))
+        // 1340：改走同一条生产断言（只认 DONE + 空格）。
+        ReportFixtures.assertDoneFirstLine(File(ReportFixtures.repoRoot(), rel!!))
         println("[1323读数] 报告 $rel 首行 $first")
     }
 

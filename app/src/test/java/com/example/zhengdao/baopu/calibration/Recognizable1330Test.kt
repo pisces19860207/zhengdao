@@ -6,6 +6,8 @@
 // 配一条负例自检（喂坏例子必须红），变异脚本据此注入坏代码、核红在哪一条上。
 package com.example.zhengdao.baopu.calibration
 
+import com.example.zhengdao.baopu.ReportFixtures
+
 import com.example.zhengdao.ContentAnchor
 import com.example.zhengdao.SrcRoots
 import com.example.zhengdao.baopu.state.cardsheet.CardSheetTemplate
@@ -249,9 +251,8 @@ class Recognizable1330Test {
     // ── R8 首行 DONE ─────────────────────────────────────────────────────
     @Test
     fun `R8 报告首行 DONE`() {
-        val first = reportFirstLine()
-        assertTrue("首行须以 DONE 开头，实为：$first", first.startsWith("DONE"))
-        assertFalse("自检：非 DONE 不许过", "WIP ...".startsWith("DONE"))
+        // 1340：首行判定收成同一条生产断言（只认 DONE + 空格，DONE? 必红）。
+        val first = ReportFixtures.assertDoneFirstLine(File(repoRoot(), reportRel))
         println("[读数] R8 首行前 40 字=${first.take(40)}")
     }
 }

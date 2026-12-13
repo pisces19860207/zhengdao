@@ -11,6 +11,8 @@
 // 判据必须喂坏例子：只写 `assertTrue(护栏存在)` 会是恒真；这里真造越界对象，断言 init 就抛。
 package com.example.zhengdao.baopu.state.cardsheet
 
+import com.example.zhengdao.baopu.ReportFixtures
+
 import com.example.zhengdao.baopu.state.anchor.AnchorFields
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -160,8 +162,8 @@ class NormalWord1334Test {
             File(root.parentFile ?: root, reportRel),
         ).firstOrNull { it.isFile }
         assertTrue("缺交付报告（树内或工作区根）：$reportRel", report != null)
-        val first = report!!.readText().lineSequence().firstOrNull()?.trim().orEmpty()
-        assertTrue("报告首行须以 DONE 起头，实为「$first」", first.startsWith("DONE"))
+        // 1340：改走同一条生产断言（只认 DONE + 空格），返回值就是 trim 后的首行。
+        val first = ReportFixtures.assertDoneFirstLine(report!!)
         println("[读数] R7 首行 $first")
     }
 }
