@@ -100,17 +100,22 @@ class Recognizable1215Test {
     }
 
     @Test
-    fun `R1 常态词在1212表里确有出处`() {
+    fun `R1 常态词在1212表里确有出处 1334起为零`() {
         val doc = File(repoRoot(), doc1212Rel)
         assertTrue("缺 1212 档表：$doc1212Rel", doc.isFile)
         val text = doc.readText()
-        assertTrue("常态词须非空", RecognitionRules.NORMAL_WORDS.isNotEmpty())
-        // 三个常态档的「含义一句话」= 1212 声明它们是默认值的原文，逐句核在册。
+        // 1212 仍写着三个常态档的**写作口径**（在册，一个字没删）……
         assertTrue("1212 须写「眉中」是常态", text.contains("不重不淡"))
         assertTrue("1212 须写「鼻梁适中」是常态", text.contains("梁线不高不塌"))
         assertTrue("1212 须写「唇适中」是常态", text.contains("上下唇厚度平常"))
-        assertEquals("本单只登记两个常态词（中／适中）", 2, RecognitionRules.NORMAL_WORDS.size)
-        println("[读数] R1 常态词 ${RecognitionRules.NORMAL_WORDS}")
+        // ……但 747 卡闭集里根本没有这些词（1334 病根）：写作口径 ≠ 卡档 ⇒ 常态位一个都不许登记。
+        assertEquals("常态词须为空集（747 闭集内无常态词）", emptySet<String>(), RecognitionRules.NORMAL_WORDS)
+        listOf("face.brows" to "中", "face.nose" to "适中", "face.lips" to "适中").forEach { (id, word) ->
+            val words = AnchorFields.spec(id).words
+            assertTrue("$id 的 747 闭集须非空（否则本判据恒真）", words.isNotEmpty())
+            assertFalse("$id 的 747 闭集里不许出现常态词「$word」：$words", words.contains(word))
+        }
+        println("[读数] R1 常态词 ${RecognitionRules.NORMAL_WORDS}｜747 三行闭集逐行核过")
     }
 
     // ── R2 摘要 ≤2 行 ───────────────────────────────────────────────────
@@ -143,27 +148,21 @@ class Recognizable1215Test {
     // ── R3 常态档不进摘要 ───────────────────────────────────────────────
 
     @Test
-    fun `R3 只填常态档时摘要为空`() {
-        // 迁移可能把旧「适中」抄进卡；摘要是第二道闸，仍然不许把默认值当特征。
-        val onlyNormal = sheet(
-            SheetClass.set(SheetGroup.FACE_HEAD, mapOf("nose" to listOf("适中"), "lips" to listOf("适中"))),
-        )
-        assertTrue("只填常态 ⇒ 不出行", onlyNormal.recognizableLines().isEmpty())
-        val faceSlots = onlyNormal.recognizable.of(RecGroup.FACE)
-        assertEquals("鼻=适中 须记为常态档", RecState.NORMAL, faceSlots.first { it.entry.fieldId == "nose" }.state)
-        faceSlots.forEach { assertEquals("常态格不得带值", emptyList<String>(), it.values) }
-
+    fun `R3 常态档不进摘要 1334起三格无常态位`() {
+        // 1334：三格的 747 闭集里没有「中／适中」⇒ 没有常态档可登记。真卡写这两个词，
+        // 装载层第一道闸（CardSheetChecks／CardSheetEdit 的 accepts）当场拒，卡根本读不进来。
+        listOf("brows" to "中", "nose" to "适中", "lips" to "适中").forEach { (id, word) ->
+            assertFalse("字段 $id 不许收表外值「$word」", SheetFields.field(id).accepts(word))
+        }
+        // 摘要层：没有常态位 ⇒ 只出卡上真有的 747 档（真档不是默认值，照常进摘要）。
+        val real = sheet(SheetClass.set(SheetGroup.FACE_HEAD, mapOf("nose" to listOf("高挺"))))
+        assertEquals("真档须照常进摘要", listOf("[角色卡] 鼻=高挺"), real.recognizableLines())
         // 空卡：默认值不是特征 ⇒ 无摘要行（不是「普通脸、正常声」）。
         assertTrue("空卡摘要须为空", sheet().recognizableLines().isEmpty())
-
-        // 常态 + 非常态：只出非常态，且不把常态词带上。
-        val mixed = sheet(
-            SheetClass.set(SheetGroup.FACE_HEAD, mapOf("nose" to listOf("适中"), "eyes" to listOf("凤眼"))),
-        )
-        val lines = mixed.recognizableLines()
-        assertEquals("只出非常态那一格", listOf("[角色卡] 眼=凤眼"), lines)
-        assertFalse("常态词不许进摘要", lines.any { it.contains("适中") })
-        println("[读数] R3 常态-only=空｜mixed=$lines")
+        // 未填的格也不出行：眉／唇都没填，摘要里不许冒出「眉=」「唇=」。
+        assertTrue("未填格不许凭空出值",
+            real.recognizableLines().none { it.contains("眉=") || it.contains("唇=") })
+        println("[读数] R3 真档=${real.recognizableLines()}｜空卡=${sheet().recognizableLines()}")
     }
 
     // ── R4 未落码规格标 absent(原因) ─────────────────────────────────────
@@ -292,12 +291,20 @@ class Recognizable1215Test {
     }
 
     @Test
-    fun `F3 常态档进了摘要 必须红`() {
-        val findings = RecognitionRules.validateLines(listOf("[角色卡] 鼻=适中｜唇=适中"))
-        assertTrue("常态档须红：${redCodes(findings)}", redCodes(findings).count { it == RecognitionRules.CODE_NORMAL_TIER } == 2)
-        // 控制组：非常态档不许被误伤。
-        assertTrue("非常态须绿", redCodes(RecognitionRules.validateLines(listOf("[角色卡] 鼻=高挺"))).isEmpty())
-        println("[夹具] F3 $findings")
+    fun `F3 常态档判据休眠 但分支仍在册`() {
+        // 1334：常态词成了空集 ⇒「常态档进摘要」这条红分支当前**无数据可触发**（休眠，不是删掉）。
+        assertTrue("常态词须为空集", RecognitionRules.NORMAL_WORDS.isEmpty())
+        assertTrue("休眠期同一行不红（记录休眠事实，不假装咬得住）",
+            redCodes(RecognitionRules.validateLines(listOf("[角色卡] 鼻=适中｜唇=适中"))).isEmpty())
+        // 分支必须在册：谁把 `in NORMAL_WORDS` 删掉，这里就红（剥注释后核 token，注释里提到不算）。
+        val code = File(repoRoot(), "$pkgDir/CardSheetTypes.kt").readText()
+            .replace(Regex("""/\*[\s\S]*?\*/"""), "")
+            .lines().joinToString("\n") { it.substringBefore("//") }
+        assertTrue("REC-F3 判据须仍在册", code.contains("REC-F3-NORMAL-TIER"))
+        assertTrue("常态档过滤分支须仍在册", code.contains("in NORMAL_WORDS"))
+        // 负例自检：不含 token 的代码不许被判在册（否则本判据恒真）。
+        assertFalse("负例须被抓", "fun x() = 1\n".contains("in NORMAL_WORDS"))
+        println("[夹具] F3 休眠：NORMAL_WORDS=${RecognitionRules.NORMAL_WORDS}")
     }
 
     @Test

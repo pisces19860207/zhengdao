@@ -309,7 +309,8 @@ internal sealed interface SheetLoadResult {
 //      （脸引 747 AnchorSpecTable.kt:55-63、痕迹引 852 CastingRefs.kt:143/146、
 //      声音引 820 §一、小动作引 940 §二①）；不立第二个词表（1197 M1）。
 //   ② 摘要只放辨识性的——≤2 行（[REC_MAX_LINES]），每组最多挑 2 格（[REC_PICK_PER_GROUP]），
-//      常态档（中／适中，1212 §〇 继承 B）一律不进；整张卡只有常态/空白时摘要为空表。
+//      常态档一律不进（1212 §〇 继承 B）；1334 起四组**一个常态词都没有登记**——747 五官三行的
+//      闭集里没有「中／适中」，闭集外的常态词等于虚构档（登记即 init 红）。整张卡只有空白时摘要为空表。
 //   ③ 未落码就 absent——820/1015 的音高／音色／语速与 940 的习惯动作仓内未落码，逐格
 //      ABSENT(规格未落码)，`words` 恒空、摘要里一个字都不出（R4／F4）。
 //
@@ -364,7 +365,8 @@ internal enum class RecState(val cn: String) {
 /**
  * 一组里的一格：只存 fieldId（1207 已有字段）＋出处，不存任何档名字面。
  * [absentReason] 非空＝该规格仓内未落码，`words` 必须恒空（R4）。
- * [normalWords] 是该格的**默认值**（1212 声明为常态的档，如「眉中／鼻梁适中」），不进摘要（R3）。
+ * [normalWords] 是该格的**默认值**（必须是该格闭集里的档，不进摘要，R3）。
+ * 1334 起四组全为空集：747 五官三行的闭集里没有「中／适中」，闭集外的常态词＝虚构档，登记即 init 红。
  */
 internal data class RecEntry(
     val id: String,
@@ -379,6 +381,13 @@ internal data class RecEntry(
     init {
         require(id.isNotBlank() && cn.isNotBlank()) { "辨识条目 id／中文名不许空" }
         require(caliber.isNotBlank()) { "条目 $id 缺出处（caliber），不许出处不明" }
+        // 1334：常态位不许凭空存在——登记了 normalWord，它就**必须**是该格上游闭集里的档。
+        // 747 五官三行的闭集里没有「中／适中」，所以那三格只能是空集；写越界即初始化红，
+        // 不用等真卡一路写到 accepts 才被拒（那是卡层的事，这里管的是元数据自身自洽）。
+        val beyond = normalWords.filterNot { it in words }
+        require(beyond.isEmpty()) {
+            "条目 $id 的常态档 $beyond 不在该格闭集 $words 内（1334：闭集无常态词 ⇒ normalWord 须为 null）"
+        }
     }
 
     /** 这一格能收的档名：逐字取上游既有表；未落码的恒空。 */
@@ -455,9 +464,13 @@ internal object Recognizable {
         // ① 脸——1212 §一：脸型 5 档／眉眼／鼻口，逐字取 747 五官行
         present(RecGroup.FACE, "face.shape", "faceShape", "脸型", "AnchorSpecTable.kt:55（1212 §一 脸型）"),
         present(RecGroup.FACE, "face.eyes", "eyes", "眼", "AnchorSpecTable.kt:56（1212 §一 眼形）"),
-        present(RecGroup.FACE, "face.brows", "brows", "眉", "AnchorSpecTable.kt:63（1212 §一 眉·浓淡）", normalWord = "中"),
-        present(RecGroup.FACE, "face.nose", "nose", "鼻", "AnchorSpecTable.kt:60（1212 §一 鼻梁）", normalWord = "适中"),
-        present(RecGroup.FACE, "face.lips", "lips", "唇", "AnchorSpecTable.kt:61（1212 §一 唇）", normalWord = "适中"),
+        // 1334：747 五官三行的闭集（眉 浓／淡／平／剑／弯／断；鼻 高挺／塌／鹰钩／小翘／鼻头肉；
+        // 唇 薄／厚／上薄下厚／…）里根本没有「中」「适中」这类常态词 ⇒ 三格都**没有常态档**，
+        // normalWord 必须为 null。硬写「中／适中」会让 RecEntry 的 init 护栏当场红（1334 R2），
+        // 真卡写这两个词也会被 accepts 拒（CardSheetChecks／CardSheetEdit，越界即拒）。
+        present(RecGroup.FACE, "face.brows", "brows", "眉", "AnchorSpecTable.kt:63（1212 §一 眉·浓淡）", normalWord = null),
+        present(RecGroup.FACE, "face.nose", "nose", "鼻", "AnchorSpecTable.kt:60（1212 §一 鼻梁）", normalWord = null),
+        present(RecGroup.FACE, "face.lips", "lips", "唇", "AnchorSpecTable.kt:61（1212 §一 唇）", normalWord = null),
 
         // ② 痕迹——852 卡的 mark 口径：疤/痣/斑 取 mark.skin；纹身 mark.tattoo=NONE，只许 absent
         present(
@@ -576,7 +589,8 @@ internal object RecognitionRules {
     const val CODE_NORMAL_TIER = "REC-F3-NORMAL-TIER"
     const val CODE_ABSENT_VALUE = "REC-F4-ABSENT-VALUE"
 
-    /** 1212 §〇 继承 B：中／平／适中 这类中间档＝常态。这里只收四组真正用到的常态词。 */
+    /** 1212 §〇 继承 B：中／平／适中 这类中间档＝常态。这里只收四组真正用到的常态词——**1334 起为空集**
+     *  （747 五官三行闭集内无常态词；再登记一个闭集外的词，[RecEntry] 的 init 当场红）。 */
     val NORMAL_WORDS: Set<String> = Recognizable.ALL.flatMap { it.normalWords }.toSet()
 
     private val ABSENT_CN: Set<String> = Recognizable.ALL.filter { it.absent }.map { it.cn }.toSet()
