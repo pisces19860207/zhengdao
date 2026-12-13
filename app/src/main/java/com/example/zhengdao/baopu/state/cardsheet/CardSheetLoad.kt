@@ -42,38 +42,59 @@ internal object CardSheetLoad {
         return parseSheet(rel, text, work, roleId)
     }
 
-    /** 纯解析＋判据：给测试喂文本，不碰磁盘。 */
+    /** 纯解析＋判据：给测试喂文本，不碰磁盘。旧版卡先走 1336 迁移链，只在内存里出预览。 */
     fun parseSheet(rel: String, text: String, work: String, roleId: String): SheetLoadResult {
         val root = try {
             JSONObject(text)
         } catch (e: Exception) {
             return SheetLoadResult.Invalid(rel, listOf(red(CODE_BAD_JSON, "卡不是合法 JSON：${e.message}")))
         }
+
+        // 1336：先认版本。未知／未来版本在这里明确拒绝——不许「按当前格式尽力解析」。
+        val migration = CardSheetMigration.migrate(root)
+        if (migration is SheetMigration.Rejected) {
+            return SheetLoadResult.Invalid(rel, listOf(red(migration.code, migration.why)))
+        }
+        // 后续判据一律吃迁移后的 JSON；原 root 只用于识别版本，不再参与解析。
+        val card = when (migration) {
+            is SheetMigration.Current -> migration.json
+            is SheetMigration.Migrated -> migration.json
+            is SheetMigration.Rejected -> root // 上一行已 return，这里只为穷尽分支
+        }
+        val preview = (migration as? SheetMigration.Migrated)?.let { migrated ->
+            SheetMigrationPreview(
+                fromVersion = migrated.fromVersion,
+                toVersion = migrated.toVersion,
+                steps = migrated.steps,
+                lineage = CardSheetMigration.lineageOf(migrated.json),
+                text = migrated.json.toString(2),
+            )
+        }
         val findings = mutableListOf<SheetFinding>()
 
         // R1：十类键必须逐个对上（多一少一都红）
-        val rawKeys = root.keys().asSequence().toList()
+        val rawKeys = card.keys().asSequence().toList()
         findings += CardSheetChecks.r1TenGroups(rawKeys)
 
-        val schema = root.optString("schema", "")
+        val schema = card.optString("schema", "")
         if (schema != SHEET_SCHEMA) {
             findings += red(CODE_SCHEMA, "schema 须为 $SHEET_SCHEMA，实为「$schema」")
         }
-        val workInCard = root.optString("work", "")
+        val workInCard = card.optString("work", "")
         if (workInCard != WorkScopeNorm.slugOrRaw(work)) {
             findings += red(CODE_WORK_MISMATCH, "卡内 work=$workInCard 与请求作品 $work 不一致（跨书取数即红）")
         }
-        val roleInCard = root.optString("roleId", "")
+        val roleInCard = card.optString("roleId", "")
         if (roleInCard != WorkScopeNorm.roleOrRaw(roleId)) {
             findings += red(CODE_ROLE_MISMATCH, "卡内 roleId=$roleInCard 与请求 roleId=$roleId 不一致")
         }
 
-        val meta = parseMeta(root.optJSONObject("meta"))
+        val meta = parseMeta(card.optJSONObject("meta"))
 
         // 十类：缺类/非法 state 逐类报；值原样收进来，交给 R3 判
         val classes = LinkedHashMap<SheetGroup, SheetClass>()
         for (group in SheetGroup.entries) {
-            val obj = root.optJSONObject(group.key)
+            val obj = card.optJSONObject(group.key)
             if (obj == null) {
                 findings += red(CODE_CLASS_STATE, "缺类 ${group.key}（${group.cn}）")
                 classes[group] = SheetClass.absent(group)
@@ -97,13 +118,14 @@ internal object CardSheetLoad {
             clothing = classes.getValue(SheetGroup.CLOTHING),
             voice = classes.getValue(SheetGroup.VOICE),
             habits = classes.getValue(SheetGroup.HABITS),
+            version = CardSheetMigration.explicitVersion(card) ?: SHEET_FORMAT_VERSION,
         )
         findings += CardSheetChecks.r3ClosedSet(sheet)
 
         return if (findings.any { it.verdict == SheetVerdict.RED }) {
             SheetLoadResult.Invalid(rel, findings)
         } else {
-            SheetLoadResult.Loaded(rel, sheet)
+            SheetLoadResult.Loaded(rel, sheet, preview)
         }
     }
 

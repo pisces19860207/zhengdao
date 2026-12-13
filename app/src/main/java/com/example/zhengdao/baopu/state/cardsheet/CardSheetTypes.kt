@@ -25,6 +25,8 @@ package com.example.zhengdao.baopu.state.cardsheet
 
 import com.example.zhengdao.baopu.state.casting.CastingRefs
 import com.example.zhengdao.baopu.state.form.ZoneColor
+import org.json.JSONArray
+import org.json.JSONObject
 
 /** 本单唯一来源口径（与邻单同格式）。 */
 internal const val SHEET_SOURCE: String = "派工单-第一千二百零七批-角色卡 schema（十类分组）"
@@ -222,6 +224,8 @@ internal data class CharacterSheet(
     val clothing: SheetClass,
     val voice: SheetClass,
     val habits: SheetClass,
+    /** 1336：这张卡落在哪一版格式上。读侧迁移完成后恒为 [SHEET_FORMAT_VERSION]。 */
+    val version: Int = SHEET_FORMAT_VERSION,
 ) {
     /** 十类按声明序的稳定视图（模板、装载、摘要共用）。 */
     val groups: Map<SheetGroup, SheetClass> = linkedMapOf(
@@ -287,7 +291,18 @@ internal data class CharacterSheet(
 internal sealed interface SheetLoadResult {
     val rel: String
 
-    data class Loaded(override val rel: String, val sheet: CharacterSheet) : SheetLoadResult
+    /**
+     * 读到。1336 起多带一份 [migration] 预览：
+     * 旧版卡被链式迁移后，新 JSON 只在内存里给调用方看／拒，**原文件一个字节都没动**。
+     * 已是当前版本的卡，[migration] 为 null。
+     */
+    data class Loaded(
+        override val rel: String,
+        val sheet: CharacterSheet,
+        val migration: SheetMigrationPreview? = null,
+    ) : SheetLoadResult {
+        val migrated: Boolean get() = migration != null
+    }
 
     data class Missing(override val rel: String) : SheetLoadResult
 
@@ -645,4 +660,216 @@ internal object RecognitionRules {
     }
 
     private fun red(code: String, why: String) = SheetFinding(SheetVerdict.RED, code, why)
+}
+
+// ── 1336 卡格式迁移链 ────────────────────────────────────────────────
+// 并入本文件（不新开第 6 个源文件）：1207／1215／1267／1334 的「cardsheet 恰 5 个」
+// 历史闸不许因本批改口；迁移段仍与读/判据分节，R2 的纯函数面单独可扫。
+
+/** 顶层版本键：v3 起每张卡都必须带它。 */
+internal const val SHEET_VERSION_KEY: String = "version"
+
+/** 当前卡格式版本。加一版必须同时登记一条单步迁移，否则链式驱动明确拒绝。 */
+internal const val SHEET_FORMAT_VERSION: Int = 3
+
+/** 最早的卡没有 version 键——缺键按这一版读，不是「尽力猜」。 */
+internal const val SHEET_LEGACY_VERSION: Int = 1
+
+/** 单步 id：写进 meta.migratedFrom，迁移过一次就留一次痕。 */
+internal const val STEP_V1_V2: String = "v1→v2"
+internal const val STEP_V2_V3: String = "v2→v3"
+
+/** 一次单步迁移的读数：从哪版到哪版、动了哪个字段、动前动后各是什么。 */
+internal data class SheetStepReading(
+    val step: String,
+    val from: Int,
+    val to: Int,
+    val field: String,
+    val before: String,
+    val after: String,
+) {
+    fun line(): String = "$step：$field $before→$after"
+}
+
+/** 单步迁移结果：成功给新 JSON＋读数；失败给 code，不抛异常。 */
+internal sealed interface SheetStepOutcome {
+    data class Ok(val json: JSONObject, val reading: SheetStepReading) : SheetStepOutcome
+
+    data class Failed(val code: String, val why: String) : SheetStepOutcome
+}
+
+/** 链式驱动结果：已是最新／迁移成功（带逐步读数）／明确拒绝。 */
+internal sealed interface SheetMigration {
+    data class Current(val version: Int, val json: JSONObject) : SheetMigration
+
+    data class Migrated(
+        val fromVersion: Int,
+        val toVersion: Int,
+        val json: JSONObject,
+        val steps: List<SheetStepReading>,
+    ) : SheetMigration
+
+    /** 未知版本、未来版本、缺登记步骤——一律拒绝，**不许尽力解析**。 */
+    data class Rejected(val code: String, val why: String) : SheetMigration
+}
+
+/**
+ * 迁移预览（读路径唯一产物）。**不落盘**：只带内存里的新 JSON 与逐步读数，
+ * 调用方要保留旧卡就什么都不做；要落盘必须另走 CardSheetSave（用户确认）。
+ */
+internal data class SheetMigrationPreview(
+    val fromVersion: Int,
+    val toVersion: Int,
+    val steps: List<SheetStepReading>,
+    val lineage: List<String>,
+    val text: String,
+) {
+    val changed: Boolean get() = steps.isNotEmpty()
+
+    fun lines(): List<String> = steps.map { it.line() }
+}
+
+internal object CardSheetMigration {
+
+    const val CODE_FUTURE_VERSION = "MIG-FUTURE-VERSION"
+    const val CODE_UNKNOWN_VERSION = "MIG-UNKNOWN-VERSION"
+    const val CODE_NO_STEP = "MIG-NO-STEP"
+    const val CODE_STEP_FAILED = "MIG-STEP-FAILED"
+
+    /**
+     * 链式驱动：读版本 → 逐级跑单步 → 到当前版本。
+     *
+     * 拒绝面（R5）：非整数／≤0／读不出的版本都算未知；大于当前版本算未来版本；
+     * 中间缺登记步骤也算拒绝。**没有一条「按当前格式硬解」的兜底分支。**
+     */
+    fun migrate(source: JSONObject): SheetMigration {
+        val version = explicitVersion(source)
+            ?: return SheetMigration.Rejected(
+                CODE_UNKNOWN_VERSION,
+                "version 须为整数，实为「${source.opt(SHEET_VERSION_KEY)}」——不认识就不解析",
+            )
+        if (version > SHEET_FORMAT_VERSION) {
+            return SheetMigration.Rejected(
+                CODE_FUTURE_VERSION,
+                "版本 v$version 高于当前 v$SHEET_FORMAT_VERSION——未来格式拒绝解析，不拿旧读法硬套",
+            )
+        }
+        if (version < 1) {
+            return SheetMigration.Rejected(CODE_UNKNOWN_VERSION, "版本须 ≥1，实为 v$version")
+        }
+        if (version == SHEET_FORMAT_VERSION) {
+            return SheetMigration.Current(version, source)
+        }
+
+        var doc: JSONObject = source
+        val steps = mutableListOf<SheetStepReading>()
+        var cursor = version
+        while (cursor < SHEET_FORMAT_VERSION) {
+            val outcome = when (cursor) {
+                1 -> stepV1ToV2(doc)
+                2 -> stepV2ToV3(doc)
+                else -> return SheetMigration.Rejected(
+                    CODE_NO_STEP,
+                    "版本 v$cursor 没有登记单步迁移，链在第 $cursor 级断了",
+                )
+            }
+            when (outcome) {
+                is SheetStepOutcome.Failed ->
+                    return SheetMigration.Rejected(outcome.code, outcome.why)
+                is SheetStepOutcome.Ok -> {
+                    doc = outcome.json
+                    steps += outcome.reading
+                }
+            }
+            cursor += 1
+        }
+        return SheetMigration.Migrated(version, SHEET_FORMAT_VERSION, doc, steps)
+    }
+
+    /** v1（1207 十类）→ v2（1260 区色）。纯函数：不读盘、不写盘、不抛。 */
+    internal fun stepV1ToV2(source: JSONObject): SheetStepOutcome =
+        guarded(STEP_V1_V2, 1, 2, "skinSurface.zoneColors", source) { doc ->
+            val skin = doc.optJSONObject(SheetGroup.SKIN_SURFACE.key)
+            val before = zoneColorsState(skin)
+            val after = when {
+                skin == null -> "skinSurface 缺席（不补类）"
+                skin.optString("state", "") != SheetClassState.SET.key -> "非 SET（不补空表）"
+                skin.has(ZONE_COLORS_KEY) -> zoneColorsState(skin)
+                else -> {
+                    // 只补一个空表：不写任何 hex／source／asOf，660 仍按「缺色值」拒。
+                    skin.put(ZONE_COLORS_KEY, JSONObject())
+                    "{}（补空表，零默认色）"
+                }
+            }
+            appendLineage(doc, STEP_V1_V2)
+            before to after
+        }
+
+    /** v2（1260 区色）→ v3（本批版本字段）。纯函数：不读盘、不写盘、不抛。 */
+    internal fun stepV2ToV3(source: JSONObject): SheetStepOutcome =
+        guarded(STEP_V2_V3, 2, 3, SHEET_VERSION_KEY, source) { doc ->
+            val before = if (doc.has(SHEET_VERSION_KEY)) "「${doc.opt(SHEET_VERSION_KEY)}」" else "缺"
+            doc.put(SHEET_VERSION_KEY, SHEET_FORMAT_VERSION)
+            appendLineage(doc, STEP_V2_V3)
+            before to SHEET_FORMAT_VERSION.toString()
+        }
+
+    /** 卡上声明的版本；缺键＝v1（1207 卡从来没有这个键）。读不出整数给 null，由调用方拒绝。 */
+    internal fun explicitVersion(source: JSONObject): Int? {
+        if (!source.has(SHEET_VERSION_KEY)) return SHEET_LEGACY_VERSION
+        return when (val raw = source.opt(SHEET_VERSION_KEY)) {
+            is Int -> raw
+            is Long -> if (raw in Int.MIN_VALUE.toLong()..Int.MAX_VALUE.toLong()) raw.toInt() else null
+            else -> null
+        }
+    }
+
+    /** 迁移线（meta.migratedFrom）读回。 */
+    internal fun lineageOf(doc: JSONObject): List<String> {
+        val meta = doc.optJSONObject("meta") ?: return emptyList()
+        val arr = meta.optJSONArray(MIGRATED_FROM_KEY) ?: return emptyList()
+        return (0 until arr.length()).map { arr.get(it).toString() }
+    }
+
+    private const val ZONE_COLORS_KEY = "zoneColors"
+    private const val MIGRATED_FROM_KEY = "migratedFrom"
+
+    /**
+     * 单步外壳：先深拷贝（不碰调用方的 JSON），再跑变换；任何异常都收成 Failed——
+     * 单步迁移对外的承诺是「不抛」，不是「只在好数据上不抛」。
+     */
+    private inline fun guarded(
+        step: String,
+        from: Int,
+        to: Int,
+        field: String,
+        source: JSONObject,
+        transform: (JSONObject) -> Pair<String, String>,
+    ): SheetStepOutcome = try {
+        val doc = JSONObject(source.toString())
+        val (before, after) = transform(doc)
+        SheetStepOutcome.Ok(doc, SheetStepReading(step, from, to, field, before, after))
+    } catch (e: Exception) {
+        SheetStepOutcome.Failed(CODE_STEP_FAILED, "$step 失败：${e.message}")
+    }
+
+    private fun zoneColorsState(skin: JSONObject?): String = when {
+        skin == null -> "skinSurface 缺席"
+        !skin.has(ZONE_COLORS_KEY) -> "缺"
+        skin.opt(ZONE_COLORS_KEY) is JSONObject -> "{}"
+        else -> "原样（非对象，留给读判据报红）"
+    }
+
+    /** 记一次迁移痕：migratedFrom 已有同一步就不再重复（幂等）。 */
+    private fun appendLineage(doc: JSONObject, step: String) {
+        val meta = doc.optJSONObject("meta") ?: return
+        val existing = meta.optJSONArray(MIGRATED_FROM_KEY)
+        val next = JSONArray()
+        if (existing != null) {
+            for (i in 0 until existing.length()) next.put(existing.get(i))
+        }
+        val already = (0 until next.length()).any { next.get(it).toString() == step }
+        if (!already) next.put(step)
+        meta.put(MIGRATED_FROM_KEY, next)
+    }
 }

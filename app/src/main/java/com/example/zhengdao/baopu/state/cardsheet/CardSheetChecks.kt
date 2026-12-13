@@ -40,8 +40,8 @@ internal object CardSheetChecks {
     /** 1260：分区色值不是「一列字符串」——写成单串、或一区缺 hex／source／asOf，报这条。 */
     const val CODE_ZONE_COLOR = "R3-ZONE-COLOR"
 
-    /** 卡头四键：它们不是类，判「十类齐」时必须先摘掉（否则每条合法卡都红）。 */
-    val HEADER_KEYS: List<String> = listOf("schema", "work", "roleId", "meta")
+    /** 卡头五键：它们不是类，判「十类齐」时必须先摘掉（否则每条合法卡都红）。1336 起含 version。 */
+    val HEADER_KEYS: List<String> = listOf("schema", SHEET_VERSION_KEY, "work", "roleId", "meta")
 
     /** R1 十类齐：卡里的类键必须与十类**逐个对上**（缺一红、多一也红）。 */
     fun r1TenGroups(keys: Collection<String>): SheetFinding {

@@ -51,6 +51,8 @@ internal object CardSheetTemplate {
         return buildString {
             append("{\n")
             append("  \"schema\": \"").append(SHEET_SCHEMA).append("\",\n")
+            // 1336：空模板也是当前版本；没有 version 的旧卡由读侧迁移链补到 3。
+            append("  \"version\": ").append(SHEET_FORMAT_VERSION).append(",\n")
             append("  \"work\": \"").append(slug).append("\",\n")
             append("  \"roleId\": \"").append(rid).append("\",\n")
             append("  \"meta\": {\"writer\": null, \"mode\": null, \"seed\": null, \"asOf\": null,")

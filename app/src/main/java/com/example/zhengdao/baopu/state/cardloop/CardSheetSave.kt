@@ -30,6 +30,7 @@ import com.example.zhengdao.baopu.calibration.CardSheetPort
 import com.example.zhengdao.baopu.state.cardsheet.CardSheetLoad
 import com.example.zhengdao.baopu.state.cardsheet.CardSheetTemplate
 import com.example.zhengdao.baopu.state.cardsheet.CharacterSheet
+import com.example.zhengdao.baopu.state.cardsheet.SHEET_FORMAT_VERSION
 import com.example.zhengdao.baopu.state.cardsheet.SheetClass
 import com.example.zhengdao.baopu.state.cardsheet.SheetClassState
 import com.example.zhengdao.baopu.state.cardsheet.SheetFieldKind
@@ -189,7 +190,12 @@ internal object CardSheetSave {
                 seed = receipt.seed,
                 asOf = receipt.asOf,
                 revision = revision,
+                // 1336：旧卡迁移来的迁移线 不许在保存时被抹掉；这是「它从哪一版来」的唯一痕。
+                migratedFrom = merged.meta.migratedFrom,
+                renamedFrom = merged.meta.renamedFrom,
             ),
+            // 保存出去的卡恒为当前格式。
+            version = SHEET_FORMAT_VERSION,
         )
         val text = render(frozen)
 
@@ -284,6 +290,7 @@ internal object CardSheetSave {
         return buildString {
             append("{\n")
             append("  \"schema\": ").append(quoted(sheet.schema)).append(",\n")
+            append("  \"version\": ").append(SHEET_FORMAT_VERSION).append(",\n")
             append("  \"work\": ").append(quoted(work)).append(",\n")
             append("  \"roleId\": ").append(quoted(roleId)).append(",\n")
             append("  \"meta\": ").append(metaJson(sheet.meta)).append(",\n")
