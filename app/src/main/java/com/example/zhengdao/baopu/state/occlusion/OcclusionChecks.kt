@@ -47,7 +47,7 @@ internal object OcclusionChecks {
                 OccluderShare(occluder, blocked, total)
             }
             .filter { it.blockedSamples > 0 }
-            .sortedWith(compareByDescending<OccluderShare> { it.share }.thenBy { it.occluder.id })
+            .sortedWith(compareByDescending<OccluderShare> { it.shareMilli }.thenBy { it.occluder.id })
     }
 
     // ── ② 露多少 + 必给露哪侧 ──────────────────────────────────────

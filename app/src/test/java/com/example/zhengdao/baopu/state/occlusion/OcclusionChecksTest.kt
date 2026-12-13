@@ -144,11 +144,11 @@ class OcclusionChecksTest {
         val viewpoint = OcclusionFixtures.viewpoint(listOf(smallBlocker, OcclusionFixtures.tree))
         val shares = OcclusionChecks.occluderOf(target, viewpoint)
         assertEquals("两个遮挡者都在表里", listOf("树", "小挡板"), shares.map { it.occluder.id })
-        assertTrue("大树比例高于小挡板", shares[0].share > shares[1].share)
+        assertTrue("大树比例高于小挡板", shares[0].shareMilli > shares[1].shareMilli)
         assertEquals(3, shares[0].blockedSamples)
         assertEquals(1, shares[1].blockedSamples)
         // 排序按比例降序，绝不按传入顺序
-        assertTrue(shares[0].share >= shares[1].share)
+        assertTrue(shares[0].shareMilli >= shares[1].shareMilli)
     }
 
     @Test

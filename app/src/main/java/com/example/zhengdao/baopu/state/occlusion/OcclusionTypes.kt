@@ -90,10 +90,11 @@ internal data class OccluderShare(
     val blockedSamples: Int,
     val totalSamples: Int,
 ) {
-    val share: Double get() = blockedSamples.toDouble() / totalSamples
+    // 310：判据结论类型禁携带浮点 ⇒ 比率用千分比整数（`shareMilli`），排序/百分比都由它算。
+    val shareMilli: Int get() = (blockedSamples * 1000L / totalSamples).toInt()
 
-    /** 整数百分比（四舍五入），不使用 String.format —— 后者受 locale 影响，非确定性。 */
-    private val percent: Int get() = ((share * 100.0) + 0.5).toInt()
+    /** 整数百分比（四舍五入；由千分比取整），不使用 String.format —— 后者受 locale 影响，非确定性。 */
+    private val percent: Int get() = (shareMilli + 5) / 10
 
     fun line(): String = "${occluder.id}|挡$blockedSamples/$totalSamples|比例=$percent%"
 }

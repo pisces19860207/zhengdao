@@ -463,53 +463,6 @@
    },
    {
     "debug_only_refs": [],
-    "file": "app/src/main/java/com/example/zhengdao/baopu/state/bearing/BearingReach.kt",
-    "file_mates_wired": false,
-    "kind": "object",
-    "line": 18,
-    "list": "B",
-    "member_scan": [],
-    "member_scan_more": 0,
-    "note": "谁接：**后续装配单**（790 派工单边界为「方位可达判定层」，5 生产件全新增、零碰 655/660、零装配）；本件＝方位可达的总入口（区×方位六档×距离四档 → 三态＋七项结论），纯判定、无 IO、无时钟；结论七项零浮点（浮点只在内部采样器）。装配单落地时由「谁产出待判方位请求」那一层调用。**补记：790 合入时我漏跑这道闸，由 773 这批补登。**",
-    "package": "com.example.zhengdao.baopu.state.bearing",
-    "proguard_hits": [],
-    "self_file_refs": 0,
-    "symbol": "BearingReach",
-    "test_refs": [
-     {
-      "file": "app/src/test/java/com/example/zhengdao/baopu/state/bearing/BearingReachTest.kt",
-      "line": 25
-     },
-     {
-      "file": "app/src/test/java/com/example/zhengdao/baopu/state/bearing/BearingReachTest.kt",
-      "line": 72
-     },
-     {
-      "file": "app/src/test/java/com/example/zhengdao/baopu/state/bearing/BearingReachTest.kt",
-      "line": 80
-     },
-     {
-      "file": "app/src/test/java/com/example/zhengdao/baopu/state/bearing/BearingScopeLimitedTest.kt",
-      "line": 22
-     },
-     {
-      "file": "app/src/test/java/com/example/zhengdao/baopu/state/selfcontact/SelfContactZoneGateTest.kt",
-      "line": 11
-     },
-     {
-      "file": "app/src/test/java/com/example/zhengdao/baopu/state/selfcontact/SelfContactZoneGateTest.kt",
-      "line": 74
-     },
-     {
-      "file": "app/src/test/java/com/example/zhengdao/baopu/state/selfcontact/SelfContactZoneGateTest.kt",
-      "line": 93
-     }
-    ],
-    "verdict": "wired",
-    "wrapper_scan": []
-   },
-   {
-    "debug_only_refs": [],
     "file": "app/src/main/java/com/example/zhengdao/baopu/state/bodyparts/BodyPartChecks.kt",
     "file_mates_wired": true,
     "kind": "object",
@@ -1090,35 +1043,51 @@
      },
      {
       "file": "app/src/test/java/com/example/zhengdao/baopu/state/cavity/ProxyLegalityTest.kt",
-      "line": 70
+      "line": 58
      },
      {
       "file": "app/src/test/java/com/example/zhengdao/baopu/state/cavity/ProxyLegalityTest.kt",
-      "line": 78
+      "line": 71
      },
      {
       "file": "app/src/test/java/com/example/zhengdao/baopu/state/cavity/ProxyLegalityTest.kt",
-      "line": 151
+      "line": 72
      },
      {
       "file": "app/src/test/java/com/example/zhengdao/baopu/state/cavity/ProxyLegalityTest.kt",
-      "line": 197
+      "line": 80
      },
      {
       "file": "app/src/test/java/com/example/zhengdao/baopu/state/cavity/ProxyLegalityTest.kt",
-      "line": 204
+      "line": 156
      },
      {
       "file": "app/src/test/java/com/example/zhengdao/baopu/state/cavity/ProxyLegalityTest.kt",
-      "line": 221
+      "line": 156
      },
      {
       "file": "app/src/test/java/com/example/zhengdao/baopu/state/cavity/ProxyLegalityTest.kt",
-      "line": 222
+      "line": 171
      },
      {
-      "file": "app/src/test/java/com/example/zhengdao/baopu/state/geometry/CompoundSourceGuardTest.kt",
-      "line": 55
+      "file": "app/src/test/java/com/example/zhengdao/baopu/state/cavity/ProxyLegalityTest.kt",
+      "line": 171
+     },
+     {
+      "file": "app/src/test/java/com/example/zhengdao/baopu/state/cavity/ProxyLegalityTest.kt",
+      "line": 172
+     },
+     {
+      "file": "app/src/test/java/com/example/zhengdao/baopu/state/cavity/ProxyLegalityTest.kt",
+      "line": 172
+     },
+     {
+      "file": "app/src/test/java/com/example/zhengdao/baopu/state/cavity/ProxyLegalityTest.kt",
+      "line": 173
+     },
+     {
+      "file": "app/src/test/java/com/example/zhengdao/baopu/state/cavity/ProxyLegalityTest.kt",
+      "line": 173
      }
     ],
     "verdict": "wired",
@@ -1725,6 +1694,10 @@
     "symbol": "MotionKeyframes",
     "test_refs": [
      {
+      "file": "app/src/test/java/com/example/zhengdao/baopu/state/geometry/PoseOutputGateSourceAssertTest.kt",
+      "line": 53
+     },
+     {
       "file": "app/src/test/java/com/example/zhengdao/baopu/state/motion/MotionKeyframesTest.kt",
       "line": 11
      },
@@ -1799,10 +1772,6 @@
      {
       "file": "app/src/test/java/com/example/zhengdao/baopu/state/motion/MotionKeyframesTest.kt",
       "line": 76
-     },
-     {
-      "file": "app/src/test/java/com/example/zhengdao/baopu/state/motion/MotionKeyframesTest.kt",
-      "line": 81
      }
     ],
     "verdict": "wired",
@@ -2453,19 +2422,11 @@
      },
      {
       "file": "app/src/test/java/com/example/zhengdao/baopu/state/subzone/SubzoneRefsTest.kt",
-      "line": 21
+      "line": 32
      },
      {
       "file": "app/src/test/java/com/example/zhengdao/baopu/state/subzone/SubzoneRefsTest.kt",
-      "line": 24
-     },
-     {
-      "file": "app/src/test/java/com/example/zhengdao/baopu/state/subzone/SubzoneRefsTest.kt",
-      "line": 30
-     },
-     {
-      "file": "app/src/test/java/com/example/zhengdao/baopu/state/subzone/SubzoneRefsTest.kt",
-      "line": 39
+      "line": 35
      },
      {
       "file": "app/src/test/java/com/example/zhengdao/baopu/state/subzone/SubzoneRefsTest.kt",
@@ -2473,39 +2434,39 @@
      },
      {
       "file": "app/src/test/java/com/example/zhengdao/baopu/state/subzone/SubzoneRefsTest.kt",
-      "line": 48
+      "line": 50
      },
      {
       "file": "app/src/test/java/com/example/zhengdao/baopu/state/subzone/SubzoneRefsTest.kt",
-      "line": 53
+      "line": 52
      },
      {
       "file": "app/src/test/java/com/example/zhengdao/baopu/state/subzone/SubzoneRefsTest.kt",
-      "line": 60
+      "line": 59
      },
      {
       "file": "app/src/test/java/com/example/zhengdao/baopu/state/subzone/SubzoneRefsTest.kt",
-      "line": 70
+      "line": 64
      },
      {
       "file": "app/src/test/java/com/example/zhengdao/baopu/state/subzone/SubzoneRefsTest.kt",
-      "line": 79
+      "line": 71
      },
      {
       "file": "app/src/test/java/com/example/zhengdao/baopu/state/subzone/SubzoneRefsTest.kt",
-      "line": 82
+      "line": 81
      },
      {
       "file": "app/src/test/java/com/example/zhengdao/baopu/state/subzone/SubzoneRefsTest.kt",
-      "line": 97
+      "line": 90
      },
      {
       "file": "app/src/test/java/com/example/zhengdao/baopu/state/subzone/SubzoneRefsTest.kt",
-      "line": 105
+      "line": 93
      },
      {
       "file": "app/src/test/java/com/example/zhengdao/baopu/state/subzone/SubzoneRefsTest.kt",
-      "line": 114
+      "line": 108
      },
      {
       "file": "app/src/test/java/com/example/zhengdao/baopu/state/subzone/SubzoneRefsTest.kt",
@@ -2513,15 +2474,23 @@
      },
      {
       "file": "app/src/test/java/com/example/zhengdao/baopu/state/subzone/SubzoneRefsTest.kt",
-      "line": 121
+      "line": 125
      },
      {
       "file": "app/src/test/java/com/example/zhengdao/baopu/state/subzone/SubzoneRefsTest.kt",
-      "line": 124
+      "line": 127
      },
      {
       "file": "app/src/test/java/com/example/zhengdao/baopu/state/subzone/SubzoneRefsTest.kt",
-      "line": 151
+      "line": 132
+     },
+     {
+      "file": "app/src/test/java/com/example/zhengdao/baopu/state/subzone/SubzoneRefsTest.kt",
+      "line": 135
+     },
+     {
+      "file": "app/src/test/java/com/example/zhengdao/baopu/state/subzone/SubzoneRefsTest.kt",
+      "line": 162
      }
     ],
     "verdict": "wired",
@@ -2754,7 +2723,7 @@
     "key_expr": "SWITCH_KEY",
     "note": "理由：459 批诊断件（导出「上一次请求的 system 段」做取证）——缺省跟构建类型（promptexport/PromptExport.kt:16），Release 默认关；App 内没有写口，唯一开启路径是 adb run-as 改 SP（459 报告 §五原文），广播口 PromptExportReceiver 受 DUMP 保护且只导出、不负责开关。属 debug 取证工具，Release 兜底默认关不是漏接；U 批要做设置页开关另立批",
     "read_file": "app/src/main/java/com/example/zhengdao/baopu/promptexport/PromptExport.kt",
-    "read_line": 170,
+    "read_line": 224,
     "snippet": "if (sp.contains(SWITCH_KEY)) sp.getBoolean(SWITCH_KEY, false) else null",
     "verdict": "not_urgent",
     "write_sites": []
@@ -2774,11 +2743,11 @@
  },
  "summary": {
   "A": 4,
-  "B": 35,
+  "B": 34,
   "C": 4,
   "gates_with_write_path": 5,
-  "not_wired": 33,
+  "not_wired": 32,
   "production_top_level_public": 1296,
-  "wired": 1257
+  "wired": 1258
  }
 }

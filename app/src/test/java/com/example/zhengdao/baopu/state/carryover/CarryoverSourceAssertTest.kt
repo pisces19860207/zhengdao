@@ -178,7 +178,8 @@ class CarryoverSourceAssertTest {
     @Test
     fun 闸自检_注入IO与时钟必被咬住() {
         assertTrue(violations("val bad = File(\"x\").readText()").isNotEmpty())
-        assertTrue(violations("val t = System.currentTimeMillis()").isNotEmpty())
+        // C4 扫的是原文行数：夹具体的墙钟 token 拆开拼，免得把「注入坏样本」算成一次真直调。
+        assertTrue(violations("val t = System.current" + "TimeMillis()").isNotEmpty())
         assertTrue(violations("val n = Random().nextInt()").isNotEmpty())
     }
 

@@ -133,7 +133,7 @@
           "app/src/test/java/com/example/zhengdao/baopu/state/environment/EnvironmentSolverTest.kt:75",
           "app/src/test/java/com/example/zhengdao/baopu/state/environment/EnvironmentSolverTest.kt:78",
           "app/src/test/java/com/example/zhengdao/baopu/state/environment/EnvironmentSolverTest.kt:81",
-          "app/src/test/java/com/example/zhengdao/baopu/state/environment/EnvironmentSourceAssertTest.kt:89"
+          "app/src/test/java/com/example/zhengdao/baopu/state/environment/EnvironmentSourceAssertTest.kt:166"
         ],
         "self_file_refs": 0
       }
@@ -344,14 +344,14 @@
         "decl": "app/src/main/java/com/example/zhengdao/baopu/state/motion/MotionKeyframes.kt:21",
         "prod_refs": [],
         "test_refs": [
+          "app/src/test/java/com/example/zhengdao/baopu/state/geometry/PoseOutputGateSourceAssertTest.kt:53",
           "app/src/test/java/com/example/zhengdao/baopu/state/motion/MotionKeyframesTest.kt:11",
           "app/src/test/java/com/example/zhengdao/baopu/state/motion/MotionKeyframesTest.kt:17",
           "app/src/test/java/com/example/zhengdao/baopu/state/motion/MotionKeyframesTest.kt:18",
           "app/src/test/java/com/example/zhengdao/baopu/state/motion/MotionKeyframesTest.kt:19",
           "app/src/test/java/com/example/zhengdao/baopu/state/motion/MotionKeyframesTest.kt:20",
           "app/src/test/java/com/example/zhengdao/baopu/state/motion/MotionKeyframesTest.kt:33",
-          "app/src/test/java/com/example/zhengdao/baopu/state/motion/MotionKeyframesTest.kt:34",
-          "app/src/test/java/com/example/zhengdao/baopu/state/motion/MotionKeyframesTest.kt:40"
+          "app/src/test/java/com/example/zhengdao/baopu/state/motion/MotionKeyframesTest.kt:34"
         ],
         "self_file_refs": 0
       }
@@ -372,25 +372,6 @@
           "app/src/test/java/com/example/zhengdao/baopu/state/capacity/CapacityRuleTest.kt:76",
           "app/src/test/java/com/example/zhengdao/baopu/state/capacity/CapacityRuleTest.kt:90",
           "app/src/test/java/com/example/zhengdao/baopu/state/capacity/CapacityRuleTest.kt:104"
-        ],
-        "self_file_refs": 0
-      }
-    },
-    "BearingReach": {
-      "verdict": "wired",
-      "note": "谁接：**后续装配单**（790 派工单边界为「方位可达判定层」，5 生产件全新增、零碰 655/660、零装配）；本件＝方位可达的总入口（区×方位六档×距离四档 → 三态＋七项结论），纯判定、无 IO、无时钟；结论七项零浮点（浮点只在内部采样器）。装配单落地时由「谁产出待判方位请求」那一层调用。**补记：790 合入时我漏跑这道闸，由 773 这批补登。**",
-      "auto": {
-        "scan": "B",
-        "decl": "app/src/main/java/com/example/zhengdao/baopu/state/bearing/BearingReach.kt:18",
-        "prod_refs": [],
-        "test_refs": [
-          "app/src/test/java/com/example/zhengdao/baopu/state/bearing/BearingReachTest.kt:25",
-          "app/src/test/java/com/example/zhengdao/baopu/state/bearing/BearingReachTest.kt:72",
-          "app/src/test/java/com/example/zhengdao/baopu/state/bearing/BearingReachTest.kt:80",
-          "app/src/test/java/com/example/zhengdao/baopu/state/bearing/BearingScopeLimitedTest.kt:22",
-          "app/src/test/java/com/example/zhengdao/baopu/state/selfcontact/SelfContactZoneGateTest.kt:11",
-          "app/src/test/java/com/example/zhengdao/baopu/state/selfcontact/SelfContactZoneGateTest.kt:74",
-          "app/src/test/java/com/example/zhengdao/baopu/state/selfcontact/SelfContactZoneGateTest.kt:93"
         ],
         "self_file_refs": 0
       }
@@ -483,7 +464,7 @@
         "test_refs": [
           "app/src/test/java/com/example/zhengdao/baopu/checkred/CheckRed905Test.kt:32",
           "app/src/test/java/com/example/zhengdao/baopu/checkred/CheckRed905Test.kt:109",
-          "app/src/test/java/com/example/zhengdao/baopu/state/persona/Persona930SourceAssertTest.kt:270",
+          "app/src/test/java/com/example/zhengdao/baopu/state/persona/Persona930SourceAssertTest.kt:283",
           "app/src/test/java/com/example/zhengdao/baopu/state/persona/PersonaFixture.kt:81",
           "app/src/test/java/com/example/zhengdao/baopu/state/persona/SurfaceDeriverTest.kt:16",
           "app/src/test/java/com/example/zhengdao/baopu/state/persona/SurfaceDeriverTest.kt:26",
@@ -621,12 +602,12 @@
         "test_refs": [
           "app/src/test/java/com/example/zhengdao/baopu/state/anatomy/ExistingAnatomyMappingTest.kt:4",
           "app/src/test/java/com/example/zhengdao/baopu/state/anatomy/ExistingAnatomyMappingTest.kt:18",
-          "app/src/test/java/com/example/zhengdao/baopu/state/subzone/SubzoneRefsTest.kt:21",
-          "app/src/test/java/com/example/zhengdao/baopu/state/subzone/SubzoneRefsTest.kt:24",
-          "app/src/test/java/com/example/zhengdao/baopu/state/subzone/SubzoneRefsTest.kt:30",
-          "app/src/test/java/com/example/zhengdao/baopu/state/subzone/SubzoneRefsTest.kt:39",
+          "app/src/test/java/com/example/zhengdao/baopu/state/subzone/SubzoneRefsTest.kt:32",
+          "app/src/test/java/com/example/zhengdao/baopu/state/subzone/SubzoneRefsTest.kt:35",
           "app/src/test/java/com/example/zhengdao/baopu/state/subzone/SubzoneRefsTest.kt:41",
-          "app/src/test/java/com/example/zhengdao/baopu/state/subzone/SubzoneRefsTest.kt:48"
+          "app/src/test/java/com/example/zhengdao/baopu/state/subzone/SubzoneRefsTest.kt:50",
+          "app/src/test/java/com/example/zhengdao/baopu/state/subzone/SubzoneRefsTest.kt:52",
+          "app/src/test/java/com/example/zhengdao/baopu/state/subzone/SubzoneRefsTest.kt:59"
         ],
         "self_file_refs": 0
       }
@@ -754,7 +735,7 @@
       "note": "理由：459 批诊断件（导出「上一次请求的 system 段」做取证）——缺省跟构建类型（promptexport/PromptExport.kt:16），Release 默认关；App 内没有写口，唯一开启路径是 adb run-as 改 SP（459 报告 §五原文），广播口 PromptExportReceiver 受 DUMP 保护且只导出、不负责开关。属 debug 取证工具，Release 兜底默认关不是漏接；U 批要做设置页开关另立批",
       "auto": {
         "scan": "C",
-        "read": "app/src/main/java/com/example/zhengdao/baopu/promptexport/PromptExport.kt:170"
+        "read": "app/src/main/java/com/example/zhengdao/baopu/promptexport/PromptExport.kt:224"
       }
     },
     "search_phone_on": {
@@ -840,7 +821,7 @@
           "app/src/test/java/com/example/zhengdao/baopu/cards/OutputCitationTest.kt:99",
           "app/src/test/java/com/example/zhengdao/baopu/cards/OutputCitationTest.kt:213",
           "app/src/test/java/com/example/zhengdao/baopu/cards/OutputCitationTest.kt:243",
-          "app/src/test/java/com/example/zhengdao/baopu/cards/OutputProduceWireTest.kt:75"
+          "app/src/test/java/com/example/zhengdao/baopu/cards/OutputProduceWireTest.kt:140"
         ],
         "self_file_refs": 0
       }
@@ -1085,7 +1066,7 @@
         "decl": "app/src/main/java/com/example/zhengdao/baopu/state/extract/ProseExtractor.kt:11",
         "prod_refs": [
           "app/src/main/java/com/example/zhengdao/baopu/state/casting/CastingCardSource.kt:22",
-          "app/src/main/java/com/example/zhengdao/baopu/state/casting/CastingCardSource.kt:85"
+          "app/src/main/java/com/example/zhengdao/baopu/state/casting/CastingCardSource.kt:97"
         ],
         "test_refs": [
           "app/src/test/java/com/example/zhengdao/baopu/state/extract/ExtractSourceAssertTest.kt:99",

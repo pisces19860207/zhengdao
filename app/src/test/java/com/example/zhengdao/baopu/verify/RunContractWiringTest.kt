@@ -13,6 +13,7 @@ package com.example.zhengdao.baopu.verify
 
 import com.example.zhengdao.baopu.agent.askAllowedForTurn
 import com.example.zhengdao.core.BudgetPreset
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -24,7 +25,17 @@ import java.nio.file.Files
 
 class RunContractWiringTest {
 
-    private fun tmp(name: String): File = Files.createTempDirectory("baopu-378-$name").toFile()
+    // 607 水位：本文件建的临时工作区必须自己清（原先只删了 outside，八个 baopu-378-* 全留在 build/tmp）。
+    private val tempDirs = mutableListOf<File>()
+
+    @After
+    fun cleanTempDirs() {
+        tempDirs.forEach { it.deleteRecursively() }
+        tempDirs.clear()
+    }
+
+    private fun tmp(name: String): File =
+        Files.createTempDirectory("baopu-378-$name").toFile().also { tempDirs += it }
 
     private fun orderOf(text: String): RunContractWiring.RunOrder {
         val order = RunContractWiring.startRun("r41@1700000000000", text)
@@ -230,7 +241,7 @@ class RunContractWiringTest {
         // 401 验机 M7 的第二环：产物以绝对路径落在工作区外（写入侧 287 明文允许），
         // 旧的 resolve 只认工作区内 ⇒ 挑不出主交付物 ⇒ 判「缺证据」。404 起按真实落点认。
         val root = tmp("outside-ws")
-        val outside = Files.createTempDirectory("baopu-378-outside").toFile()
+        val outside = Files.createTempDirectory("baopu-378-outside").toFile().also { tempDirs += it }
         try {
             File(outside, "汇总.md").writeText("# 汇总\n\n五步全有账。\n")
             val order = orderOf("帮我做一个五步的汇总任务")
