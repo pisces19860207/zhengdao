@@ -5,6 +5,7 @@
 // 判据必须喂坏例子（新造档名／三行摘要／常态档／未落码编值），否则撤掉红分支照样全绿。
 package com.example.zhengdao.baopu.state.cardsheet
 
+import com.example.zhengdao.baopu.ReportFixtures
 import com.example.zhengdao.baopu.state.anchor.AnchorFields
 import com.example.zhengdao.baopu.state.casting.CastingRefs
 import org.junit.Assert.assertEquals
@@ -252,8 +253,7 @@ class Recognizable1215Test {
             File(root.parentFile ?: root, reportRel),
         ).firstOrNull { it.isFile }
         assertTrue("缺交付报告（树根或工作区根）：$reportRel", report != null)
-        val first = report!!.readText().lineSequence().firstOrNull()?.trim().orEmpty()
-        assertTrue("报告首行须以 DONE 起头，实为「$first」", first.startsWith("DONE"))
+        val first = ReportFixtures.assertDoneFirstLine(report!!)
         println("[读数] R7 首行 $first")
     }
 

@@ -171,10 +171,14 @@ class FactsReadinessSourceAssertTest {
 
     @Test
     fun `R7报告首行DONE`() {
-        // 走 1310 的批次号定位助手（报告可以改名换目录，判据不咬文件名）；找不到就降级跳过。
-        val rel = ReportFixtures.reportFor("1326") ?: return
-        val report = File(ReportFixtures.repoRoot(), rel)
-        assertTrue("报告（$rel）首行必须是 DONE", report.readText(Charsets.UTF_8).lines().first().trim().startsWith("DONE"))
+        // 走 1310 的批次号定位助手（报告可以改名换目录，判据不咬文件名）；找不到就降级为内容断言。
+        val rel = ReportFixtures.reportFor("1326")
+        if (rel == null) {
+            println("[读数] ${ReportFixtures.MISSING_NOTE}：就绪闸三件仍须在场")
+            assertTrue("R7 降级：就绪闸三件仍须在场", src(factsPath).contains("fun readinessFor("))
+            return
+        }
+        ReportFixtures.assertDoneFirstLine(File(ReportFixtures.repoRoot(), rel))
     }
 
     // ── helpers ─────────────────────────────────────────────────────────────

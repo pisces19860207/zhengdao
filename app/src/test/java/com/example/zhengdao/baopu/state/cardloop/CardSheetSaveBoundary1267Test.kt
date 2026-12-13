@@ -373,10 +373,7 @@ class CardSheetSaveBoundary1267Test {
             assertTrue("R8 降级：save() 仍须重跑 r4Partition", body.contains("r4Partition("))
             return
         }
-        val first = File(ReportFixtures.repoRoot(), rel).readText(Charsets.UTF_8)
-            .split("\n").firstOrNull()?.trim().orEmpty()
-        assertTrue("报告首行须以 DONE 起头，实为「$first」", first.startsWith("DONE"))
-        assertFalse("负例：非 DONE 首行必红", "TODO · 未完成".startsWith("DONE"))
+        ReportFixtures.assertDoneFirstLine(File(ReportFixtures.repoRoot(), rel))
     }
 
     // ── 工具 ───────────────────────────────────────────────────────────

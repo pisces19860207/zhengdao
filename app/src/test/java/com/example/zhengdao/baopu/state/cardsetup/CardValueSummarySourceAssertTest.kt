@@ -7,6 +7,7 @@
 //   R6 硬规七（公开面零变化、读表面仍一处）   R7 报告首行 DONE
 package com.example.zhengdao.baopu.state.cardsetup
 
+import com.example.zhengdao.baopu.ReportFixtures
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -169,13 +170,7 @@ class CardValueSummarySourceAssertTest {
     fun `R7 交付报告首行DONE`() {
         val report = File(repoRoot(), "docs/批次报告/1320-交付-2026-12-11.md")
         assertTrue("缺交付报告：${report.path}", report.isFile)
-        val first = report.readText(Charsets.UTF_8).lines().firstOrNull()?.trim().orEmpty()
-        assertTrue("报告首行须以 DONE 起头，实为「$first」", first.startsWith("DONE"))
+        val first = ReportFixtures.assertDoneFirstLine(report)
         println("[读数] R7 报告首行 " + first.take(40))
-    }
-
-    @Test
-    fun `R7 负例 非DONE首行必红`() {
-        assertTrue(!("TODO · 未完成".startsWith("DONE")))
     }
 }

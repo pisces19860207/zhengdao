@@ -8,6 +8,10 @@
 //
 // 口径：只按「批次号」找，文件名里的主题/日期一律当可变部分；找不到返回 null，
 // 由调用方降级为内容断言并在读数里写明——报告可以搬家，判据不许因此直接红。
+//
+// 1340（1310·补）：首行 DONE 的判定原来散在各测试里写成 `startsWith("DONE")`，
+// 会把 `DONE?` 也放过去——负例因此可以恒绿。现在收成 [assertDoneFirstLine] 一条：
+// 只认 `DONE` + 空格，首行不对就抛，报告缺位仍由 [reportFor] 返回 null 区分。
 package com.example.zhengdao.baopu
 
 import java.io.File
@@ -16,6 +20,9 @@ internal object ReportFixtures {
 
     /** 报告缺位时统一的读数前缀，调用方照抄，便于 grep 出降级路径。 */
     const val MISSING_NOTE = "报告未找到，已按内容断言"
+
+    /** 交付报告首行的合法前缀：`DONE` 后必须紧跟一个空格（如 `DONE · 1340 …`）。 */
+    const val DONE_PREFIX = "DONE "
 
     private val digits = Regex("^[0-9]+$")
 
@@ -63,4 +70,25 @@ internal object ReportFixtures {
 
     private fun rel(root: File, file: File): String =
         file.relativeTo(root).invariantSeparatorsPath
+
+    /**
+     * 交付报告首行闸（1340）：**生产 R7 调用点与负例夹具共用这一条断言**。
+     *
+     * 只认 `DONE` + 空格。`DONE?` / `DONE` / `DONEX` / 空白首行都不算交付——
+     * 旧的 `startsWith("DONE")` 会把 `DONE?` 放过去，等于负例恒绿。
+     *
+     * 「找不到报告」不在这里判：调用方先用 [reportFor] 拿 null 走降级；
+     * 进到这里说明报告确实在，首行不对就抛 [AssertionError]（消息点名「首行」）。
+     *
+     * @return 首行原文（trim 后），供调用方继续做逐字核对。
+     */
+    fun assertDoneFirstLine(report: File): String {
+        val first = report.readText(Charsets.UTF_8).lineSequence().firstOrNull().orEmpty().trim()
+        if (!first.startsWith(DONE_PREFIX)) {
+            throw AssertionError(
+                "报告首行须以 DONE 起头（DONE 后带空格），实为「$first」：${report.name}",
+            )
+        }
+        return first
+    }
 }

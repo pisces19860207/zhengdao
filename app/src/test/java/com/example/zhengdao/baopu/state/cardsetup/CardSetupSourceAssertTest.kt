@@ -191,13 +191,6 @@ class CardSetupSourceAssertTest {
             assertTrue("R8 降级：PickWorkStep 仍须在向导里", src(ui).contains("PickWorkStep"))
             return
         }
-        val first = File(ReportFixtures.repoRoot(), rel).readText(Charsets.UTF_8)
-            .lines().firstOrNull()?.trim().orEmpty()
-        assertTrue("报告首行须以 DONE 起头，实为「$first」", first.startsWith("DONE"))
-    }
-
-    @Test
-    fun `R8 负例 非DONE首行必红`() {
-        assertTrue(!("TODO · 未完成".startsWith("DONE")))
+        ReportFixtures.assertDoneFirstLine(File(ReportFixtures.repoRoot(), rel))
     }
 }

@@ -16,6 +16,7 @@
 // 夹具：F1 职业写死 farmer；F2 装不出 BodyState；F3 缺格补默认；F4 新造档名；F5 重抽仍同卡。
 package com.example.zhengdao.baopu.state.cardsetup
 
+import com.example.zhengdao.baopu.ReportFixtures
 import com.example.zhengdao.baopu.body.AnatomyZones
 import com.example.zhengdao.baopu.calibration.CalibrationBodySource
 import com.example.zhengdao.baopu.state.cardgen.AdjectiveTable
@@ -399,8 +400,7 @@ class CardInputComplete1322Test {
         )
         val report = candidates.map { File(repoRoot(), it) }.firstOrNull { it.isFile }
         assertNotNull("缺 1322 交付报告（找过：$candidates）", report)
-        val first = report!!.readText(Charsets.UTF_8).lines().firstOrNull()?.trim().orEmpty()
-        assertTrue("报告首行须以 DONE 起头，实为「$first」", first.startsWith("DONE"))
+        val first = ReportFixtures.assertDoneFirstLine(report!!)
         println("[读数] R8 报告首行 $first")
     }
 }

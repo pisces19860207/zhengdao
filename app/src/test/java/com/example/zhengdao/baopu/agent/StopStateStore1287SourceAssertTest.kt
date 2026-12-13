@@ -216,10 +216,7 @@ class StopStateStore1287SourceAssertTest {
             assertTrue("R7 降级：mark 段原子写判据须仍成立", atomicWriteFindings(mark).isEmpty())
             return
         }
-        val first = File(ReportFixtures.repoRoot(), rel).readText(Charsets.UTF_8)
-            .split("\n").firstOrNull().orEmpty().trim()
-        assertTrue("报告首行须以 DONE 起头，实为「$first」", first.startsWith("DONE"))
+        val first = ReportFixtures.assertDoneFirstLine(File(ReportFixtures.repoRoot(), rel))
         assertEquals("首行原样", first, "DONE · 1287 叫停记录原子化交付")
-        assertFalse("负例自身须不成立", "TODO · 未完成".startsWith("DONE"))
     }
 }

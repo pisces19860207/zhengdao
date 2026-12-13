@@ -84,12 +84,6 @@ class CardGenSourceAssertTest {
             )
             return
         }
-        val first = File(ReportFixtures.repoRoot(), rel).readText().split("\n").firstOrNull()?.trim().orEmpty()
-        assertTrue("报告首行须以 DONE 起头，实为「$first」", first.startsWith("DONE"))
-    }
-
-    @Test fun `R11 负例自检 非DONE首行必红`() {
-        val first = "TODO · 未完成".trim()
-        assertTrue(!first.startsWith("DONE"))
+        ReportFixtures.assertDoneFirstLine(File(ReportFixtures.repoRoot(), rel))
     }
 }

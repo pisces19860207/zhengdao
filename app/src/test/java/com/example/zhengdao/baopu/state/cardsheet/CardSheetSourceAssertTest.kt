@@ -187,13 +187,6 @@ class CardSheetSourceAssertTest {
             assertEquals("R7 降级：十类字段仍须 63", 63, SheetFields.ALL.size)
             return
         }
-        val first = File(ReportFixtures.repoRoot(), rel).readText().split("\n").firstOrNull()?.trim().orEmpty()
-        assertTrue("报告首行须以 DONE 起头，实为「$first」", first.startsWith("DONE"))
-    }
-
-    @Test
-    fun `R7 负例 非DONE首行必红`() {
-        val first = "TODO · 未完成".trim()
-        assertTrue("负例自身须不成立", !first.startsWith("DONE"))
+        ReportFixtures.assertDoneFirstLine(File(ReportFixtures.repoRoot(), rel))
     }
 }

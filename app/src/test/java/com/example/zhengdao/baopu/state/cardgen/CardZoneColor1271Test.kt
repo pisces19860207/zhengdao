@@ -6,6 +6,7 @@
 // 纪律：判据不只喂正例——每条夹具造一个坏观测，断言红在精确 code 上，并断言不误伤邻判据。
 package com.example.zhengdao.baopu.state.cardgen
 
+import com.example.zhengdao.baopu.ReportFixtures
 import com.example.zhengdao.baopu.calibration.CardSheetPort
 import com.example.zhengdao.baopu.state.cardsheet.CardSheetTemplate
 import com.example.zhengdao.baopu.state.cardsheet.CharacterSheet
@@ -330,8 +331,7 @@ class CardZoneColor1271Test {
         )
         val report = candidates.map { File(repoRoot(), it) }.firstOrNull { it.isFile }
         assertTrue("缺 1271 交付报告（找过：$candidates）", report != null)
-        val first = report!!.readText(Charsets.UTF_8).split("\n").firstOrNull()?.trim().orEmpty()
-        assertTrue("报告首行须以 DONE 起头，实为「$first」", first.startsWith("DONE"))
+        val first = ReportFixtures.assertDoneFirstLine(report!!)
         println("[读数] R8 报告首行 $first")
     }
 }

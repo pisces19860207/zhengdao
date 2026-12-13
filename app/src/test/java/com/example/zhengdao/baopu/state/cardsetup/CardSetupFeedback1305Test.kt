@@ -12,6 +12,7 @@
 // 真跑部分（R1）走的是 UI 会走的那条逻辑门面 CardSetupFlow，不是测试专用的直调。
 package com.example.zhengdao.baopu.state.cardsetup
 
+import com.example.zhengdao.baopu.ReportFixtures
 import com.example.zhengdao.baopu.state.cardloop.CardDraft
 import com.example.zhengdao.baopu.state.cardloop.EditResult
 import java.io.File
@@ -220,7 +221,6 @@ class CardSetupFeedback1305Test {
             "../1305-交付-2026-12-11.md",
         ).map { File(repoRoot(), it) }.firstOrNull { it.isFile }
         assertNotNull("缺交付报告（docs/批次报告/ 或工作区根）", report)
-        val first = report!!.readText(Charsets.UTF_8).lines().firstOrNull()?.trim().orEmpty()
-        assertTrue("报告首行须以 DONE 起头，实为「$first」", first.startsWith("DONE"))
+        ReportFixtures.assertDoneFirstLine(report!!)
     }
 }

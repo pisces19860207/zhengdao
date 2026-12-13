@@ -320,9 +320,7 @@ class CardSetupIo1324Test {
     fun `R7 交付报告首行DONE`() {
         val rel = ReportFixtures.reportFor("1324")
         assertNotNull("缺交付报告（docs/批次报告/ 或工作区根）", rel)
-        val first = File(ReportFixtures.repoRoot(), rel!!).readText(Charsets.UTF_8)
-            .lines().firstOrNull()?.trim().orEmpty()
-        assertTrue("报告首行须以 DONE 起头，实为「$first」", first.startsWith("DONE"))
+        val first = ReportFixtures.assertDoneFirstLine(File(ReportFixtures.repoRoot(), rel!!))
         println("[读数] R7 报告 $rel 首行「$first」")
     }
 

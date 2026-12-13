@@ -235,8 +235,6 @@ class CardZoneColors1260Test {
             assertEquals("R7 降级：body-zones 仍须 13 区", 13, zoneIds().size)
             return
         }
-        val first = File(ReportFixtures.repoRoot(), rel).readText(Charsets.UTF_8)
-            .split("\n").firstOrNull()?.trim().orEmpty()
-        assertTrue("报告首行须以 DONE 起头，实为「$first」", first.startsWith("DONE"))
+        ReportFixtures.assertDoneFirstLine(File(ReportFixtures.repoRoot(), rel))
     }
 }

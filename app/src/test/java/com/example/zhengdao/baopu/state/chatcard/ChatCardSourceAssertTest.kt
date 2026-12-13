@@ -84,8 +84,7 @@ class ChatCardSourceAssertTest {
             assertEquals("R9 降级：1207 十类字段仍须 63", 63, SheetFields.ALL.size)
             return
         }
-        val first = File(ReportFixtures.repoRoot(), rel).readLines().firstOrNull()?.trim().orEmpty()
-        assertTrue("报告首行须以 DONE 开头，实为「$first」", first.startsWith("DONE"))
+        val first = ReportFixtures.assertDoneFirstLine(File(ReportFixtures.repoRoot(), rel))
         println("R9 报告首行：$first")
     }
 }

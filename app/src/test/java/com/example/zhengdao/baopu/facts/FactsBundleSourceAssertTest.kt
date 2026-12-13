@@ -113,8 +113,7 @@ class FactsBundleSourceAssertTest {
             assertEquals("R7 降级：docs/facts 仍须 14 件", 14, File(repoRoot(), "docs/facts").listFiles()?.count { it.isFile })
             return
         }
-        val first = File(ReportFixtures.repoRoot(), rel).readText().lines().first().trim()
-        assertTrue("报告首行必须是 DONE", first.startsWith("DONE"))
+        ReportFixtures.assertDoneFirstLine(File(ReportFixtures.repoRoot(), rel))
     }
 
     /** 取函数体：先配平参数表的括号（跳过字符串），再找第一个 '{'，按花括号配平到结尾。 */

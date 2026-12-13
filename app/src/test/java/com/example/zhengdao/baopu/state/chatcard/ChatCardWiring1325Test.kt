@@ -8,6 +8,7 @@
 // 每条判据都喂坏例子：F1 删生产调用、F2 同句两条、F3 计划态当成功，判据必须红。
 package com.example.zhengdao.baopu.state.chatcard
 
+import com.example.zhengdao.baopu.ReportFixtures
 import com.example.zhengdao.baopu.state.cardsheet.CardSheetTemplate
 import com.example.zhengdao.baopu.state.cardsheet.SheetVerdict
 import com.example.zhengdao.baopu.state.form.FormFixtures
@@ -242,8 +243,7 @@ class ChatCardWiring1325Test {
     fun r7_reportFirstLineIsDone() {
         val report = File(FormFixtures.repoRoot(), "docs/批次报告/1325-交付-2026-12-12.md")
         assertTrue("交付报告须在 ${report.path}", report.isFile)
-        val first = report.readLines().firstOrNull()?.trim().orEmpty()
-        assertTrue("报告首行须以 DONE 开头，实为「$first」", first.startsWith("DONE"))
+        val first = ReportFixtures.assertDoneFirstLine(report)
         println("R7 报告首行：$first")
     }
 }
