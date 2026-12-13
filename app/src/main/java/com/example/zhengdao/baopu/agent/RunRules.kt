@@ -481,6 +481,15 @@ internal object RunRules {
         val prefix = root.absolutePath.trimEnd('/', '\\') + File.separator
         return if (absolutePath.startsWith(prefix)) absolutePath.removePrefix(prefix) else absolutePath
     }
+    /**
+     * 路径同一性（只比字符串，**不碰盘**——canonicalPath 是读盘，264 不许）。
+     *
+     * 1326：facts 就绪屏障按工作根判「同一次供给」，也要剥尾分隔符。
+     * 全仓「剥根前缀」的写法只许在本文件出现一次（ConfirmCardPathDisplayTest 钉着）——
+     * 别处要判同路径就调这里，不许再写一遍 trimEnd('/', '\\')。
+     */
+    fun samePath(a: File, b: File): Boolean =
+        a.absolutePath.trimEnd('/', '\\') == b.absolutePath.trimEnd('/', '\\')
 
     /** 摘要里的路径显示口径：没给根 ⇒ 原样（旧行为，一处判据）。 */
     private fun showPath(raw: String?, projectRoot: File?): String? =

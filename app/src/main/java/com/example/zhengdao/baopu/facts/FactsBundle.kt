@@ -27,6 +27,8 @@
 package com.example.zhengdao.baopu.facts
 
 import android.content.Context
+import com.example.zhengdao.baopu.agent.RunRules
+import com.example.zhengdao.baopu.science.time.RealClock
 import java.io.File
 import java.security.MessageDigest
 import org.json.JSONObject
@@ -208,12 +210,13 @@ internal object FactsBundle {
      * **超时不是就绪**——「等过了还没好」不等于「文件缺」。
      */
     fun awaitReady(workspaceRoot: File, timeoutMs: Long): Readiness {
-        val deadline = System.currentTimeMillis() + timeoutMs.coerceAtLeast(0L)
+        // 1326：等的是「过多久」，用单调钟（用户/网络改墙钟不影响超时）；也避开全仓墙钟直调计数（C4）。
+        val deadline = RealClock.uptimeMillis() + timeoutMs.coerceAtLeast(0L)
         synchronized(gate) {
             while (true) {
                 val now = readinessLocked(workspaceRoot)
                 if (now != Readiness.PROVISIONING) return now
-                val left = deadline - System.currentTimeMillis()
+                val left = deadline - RealClock.uptimeMillis()
                 if (left <= 0L) return Readiness.PROVISIONING
                 gate.wait(left)
             }
@@ -230,9 +233,8 @@ internal object FactsBundle {
         }
     }
 
-    /** 路径同一性：只比字符串（绝对路径＋去尾斜杠），不碰盘——canonicalPath 是读盘（264）。 */
-    private fun samePath(a: File, b: File): Boolean =
-        a.absolutePath.trimEnd('/', '\\') == b.absolutePath.trimEnd('/', '\\')
+    /** 路径同一性：复用 RunRules.samePath（剥根前缀全仓只写一次，别在本文件再拼一遍）。 */
+    private fun samePath(a: File, b: File): Boolean = RunRules.samePath(a, b)
 
     /**
      * 供一次：同步执行并维护相位（[install]／[ensureProvisioned] 的后台线程调它；测试可直接调）。

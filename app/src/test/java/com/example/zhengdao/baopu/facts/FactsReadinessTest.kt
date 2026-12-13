@@ -113,9 +113,9 @@ class FactsReadinessTest {
     fun `R1屏障等不到就绪不冒充READY`() {
         val root = newDir()
         FactsBundle.resetReadinessForTest()
-        val t0 = System.currentTimeMillis()
+        val t0 = System.nanoTime()
         val read = FactsBundle.awaitReady(root, 80)
-        val cost = System.currentTimeMillis() - t0
+        val cost = (System.nanoTime() - t0) / 1_000_000
         assertEquals("没供给过 ⇒ 等完仍是 PROVISIONING", FactsBundle.Readiness.PROVISIONING, read)
         assertEquals("未就绪时消费侧口径是 UNAVAILABLE", FactsGate.NOT_READY, gateReason(root))
         assertTrue("屏障须真的等过一会儿（实为 ${cost}ms）", cost >= 60)

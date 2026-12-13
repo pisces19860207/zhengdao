@@ -18,6 +18,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.example.zhengdao.R
 import com.example.zhengdao.baopu.facts.FactsBundle
+import com.example.zhengdao.keepalive.CoroutineCrashHandler
 import com.example.zhengdao.ui.SectionCard
 import com.example.zhengdao.ui.SettingRow
 import kotlinx.coroutines.Dispatchers
@@ -28,7 +29,9 @@ import kotlinx.coroutines.withContext
 @Composable
 internal fun FactsRepairSection() {
     val ctx = LocalContext.current
-    val scope = rememberCoroutineScope()
+    // 1326：UI 作用域统一装崩溃处理器（CoroutineCrashHandlerTest 钉着全仓不许裸 remember scope——
+    // 注意那条闸扫的是原文，注释里也别写出裸调用的字面量）。
+    val scope = rememberCoroutineScope { CoroutineCrashHandler }
     var busy by remember { mutableStateOf(false) }
     var note by remember { mutableStateOf<String?>(null) }
     SectionCard(stringResource(R.string.baopu_facts_repair_card)) {
