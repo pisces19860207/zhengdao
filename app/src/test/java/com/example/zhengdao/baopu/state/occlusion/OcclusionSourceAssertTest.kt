@@ -21,7 +21,7 @@ class OcclusionSourceAssertTest {
 
     private val pkgDir = "app/src/main/java/com/example/zhengdao/baopu/state/occlusion/"
     private val files = listOf("OcclusionTypes.kt", "OcclusionChecks.kt").map { pkgDir + it }
-    private val reportRel = "docs/861-交付-2026-12-13.md"
+    private val reportRel = "docs/批次报告/861-遮挡三判定-交付-2026-12-13.md"
 
     private fun source(rel: String): String = SrcRoots.find(rel).readText()
 
