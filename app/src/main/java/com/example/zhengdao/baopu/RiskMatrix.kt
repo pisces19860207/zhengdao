@@ -339,6 +339,8 @@ internal data class RiskTable(
                 "ask_user" to ToolRule(RiskClass.R0),
                 "capabilities" to ToolRule(RiskClass.R0),
                 "preview_local_file" to ToolRule(RiskClass.R0),
+                // 1344：真卡 → 静态 HTML → 玄览只显示页签；只读、不写盘、不发网络。
+                "projection_open" to ToolRule(RiskClass.R0),
                 "library_list" to ToolRule(RiskClass.R0),
                 "kb_search" to ToolRule(RiskClass.R0),
                 // 649 批一：资料包检索只读本机私人文稿（关了开关连文件都不读）

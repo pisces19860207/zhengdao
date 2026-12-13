@@ -61,7 +61,7 @@ class McpWhitelistTest {
             "write_file", "edit_file", "delete_path", "board_write", "todo_add",
             "ask_user", "capabilities", "update_plan", "mcp_set_token", "search_web",
             "schedule_task", "clipboard_write", "notify", "phone_dial",
-            "browser_open", "preview_local_file",
+            "browser_open", "preview_local_file", "projection_open",
         ).forEach { name ->
             assertFalse("「$name」不许经 MCP 暴露", name in listed)
         }

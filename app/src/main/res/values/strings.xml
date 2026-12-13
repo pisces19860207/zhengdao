@@ -1068,6 +1068,8 @@
     <string name="baopu_tool_capabilities_desc">看与开：列出有哪些工具组、每组一句话、谁是默认可见 / 已解锁 / 被你关掉，并按需解锁本会话要用的组。只改「模型这一轮能看见哪些工具」，不碰任何文件，所以不弹确认卡。被你这个开关关掉的组，它解不开——这一点它会如实告诉用户。</string>
     <string name="baopu_tool_preview_local_file">本地预览（玄览）</string>
     <string name="baopu_tool_preview_local_file_desc">把工作区里的一个文件送到玄览「本地预览」页签**只显示**：HTML 看排版、其余看源码，栏上有「源码 / 排版」切换与复制。该页签默认断网（页面内所有 http/https 请求被拦成空响应）、默认禁 JS；开了「脚本沙箱」也只在这一页签跑、照样出不了网。不执行你的程序、不起子进程、不碰系统目录；路径越界直接拒。它不写任何文件，所以不弹确认卡。</string>
+    <string name="baopu_tool_projection_open">角色卡投影（玄览）</string>
+    <string name="baopu_tool_projection_open_desc">把一张真实角色卡渲染成外观投影，送进玄览「本地预览」页签只显示。卡里缺的数据一律画「缺」，不拿默认值补；图不回写卡、不改档；卡 revision 一变就标「已过期」。面部只有档位框，不画五官；不调任何生图 AI，也不写任何文件。</string>
     <string name="baopu_tool_image_ops">图片处理</string>
     <string name="baopu_tool_image_ops_desc">改图（每次执行前弹确认卡）：等比缩到长边、按矩形裁剪、转 png/jpg/webp、取主色（只回文本）、生成 48/72/96/144/192 五档方图标。原图永不覆盖——默认另存 &lt;名&gt;-&lt;动作&gt;.&lt;ext&gt;，目标已存在就拒绝。</string>
     <string name="baopu_tool_delete_path_desc">删工作区里的一个文件（每次执行前弹确认卡）：默认**移进回收站**（工作区/回收站/时间戳-原名），说一声就能搬回来；勾了「彻底删」才是不可恢复的删除。只删单个文件，目录一律拒；备份区 备份/、回收站本身、私有原件区都不许碰。</string>

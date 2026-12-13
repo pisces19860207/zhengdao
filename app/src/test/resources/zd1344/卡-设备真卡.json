@@ -1,0 +1,16 @@
+{
+  "schema": "zd-character-card-v1",
+  "work": "走查样例",
+  "roleId": "hero",
+  "meta": {"writer": "user", "mode": "manual", "seed": 20261208, "asOf": "2026-12-09", "revision": 8, "migratedFrom": [], "renamedFrom": null},
+  "identity": {"state": "absent"},
+  "faceHead": {"state": "absent"},
+  "skinSurface": {"state": "absent"},
+  "body": {"state": "set", "heightCm": "178"},
+  "bodyClosure": {"state": "set", "frame": "中", "muscle": "厚", "fat": "中"},
+  "genital": {"state": "absent"},
+  "bodyHair": {"state": "absent"},
+  "clothing": {"state": "absent"},
+  "voice": {"state": "absent"},
+  "habits": {"state": "set", "activity": "劳作"}
+}

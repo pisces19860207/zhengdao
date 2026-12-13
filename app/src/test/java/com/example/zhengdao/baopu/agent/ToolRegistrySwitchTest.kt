@@ -141,6 +141,8 @@ class ToolRegistrySwitchTest {
                 "portrait_look", "portrait_appearance",
                 // 第五十九批两条：capabilities（渐进披露入口）与 preview_local_file（玄览只显示）
                 "capabilities", "preview_local_file",
+                // 1344：真卡投影 → 玄览本地预览页签（表序即注册序，紧接 preview_local_file）
+                "projection_open",
                 // 第一百二十七批：多 Agent 协作（AGENT 组，默认不可见但默认启用）
                 "run_subtasks",
                 // 第六百一十四批：外部 A2A 委派（AGENT 组，同 run_subtasks 房型——默认不可见但默认启用；

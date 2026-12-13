@@ -56,7 +56,8 @@ class RiskMatrixTest {
         // 1108：novel_claim_gc 入表（124 → 125：R1＋必问——清理也会删文件）
         // 1109：镜像批量补投影两件入表（125 → 127：novel_mirror_audit R0 只读体检；
         // novel_mirror_sync R1＋必问——批量写只读镜像，同 1094 单章补投影）
-        assertEquals("注册表工具数变了：先更新本批的工具→档表，再回来改这条", 127, names.size)
+        // 1344：projection_open 入表（R0 只读、只显示）⇒ 128
+        assertEquals("注册表工具数变了：先更新本批的工具→档表，再回来改这条", 128, names.size)
         assertEquals(
             "这些注册工具没有风险档（fail-closed 门禁）：${RiskMatrix.uncovered(names)}",
             emptyList<String>(),

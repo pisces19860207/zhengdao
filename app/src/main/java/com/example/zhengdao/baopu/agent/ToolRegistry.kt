@@ -428,6 +428,8 @@ internal object ToolGroupTable {
         "learn_draft_submit" to ToolGroup.SKILL,
         "learn_trace_summary" to ToolGroup.SKILL,
         "preview_local_file" to ToolGroup.PREVIEW,
+        // 1344：与 preview_local_file 同组、同一条显示通道（玄览本地预览页签）。
+        "projection_open" to ToolGroup.PREVIEW,
         // 第一百二十七批：多 Agent 协作（run_subtasks）。默认不可见——大任务才用得到，
         // 小任务模型看不见它就不会瞎拆（渐进披露，见 ToolGroup.AGENT 注释）。
         "run_subtasks" to ToolGroup.AGENT,
@@ -1694,6 +1696,8 @@ internal object BaopuToolCatalog {
         "capabilities",
         // 玄览本地预览（第五十九批 §5）：只显示、默认断网禁 JS，不执行任何东西
         "preview_local_file",
+        // 1344：真卡投影入口，同 PREVIEW 组、只显示、不写盘。
+        "projection_open",
         // 多 Agent 协作（第一百二十七批）：默认**开着**但默认不可见（AGENT 组）——
         // capabilities 解锁后立即可用，不必先去设置页找开关；小任务模型看不见它就不会瞎拆。
         "run_subtasks",
@@ -1934,6 +1938,9 @@ internal object BaopuToolCatalog {
         // 玄览本地预览（第五十九批 §5.2）：读工作区内一个文件 → 交给玄览「本地预览」页签
         // 只显示。FREE + 只读：不写盘、不发网络请求（断网与禁 JS 在页签那一侧硬拦，§5.2）。
         Entry("preview_local_file") { PreviewTool.spec(it) },
+        // 1344：真卡 → 投影 → 玄览本地预览页签（唯一入口）。走 PreviewTool.sink 那一条
+        // 已有的显示通道，不另立页面体系；R2 的生产消费点在 ProjectionTool.build。
+        Entry("projection_open") { ProjectionTool.spec(it) },
         // 多 Agent 协作（第一百二十七批）：落点在协调器（SubTaskTool.sink），
         // 表里只放 spec。默认不可见（AGENT 组，渐进披露）但**默认启用**——
         // 「看得见」与「开着」是两件事：解锁后立即可用，不必先去设置页找开关。

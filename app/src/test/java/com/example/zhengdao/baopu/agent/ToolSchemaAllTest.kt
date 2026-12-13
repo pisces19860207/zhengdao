@@ -629,6 +629,8 @@ class ToolSchemaAllTest {
             "portrait_appearance" to JSONObject().put("action", "draft"),
             "capabilities" to JSONObject(),
             "preview_local_file" to JSONObject().put("path", "产物/首页.html"),
+            // 1344：真卡投影的最小合法参数（作品名＋角色 id）
+            "projection_open" to JSONObject().put("work", "走查样例").put("roleId", "hero"),
             // 第一百二十七批：多 Agent 协作（只给最小合法形状：一条带 goal 的子任务）
             "run_subtasks" to JSONObject().put(
                 "subtasks",

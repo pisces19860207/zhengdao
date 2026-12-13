@@ -415,8 +415,8 @@ class RiskWiringTest {
                 //   ＝ 127 行（无新风险维度，版本不动）
         assertEquals(
             "表行数变了：先对账再改（988 基线 121 + calc 1 + 1076 正文写入口 1 + 1094 补投影 1 + 1108 claim 清理 1 " +
-                "+ 1109 镜像体检/批量补投影 2 ⇒ 127）",
-            127,
+                "+ 1109 镜像体检/批量补投影 2 ⇒ 127；1344 projection_open R0 ⇒ 128）",
+            128,
             RiskTable.DEFAULT.tools.size,
         )
         assertEquals("豁免集合变了", setOf("bash"), RiskTable.DEFAULT.exempt)

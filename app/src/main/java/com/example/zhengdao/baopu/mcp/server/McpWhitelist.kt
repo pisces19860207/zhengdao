@@ -46,6 +46,8 @@ internal object McpWhitelist {
         "browser_open",
         // 切玄览页签/本地预览：动的是界面状态，不是"读"——对外只留纯读件。
         "preview_local_file",
+        // 1344：真卡投影同样要切玄览页签；外部 Agent 不该能翻本机角色卡的外观图。
+        "projection_open",
     )
 
     /**
