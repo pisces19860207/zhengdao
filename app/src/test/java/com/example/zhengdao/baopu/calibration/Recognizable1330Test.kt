@@ -26,7 +26,7 @@ class Recognizable1330Test {
 
     private val notesRel = "app/src/main/java/com/example/zhengdao/baopu/calibration/RecognizableNotes.kt"
     private val asmRel = "app/src/main/java/com/example/zhengdao/baopu/calibration/CalibrationAssembly.kt"
-    private val reportRel = "1330-交付-2026-12-13.md"
+    private val reportRel = "docs/批次报告/1330-交付-2026-12-13.md"
 
     /** 唯一生产调用点锚（R2 用整份文本唯一命中，不认行号——1103 插行教训）。 */
     private val callAnchor = "loaded.sheet.recognizableLines()"
