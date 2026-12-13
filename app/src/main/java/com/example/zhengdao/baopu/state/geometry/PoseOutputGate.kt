@@ -88,7 +88,7 @@ internal object PoseOutputGate {
 
     /** 容差出身与"不许放大"的理由，随读数一起交出去（人话）。 */
     const val TOL_BASIS: String =
-        "接触容差钉 0.0cm：与 655 PoseValidity.check 默认值、686 CavityTolerances.CONTACT_TOL_CM 同值；" +
+        "接触容差钉 0.0cm：与 655 PoseValidity.check 的默认值、以及自碰判据包的同名常量同值；" +
             "容差是物理口径，放大即把穿透判成接触"
 
     /**
