@@ -403,6 +403,39 @@ internal fun BaopuScreen(
         Toast.makeText(context, path, Toast.LENGTH_SHORT).show()
     }
 
+    // ── 1339（1315·补）：上一个工作区（「切回 X」那一行的读数）────────────────────
+    // 与树同一节拍：每拉开一次抽屉重读一次（E-163 同款：抽屉内容常驻组合，不重读就永远是旧值）。
+    // 目录在不在**必须在 IO 上问**（一次 stat），组合期同步 stat 会重演 264 批那条主线程卡顿。
+    var prevWs by remember { mutableStateOf<PrevWorkspaceView?>(null) }
+    // 私有根也在这一趟 IO 里读：它是"上一个就是 App 私有"的判据，组合期不碰 getExternalFilesDir。
+    var privateRootPath by remember { mutableStateOf("") }
+    LaunchedEffect(drawerTick) {
+        if (drawerTick == 0) {
+            prevWs = null
+        } else {
+            val read = withContext(Dispatchers.IO) {
+                val root = BaopuWorkspace.privateDir(context).absolutePath
+                val path = BaopuWorkspace.previousPath(context)
+                root to if (path.isNullOrBlank()) null else PrevWorkspaceView(
+                    path = path,
+                    exists = java.io.File(path).isDirectory,
+                )
+            }
+            privateRootPath = read.first
+            prevWs = read.second
+        }
+    }
+    // 判据 R1／R3／R5 的本体在纯函数里（previousWorkspaceRow）：没记录／就是当前／目录没了三种情况
+    // 在这里就已经分好，抽屉只负责画（不然"该不该给按钮"会散成两处判据）。
+    val prevRow = previousWorkspaceRow(
+        prevPath = prevWs?.path,
+        exists = prevWs?.exists == true,
+        currentPath = drawerNodes.firstOrNull { it.isCurrent }?.fullPath.orEmpty(),
+        privatePath = privateRootPath,
+        backTemplate = stringResource(R.string.baopu_prev_ws_back),
+        privateLabel = wsPrivateLabel,
+    )
+
     // 引擎事件驱动刷新已由 controller 内部做；这里补一个前台可见时的兜底刷新
     // （进程被杀后重进：库里有中断标记，controller 构造时 refresh 已读一次）。
     LaunchedEffect(channelEpoch) { controller.refresh() }
@@ -587,6 +620,19 @@ internal fun BaopuScreen(
                     },
                     // 长按文件夹行＝只看路径，不跳页（派工单 §7 的「长按提示」）。
                     onWorkspaceHold = showWorkspacePath,
+                    // 1339：「切回 <上一个工作区>」——**不是**第二条切工作区的路，只是唯一入口的又一次调用。
+                    // 目录已经不在时不挂点击（抽屉那边就没给），所以走到这里的一定可切。
+                    previous = prevRow,
+                    onPreviousWorkspace = { row ->
+                        scope.launch { drawerState.close() }
+                        openInWorkspace(
+                            prevWorkspaceWhere(
+                                prevPath = row.path,
+                                defaultPath = BaopuWorkspace.defaultDir().absolutePath,
+                                privatePath = privateRootPath,
+                            )
+                        )
+                    },
                     // 第二百八十六批（2026-10-30 用户裁定）：「资料库」搬去律令，清单回调曾接在这里；
                     // 第六百七十四单（2026-11-16 用户裁定）：清单入口并入律令，该实参随抽屉入口一起删。
                     // 第二百零五批：技能列表页（三组＋反思器候选卡的壳）。

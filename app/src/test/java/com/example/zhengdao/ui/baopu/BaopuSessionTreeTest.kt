@@ -692,9 +692,12 @@ class BaopuSessionTreeTest {
             newSessionCode.contains("RunLog.log(KernelAudit.workspace(after, before))"),
         )
         val open = bodyOf(newSessionCode, "fun open(context: Context, controller: BaopuChatController, where: NewSessionWhere): Boolean {")
+        // 1339：换工作区的腿从两条变三条（Folder／DefaultWorkspace／PrivateWorkspace）——
+        // 「切回 App 私有」也必须能还原 mode，否则那条路只能走 setCustom 而被判非法。
+        // 强度不降：仍是"每一条腿都调用同一个记账函数"，只是数从 2 改成 3。
         assertEquals(
-            "两条换工作区的腿各自调用同一个留痕函数（Folder / DefaultWorkspace）",
-            2, Regex("auditWorkspaceMove\\(context, before\\)").findAll(open).count(),
+            "三条换工作区的腿各自调用同一个记账函数（Folder / DefaultWorkspace / PrivateWorkspace）",
+            3, Regex("auditWorkspaceMove\\(context, before\\)").findAll(open).count(),
         )
         val audit = bodyOf(newSessionCode, "private fun auditWorkspaceMove(context: Context, before: String) {")
         assertTrue("路径真没动就不记（记了是假账）", audit.contains("if (after != before)"))

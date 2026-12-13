@@ -754,6 +754,11 @@
     <string name="baopu_switch_ws_from_body">当前工作区：%1$s\n→ 切到：%2$s\n\n切过去会在这个文件夹里新开一个会话；当前会话不会关，已有会话仍留在各自的工作区。</string>
     <string name="baopu_switch_ws_here_title">当前工作区</string>
     <string name="baopu_switch_ws_here_body">已经在「%1$s」里，不用切换。\n%2$s\n\n新会话和产物都落在这个文件夹；这里不会把你跳到别的页。</string>
+    <!-- 1339（1315·补）：切走之后抽屉里给一条「切回 <上一个工作区>」——**只记一层**，
+         再切一次就指向最近那个（不是历史栈）；上一个目录已经不在了 ⇒ 明写「已不可用」且不可点。 -->
+    <string name="baopu_prev_ws_back">切回 %1$s</string>
+    <string name="baopu_prev_ws_unavailable">已不可用</string>
+    <string name="baopu_prev_ws_gone">这个文件夹已经不在了</string>
     <!-- 1315（走查三期③）：长按／右滑出同一个菜单，删除排在最后且红字。 -->
     <string name="baopu_session_menu_hint">长按或右滑这一行都出这个菜单。删除只是移入回收站，消息和产物都还在。</string>
     <string name="baopu_session_menu_rename">重命名…</string>

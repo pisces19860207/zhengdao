@@ -49,25 +49,47 @@ internal object BaopuNewSession {
                 BaopuWorkspace.setDefault(context)
                 auditWorkspaceMove(context, before)
             }
+            // 1339：第四条腿——切到「仅 App 私有」。与上面两条同口径：切之前拍路径、切完记账。
+            NewSessionWhere.PrivateWorkspace -> {
+                val before = BaopuWorkspace.hostDir(context).absolutePath
+                BaopuWorkspace.setPrivate(context)
+                auditWorkspaceMove(context, before)
+            }
         }
         controller.newSession()
         return true
     }
 
-    /** 工作区真的换了地方才留痕（26-B；路径没变留一条＝假账）。 */
+    /**
+     * 工作区真的换了地方才记账，一件都不许拆成两处判：
+     * ① 记下「上一个工作区」（1339：覆盖写，只一层）；② 26-B 内核留痕。
+     * 路径没动 ⇒ 两件都不做（记了就是假账，也是"切回自己"那颗死按钮的来源）。
+     */
     private fun auditWorkspaceMove(context: Context, before: String) {
         val after = BaopuWorkspace.hostDir(context).absolutePath
-        if (after != before) RunLog.log(KernelAudit.workspace(after, before))
+        if (after != before) {
+            BaopuWorkspace.rememberPrevious(context, before)
+            RunLog.log(KernelAudit.workspace(after, before))
+        }
     }
 }
 
-/** 「在哪儿开新会话」的三种去处（第四百三十四批单入口的入参形态）。 */
+/** 「在哪儿开新会话」的三种去处（第四百三十四批单入口的入参形态；1339 加第四种＝仅 App 私有）。 */
 internal sealed class NewSessionWhere {
     /** 就在当前工作区开，不碰设置。 */
     object Stay : NewSessionWhere()
 
     /** 回到默认工作区（`Download/证道` 那一格，mode=default）。 */
     object DefaultWorkspace : NewSessionWhere()
+
+    /**
+     * 切到「仅 App 私有」（mode=private）。
+     *
+     * 1339 为什么需要这一支：从一个私有工作区切走之后，「切回」必须能把 mode 也还原。
+     * 只按路径走 [Folder] 的话，私有目录不在共享存储下 ⇒ `isValidCustom` 判非法 ⇒
+     * 点「切回」只弹一句"这个路径不能当工作区"——那就是点了没反应。
+     */
+    object PrivateWorkspace : NewSessionWhere()
 
     /** 切到某个文件夹再开（切不成 ⇒ 不开，并让人知道）。 */
     data class Folder(val path: String) : NewSessionWhere()

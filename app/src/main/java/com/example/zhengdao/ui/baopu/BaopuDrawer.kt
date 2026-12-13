@@ -306,6 +306,63 @@ private fun WorkspaceTruthRow(wsTruth: WorkspaceTruthNotice) {
 }
 
 /**
+ * 「切回 <上一个工作区>」那一行（1339）。
+ *
+ * 三件事写在这里，别在别处再判一遍：
+ * 1. 能切 ⇒ 整行可点，走 [onPreviousWorkspace]（页面交给 434 批那个唯一入口）；
+ * 2. 目录没了 ⇒ **不挂 clickable**，右侧明写「已不可用」＋一行「这个文件夹已经不在了」——
+ *    判据 R3 要的是"不给假按钮"，而不是"点了弹一句没切成功"；
+ * 3. 没记录 ⇒ 本函数根本不会被调用（[previous] 为 null，整行不画）。
+ *
+ * 行高与圆角沿用 [DrawerItem] 的那套（v1.4 §3.8），但只有一行字，所以压缩到 48dp 下限。
+ */
+@Composable
+private fun PreviousWorkspaceRow(row: PrevWorkspaceRow, onBack: (PrevWorkspaceRow) -> Unit) {
+    val available = row.state == PrevWorkspaceState.AVAILABLE
+    val ink = if (available) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = BAO_ROW_MIN_HEIGHT_DP.dp)
+            .clip(BaoChipShape)
+            // 目录没了就**真的不挂点击**：留一个"能按但没用"的入口，就是 1307 走查里那条形状。
+            .then(if (available) Modifier.clickable { onBack(row) } else Modifier)
+            .padding(horizontal = BAO_LIST_INSET_DP.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = row.label,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = if (available) FontWeight.Medium else FontWeight.Normal,
+                color = ink,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            if (!available) {
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = stringResource(R.string.baopu_prev_ws_unavailable),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = ink,
+                    maxLines = 1,
+                )
+            }
+        }
+        if (!available) {
+            Text(
+                text = stringResource(R.string.baopu_prev_ws_gone),
+                style = MaterialTheme.typography.labelSmall,
+                color = ink,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+/**
  * 工作区一行（文件夹行）。
  *
  * 显示什么由纯函数算好了交进来（W1：只有末级名，完整路径不进这一行）：
@@ -531,6 +588,15 @@ internal fun BaopuDrawer(
     // 原来它跟在 onSessionLibraryChanged（有默认值）之后，故与 onPurgeSession 之后的位置对调。
     modifier: Modifier = Modifier,
     /**
+     * 1339（1315·补）：**上一个工作区**那一行（`切回 X`）。
+     *
+     * null ＝ 没记录过／就是当前这一个 ⇒ 整行不画（R5：三种状态都要有可见结果，
+     * "没有上一个"的可见结果就是**不出现**一颗空按钮）。
+     */
+    previous: PrevWorkspaceRow? = null,
+    /** 点「切回 X」：交回页面走 434 批那个唯一入口（抽屉不自己切工作区）。 */
+    onPreviousWorkspace: (PrevWorkspaceRow) -> Unit = {},
+    /**
      * 工作区树还在 IO 上算（第二百六十四批）：只在树区画一行「读取中…」，
      * 不让「还没读到」跟「一个工作区都没有」长成同一个空态。
      * 有旧树时不置 true（重读保留旧值，不闪）。
@@ -669,6 +735,9 @@ internal fun BaopuDrawer(
                 ),
             )
         }
+        // 1339：「切回 <上一个工作区>」——只在刚切过一次之后出现，**只记一层**（再切一次就指向最近那个）。
+        // 位置：工作区小节标题下、树行上面——它是"回刚才那儿"的动作，不该混进树里假装是一个工作区。
+        previous?.let { row -> PreviousWorkspaceRow(row = row, onBack = onPreviousWorkspace) }
         nodes.forEach { node ->
             WorkspaceRow(
                 node = node,

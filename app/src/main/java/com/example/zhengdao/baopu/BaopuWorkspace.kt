@@ -145,6 +145,29 @@ object BaopuWorkspace {
         return true
     }
 
+    // ── 1339（1315·补）：上一个工作区 ────────────────────────────────────────
+    //
+    // 口径（用户 2026-12-13）：切走之前**只记一层**——就记那条路径，不记会话；
+    // 再切一次就覆盖掉，不做历史栈（历史栈＝"切回"永远指不准"刚才那个"，越攒越长，抽屉变成一堆假入口）。
+    //
+    // 为什么只记路径、不记 mode：mode 能从路径反推（＝私有根／＝默认根／其余＝自定义），
+    // 多存一个 mode 就多一处可能跟路径打架的真相。反推在 `prevWorkspaceWhere` 那个纯函数里做。
+    private const val KEY_PREV_PATH = "baopu_ws_prev_path"
+
+    /** 上一个工作区的路径；没记录过 ⇒ null。 */
+    internal fun previousPath(ctx: Context): String? =
+        AppPrefs.prefs(ctx).getString(KEY_PREV_PATH, null)
+
+    /**
+     * 记下「上一个工作区」：**覆盖写**，永远只有一层（一个键，没有下标、没有 Set）。
+     *
+     * 调用点只有 [com.example.zhengdao.ui.baopu.BaopuNewSession] 里那一处——**工作区真的换了地方**
+     * 才调（路径没动就记，会产出"点了也不会动"的假按钮，判据 R5 禁的就是这个形状）。
+     */
+    internal fun rememberPrevious(ctx: Context, path: String) {
+        AppPrefs.prefs(ctx).edit { putString(KEY_PREV_PATH, path.trimEnd('/')) }
+    }
+
     private fun mode(ctx: Context): String =
         AppPrefs.prefs(ctx).getString(KEY_MODE, "default") ?: "default"
 

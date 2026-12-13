@@ -326,3 +326,95 @@ internal fun highlightOf(node: DrawerWorkspaceNode): Highlight =
 /** 一行会话该用哪种高亮。 */
 internal fun highlightOf(row: DrawerSessionRow): Highlight =
     if (row.isCurrent) Highlight.SESSION_CURRENT else Highlight.NONE
+
+// ── 1339（1315·补）：「切回 <上一个工作区>」那一行 ─────────────────────────
+
+/**
+ * 「切回 X」这一行落在它自己身上的两支（判据 R5 的三种可见结果里，前两支在这里）。
+ *
+ * 第三支（"没有上一个"）**故意不设常量**：那种情况下整行不出现——不画一颗"点了没反应"
+ * 的空按钮。状态机只有"能切"和"目录没了"，第三支由"行不存在"表达，免得抽屉里多一个
+ * 只用来隐藏自己的枚举值。
+ */
+internal enum class PrevWorkspaceState {
+    /** 目录还在：这一行可点，点下去真的切回去。 */
+    AVAILABLE,
+
+    /** 目录已经不存在（R3）：明写「已不可用」，**不给点击**（不假按钮）。 */
+    MISSING,
+}
+
+/**
+ * 抽屉里「切回 X」这一行的数据（纯函数 [previousWorkspaceRow] 算好，抽屉只画）。
+ *
+ * @param label 成品文字（「切回 男性」——模板从 strings.xml 取，名字走 W1 的末级名口径）
+ * @param path  切回去的目标路径（点了交给 [prevWorkspaceWhere] 决定怎么切）
+ */
+internal data class PrevWorkspaceRow(
+    val label: String,
+    val path: String,
+    val state: PrevWorkspaceState,
+)
+
+/** 抽屉算这一行要先读到的事实：记下来的路径，以及那个目录此刻在不在。 */
+internal data class PrevWorkspaceView(
+    val path: String,
+    val exists: Boolean,
+)
+
+/**
+ * 「切回 X」这一行该不该出现、写成什么（判据 R1／R3／R5 的本体，JVM 直测）。
+ *
+ * 三条不出现的理由，各防一种假按钮：
+ * 1. 没记录过（第一次装、或从没切过）⇒ 没有"上一个"可说；
+ * 2. 记录的就是当前工作区 ⇒ 点下去屏幕不会变（纯函数先拦掉，别让 UI 自己去比）；
+ * 3. 空路径（SP 被写脏）⇒ 不许拿空串去拼一行字。
+ *
+ * @param exists 目录此刻在不在（文件系统只在 IO 上问，这里只收结论）；false ⇒ [PrevWorkspaceState.MISSING]
+ * @param currentPath 当前工作区实路径（与 [prevPath] 同一口径比较，尾斜杠不算两个目录）
+ * @param privatePath 私有根（只用来认"上一个就是 App 私有"，那行不该显示成 `workspace`）
+ * @param backTemplate 「切回 %1$s」（本函数替掉占位符，与抽屉那张相对时间的做法同源）
+ * @param privateLabel 私有模式的显示名
+ */
+internal fun previousWorkspaceRow(
+    prevPath: String?,
+    exists: Boolean,
+    currentPath: String,
+    privatePath: String,
+    backTemplate: String,
+    privateLabel: String,
+): PrevWorkspaceRow? {
+    if (prevPath.isNullOrBlank()) return null
+    if (currentPath.isNotBlank() && groupKey(prevPath) == groupKey(currentPath)) return null
+    val name = if (isPrivateRoot(prevPath, privatePath)) privateLabel else folderLeafName(prevPath)
+    return PrevWorkspaceRow(
+        label = backTemplate.replace("%1\$s", name),
+        path = prevPath,
+        state = if (exists) PrevWorkspaceState.AVAILABLE else PrevWorkspaceState.MISSING,
+    )
+}
+
+/** 这条路径是不是「仅 App 私有」那个根（只比路径，尾斜杠不算两个目录）。 */
+private fun isPrivateRoot(path: String, privatePath: String): Boolean =
+    privatePath.isNotBlank() && groupKey(path) == groupKey(privatePath)
+
+/**
+ * 「切回」该走哪一条腿（纯函数）：私有根 ⇒ [NewSessionWhere.PrivateWorkspace]，
+ * 默认目录 ⇒ [NewSessionWhere.DefaultWorkspace]，其余 ⇒ [NewSessionWhere.Folder]。
+ *
+ * 为什么私有根必须单列一支：私有目录在 App 外部私有区（不在共享存储下），
+ * 按 [NewSessionWhere.Folder] 走会被 `isValidCustom` 判非法 ⇒ 点「切回」只弹一句失败，
+ * 屏幕上什么都没变——正是判据 R5 禁的"点了没反应"。
+ *
+ * 三条腿都落回 `BaopuNewSession.open` 这**同一个入口**（434 批）：
+ * 「切回」不是第二条切工作区的路，只是它的一次调用。
+ */
+internal fun prevWorkspaceWhere(
+    prevPath: String,
+    defaultPath: String,
+    privatePath: String,
+): NewSessionWhere = when {
+    isPrivateRoot(prevPath, privatePath) -> NewSessionWhere.PrivateWorkspace
+    groupKey(prevPath) == groupKey(defaultPath) -> NewSessionWhere.DefaultWorkspace
+    else -> NewSessionWhere.Folder(prevPath)
+}

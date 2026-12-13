@@ -780,6 +780,12 @@
     <string name="baopu_switch_ws_from_body">Current workspace: %1$s\nSwitching to: %2$s\n\nSwitching starts a new session in that folder; the current session stays open, and existing sessions stay in their own workspaces.</string>
     <string name="baopu_switch_ws_here_title">Current workspace</string>
     <string name="baopu_switch_ws_here_body">Already in “%1$s”; nothing to switch.\n%2$s\n\nNew sessions and artifacts land in this folder; this does not jump you to another page.</string>
+    <!-- 1339 (1315 follow-up): after a switch the drawer offers “Back to &lt;previous workspace&gt;”.
+         One layer only — switching again repoints it at the most recent one, it is not a history stack.
+         If that folder is gone, it says “Unavailable” and is not tappable. -->
+    <string name="baopu_prev_ws_back">Back to %1$s</string>
+    <string name="baopu_prev_ws_unavailable">Unavailable</string>
+    <string name="baopu_prev_ws_gone">That folder no longer exists</string>
     <!-- 1315 (walkthrough round 3 item 3): long-press and right-swipe open the same menu; delete is last and red. -->
     <string name="baopu_session_menu_hint">Long-press or swipe right on this row to open this menu. Delete only moves it to Trash; messages and artifacts stay.</string>
     <string name="baopu_session_menu_rename">Rename…</string>
