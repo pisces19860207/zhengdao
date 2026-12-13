@@ -2,6 +2,7 @@ package com.example.zhengdao.baopu.state.motion
 
 import java.io.File
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -81,7 +82,9 @@ class MotionSourceAssertTest {
     @Test
     fun consumesGeometryKernelNotReimplement() {
         val code = allCode()
-        assertTrue("须调 PoseValidity", code.contains("PoseValidity.check"))
+        // 901 收口：动作包不许直调 655，只许走姿态出口闸（闸内一次 PoseValidity.check 含 selfCollisions）。
+        assertTrue("须走姿态出口闸", code.contains("PoseOutputGate.emit("))
+        assertFalse("绕过路径：动作包不许直调 655", code.contains("PoseValidity.check("))
         assertTrue("须调 Reachability", code.contains("Reachability.ofChain"))
         assertTrue("四项缺口要接 Reachability，不可只用 PoseValidity", !code.contains("// TODO reach"))
     }

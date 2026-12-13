@@ -58,10 +58,14 @@ object MotionKeyframes {
     /**
      * 退档解析：从目标强度档逐级下降，直到四项全过（下限＝站立基准档）。
      * 返回值含 demotedFrom（目标档，仅在退档时非空）与派生出的输出档位。
+     *
+     * 第九百零一批：这里是**姿态的唯一出口**。四项没过（含自碰撞判不了）就抛错，
+     * 不产出 KeyPose——"未过 ⇒ 不许输出"是拦，不是提示。
      */
     internal fun resolve(spec: KeySpec): KeyPose {
         val actual = demote(spec.targetIntensity, spec.action)
         val checks = FrameCheckEval.evaluate(actual, spec.action)
+        require(checks.allOk) { "姿态未过四项检查，不许输出：${spec.action}/${spec.label}（${checks.render()}）" }
         val jointLevel = actual
         val spineLevel = if (spec.spineFocus) actual else STAND_INTENSITY
         val (left, right) = deriveLegLevels(jointLevel, spec.support, spec.swing)
