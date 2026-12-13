@@ -75,8 +75,18 @@ object ProxyLegality {
         return out
     }
 
-    /** 无非法项即为合法（NOT_PROVEN 不算红，也不算绿证据）。 */
-    fun allLegal(readings: List<LegalityReading>): Boolean = illegalCount(readings) == 0
+    /**
+     * 无明确非法项即为真：只看有没有 ILLEGAL，NOT_PROVEN 不算红（也不算绿证据）。
+     * 这是「没有明确非法」，不是「全部证明合法」；后者见 [allProven]。
+     */
+    fun noIllegal(readings: List<LegalityReading>): Boolean = illegalCount(readings) == 0
+
+    /**
+     * 全部读数都已证明合法才为真：要求每条都是 LEGAL。
+     * NOT_PROVEN ⇒ false（未证明不等于已证明）；ILLEGAL 当然 false。
+     */
+    fun allProven(readings: List<LegalityReading>): Boolean =
+        readings.all { it.state == LegalityState.LEGAL }
 
     fun illegalCount(readings: List<LegalityReading>): Int = readings.count { it.state == LegalityState.ILLEGAL }
 

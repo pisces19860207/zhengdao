@@ -53,7 +53,8 @@ class ProxyLegalityTest {
         // 两心放在两连杆链（3＋4）的可达带 [1,7] 内，免得把「够不着」误当成「分离就该全绿」。
         // 球心抬到 y＝1cm（半径 1）⇒ 最低点恰贴地：655 穿地判据是 `lowest < groundY`，贴地不算穿。
         val rs = check(proxies(sphereOnGround("a", 2.0), sphereOnGround("b", 6.0)))
-        assertTrue(rs.joinToString("\n") { "${it.proxyId}/${it.item}=${it.state}" }, ProxyLegality.allLegal(rs))
+        assertTrue(rs.joinToString("\n") { "${it.proxyId}/${it.item}=${it.state}" }, ProxyLegality.noIllegal(rs))
+        assertTrue("四项全绿就该全部已证明", ProxyLegality.allProven(rs))
         assertEquals(0, ProxyLegality.illegalCount(rs))
     }
 
@@ -67,7 +68,8 @@ class ProxyLegalityTest {
             assertEquals(ViolationUnit.MILLIMETRE, r.unit)
             assertEquals("当事另一方要点名", if (id == "a") "b" else "a", r.other)
         }
-        assertFalse(ProxyLegality.allLegal(rs))
+        assertFalse(ProxyLegality.noIllegal(rs))
+        assertFalse("有非法项就不可能全部已证明", ProxyLegality.allProven(rs))
     }
 
     @Test
@@ -75,7 +77,7 @@ class ProxyLegalityTest {
         val ps = proxies(sphereOnGround("a", 2.0), sphereOnGround("b", 3.5))
         val rs = check(ps, adjacent = setOf("a" to "b"))
         assertEquals(LegalityState.LEGAL, reading(rs, "a", LegalityItem.SELF_COLLISION).state)
-        assertTrue(ProxyLegality.allLegal(rs))
+        assertTrue(ProxyLegality.noIllegal(rs))
     }
 
     @Test
@@ -148,9 +150,28 @@ class ProxyLegalityTest {
         )
         val r = reading(rs, "a", LegalityItem.REACH)
         assertTrue("长链只能给三态之一：$r", r.state in listOf(LegalityState.LEGAL, LegalityState.NOT_PROVEN))
-        assertEquals("NOT_PROVEN 不算非法", r.state == LegalityState.LEGAL || r.state == LegalityState.NOT_PROVEN, ProxyLegality.allLegal(rs))
+        assertEquals(
+            "NOT_PROVEN ⇒ noIllegal=true、allProven=false；全 LEGAL ⇒ 两者皆真：$r",
+            true to (r.state == LegalityState.LEGAL),
+            ProxyLegality.noIllegal(rs) to ProxyLegality.allProven(rs),
+        )
     }
 
+    /** 名字分野的三组直接构造读数，不依赖采样结果：全绿／含未证明／含非法。 */
+    @Test
+    fun `noIllegal与allProven三组读数_名字不再一词两义`() {
+        fun reading(state: LegalityState) = LegalityReading(
+            proxyId = "a", item = LegalityItem.REACH, state = state,
+            amountMilli = 0, unit = ViolationUnit.MILLIMETRE,
+            other = "", detail = "", assumption = "", note = "",
+        )
+        val allGreen = listOf(reading(LegalityState.LEGAL), reading(LegalityState.LEGAL))
+        val withNotProven = listOf(reading(LegalityState.LEGAL), reading(LegalityState.NOT_PROVEN))
+        val withIllegal = listOf(reading(LegalityState.LEGAL), reading(LegalityState.ILLEGAL))
+        assertEquals("全 LEGAL ⇒ (true,true)", true to true, ProxyLegality.noIllegal(allGreen) to ProxyLegality.allProven(allGreen))
+        assertEquals("含 NOT_PROVEN ⇒ (true,false)", true to false, ProxyLegality.noIllegal(withNotProven) to ProxyLegality.allProven(withNotProven))
+        assertEquals("含 ILLEGAL ⇒ (false,false)", false to false, ProxyLegality.noIllegal(withIllegal) to ProxyLegality.allProven(withIllegal))
+    }
 
     @Test
     fun `等价性_686说的非法条数等于655自己说的条数`() {
