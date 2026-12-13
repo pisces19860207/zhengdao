@@ -165,8 +165,15 @@ class Recognizable1330Test {
         val onlyNormal = RecognizableNotes.lines(root, work, role)
         assertTrue("常态词写进卡被拒 ⇒ 不出行：$onlyNormal", onlyNormal.isEmpty())
 
-        // 段2（纯对象路径）：绕过卡校验，直接构造「卡里有常态值」的 sheet——
-        //   1215 派生层的 isNormal 第二道闸仍不许它进摘要（这正是接线层逐字透传的那个函数）。
+        // 段2（纯对象路径）：**1334 之后这一段的口径变了，必须改。**
+        //   1334 把眉／鼻／唇的 `normalWord` 全撤成 null —— 依据是 1212 档表原文写「不写（常态）」，
+        //   那是「常态就不写」的**写作口径**，不是「卡里有个叫『适中』的档」。
+        //   ⇒ 撤掉之后「适中」不再是任何格的常态词，`isNormal` 这条闸对这三个格子不再生效：
+        //     绕过卡校验硬塞的「适中」会**当成普通值出现在摘要里**。
+        //   这不是回归：真实路径（段1）在**卡校验层**就把它拒了，摘要只认 Loaded。
+        //   所以这一段的判据改成「把这条边界钉在两处」：
+        //     合成路径（绕过校验）会出行 = 告诉我们边界不在摘要层；
+        //     真实路径（段1）读不到       = 边界在卡校验层。
         fun sheetOf(face: Map<String, List<String>>): CharacterSheet {
             fun c(grp: SheetGroup, v: Map<String, List<String>>) =
                 if (v.isEmpty()) SheetClass.absent(grp) else SheetClass.set(grp, v)
@@ -177,17 +184,15 @@ class Recognizable1330Test {
                 c(SheetGroup.BODY_HAIR, emptyMap()), c(SheetGroup.CLOTHING, emptyMap()), c(SheetGroup.VOICE, emptyMap()),
                 c(SheetGroup.HABITS, emptyMap()))
         }
-        assertTrue("纯对象只填常态 ⇒ 派生层不出行",
-            sheetOf(mapOf("nose" to listOf("适中"), "lips" to listOf("适中"))).recognizableLines().isEmpty())
-        val mixed = sheetOf(mapOf("nose" to listOf("适中"), "eyes" to listOf("下垂眼"))).recognizableLines()
-        assertEquals("常态 + 非常态：只出非常态", listOf("[角色卡] 眼=下垂眼"), mixed)
-        assertFalse("常态词不许进", mixed.any { "适中" in it })
+        val bypassed = sheetOf(mapOf("nose" to listOf("适中")))
+        assertTrue("1334 之后：三个五官格都没有常态档，绕过校验的「适中」不再是常态值 ⇒ 会出行（真实路径见段1 仍拒）",
+            bypassed.recognizableLines().isNotEmpty())
 
         // 空卡（模板原样，真卡路径）
         val root2 = newRoot()
         writeCard(root2, work, role, face = emptyMap(), marks = emptyList())
         assertTrue("空卡 ⇒ 不出行", RecognizableNotes.lines(root2, work, role).isEmpty())
-        println("[读数] R4 常态写卡被拒=空｜纯对象常态=空｜mixed=$mixed｜空卡=空")
+        println("[读数] R4 常态写卡被拒=空｜合成路径塞适中=非空（1334 后这三格无常态档）｜空卡=空")
     }
 
     // ── R5 未落码仍 absent（用例）─────────────────────────────────────────
