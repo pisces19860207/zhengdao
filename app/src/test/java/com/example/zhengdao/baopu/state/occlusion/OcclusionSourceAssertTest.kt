@@ -7,9 +7,12 @@
 // F1 夹具「重写相交算法⇒红」以源码注入形态常驻：把 Gjk.distance 换成自写求交，闸必须红。
 package com.example.zhengdao.baopu.state.occlusion
 
+import com.example.zhengdao.baopu.ReportFixtures
+
 import com.example.zhengdao.SrcRoots
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -116,13 +119,21 @@ class OcclusionSourceAssertTest {
     fun `R7_交付报告首行DONE`() {
         val report = File(repoRoot(), reportRel)
         assertTrue("缺交付报告：$reportRel", report.isFile)
-        val first = report.readText().split("\n").firstOrNull()?.trim().orEmpty()
-        assertTrue("报告首行须以 DONE 起头，实为「$first」", first.startsWith("DONE"))
+        // 1340 收口：首行判定走同一条生产断言（只认 DONE 或 DONE 起头；DONE? 必红）。
+        ReportFixtures.assertDoneFirstLine(report)
     }
 
     @Test
     fun `R7_负例自检_非DONE首行必红`() {
-        assertFalse("TODO 起头不该算 DONE", "TODO · 未完成".trim().startsWith("DONE"))
+        // 1340 收口：负例不再自检 Kotlin 的 startsWith，而是**真造一份首行非 DONE 的临时报告**、
+        // 让生产断言去跑它 —— 必须抛。
+        val tmp = File.createTempFile("occlusion-r7-bad", ".md")
+        try {
+            tmp.writeText("DONE? · 这不是交付\n\n## 正文\n", Charsets.UTF_8)
+            assertThrows(AssertionError::class.java) { ReportFixtures.assertDoneFirstLine(tmp) }
+        } finally {
+            tmp.delete()
+        }
     }
 
     // ── 结构锁：三档＋四侧 ─────────────────────────────────────────
