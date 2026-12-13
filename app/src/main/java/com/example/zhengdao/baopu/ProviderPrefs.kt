@@ -78,6 +78,13 @@ internal object ProviderPrefs {
     private val KEY_LOCK = Any()
 
     /**
+     * 1341①：最近一次 [saveKeyPool] 的写回结果——「密文已存」与「明文已清」两件事分开存。
+     * internal 仅供判据/上层观察（Key 原文从不进这里，只有布尔）；写发生在 KEY_LOCK 内。
+     */
+    @Volatile
+    internal var lastKeySaveOutcome: KeySaveOutcome? = null
+
+    /**
      * 同步落盘写入/删除并拿布尔确认——1329 的核心修复。
      *
      * AndroidX KTX `edit {}` 走 `apply()`（异步），回读读到的是进程内存新值，不代表落盘；
@@ -188,7 +195,8 @@ internal object ProviderPrefs {
         val resumedIncomplete = ProviderKeyMigrateSafe.isIncomplete(ledgerRaw)
         var ledger = ProviderKeyMigrateSafe.ledgerStart(keyNames.size)
         // 开跑先把账本写成 INCOMPLETE；崩在任意格 ⇒ 下次启动 isIncomplete 为真、能识别。
-        commitPut(context, SECURE_FILE, KeyMigrateLedger.KEY, ledger.encode())
+        // 1341③：拿 commit 的布尔确认——账本写失败不再静默，收尾时并入报告的 ledgerCommitted。
+        val startCommitted = commitPut(context, SECURE_FILE, KeyMigrateLedger.KEY, ledger.encode())
         val tally = KeyTally()
         val failures = mutableListOf<KeyFail>()
         for (keyName in keyNames) {
@@ -210,8 +218,9 @@ internal object ProviderPrefs {
             ledger = ProviderKeyMigrateSafe.ledgerAdvance(ledger, result == SlotResult.MIGRATED)
         }
         // 全部处理完（含失败格）落 COMPLETE：失败格明文仍在，下轮按全量重扫再迁。
-        commitPut(context, SECURE_FILE, KeyMigrateLedger.KEY, ProviderKeyMigrateSafe.ledgerFinish(ledger).encode())
-        KeyMigrationReport(tally, failures, resumedIncomplete)
+        // 1341③：收尾账本同样拿确认，开跑/收尾两处都成功才算账本落成，否则报告标记未确认。
+        val finishCommitted = commitPut(context, SECURE_FILE, KeyMigrateLedger.KEY, ProviderKeyMigrateSafe.ledgerFinish(ledger).encode())
+        KeyMigrationReport(tally, failures, resumedIncomplete, ProviderKeySaveTail.ledgerCommitted(startCommitted, finishCommitted))
     }
 
     /** 当前通道（BaopuRuntime.provider() 的实现细节都委托到这里）。 */
@@ -315,12 +324,16 @@ internal object ProviderPrefs {
         // 1329（日常保存同此风险）：写密文、清旧明文分处两个文件，先 commit 密文拿落盘确认，
         // 确认成功才抹明文；顺序反了/未确认就抹 ⇒ 「旧明文没了、新密文未落」⇒ 丢 Key。
         if (!commitPut(context, SECURE_FILE, keysOf(id), blob)) return@synchronized
+        // 1341①：旧明文两格的抹除同样要同步落盘确认（commitRemove），不再用 p.edit{remove}
+        // 的 apply 异步——否则磁盘上旧明文可能还在。两格各自拿布尔，交给内核分别记：
+        // 「密文已存」是上一行的 commitPut，「明文已清」是下面两次 commitRemove，两件事不合并。
+        val legacyClear = commitRemove(context, FILE, keyOf(id))
+        val poolClear = commitRemove(context, FILE, keysOf(id))
+        // 「密文已存」与「明文已清」分别记：存成两字段的 outcome（不是合并的一个 bool），
+        // 供上层/判据读出；明文没清不等于保存失败，但绝不能被当成「全部落定」。
+        lastKeySaveOutcome = ProviderKeySaveTail.outcome(true, legacyClear, poolClear)
         p.edit {
             putInt(cursorOf(id), if (kept.isEmpty()) 0 else cursor.mod(kept.size))
-            // 明文文件的两格都抹：老格 + 池子格（后者迁移后本应已清，这里是兜底——
-            // 将来若有调用方绕过 keyPoolRead 直接写，也不该在明文文件里留下 Key 池）。
-            remove(keyOf(id))
-            remove(keysOf(id))
         }
         Unit
     }
@@ -331,12 +344,12 @@ internal object ProviderPrefs {
      * @return false = 空串／这把已在池里／池子到 [KeyPool.MAX_KEYS] 上限／**这一格读坏了**
      *   （坏池一律「一个字都不写」，理由由 [poolWriteRefusal] 交给调用方）
      */
-    fun addKey(context: Context, id: String, key: String): Boolean {
+    fun addKey(context: Context, id: String, key: String): Boolean = synchronized(KEY_LOCK) {
         val read = keyPoolRead(context, id)
-        if (poolWriteRefusal(read) != null) return false
+        if (poolWriteRefusal(read) != null) return@synchronized false
         val pool = read.entriesOrEmpty()
         val next = KeyPool.add(pool, key)
-        if (next.size == pool.size) return false
+        if (next.size == pool.size) return@synchronized false
         saveKeyPool(context, id, next, keyCursor(context, id))
         // 1244：Key 入池成功即投行，handle 用 providerId（id）——key 原文永不进绑定表。
         // 1257：返回值必须处理——池子已写进 SP（操作成功），但归属没记上要留回执，不许静默。
@@ -352,33 +365,33 @@ internal object ProviderPrefs {
             )
             else -> Unit // 归属已记
         }
-        return true
+        return@synchronized true
     }
 
     /** 删一把（按原文精确匹配）。 */
-    fun removeKey(context: Context, id: String, key: String): Boolean {
+    fun removeKey(context: Context, id: String, key: String): Boolean = synchronized(KEY_LOCK) {
         val read = keyPoolRead(context, id)
-        if (poolWriteRefusal(read) != null) return false
+        if (poolWriteRefusal(read) != null) return@synchronized false
         val pool = read.entriesOrEmpty()
         val next = KeyPool.remove(pool, key)
-        if (next.size == pool.size) return false
+        if (next.size == pool.size) return@synchronized false
         saveKeyPool(context, id, next, keyCursor(context, id))
-        return true
+        return@synchronized true
     }
 
     /**
      * 禁用／解禁一把（**只有用户点**：401 自动置位的禁用，引擎永不自己解开）。
      * 解禁顺带清掉它的冷却——用户既然说"这把还能用"，就别再拿旧冷却挡它。
      */
-    fun setKeyDisabled(context: Context, id: String, index: Int, disabled: Boolean): Boolean {
+    fun setKeyDisabled(context: Context, id: String, index: Int, disabled: Boolean): Boolean = synchronized(KEY_LOCK) {
         val read = keyPoolRead(context, id)
-        if (poolWriteRefusal(read) != null) return false
+        if (poolWriteRefusal(read) != null) return@synchronized false
         val pool = read.entriesOrEmpty()
-        if (index !in pool.indices) return false
+        if (index !in pool.indices) return@synchronized false
         val next = KeyPool.setDisabled(pool, index, disabled)
             .mapIndexed { i, e -> if (i == index && !disabled) e.copy(cooldownUntil = 0L) else e }
         saveKeyPool(context, id, next, keyCursor(context, id))
-        return true
+        return@synchronized true
     }
 
     /**
@@ -391,24 +404,24 @@ internal object ProviderPrefs {
      * - [KeyRotation.Rotated]：处罚这把（429 冷却 60s／403·额度 5min／401 禁用）＋给出下一把；
      * - [KeyRotation.Exhausted]：处罚完这把之后没有可用的了 ⇒ 带一句可读提示（不静默重试）。
      */
-    fun rotateAfterFailure(context: Context, id: String, usedKey: String, rawError: String): KeyRotation {
+    fun rotateAfterFailure(context: Context, id: String, usedKey: String, rawError: String): KeyRotation = synchronized(KEY_LOCK) {
         val outcome = KeyPool.classify(rawError)
-        if (outcome == KeyPool.Outcome.NOT_ABOUT_KEY) return KeyRotation.NotKeyRelated
+        if (outcome == KeyPool.Outcome.NOT_ABOUT_KEY) return@synchronized KeyRotation.NotKeyRelated
         val p = prefs(context)
         val pool = KeyPool.migrate(readKeySlot(context, keysOf(id)), readKeySlot(context, keyOf(id)))
-        if (pool.isEmpty()) return KeyRotation.NotKeyRelated
+        if (pool.isEmpty()) return@synchronized KeyRotation.NotKeyRelated
         val now = System.currentTimeMillis()
         // 失败的就是"刚刚带出去的那把"：按原文定位；对不上（用户刚改过池子）⇒ 用当前游标那把。
         val byKey = pool.indexOfFirst { it.key == usedKey.trim() }
         val index = if (byKey >= 0) byKey else KeyPool.activeIndex(pool, p.getInt(cursorOf(id), 0), now)
-        if (index < 0) return KeyRotation.Exhausted(KeyPool.allUnavailableNotice(pool, now))
+        if (index < 0) return@synchronized KeyRotation.Exhausted(KeyPool.allUnavailableNotice(pool, now))
         val (punished, next, key) = KeyPool.rotate(pool, index, outcome, now)
         if (next < 0 || key == null) {
             saveKeyPool(context, id, punished, index)
-            return KeyRotation.Exhausted(KeyPool.allUnavailableNotice(punished, now))
+            return@synchronized KeyRotation.Exhausted(KeyPool.allUnavailableNotice(punished, now))
         }
         saveKeyPool(context, id, punished, next)
-        return KeyRotation.Rotated(key)
+        return@synchronized KeyRotation.Rotated(key)
     }
 
     /** 换 Key 的三种结论（见 [rotateAfterFailure]；`Rotated` 里是**原文** Key，只在内存里传）。 */

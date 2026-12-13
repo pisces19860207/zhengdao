@@ -57,6 +57,11 @@ internal data class KeyMigrationReport(
     val tally: KeyTally,
     val failures: List<KeyFail>,
     val resumedIncomplete: Boolean,
+    /**
+     * 1341③：开跑/收尾两处账本 commitPut 的落盘确认。
+     * false = 账本没写成，「账本已记」不成立——报告必须看得出来，不许静默。
+     */
+    val ledgerCommitted: Boolean = true,
 )
 
 /**

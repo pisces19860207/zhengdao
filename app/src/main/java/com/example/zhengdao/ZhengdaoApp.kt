@@ -334,6 +334,8 @@ private fun logKeyMigration(report: KeyMigrationReport) {
     RunLog.log(
         "Key 加密迁移计数｜成功 ${report.tally.migrated}／跳过 ${report.tally.skipped}／" +
             "失败 ${report.tally.failed}${if (report.resumedIncomplete) "｜续跑未完成迁移" else ""}" +
+            // 1341③：账本两处 commitPut 任一没确认就明说「账本未落成」，不再当成「账本已记」。
+            "${if (!report.ledgerCommitted) "｜账本未落成" else ""}" +
             report.failures.joinToString("") { f -> "｜${f.slot}:${f.kind}" },
     )
 }
