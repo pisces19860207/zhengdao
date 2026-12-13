@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>交付报告</title><style>
+:root{--fg:#1a1a1a;--muted:#5b6470;--bg:#ffffff;--line:#e3e7ec;--accent:#0b63c5;
+--code-bg:#f5f7fa;--warn-bg:#fff8e6;--warn-line:#e6b445;--ok:#177245;--bad:#b3261e;}
+*{box-sizing:border-box}
+body{margin:0;padding:0;background:#eef1f5;color:var(--fg);
+font:15px/1.75 -apple-system,"Segoe UI","Noto Sans SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:1040px;margin:0 auto;background:var(--bg);padding:48px 56px 72px;
+box-shadow:0 1px 3px rgba(16,24,40,.08),0 12px 32px rgba(16,24,40,.06)}
+h1{font-size:27px;line-height:1.35;margin:0 0 18px;padding-bottom:14px;border-bottom:3px solid var(--accent)}
+h2{font-size:21px;margin:38px 0 14px;padding-left:11px;border-left:4px solid var(--accent)}
+h3{font-size:17px;margin:26px 0 10px;color:#243447}
+h4{font-size:15px;margin:20px 0 8px}
+p{margin:10px 0}
+hr{border:0;border-top:1px solid var(--line);margin:34px 0}
+a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(11,99,197,.3)}
+code{font-family:"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace;font-size:13px;
+background:var(--code-bg);border:1px solid var(--line);border-radius:4px;padding:1px 5px}
+pre{background:#0f1720;color:#dbe4ee;padding:16px 18px;border-radius:8px;overflow:auto;
+font-size:12.5px;line-height:1.6;margin:14px 0}
+pre code{background:none;border:0;padding:0;color:inherit;font-size:inherit}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:13.5px}
+th,td{border:1px solid var(--line);padding:8px 11px;text-align:left;vertical-align:top}
+th{background:#f2f5f9;font-weight:600;white-space:nowrap}
+tbody tr:nth-child(even){background:#fbfcfd}
+blockquote{margin:16px 0;padding:12px 16px;background:var(--warn-bg);
+border-left:4px solid var(--warn-line);border-radius:0 6px 6px 0}
+blockquote p{margin:6px 0}
+ul,ol{margin:10px 0;padding-left:26px}
+li{margin:5px 0}
+del{color:var(--muted)}
+.meta{color:var(--muted);font-size:13.5px}
+@media print{body{background:#fff}.wrap{box-shadow:none;max-width:none;padding:0}}
+</style></head><body><div class="wrap"><p>DONE · 902 可达性前置闸：接触判定只许从前置闸的 Passed 分支进门；拓扑禁触（嘴-手肘、手-对侧肩胛正中）结构不可达；只判够不着，不碰 901 的穿模。</p>
+<blockquote><p>基线 <code>origin/main = 85bacbd9f</code>（开工与交付前各核一次，未前进）｜分支 <code>feat/reach-guard</code>｜树 <code>wt-902</code>｜报告 <code>docs/批次报告/902-交付-2026-12-13.md</code> 判据沿用工单：R1 接触前有 790 前置（源码断言）· R2 unreachable ⇒ 不可能（用例）· R3 嘴-手肘不可达 · R4 ≥3 组拓扑禁触含手-对侧肩胛 · R5 与 901 正交 · R6 不改 790 · R7 硬规七 · R8 首行 DONE 三条：够不着就是不可能 · 只判可达性不判穿模 · 不改 790</p></blockquote>
+<h2>一、结论（先给能验的）</h2>
+<table><thead><tr><th>工单三件</th><th>落法</th><th>读数</th></tr></thead><tbody><tr><td>① 可达性前置</td><td>新增 <code>state/reachguard/ReachGuard.kt</code>：<code>through()</code> 先跑 <code>precheck()</code>，只有 <code>POSSIBLE</code> 才调接触判定 lambda；<code>precheck()</code> 对区目标<strong>先跑 790</strong>（<code>BearingReach.judge</code>），UNREACHABLE 直接判 IMPOSSIBLE 并给原因，incomplete 记 UNPROVEN 不冒充可达</td><td>源码闸 <code>R1_接触前有790前置</code> 绿；F1 变异「删掉 790 调用」⇒ 红 4 条断言</td></tr><tr><td>② 拓扑禁触</td><td><code>TopologyForbidden.kt</code> 四行表（嘴-双肘、双手-对侧肩胛正中），无序查表；结构 impossibility 不进 790。原因回答「哪段链不够长／哪个关节到不了」由 <code>ReachImpossibility.kt</code> 从 790 的 <code>blockedBy</code>／<code>jointTiers</code>／<code>bestGapMm</code> 翻译</td><td>R3 双肘都 IMPOSSIBLE；R4 表 4 行、含对侧肩胛；F2 变异「嘴-手肘改可达」⇒ 红</td></tr><tr><td>③ 不重复 901</td><td>本包零 <code>selfCollisions</code>、零 <code>PoseOutputGate</code>、零 penetration token；穿模仍只走 901 的姿态出口闸。本包无第二处穿模判据</td><td>R5 源码闸绿；F3 变异「塞一个 selfCollisions」⇒ 红；<code>git diff origin/main -- PoseOutputGate.kt</code> 空</td></tr></tbody></table>
+<p>新增 4 件生产 + 2 件测试（全 <code>internal</code>，零改既有文件）：</p>
+<pre><code>A  app/src/main/java/com/example/zhengdao/baopu/state/reachguard/ReachGuardTypes.kt      （类型层，零浮点）
+A  app/src/main/java/com/example/zhengdao/baopu/state/reachguard/TopologyForbidden.kt     （拓扑禁触表，4 行）
+A  app/src/main/java/com/example/zhengdao/baopu/state/reachguard/ReachImpossibility.kt    （原因翻译）
+A  app/src/main/java/com/example/zhengdao/baopu/state/reachguard/ReachGuard.kt            （唯一前置闸）
+A  app/src/test/java/com/example/zhengdao/baopu/state/reachguard/ReachGuardTest.kt        （行为 16 例）
+A  app/src/test/java/com/example/zhengdao/baopu/state/reachguard/ReachGuardSourceAssertTest.kt（源码闸 13 例）</code></pre>
+<h2>二、三态与原因怎么分</h2>
+<pre><code>1) 点目标（嘴/肘/肩胛等）：先查拓扑表 → 命中即 IMPOSSIBLE（结构上没有可跑的区链，不是采样不足）
+2) 区目标：先跑 790 BearingReach.judge(body, env, zoneId, bearing, distance)
+   - Incomplete          → UNPROVEN（缺什么列什么，不补默认轴）
+   - Judged/UNREACHABLE  → IMPOSSIBLE，原因按 blockedBy 固定序翻译：
+       · REACH_SPAN      → 「哪段链不够长：肩→肘→腕→手 链长三角界…」
+       · LIMIT_EXCEEDED  → 「哪个关节到不了：腕关节已到顶档…」（关节取顶档那一路）
+       · 其余四项        → 「臂链在 … 被卡住：…」（照抄 790 detail，不在本层另判几何）
+   - Judged/REACHABLE/AWKWARD → POSSIBLE
+3) through()：只有 POSSIBLE 才执行 determine()，其它两态连调的机会都不给</code></pre>
+<p>UNPROVEN 是第三种诚实态：790 缺轴或点对目标无区可跑时，不冒充「可达」，也不误报「不可能」。</p>
+<h2>三、判据逐条核验（全部真跑）</h2>
+<table><thead><tr><th>判据</th><th>结果</th><th>证据</th></tr></thead><tbody><tr><td>R1 接触前有 790 前置</td><td>✅</td><td><code>precheckViolations()</code> 源码判据：790 调用在、闸入口在、<code>determine()</code> 不排在 790 之前；负例「无 790」「判定在前」各咬中；<code>ReachGuard.kt</code> 实源绿</td></tr><tr><td>R2 unreachable ⇒ 不可能</td><td>✅</td><td>glans BACK/CONTACT ⇒ IMPOSSIBLE；glans DOWN/FAR ⇒ CHAIN_SPAN 且 detail 含「哪段链不够长」+臂链；合成 LIMIT_EXCEEDED ⇒ JOINT_LIMIT，<code>joint=wrist</code>，detail 含「哪个关节到不了」+腕</td></tr><tr><td>R3 嘴-手肘必须不可达</td><td>✅</td><td>嘴→左肘、嘴→右肘双例 IMPOSSIBLE + <code>TOPOLOGY_MOUTH_ELBOW</code>；反向查表（肘→口）同样命中</td></tr><tr><td>R4 ≥3 组拓扑禁触含手-对侧肩胛</td><td>✅</td><td>表 4 行；左手→右肩胛正中、右手→左肩胛正中都在表且判 IMPOSSIBLE；同侧肩胛不误禁（记 UNPROVEN）；<code>codes()</code> 恰为两码</td></tr><tr><td>R5 与 901 正交</td><td>✅</td><td>本包扫描 <code>selfCollisions/PoseOutputGate/penetration/Penetration</code> 零命中；全局 <code>private fun selfCollisions(</code> 定义仍恰 2 处（790 <code>BearingSampler</code> + 655 <code>PoseValidity</code>），未增第三处；<code>through()</code> 不可能时 <code>determine</code> 调用数 = 0</td></tr><tr><td>R6 不改 790</td><td>✅</td><td><code>git diff origin/main -- state/bearing/</code> 空；5 处 790 算法锚点用全仓唯一 <code>ContentAnchor</code> 逐字命中（<code>Reachability.ofChain(</code>、<code>BearingSampler.evaluate(</code>、<code>fun dirOf(</code>、<code>Bearing6.BACK -&gt; -Vec3.UNIT_Z</code>、<code>private fun selfCollisions(</code>）；F4 变异咬中</td></tr><tr><td>R7 硬规七</td><td>✅</td><td>四件新生产源顶层声明全 <code>internal</code>，<code>publicSurfaceViolations()</code> 带负例（三条公开声明全咬中）；<code>tools/check-public-surface.py</code> 27/27｜28/28 绿</td></tr><tr><td>R8 首行 DONE</td><td>✅</td><td>本报告首行以 <code>DONE · </code> 开头</td></tr></tbody></table>
+<h2>四、变异验证（4/4 红在点名断言，字节复原）</h2>
+<table><thead><tr><th>#</th><th>变异</th><th>实跑结果</th></tr></thead><tbody><tr><td>F1 绕过 790</td><td>删掉 <code>BearingReach.judge(...)</code>，直接返回 POSSIBLE</td><td>✅ 红：R2 三条「expected IMPOSSIBLE/UNPROVEN but was POSSIBLE」+ R1 源码闸「缺 790 前置调用」</td></tr><tr><td>F2 嘴-手肘被判可达</td><td>把表里 MOUTH→ELBOW_L 换成 MOUTH→SCAPULA_CENTER_L</td><td>✅ 红：R3 反向查表断言 + 「expected IMPOSSIBLE but was UNPROVEN」</td></tr><tr><td>F3 顺手又判穿模</td><td>在 ReachGuard 里塞一个 <code>private fun selfCollisions()</code></td><td>✅ 红：R5「越界判穿模：selfCollisions」</td></tr><tr><td>F4 改了 790</td><td><code>Bearing6.BACK -&gt; -Vec3.UNIT_Z</code> 改成 <code>Vec3.UNIT_Z</code></td><td>✅ 红：夹具自检「expected UNREACHABLE but was REACHABLE」+ R2「expected IMPOSSIBLE but was POSSIBLE」+ R6 锚点红</td></tr></tbody></table>
+<p>每轮：字节备份 + sha256 → 单点替换 → 重编译重跑 → 断言红在<strong>点名的判据</strong>上 → <code>finally</code> 原字节复原 + sha256 复核逐字节相同 → 复原后全量再跑绿。四轮 sha 全部 OK，末轮 29/29 绿。脚本 <code>C:/tmp/zd902_mut.py</code>（一次性，不入仓）。</p>
+<h2>五、门禁读数（命令与结果）</h2>
+<table><thead><tr><th>闸</th><th>命令</th><th>读数</th></tr></thead><tbody><tr><td>定向单测</td><td><code>K2JVMCompiler</code> 分编 main/test（<code>C:/tmp/zd902_h2.py</code>）→ <code>JUnitCore ReachGuardTest ReachGuardSourceAssertTest</code>，cwd=<code>app/</code></td><td><strong>29 例 / 0 失败 / 0 错误</strong>，2.0s</td></tr><tr><td>detekt 预算</td><td>detekt-cli 1.23.8 按 Gradle 同参（<code>--input src/main/java --config config/detekt/detekt.yml --jvm-target 17</code>）出 XML → <code>tools/check-detekt-budget.py --xml</code></td><td><strong>188 ≤ 188</strong>，引擎 145/145，冻结 43/44；新包 0 条</td></tr><tr><td>detekt 硬墙</td><td>同参换 <code>config/detekt/detekt-wall.yml</code></td><td><strong>188 weighted issues</strong>，与预算同读数，无新增</td></tr><tr><td>法治闸</td><td><code>python tools/check-criteria-gates.py</code></td><td>OK（四把尺全绿）</td></tr><tr><td>水位</td><td><code>python tools/check-test-temp.py</code></td><td>PASS（未构建，按 0 计；夹具零写盘零临时目录）</td></tr><tr><td>公开面</td><td><code>python tools/check-public-surface.py</code></td><td>27/27｜28/28 绿</td></tr><tr><td>在飞核对</td><td><code>python tools/check-inflight.py --paths &lt;两个新目录&gt;</code></td><td>与在飞表 6 行活动记录无相交</td></tr></tbody></table>
+<p>⚠️ <strong>未跑 Gradle 全量单测与 lint</strong>：交付时本机可用内存仅 2.8–4.0GB，5g Kotlin 守护必 OOM（1081 实测），另一个工作树的 Gradle 守护仍在占用。取证改用与 901 同口径的直接 K2JVMCompiler + JUnitCore（真编译真跑，不是静态推断）；detekt 按 Gradle 同参直跑 CLI。本单零资源、零清单、零 API、零依赖改动，lint 预算无新增面；如需 CI 口径全量/lint 读数，待内存与构建槽空闲后补跑。</p>
+<h2>六、边界遵守</h2>
+<ul><li><strong>不重复 901</strong>：只回答「够不够得着」；穿模归 901 的姿态出口闸，本包零 <code>selfCollisions</code>、零 penetration 判据（源码闸 + F3 变异双证）。</li><li><strong>不改 790</strong>：新包只读 790 已出的结论对象，不重跑、不重算、不另造几何原语；源码闸钉死 5 处算法锚点，F4 变异咬中。</li><li><strong>不判进入/容纳/穿透后果</strong>：与 779/741/795/686 的边界写进 <code>REACH_GUARD_ASSUMPTION</code>，结论类型零浮点。</li><li><strong>不接装配</strong>：零 <code>ZhengdaoApp</code>/<code>StateSummaryWiring</code>/<code>CharacterTrack</code>/<code>Context</code>，零写盘零联网零随机零时钟零积分器（源码闸）。</li><li><strong>与 768 的关系</strong>：768 的 <code>SelfContactPairs</code> 把口部标 <code>judged=false</code>，嘴-手肘在那层进不了判定（1309 复核实测）；本层自带点位名，拓扑禁触在 790 之前就短路，不依赖那一层放行。</li></ul>
+<h2>七、清洁回执</h2>
+<table><thead><tr><th>项</th><th>状态</th></tr></thead><tbody><tr><td>一次性脚本</td><td><code>C:/tmp/zd902_h2.py</code>、<code>zd902_mut.py</code>、<code>zd902-stubs/Stubs.kt</code> 等全在临时目录，不入仓；stub 只为绕开重依赖树编译，不参与任何断言</td></tr><tr><td>编译产物</td><td><code>C:/tmp/zd902-main-out</code>、<code>C:/tmp/zd902-test-out</code>（仓外，gitignored）；detekt XML 在 <code>C:/tmp</code></td></tr><tr><td>分支/工作树</td><td><code>feat/reach-guard</code> / <code>wt-902</code> 留待验收，未推远端</td></tr><tr><td>790/901 文件</td><td><code>git diff origin/main -- state/bearing/ state/geometry/PoseOutputGate.kt</code> 空</td></tr><tr><td>私有素材</td><td>零涉及</td></tr></tbody></table>
+<h2>八、遗留</h2>
+<ol><li>CI 口径的全量单测与 lint 未跑（原因见 §五）；内存/槽位空闲后补跑即可，本单无资源/API 面变化。</li><li>拓扑禁触表目前四行，均为结构假设○；若后续单要判「同侧肩胛」「膝-对侧足」等，直接加表行并补 R4 用例，前置闸调用点不动。</li><li>本单未改 768/792 的任何既有夹具，也未改在飞表（只读核对）。</li></ol></div></body></html>
