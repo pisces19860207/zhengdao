@@ -315,6 +315,26 @@ internal class BaopuChatController(
     var chatCardUnfinishedHint: String? by mutableStateOf(null)
         private set
 
+    // ── 1343 · 未完成批次的「能做」：把 1325 已识别的批次结构化交给界面挂按钮 ──
+    // 1325 的识别（ChatCardFlow.unfinished）与幂等（dedupeKeyOf）一行未动；这里只是把
+    // 同一份识别结果多存一份**结构化读数**，供恢复卡逐批挂「按卡为准／按账本回滚」。
+    // 空表 ⇒ 恢复卡不渲染（没有未完成批次就不给一个点了会报「没有这批」的空按钮）。
+
+    /** 1343 · 一批待恢复补卡：`planned` 条数 + 字段名，界面只读，不改账本。 */
+    internal data class ChatCardRecoveryBatch(
+        val batchId: String,
+        val planned: Int,
+        val fields: List<String>,
+    )
+
+    /** 1343 · 待恢复批次列表；扫描得到／恢复后重扫更新。 */
+    internal var chatCardRecoveryBatches: List<ChatCardRecoveryBatch> by mutableStateOf(emptyList())
+        private set
+
+    /** 1343 · 最近一次恢复回执原文（含「做了什么、影响几条」），恢复后上屏。 */
+    internal var chatCardRecoveryReceipt: String? by mutableStateOf(null)
+        private set
+
     /** pending 列（430 起含出处两列）的存取（控制器重建确认卡与销卡都经它；清库由引擎负责）。 */
     private val pendingStore: PendingStore = SessionPendingStore(db)
 
@@ -3929,6 +3949,10 @@ internal class BaopuChatController(
                 com.example.zhengdao.baopu.state.chatcard.ChatCardFlow.unfinished(workspaceRoot, ctx)
             }
             if (batches.isEmpty()) return@launch
+            // 1343：同一份识别结果，除了那行提示另存结构化读数——界面据此逐批挂两个按钮。
+            chatCardRecoveryBatches = batches.map {
+                ChatCardRecoveryBatch(it.batchId, it.planned, it.fields)
+            }
             chatCardUnfinishedHint = "对话补卡有 ${batches.size} 批未完成（卡已写、回执未落）：" +
                 batches.joinToString("、") { it.batchId } + "。请选「按卡为准」或「按账本回滚」。"
             engine.showNotice(chatCardUnfinishedHint!!)
@@ -3955,10 +3979,16 @@ internal class BaopuChatController(
             val out = com.example.zhengdao.baopu.state.chatcard.ChatCardFlow.recover(
                 workspaceRoot, ctx, batchId, asOf, choice,
             )
-            val left = com.example.zhengdao.baopu.state.chatcard.ChatCardFlow.unfinished(workspaceRoot, ctx).size
+            // 1343：重扫一次，把还剩的批次同步给界面（全处理完 ⇒ 空表 ⇒ 恢复卡自然消失）。
+            val remaining = com.example.zhengdao.baopu.state.chatcard.ChatCardFlow.unfinished(workspaceRoot, ctx)
             main.post {
+                // 回执仍走引擎那一行（1325 原样保留），另存一份结构化回执给恢复卡的回执行。
                 engine.showNotice(out.hint ?: "恢复没给回执")
-                chatCardUnfinishedHint = if (left == 0) null else "还有 $left 批对话补卡未完成"
+                chatCardRecoveryReceipt = out.hint
+                chatCardRecoveryBatches = remaining.map {
+                    ChatCardRecoveryBatch(it.batchId, it.planned, it.fields)
+                }
+                chatCardUnfinishedHint = if (remaining.isEmpty()) null else "还有 ${remaining.size} 批对话补卡未完成"
             }
         }
     }

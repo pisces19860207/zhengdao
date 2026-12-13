@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Batch 1343: English mirror of strings_baopu_chatcard.xml. Keys match one for one. -->
+<resources>
+    <string name="baopu_chatcard_recovery_title">Chat-card backfill · pending</string>
+    <string name="baopu_chatcard_recovery_badge">Needs your call</string>
+    <string name="baopu_chatcard_recovery_hint">These batches were written to the card but have no ledger receipt. Knowing is not enough — choose a path below.</string>
+    <string name="baopu_chatcard_batch_line">Batch %1$s · fields: %2$d</string>
+
+    <string name="baopu_chatcard_adopt">Keep card values</string>
+    <string name="baopu_chatcard_rollback">Roll back to ledger</string>
+
+    <string name="baopu_chatcard_adopt_consequence">Keep card values: the values already on the card are kept; the planned ledger entries of this batch (count: %1$d) are discarded and marked applied. The card is not changed at all.</string>
+    <string name="baopu_chatcard_rollback_consequence">Roll back to ledger: values this batch wrote to the card are cleared back to their prior state (card values rolled back); its ledger entries (count: %1$d) are marked undone.</string>
+
+    <string name="baopu_chatcard_confirm_title">Confirm handling batch %1$s</string>
+    <string name="baopu_chatcard_confirm_ask">Proceed with this action?</string>
+    <string name="baopu_chatcard_confirm_yes">Confirm</string>
+    <string name="baopu_chatcard_confirm_no">Not now</string>
+
+    <string name="baopu_chatcard_receipt_label">Receipt: </string>
+    <string name="baopu_chatcard_receipt_none">No receipt this time — see the notice above.</string>
+</resources>

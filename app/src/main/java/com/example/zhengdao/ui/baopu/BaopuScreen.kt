@@ -1034,6 +1034,16 @@ internal fun BaopuScreen(
                 }
             }
             BaopuNoticeSlot(noticeEntries)
+            // 1343 · 「知道」必须配「能做」：1325 已在通知位给出未完成提示，这里紧挨着挂恢复卡。
+            // 两件事两个回调，逐字对应控制器两个入口——判据按文件行核，不许互换／共用。
+            if (controller.chatCardRecoveryBatches.isNotEmpty()) {
+                BaopuChatCardRecoveryCard(
+                    batches = controller.chatCardRecoveryBatches,
+                    receipt = controller.chatCardRecoveryReceipt,
+                    onAdopt = { id -> controller.chatCardAdopt(id) },
+                    onRollback = { id -> controller.chatCardRollback(id) },
+                )
+            }
             // 「今天提示过了」记在这一行**已经交给通知位之后**，不在 forOpen 里顺手写：
             // 组合期写偏好＝把「也许没显示」当成「已经说过」，那样今天她就再也没机会看到这条。
             // 折进「+N」也算说过：全量列表里这句原文都在，点开就读得到（不重弹，否则成了催）。

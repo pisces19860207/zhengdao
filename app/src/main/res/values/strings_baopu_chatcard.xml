@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 第一千三百四十三批：对话补卡未完成批次的恢复卡文案（独立文件，不动既有 strings.xml）。
+     两件事两个按钮：按卡为准＝丢弃账本计划；按账本回滚＝回滚卡值。
+     二次确认卡先说后果、再问确认（顺序即判据，别对调）。中英各一份，key 一一对应。 -->
+<resources>
+    <string name="baopu_chatcard_recovery_title">对话补卡 · 待处理</string>
+    <string name="baopu_chatcard_recovery_badge">待你定夺</string>
+    <string name="baopu_chatcard_recovery_hint">这几批卡已写、账本回执没落。知道还不够——在下面选一条路处理。</string>
+    <string name="baopu_chatcard_batch_line">批次 %1$s · %2$d 项</string>
+
+    <string name="baopu_chatcard_adopt">按卡为准</string>
+    <string name="baopu_chatcard_rollback">按账本回滚</string>
+
+    <!-- 后果先行：说清这一按到底改什么、丢什么 -->
+    <string name="baopu_chatcard_adopt_consequence">按卡为准：保留卡上已写的值，把账本里这批 %1$d 条计划丢弃、直接记为已采用；卡一个字节不改。</string>
+    <string name="baopu_chatcard_rollback_consequence">按账本回滚：把卡上这批写进去的值清回原样（回滚卡值），账本这 %1$d 条记为已撤销。</string>
+
+    <string name="baopu_chatcard_confirm_title">确认处理批次 %1$s</string>
+    <string name="baopu_chatcard_confirm_ask">确定要这样处理吗？</string>
+    <string name="baopu_chatcard_confirm_yes">确认执行</string>
+    <string name="baopu_chatcard_confirm_no">先不处理</string>
+
+    <string name="baopu_chatcard_receipt_label">回执：</string>
+    <string name="baopu_chatcard_receipt_none">这次没拿到回执，请看上方通知。</string>
+</resources>

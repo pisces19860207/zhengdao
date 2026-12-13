@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>交付报告</title><style>
+:root{--fg:#1a1a1a;--muted:#5b6470;--bg:#ffffff;--line:#e3e7ec;--accent:#0b63c5;
+--code-bg:#f5f7fa;--warn-bg:#fff8e6;--warn-line:#e6b445;--ok:#177245;--bad:#b3261e;}
+*{box-sizing:border-box}
+body{margin:0;padding:0;background:#eef1f5;color:var(--fg);
+font:15px/1.75 -apple-system,"Segoe UI","Noto Sans SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:1040px;margin:0 auto;background:var(--bg);padding:48px 56px 72px;
+box-shadow:0 1px 3px rgba(16,24,40,.08),0 12px 32px rgba(16,24,40,.06)}
+h1{font-size:27px;line-height:1.35;margin:0 0 18px;padding-bottom:14px;border-bottom:3px solid var(--accent)}
+h2{font-size:21px;margin:38px 0 14px;padding-left:11px;border-left:4px solid var(--accent)}
+h3{font-size:17px;margin:26px 0 10px;color:#243447}
+h4{font-size:15px;margin:20px 0 8px}
+p{margin:10px 0}
+hr{border:0;border-top:1px solid var(--line);margin:34px 0}
+a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(11,99,197,.3)}
+code{font-family:"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace;font-size:13px;
+background:var(--code-bg);border:1px solid var(--line);border-radius:4px;padding:1px 5px}
+pre{background:#0f1720;color:#dbe4ee;padding:16px 18px;border-radius:8px;overflow:auto;
+font-size:12.5px;line-height:1.6;margin:14px 0}
+pre code{background:none;border:0;padding:0;color:inherit;font-size:inherit}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:13.5px}
+th,td{border:1px solid var(--line);padding:8px 11px;text-align:left;vertical-align:top}
+th{background:#f2f5f9;font-weight:600;white-space:nowrap}
+tbody tr:nth-child(even){background:#fbfcfd}
+blockquote{margin:16px 0;padding:12px 16px;background:var(--warn-bg);
+border-left:4px solid var(--warn-line);border-radius:0 6px 6px 0}
+blockquote p{margin:6px 0}
+ul,ol{margin:10px 0;padding-left:26px}
+li{margin:5px 0}
+del{color:var(--muted)}
+.meta{color:var(--muted);font-size:13.5px}
+@media print{body{background:#fff}.wrap{box-shadow:none;max-width:none;padding:0}}
+</style></head><body><div class="wrap"><p>DONE · 1343 对话补卡恢复界面：知道就一定能做——两按钮·两确认·有回执</p>
+<p>分支 <code>feat/chatcard-recovery-ui</code>｜工作树 <code>wt-1343</code>｜基线 <code>origin/main 3ef553284</code>（交付前 rebase 到 <code>08b5c3ac3</code>，上游 5 提交与本单文件零重叠、零冲突）</p>
+<p>结论：1325 已合的两个恢复函数（<code>chatCardAdopt</code> 按卡为准／<code>chatCardRollback</code> 按账本回滚）、启动扫描、<code>chatCardUnfinishedHint</code> 提示都在，但用户<strong>只看得见提示、点不到动作</strong>。本单把那行提示旁边挂上恢复卡：每一批未完成的补卡给出「按卡为准」「按账本回滚」两个按钮；点任一按钮先弹二次确认，<strong>正文第一行说清后果</strong>（前者丢弃账本里这批的计划、后者把卡上这批的值清回去），第二行才问「确定吗」；确认后走对应函数，卡底给出回执（做了什么、影响几条）。1325 的识别（<code>unfinished</code> 的 planned 过滤）与幂等（<code>dedupeKeyOf</code> 的 SHA-256）一行未动。</p>
+<hr>
+<h2>一、三件落点</h2>
+<table><thead><tr><th>三件</th><th>落点</th><th>做法</th></tr></thead><tbody><tr><td>① 提示旁两个按钮</td><td><code>ui/baopu/BaopuChatCardRecoveryCard.kt</code>（新）＋ <code>BaopuScreen.kt:1036</code> 通知位下方接线</td><td>恢复卡逐批渲染一行：批次号＋条数（知道）＋两颗按钮（能做）；批处理完卡自然消失。空表不渲染，不给点了报「没有这批」的空按钮</td></tr><tr><td>② 二次确认说清后果</td><td><code>RecoveryConfirmDialog</code></td><td>点按钮只记 <code>PendingRecovery</code>、不立即执行；<code>AlertDialog</code> 正文第一行 <code>chatCardConsequenceOf(action)</code>（ADOPT＝丢弃账本计划／ROLLBACK＝回滚卡值），第二行才 <code>confirm_ask</code>；确认才调回调</td></tr><tr><td>③ 操作后回执</td><td><code>BaopuChatController.chatCardRecover</code> 写 <code>chatCardRecoveryReceipt = out.hint</code>；卡底回执行</td><td>回执走引擎同一行（<code>showNotice</code> 原样保留）＋另存结构化回执给卡底显示；1325 的回执句已含条数（<code>共 N 条已追认</code>／<code>共 N 条已撤销</code>）</td></tr></tbody></table>
+<p>两件事两个按钮，逐字对应：<code>onAdopt = { id -&gt; controller.chatCardAdopt(id) }</code>／<code>onRollback = { id -&gt; controller.chatCardRollback(id) }</code>——不共用、不互换。</p>
+<h2>二、判据回执（R1–R7，真跑读数见 §四）</h2>
+<table><thead><tr><th>判据</th><th>落点</th><th>读数</th></tr></thead><tbody><tr><td>R1 两按钮真实可达（非测试）</td><td><code>BaopuScreen</code> 生产接线 + 卡上两按钮</td><td><code>R1 生产接线可达：BaopuScreen 渲染恢复卡 + 卡上两颗按钮</code></td></tr><tr><td>R2 各走对应函数不许互换</td><td>完整配对逐字锚 + 纯映射负例</td><td><code>R2 ADOPT→onAdopt→chatCardAdopt；ROLLBACK→onRollback→chatCardRollback</code>；<code>R2 纯映射：ADOPT→adopt、ROLLBACK→rollback；后果文案两条不同</code></td></tr><tr><td>R3 二次确认且后果先于问句</td><td><code>AlertDialog</code> 正文 <code>indexOf(后果) &lt; indexOf(问句)</code> + 中英文案齐全</td><td><code>R3 后果句在问句前；中英两套后果文案齐全</code></td></tr><tr><td>R4 操作后有回执</td><td>卡底回执 + 控制器写回执 + 两条 recover 各带条数</td><td><code>R4 卡底回执 + 控制器写回执 + 两条 recover 各带条数</code></td></tr><tr><td>R5 不改 1325 识别与幂等</td><td>planned 过滤／SHA-256／两条 recover 分支逐字锚</td><td><code>R5 planned 过滤／SHA-256 指纹／两条 recover 分支逐字未改</code></td></tr><tr><td>R6 硬规七</td><td>新增生产文件顶层声明全 internal/private + 公开面闸</td><td><code>R6 硬规七：BaopuChatCardRecoveryCard.kt 顶层越界 0 条</code>；<code>policy 27/27 ｜ core 28/28</code></td></tr><tr><td>R7 首行 DONE</td><td>本报告</td><td>首行即 <code>DONE · 1343 …</code></td></tr></tbody></table>
+<h2>三、夹具 F1–F4（内存变异，红在点名 finding 上）</h2>
+<p>判据是纯函数 <code>probe(screen, card, controller, flow, zh, en) → Findings(r1..r5)</code>，四个夹具在内存里变异源码字符串、不动磁盘，逐条断言「只红该红的那条、其余保持绿」：</p>
+<table><thead><tr><th>夹具</th><th>变异</th><th>预期</th><th>读数</th></tr></thead><tbody><tr><td>F1 只有提示没按钮</td><td>抹掉 <code>BaopuScreen</code> 里两颗按钮的生产接线</td><td>R1 红（R2 连带红，R3/R4/R5 绿）</td><td><code>F1 删掉两颗按钮的生产接线 ⇒ R1 红（其余绿）</code></td></tr><tr><td>F2 两按钮走同一函数／走反</td><td>onAdopt↔onRollback 的函数名互换</td><td>按钮还在 ⇒ R1 绿；R2 红</td><td><code>F2 onAdopt↔onRollback 互换 ⇒ R2 红（其余绿）</code></td></tr><tr><td>F3 点了没回执</td><td>控制器回执改写 <code>= null</code></td><td>R4 红，其余绿</td><td><code>F3 控制器不写回执 ⇒ R4 红（其余绿）</code></td></tr><tr><td>F4 顺手改识别</td><td>planned 过滤改 <code>APPLIED</code></td><td>R5 红，其余绿</td><td><code>F4 planned 过滤改 applied ⇒ R5 红（其余绿）</code></td></tr></tbody></table>
+<p>两个额外负例：R2 纯映射喂「两条 choice 映到同一动作」必红（<code>assertNotEquals</code>）；R6 顶层声明扫描带 internal/private 白名单。</p>
+<h2>四、真跑读数</h2>
+<p>环境：Windows 11｜JDK <code>D:/Program Files/Android/Android Studio/jbr</code>｜<code>--max-workers=1</code>｜独立 daemon registry <code>C:/tmp/1343-daemons</code>｜跨树构建锁 slot 1。</p>
+<pre><code># 公开面闸（硬规七）
+python tools/check-public-surface.py --selftest  → 结果：全部通过 ✔
+python tools/check-public-surface.py             → policy 27/27 ｜ core 28/28
+
+# 判据静态预检（内存变异，先于 Gradle 抓锚点错误）
+正例: {r1:True, r2:True, r3:True, r4:True, r5:True}
+F1 {r1:False,...} / F2 {r2:False,r1:True,...} / F3 {r4:False,...} / F4 {r5:False,...} 全按点名红</code></pre>
+<p>三道闸最终读数（均在 rebase 后的 <code>08b5c3ac3</code> 基线上）：</p>
+<pre><code># 判据类单测（收口重跑，报告已落盘）
+./gradlew.bat :app:cleanTestDebugUnitTest :app:testDebugUnitTest --tests &quot;...ChatCardRecoveryUiGateTest&quot;
+BUILD SUCCESSFUL in 1m 6s
+tests=12 skipped=0 failures=0 errors=0  timestamp=2026-12-13T19:16:25Z
+R7 报告首行：DONE · 1343 对话补卡恢复界面：知道就一定能做——两按钮·两确认·有回执
+
+# detekt 复杂度墙 + 预算闸
+./gradlew.bat :app:detektWall           → BUILD SUCCESSFUL in 1m 12s
+./gradlew.bat :app:detektReport         → BUILD SUCCESSFUL in 40s
+ZHENGDAO_ROOT=&lt;树&gt; python tools/check-detekt-budget.py
+→ 当前 188 条（CyclomaticComplexMethod=188）；预算 188 ⇒ 通过；UI 侧 43/44（未增）
+
+# lint 预算闸（在仓库根内执行）
+./gradlew.bat :app:lintDebug            → BUILD SUCCESSFUL in 18m 50s
+python tools/check-lint-budget.py       → total=0 errors=0 warnings=0；未超基线 0/0；无压制、基线未抬高</code></pre>
+<p>诚实记录过程中的失败与处置（全部非最终状态）：</p>
+<ol><li><strong>第 1 次</strong>（11m56s）：英文 strings 里 <code>this batch&#x27;s</code> 的撇号未转义 ⇒ aapt <code>Invalid unicode escape sequence</code>。改为不含撇号的措辞，两份 strings 复查零撇号零反斜杠。</li><li><strong>第 2 次</strong>（12m9s）：判据测试两处 Kotlin 语法错——<code>const val</code> 里的 <code>$size</code> 被当模板插值、<code>Findings</code> 字段名与断言访问名不一致。改 <code>\$</code> 字面转义、统一字段名为 r1..r5。</li><li><strong>第 3 次</strong>（14m55s）：K2 编译器 ICE 发生在与本单无关的 <code>GapFeedbackGateTest.kt:26</code>（<code>FileAnalysisException</code>，增量缓存损坏）；确认 <code>test3</code> 日志里本单文件零 <code>e:</code> 行 ⇒ 清全部 Kotlin 缓存。</li><li><strong>期间 <code>origin/main</code> 从 <code>289df93bd</code> 前进到 <code>08b5c3ac3</code></strong>（825/861 五个提交，与本单文件零重叠）⇒ 按纪律 <code>rebase --autostash</code> 到最新基线，第 4 次（7m51s）全绿。</li><li><strong>lint 预算首跑红</strong>：英文 strings 的 <code>%1$d fields</code>／<code>%1$d planned ledger entries</code>／<code>%1$d ledger entries</code> 触发 3 条 <code>PluralsCandidate</code>（基线 0、带宽 ±0）。改为数字后置（<code>fields: %2$d</code>／<code>count: %1$d</code>）避开误报，重跑 lint 预算闸 0/0 绿；未抬基线、未加 <code>@Suppress</code>（两次改文案都复查了零撇号，避免复发第 1 次错误）。</li><li><strong>R7 一度走降级</strong>：报告落盘前的单测因报告未找到走内容断言；且一次重跑因测试任务 UP-TO-DATE 读到旧 XML（时间戳未变）。用 <code>cleanTestDebugUnitTest</code> 强制重跑后，R7 走正式首行检查并输出 <code>DONE · 1343 …</code>。</li><li><strong>lint 耗时 45m + 18m</strong>：后期系统空闲内存仅 544MB（已知环境约束），lint 守护满载但推进缓慢，非本单问题；两次均 <code>BUILD SUCCESSFUL</code>。</li></ol>
+<h2>五、边界与没做的事</h2>
+<ol><li><strong>不改 1325 识别与幂等</strong>：<code>ChatCardFlow.unfinished</code> 的 <code>.filter { status == PLANNED }</code>、<code>dedupeKeyOf</code> 的 SHA-256、两条 recover 分支，逐字未动——控制器只是把同一份识别结果多存一份结构化读数给界面。</li><li><strong>回执口径承 1325</strong>：回执句本身（<code>共 N 条已追认</code>／<code>共 N 条已撤销</code>）是 1325 写的，本单只是把它另存一份上屏到卡底，没有改写它的措辞与条数口径。</li><li><strong>按钮走的是现成函数</strong>：<code>chatCardAdopt</code>／<code>chatCardRollback</code> 一行未改；本单新增的是确认→转发，不是新的恢复逻辑。</li><li><strong>未真机验证</strong>：本单是 JVM 单测 + 源码门禁 + 资源编译层面；真机上「杀进程→启动→看到恢复卡→点按钮→二次确认→回执」的端到端未跑（需装 APK、真造一批 planned 态账本、手动操作），列在剩余事项。</li><li>R7 在报告落盘前的单测里走的是降级断言（<code>[读数] 报告未找到，已按内容断言</code>）；报告落盘并强制重跑后已走正式首行检查，输出 <code>R7 报告首行：DONE · 1343 …</code>（见 §四收口读数）。</li></ol>
+<h2>六、改动清单</h2>
+<p>新增（4 件生产 + 1 件测试 + 本报告）：</p>
+<ul><li><code>app/src/main/java/com/example/zhengdao/ui/baopu/BaopuChatCardRecoveryCard.kt</code>：恢复卡（两按钮／二次确认／回执），顶层全 internal</li><li><code>app/src/main/res/values/strings_baopu_chatcard.xml</code>／<code>values-en/…</code>：中英文案一一对应</li><li><code>app/src/test/java/com/example/zhengdao/baopu/ChatCardRecoveryUiGateTest.kt</code>：R1–R7 + F1–F4（12 条）</li><li><code>docs/批次报告/1343-交付-2026-12-14.md</code>（本文件）</li></ul>
+<p>修改（2 件生产，只加接线）：</p>
+<ul><li><code>ui/baopu/BaopuChatController.kt</code>：新增 <code>ChatCardRecoveryBatch</code>／<code>chatCardRecoveryBatches</code>／<code>chatCardRecoveryReceipt</code>，扫描与 recover 各加结构化同步（识别/幂等零改）</li><li><code>ui/baopu/BaopuScreen.kt</code>：通知位下方挂恢复卡一段接线（两回调逐字对应两入口）</li></ul>
+<p>未改：<code>ChatCardFlow.kt</code>（识别/幂等/回执句）、<code>BaopuChatController.chatCardAdopt/Rollback</code>、任何 1325 既有测试。</p></div></body></html>
