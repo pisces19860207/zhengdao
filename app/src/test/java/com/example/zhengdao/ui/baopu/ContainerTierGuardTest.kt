@@ -127,6 +127,7 @@ class ContainerTierGuardTest {
             "BaopuQuestionGroupCard.kt", // 203 批量问卡（一卡多问、一次提交；行动卡家族）
             "HelpCard.kt", // 237 求助卡（停下问人那张；位置与壳照 137 批行动卡，不新造卡型）
             "BaopuRoyalCard.kt", // 277 御案卡（M4：三行＋真假标注＋默认项；壳照 237，不新造卡型）
+            "BaopuChatCardRecoveryCard.kt", // 1343 聊天卡恢复卡（1325 的回执终于有按钮可点：采纳/回滚）
         )
         assertTrue(
             "行动卡调用点只许这十二张（多一个＝新造卡型或到处行动卡，破「一屏最多 1 张」）：实际 $callers",
