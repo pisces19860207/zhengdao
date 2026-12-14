@@ -18,6 +18,8 @@
 // 夹具：F1 生成值仍标 card:user；F2 只留一个事实；F3 改一区却整组标 user；F4 撤回把用户改的也撤。
 package com.example.zhengdao.baopu.state.cardsetup
 
+import com.example.zhengdao.baopu.ReportFixtures
+
 import com.example.zhengdao.ContentAnchor
 import com.example.zhengdao.baopu.calibration.CardSheetPort
 import com.example.zhengdao.baopu.state.cardgen.ZONE_COLOR_VERSION
@@ -383,8 +385,8 @@ class ZoneColorSource1342Test {
         val rel = "docs/批次报告/1342-交付-2026-12-13.md"
         val report = File(repoRoot(), rel)
         assertTrue("缺 1342 交付报告：$rel", report.isFile)
-        val first = report.readText(Charsets.UTF_8).lines().firstOrNull()?.trim().orEmpty()
-        assertTrue("报告首行须以 DONE 起头，实为「$first」", first.startsWith("DONE"))
+        // 1340 收口：首行判定走同一条生产断言（只认 DONE 或 DONE 起头；DONE? 必红）。
+        val first = ReportFixtures.assertDoneFirstLine(report)
         println("[读数] R7 报告首行 ${first.take(60)}")
     }
 
