@@ -54,7 +54,12 @@ class ProviderKeySaveTailGateTest {
         assertTrue("密文仍走 commitPut（1329 锚点不许破）", body.contains("commitPut(context, SECURE_FILE, keysOf(id), blob)"))
         assertTrue("老格明文同步抹", body.contains("commitRemove(context, FILE, keyOf(id))"))
         assertTrue("池格明文同步抹", body.contains("commitRemove(context, FILE, keysOf(id))"))
-        assertTrue("两格确认交给内核分别记", body.contains("lastKeySaveOutcome = ProviderKeySaveTail.outcome(true, legacyClear, poolClear)"))
+        assertTrue("两格确认交给内核分别记", body.contains("lastKeySaveOutcome = ProviderKeySaveTail.outcome(stored, legacyClear, poolClear)"))
+        // 1341：密文这一件也必须是**读回来的布尔**，不许写成字面 true——
+        // 否则「密文没落盘」这一档永远出不来，上一次的全落定就成了这一次的读数。
+        assertTrue("密文确认来自 commitPut 的返回值", body.contains("val stored = commitPut("))
+        assertTrue("密文没存也要留回执", body.contains("lastKeySaveOutcome = ProviderKeySaveTail.outcome(stored, false, false)"))
+        assertFalse("存失败不许当成功（字面 true 即假回执）", body.contains("ProviderKeySaveTail.outcome(true,"))
         assertTrue("游标 putInt 锚点保留", body.contains("putInt(cursorOf(id), if (kept.isEmpty()) 0 else cursor.mod(kept.size))"))
     }
 
@@ -106,6 +111,13 @@ class ProviderKeySaveTailGateTest {
         val goodSig = prefs.substring(prefs.indexOf("fun addKey(")).lines().first()
         assertFalse("坏签名不含进锁", badSig.contains("= synchronized(KEY_LOCK) {"))
         assertTrue("真签名含进锁", goodSig.contains("= synchronized(KEY_LOCK) {"))
+    }
+
+    @Test
+    fun R3_同病的第五处save也在锁内() {
+        // save() 也是「读池→算新池→写池」（设置页「启用此通道」的落点）；只锁四个写口、
+        // 让 save 与 addKey 并行读同一份旧池，丢写窗口一样存在。同病同修，写进判据。
+        assertTrue("save 读池到写池整段进同一把锁", prefs.contains("): Unit = synchronized(KEY_LOCK) {"))
     }
 
     // ── R5：账本失败入报告 ──────────────────────────────────────────────────

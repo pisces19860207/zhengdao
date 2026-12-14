@@ -45,7 +45,10 @@ LEDGER = "\u8d26\u672c"         # 账本
 
 check("R1 明文两格各自 commitRemove", prefs.count("commitRemove(context, FILE, key") >= 2)
 check("R1 saveKeyPool 不再 p.edit remove 明文", "remove(keyOf(id))" not in prefs.split("fun saveKeyPool(")[1].split("fun addKey(")[0])
-check("R1 分别记结果落点在场", "lastKeySaveOutcome = ProviderKeySaveTail.outcome(true, legacyClear, poolClear)" in prefs)
+check("R1 分别记结果落点在场", "lastKeySaveOutcome = ProviderKeySaveTail.outcome(stored, legacyClear, poolClear)" in prefs)
+check("R1 密文确认来自 commitPut 返回值", "val stored = commitPut(" in prefs)
+check("R1 密文没存也留回执", "lastKeySaveOutcome = ProviderKeySaveTail.outcome(stored, false, false)" in prefs)
+check("R1 无字面 true 假回执", "ProviderKeySaveTail.outcome(true," not in prefs)
 check("R1 内核两格 AND 判定", "KeySaveOutcome(cipherCommitted, legacyClear && poolClear)" in tail)
 
 check("R2 三档回执在场", all(x in tail for x in ("SaveNote.CIPHER_SAVED", "SaveNote.PLAINTEXT_UNCONFIRMED", "SaveNote.FULLY_SETTLED")))
@@ -55,6 +58,7 @@ check("R3 四方法读改写同一把锁", all(
     ("= synchronized(KEY_LOCK) {" in prefs.split(f)[1].splitlines()[0]) for f in four
 ))
 check("R3 唯一锁", prefs.count("private val KEY_LOCK = Any()") == 1 and "KEY_LOCK2" not in prefs)
+check("R3 同病第五处 save 也在锁内", "): Unit = synchronized(KEY_LOCK) {" in prefs)
 
 check("R5 账本两处拿确认", "val startCommitted = commitPut(" in prefs and "val finishCommitted = commitPut(" in prefs)
 check("R5 报告带出账本确认", "ProviderKeySaveTail.ledgerCommitted(startCommitted, finishCommitted)" in prefs)

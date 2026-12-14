@@ -64,6 +64,20 @@ class ProviderKeySaveTailTest {
         assertFalse("明文未确认时不许报全落定", SaveNote.FULLY_SETTLED in split)
     }
 
+    @Test
+    fun R2b_密文没存不许沿用上一次的全落定() {
+        // 上一轮三件都落定，这一轮 commitPut 返回 false：薄壳必须当场落一条「未落定」回执，
+        // 否则读 lastKeySaveOutcome 的人拿到的是**上一轮**的 FULLY_SETTLED —— 旧读数给新失败背书。
+        val afterFailedSave = ProviderKeySaveTail.outcome(false, false, false)
+        assertFalse("密文没存不算全落定", ProviderKeySaveTail.allSettled(afterFailedSave))
+        val notes = ProviderKeySaveTail.notes(afterFailedSave)
+        assertFalse("密文没存不许有 CIPHER_SAVED", SaveNote.CIPHER_SAVED in notes)
+        assertFalse("更不许有 FULLY_SETTLED", SaveNote.FULLY_SETTLED in notes)
+        assertTrue("明文原样在场 ⇒ 未清回执", SaveNote.PLAINTEXT_UNCONFIRMED in notes)
+        // 对照：上一轮的全落定读数确实是那三条，用来证明「沿用旧值」会看着像成功。
+        assertTrue(SaveNote.FULLY_SETTLED in ProviderKeySaveTail.notes(ProviderKeySaveTail.outcome(true, true, true)))
+    }
+
     // ── R3 + F2 + F3 + R4：读改写全在锁内，并发两路 add 不丢 ──────────────────
 
     @Test

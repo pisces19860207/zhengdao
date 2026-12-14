@@ -323,7 +323,14 @@ internal object ProviderPrefs {
         val blob = cipher.encrypt(KeyPool.encode(kept))
         // 1329（日常保存同此风险）：写密文、清旧明文分处两个文件，先 commit 密文拿落盘确认，
         // 确认成功才抹明文；顺序反了/未确认就抹 ⇒ 「旧明文没了、新密文未落」⇒ 丢 Key。
-        if (!commitPut(context, SECURE_FILE, keysOf(id), blob)) return@synchronized
+        val stored = commitPut(context, SECURE_FILE, keysOf(id), blob)
+        if (!stored) {
+            // 1341①（失败可见的同一半）：密文没落盘就一步都不往下走（明文原样留着，不丢 Key），
+            // 但**这次也要留一条回执**——否则上一次保存的「全部落定」会被当成这一次的结果，
+            // 那就是拿旧读数给新失败背书。明文一动没动 ⇒ plaintextCleared=false。
+            lastKeySaveOutcome = ProviderKeySaveTail.outcome(stored, false, false)
+            return@synchronized
+        }
         // 1341①：旧明文两格的抹除同样要同步落盘确认（commitRemove），不再用 p.edit{remove}
         // 的 apply 异步——否则磁盘上旧明文可能还在。两格各自拿布尔，交给内核分别记：
         // 「密文已存」是上一行的 commitPut，「明文已清」是下面两次 commitRemove，两件事不合并。
@@ -331,7 +338,7 @@ internal object ProviderPrefs {
         val poolClear = commitRemove(context, FILE, keysOf(id))
         // 「密文已存」与「明文已清」分别记：存成两字段的 outcome（不是合并的一个 bool），
         // 供上层/判据读出；明文没清不等于保存失败，但绝不能被当成「全部落定」。
-        lastKeySaveOutcome = ProviderKeySaveTail.outcome(true, legacyClear, poolClear)
+        lastKeySaveOutcome = ProviderKeySaveTail.outcome(stored, legacyClear, poolClear)
         p.edit {
             putInt(cursorOf(id), if (kept.isEmpty()) 0 else cursor.mod(kept.size))
         }
@@ -457,6 +464,9 @@ internal object ProviderPrefs {
      *
      * ③「预设也拉、预设也能选模型」**不在本方法里落**：预设上选定的模型走
      * [saveModelOverride]（它带得下元数据那一截，本方法的 `model` 只是一个字符串）。
+     *
+     * 1341②：本方法同样是「读池 → 算新池 → 写池」，与四个写口同病——读与写之间必须
+     * 没有窗口，故整段进 [KEY_LOCK]（saveKeyPool 的锁是同一把、可重入）。
      */
     fun save(
         context: Context,
@@ -465,7 +475,7 @@ internal object ProviderPrefs {
         baseUrl: String? = null,
         model: String? = null,
         protocol: String? = null,
-    ) {
+    ): Unit = synchronized(KEY_LOCK) {
         val key = apiKey.trim()
         val read = keyPoolRead(context, channelId)
         // 坏池（读坏了）只有两种命运：用户当场填了一把新 Key ⇒ 按他说的重建这一格；
