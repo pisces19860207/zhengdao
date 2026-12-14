@@ -6,6 +6,8 @@
 package com.example.zhengdao.baopu
 
 import com.example.zhengdao.baopu.agent.RunRules
+import com.example.zhengdao.baopu.compact.CompactionSwitches
+import com.example.zhengdao.baopu.compact.ContextCompaction
 import com.example.zhengdao.baopu.harness.AppendArbiter
 import com.example.zhengdao.baopu.harness.HarnessSwitches
 import com.example.zhengdao.baopu.kernel.BaopuKernel
@@ -331,6 +333,17 @@ internal object ContextAssembler {
          */
         appendArbitrationEnabled: Boolean = false,
         appendArbitrationBudget: Int = AppendArbiter.BUDGET,
+        /**
+         * 1335：三条压缩路径的开关（默认全关 ⇒ 与本单存在之前逐字节一致）。
+         *
+         * 三件各自独立（摘要 / 图片卸载 / 工具剪枝），总装见 [ContextCompaction]。
+         * 只替换 HISTORY / CURRENT / COMPRESSION 三段，前缀段与段序一个字节不动。
+         */
+        compaction: CompactionSwitches = CompactionSwitches.OFF,
+        /** 1335：图片卸载时的一句话说明（缺省 ⇒ 退化为「附图 N（未给说明）」）。 */
+        imageCaptions: List<String> = emptyList(),
+        /** 1335：本轮注入预算（≤0 ⇒ 按窗口算；只用于 R6 读数，不拦任何流程）。 */
+        compactionBudgetTokens: Int = 0,
     ): AssembledPrompt {
         // ── 记忆段：sticky 恒前，new 追加；预算 = 按窗口取的召回预算 − sticky 已占 ──
         // （第一百八十一批 #2：预算从常量换成 recallBudgetFor(windowTokens)——
@@ -437,9 +450,29 @@ internal object ContextAssembler {
             images = vision.images,
         )
         val estimated = tokensOf(prompt.render())
+        // 1335：三条「变瘦」路径。开关全关 ⇒ 原样返回（与本单存在之前逐字节一致）。
+        if (!compaction.any) {
+            return prompt.copy(
+                needsCompressing = needsCompressing(estimated, windowTokens, oldMessageCount),
+                estimatedTokens = estimated,
+            )
+        }
+        val budget = if (compactionBudgetTokens > 0) compactionBudgetTokens else windowTokens
+        val compacted = ContextCompaction.apply(
+            segments = prompt.segments,
+            history = history,
+            images = prompt.images,
+            imageCaptions = imageCaptions,
+            switches = compaction,
+            thresholdTokens = compressionThreshold(windowTokens),
+            budgetTokens = budget,
+            tokensOf = tokensOf,
+        )
         return prompt.copy(
-            needsCompressing = needsCompressing(estimated, windowTokens, oldMessageCount),
-            estimatedTokens = estimated,
+            segments = compacted.segments,
+            images = compacted.images,
+            needsCompressing = needsCompressing(compacted.metrics.afterTokens, windowTokens, oldMessageCount),
+            estimatedTokens = compacted.metrics.afterTokens,
         )
     }
 
