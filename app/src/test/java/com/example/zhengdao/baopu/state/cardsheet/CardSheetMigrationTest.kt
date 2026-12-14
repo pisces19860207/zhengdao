@@ -5,6 +5,8 @@
 // 每条判据都真跑；夹具用「改坏源码就必须红」证明判据不是恒真。
 package com.example.zhengdao.baopu.state.cardsheet
 
+import com.example.zhengdao.baopu.ReportFixtures
+
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -243,8 +245,8 @@ class CardSheetMigrationTest {
             "docs/1336-交付-2026-12-13.md",
         ).map { File(repoRoot(), it) }.firstOrNull { it.isFile }
         assertNotNull("缺 1336 交付报告（工作区根／仓根／docs 三处都找过）", report)
-        val first = report!!.readText().split("\n").firstOrNull()?.trim().orEmpty()
-        assertTrue("报告首行须以 DONE 起头，实为「$first」", first.startsWith("DONE"))
+        // 1340 收口：首行判定走同一条生产断言（只认 DONE 或 DONE 起头；DONE? 必红）。
+        val first = ReportFixtures.assertDoneFirstLine(report!!)
         println("[读数] R7 报告=${report.path}｜首行=${first.take(12)}")
     }
 
