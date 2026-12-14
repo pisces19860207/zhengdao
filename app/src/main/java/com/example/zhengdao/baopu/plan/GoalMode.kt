@@ -767,6 +767,13 @@ internal object GoalBoard {
 
     fun active(): GoalRules.Goal? = active
 
+    /**
+     * 工作区根（1337 用：写作目标账与续跑读数按同一个根解析；只读，不碰这里的目标态）。
+     *
+     * 没装配 ⇒ null（此时 1337 的轮末判读与续跑提示都空跑，不编路径）。
+     */
+    fun workspace(): File? = root
+
     /** 目标账文件（测试与回查用；没装配 ⇒ null）。 */
     fun ledgerFile(): File? = root?.let { GoalStore.fileOf(it) }
 

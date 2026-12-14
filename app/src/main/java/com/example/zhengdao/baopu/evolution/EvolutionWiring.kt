@@ -212,6 +212,9 @@ internal object EvolutionWiring {
         // 回灰方向照走梯子。域①工具白名单见 HighRiskEvo.CAPABILITIES，域②路由见 RouteEvo.CAPABILITIES。
         com.example.zhengdao.baopu.evolution.highrisk.HighRiskEvo.sweepOnSettle(nowMs)
         com.example.zhengdao.baopu.evolution.highrisk.RouteEvo.sweepOnSettle(nowMs)
+        // 第一千三百三十七批：写作目标一轮判一次三态（达成／未达成／阻塞）——
+        // 盘上没有目标就空跑（不写、不说），既有收工路径一个字节不变。
+        com.example.zhengdao.baopu.goal.WritingGoalRound.onSettle(nowMs)
     }
 
     /** 触发 a 的换算（376 留白"谁读偏差账换成 MisjudgmentRow"的答案）：kind 线值＝判据键。 */

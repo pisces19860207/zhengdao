@@ -5828,6 +5828,9 @@ internal class RunEngine(
         // （不编一份）。[GoalBoard.attach] 只读不写；接回来的是「进度/预算已用」的实数，
         // 重启后不许把完成度归零。
         GoalBoard.attach(spillRoot())
+        // 1337 续跑：把写作目标读回来，只显示「做到第几步 / 下一步」——
+        // 本行一个字都不写正文（续跑层是只读层，源级断言见 GoalResumeAudit）。
+        com.example.zhengdao.baopu.goal.WritingGoalRound.onResume(spillRoot())?.let { log(it) }
     }
 
     /**
