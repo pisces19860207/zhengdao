@@ -207,6 +207,16 @@ internal object SimStep {
 
     // ── ④ 725 / 686 / 901 / 727 ───────────────────────────────────────
 
+    /**
+     * ④ 姿态与受力：**只收档**。
+     *
+     * 蓝总管 2026-12-15 20:00 裁定①：不调 655/686 的连续几何入口（Vec3/浮点）——本包是调度与
+     * 串接，不是几何求解器；要连续几何让 655/686 自己判，本包只收它们算好的档（[PoseReading]、
+     * `ContactBucket`、`PoseGateState`）。要连续入口另立单。
+     *
+     * 裁定②：726 摆动进六步、位在本步（子部件或半步），合入前空着——缺项由 [SimPending] 每拍标一行；
+     * 749 不进六步（另一层颗粒度），同样只标注、不占行。空位不拿别的件顶：顶上就等于替 726 判了。
+     */
     private fun stagePose(beat: SimBeat, box: SimBox, ledger: SimLedger) {
         val tick = beat.pose
         if (tick == null) {

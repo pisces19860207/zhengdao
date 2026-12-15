@@ -71,7 +71,12 @@ internal data class SimSlots(
     val carry: CarryoverLedger? = null,
 )
 
-/** 一拍的全账：阶段记录 ＋ 这一拍真正落下的档 ＋ 冲突 ＋ 一致笔数 ＋ 留下的槽。 */
+/**
+ * 一拍的全账：阶段记录 ＋ 这一拍真正落下的档 ＋ 冲突 ＋ 一致笔数 ＋ 缺项 ＋ 留下的槽。
+ *
+ * [pending] 是这一拍**没算到的那一层**（726/749 未合，裁定见 [SimPending]）：推演照跑，
+ * 但账上必须写着少算了谁——不然"跑完了"会被读成"算全了"。
+ */
 internal data class BeatTrace(
     val beat: Int,
     val stages: List<StageTrace>,
@@ -79,8 +84,9 @@ internal data class BeatTrace(
     val conflicts: List<SimConflict>,
     val agreements: Int,
     val slots: SimSlots,
+    val pending: List<SimPending> = SimPending.ALL,
 ) {
-    /** 这一拍调了几个部件（SKIPPED 不算调用）。 */
+    /** 这一拍调了几个部件（SKIPPED 不算调用；缺项也不算调用）。 */
     fun calledCount(): Int = stages.count { it.status == StageStatus.RAN || it.status == StageStatus.BLOCKED }
 }
 
@@ -104,4 +110,7 @@ internal data class SimTrace(
 
     /** 终态之前的最后一拍（拒绝时也用得上：已经走完的那几拍是事实）。 */
     fun lastBeat(): Int = steps.lastOrNull()?.beat ?: 0
+
+    /** 这次推演每一拍都缺的那几层（726/749 未合；合入一件就少一条）。 */
+    fun pendingTotal(): Int = steps.firstOrNull()?.pending?.size ?: 0
 }

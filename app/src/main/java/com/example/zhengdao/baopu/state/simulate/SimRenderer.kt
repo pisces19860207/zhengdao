@@ -11,14 +11,16 @@ package com.example.zhengdao.baopu.state.simulate
 
 internal object SimRenderer {
 
-    /** 一拍的账：拍头 ＋ 六行阶段 ＋ 一行合计。 */
+    /** 一拍的账：拍头 ＋ 六行阶段 ＋ 冲突 ＋ 缺项行。 */
     fun renderBeat(step: BeatTrace): String = buildString {
         append("拍").append(step.beat).append("｜调件 ").append(step.calledCount())
         append("｜写 ").append(step.wrote.size)
         append("｜一致 ").append(step.agreements)
         append("｜冲突 ").append(step.conflicts.size)
+        append("｜缺项 ").append(step.pending.size)
         step.stages.forEach { append('\n').append("  ").append(it.line()) }
         step.conflicts.forEach { append('\n').append("  ").append(it.line()) }
+        step.pending.forEach { append('\n').append("  ").append(it.line()) }
     }
 
     /** 一次推演的全账（逐拍，按拍序）。 */
@@ -27,6 +29,7 @@ internal object SimRenderer {
         append("｜").append(trace.detail)
         append("｜拍数 ").append(trace.steps.size)
         append("｜冲突 ").append(trace.conflicts.size)
+        append("｜缺项 ").append(trace.pendingTotal())
         trace.steps.forEach { append('\n').append(renderBeat(it)) }
     }
 

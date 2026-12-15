@@ -47,6 +47,9 @@ internal data class ForceHit(
  * [gate] 是 901 的姿态出口三态；[hits] 是这一拍施加的作用力（727 查矩阵）。
  * **不给 655/686 的连续几何**：本引擎是档位级，几何内核的入口要 Vec3 与 Double，
  * 那是 655/686 自己的事；这里只收它们已经算好的档（见 `SimParts` 的边界注）。
+ *
+ * 726 摆动的位在 [hits] 之后、本步之内（裁定②：子部件或半步，档位级、无积分器）；
+ * 合入前这一格由 [SimPending.SWAY_726] 每拍标一行缺项，不拿别的件顶。
  */
 internal data class PoseTick(
     val joint: Int? = null,
