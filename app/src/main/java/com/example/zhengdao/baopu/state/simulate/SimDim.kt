@@ -25,7 +25,7 @@ internal data class SimLevel(val dim: SimDim, val level: Int) {
 }
 
 /**
- * 推演的维度闭集：二十三格。
+ * 推演的维度闭集：三十一格（892 的 23 格 ＋ 1347 补的 8 格阴茎维）。
  *
  * 每一格的闭集大小都来自它的业主包，**本包不新造刻度**：
  * 730 的六格是 0..3（`ThermoSolver.toGrade` 只出 0..3）；780 的四格是 0..3（`FluidGrade` 四档）；
@@ -88,6 +88,30 @@ internal enum class SimDim(val label: String, val low: Int, val high: Int, val o
     /** 901 姿态出口三态（通过/穿模/判不了）。 */
     POSE_GATE("姿态出口（901）", 0, 2, "901"),
 
+    /** 810 的 EHS 1..4 与 906 的疲软档 0 并列（本格收 0..4，不新造刻度）。 */
+    PENILE_EHS("阴茎·硬度（810）", 0, 4, "810"),
+
+    /** 810 增长分型三型。 */
+    PENILE_GROWTH_TYPE("阴茎·分型（810）", 0, 2, "810"),
+
+    /** 810 增长档 0..3（给档不给倍数）。 */
+    PENILE_GROWTH_TIER("阴茎·增长（810）", 0, 3, "810"),
+
+    /** 810 角度方向档（当前态取疲软列或勃起列）。 */
+    PENILE_ANGLE("阴茎·角度（810）", 0, 3, "810"),
+
+    /** 810 廓形变化档 0..3（截面细节仍 pending:814）。 */
+    PENILE_PROFILE("阴茎·廓形（810）", 0, 3, "810"),
+
+    /** 926 四类无性欲反射（夜勃/晨勃/尿勃/摩擦）。 */
+    PENILE_REFLEX("阴茎·反射（926）", 0, 3, "926"),
+
+    /** 926 反射频度三档。 */
+    PENILE_REFLEX_FREQ("阴茎·反射频度（926）", 0, 2, "926"),
+
+    /** 731 区级现值：`shape.radius` 充血后半径档 0..3（本包当 turgor 现值用）。 */
+    PENILE_TURGOR("阴茎·充血（731）", 0, 3, "731"),
+
     /** 部位·伤情档 0..3：727 的后果档与 835 的 SITE_INJURY 是同一刻度。 */
     INJURY("部位·伤情（727/835）", 0, 3, "727/835"),
 
@@ -108,7 +132,7 @@ internal enum class SimDim(val label: String, val low: Int, val high: Int, val o
     fun holds(level: Int): Boolean = level in low..high
 
     companion object {
-        /** 维度总数：报告与测试的计数锁。 */
-        const val COUNT = 23
+        /** 维度总数：报告与测试的计数锁（892 的 23 格 ＋ 1347 的 8 格阴茎维）。 */
+        const val COUNT = 31
     }
 }

@@ -105,7 +105,7 @@ internal data class SimTrace(
 ) {
     val ok: Boolean get() = code == SimCodes.OK
 
-    /** 全部被调过的部件次数：报告里用它证明"六步真的走了"。 */
+    /** 全部被调过的部件次数：报告里用它证明"七段真的走了"。 */
     fun calledTotal(): Int = steps.sumOf { it.calledCount() }
 
     /** 终态之前的最后一拍（拒绝时也用得上：已经走完的那几拍是事实）。 */

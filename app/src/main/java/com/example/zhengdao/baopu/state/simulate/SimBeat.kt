@@ -5,13 +5,14 @@
 // **引擎不发明事件，只调度事件**。所以"这一拍发生了什么"全部由调用方给（[SimBeat]），
 // 引擎只负责按固定顺序把它们交给既有部件，再把各部件的产出收进同一条 trace。
 //
-// 六个口与派工单的六步一一对应，缺哪个就记哪个"本拍没有输入"——**不拿默认值补**：
+// 七个口与派工单的七段一一对应（892 的六步 ＋ 1347 的"阴茎状态"），缺哪个就记哪个"本拍没有输入"——**不拿默认值补**：
 //   ① [SimBeat.env] 给 657 一次求解的整体产出（`EnvironmentState`，834 的 `EnvironmentInput` 同一形状）
 //   ② [SimBeat.thermo] 给 730 的一拍入参（`steps` 必须显式写 1）
 //   ③ [SimBeat.flow] 给 806 一次判定、[SimBeat.fluid] 给 780 一步变化
 //   ④ [SimBeat.pose] 给 725 的档、686 的接触档、901 的出口三态、727 的作用力清单
-//   ⑤ [SimBeat.events] 给 835 的事件（本拍新发生的）
-//   ⑥ [SimBeat.carry] 给 825 的一次跳跃（跨场时才有）
+//   ⑤ [SimBeat.penile] 给 810 的五行表、926 的一次反射、731 的一个区级现值（阴茎状态步）
+//   ⑥ [SimBeat.events] 给 835 的事件（本拍新发生的）
+//   ⑦ [SimBeat.carry] 给 825 的一次跳跃（跨场时才有）
 package com.example.zhengdao.baopu.state.simulate
 
 import com.example.zhengdao.baopu.state.carryover.CarryoverLedger
@@ -75,13 +76,14 @@ internal data class CarryoverBeat(
     val established: Map<ResidueItem, String> = emptyMap(),
 )
 
-/** 一拍的输入。六个口都可缺——缺就是"这一拍没有这一路"，不是"这一路等于零"。 */
+/** 一拍的输入。七个口都可缺——缺就是"这一拍没有这一路"，不是"这一路等于零"。 */
 internal data class SimBeat(
     val env: EnvironmentState? = null,
     val thermo: ThermoInput? = null,
     val fluid: FluidStep? = null,
     val flow: SurfaceFlowClaim? = null,
     val pose: PoseTick? = null,
+    val penile: PenileTick? = null,
     val events: List<CausalEvent> = emptyList(),
     val carry: CarryoverBeat? = null,
 )

@@ -23,15 +23,18 @@ internal class SimEngineTest {
     }
 
     @Test
-    fun `每拍落六个阶段_顺序与派工单一致`() {
+    fun `每拍落八个阶段_顺序与派工单一致`() {
         val done = SimEngine.advance(SimScenarios.start(), SimScenarios.beats3()) as SimRun.Done
         val first = done.trace.steps.first()
         assertEquals(
-            listOf("657 环境", "730 温湿提睾", "806 体表水流", "780 三液", "655/686/727 姿态受力", "835 因果链", "825 跨场结转"),
+            listOf(
+                "657 环境", "730 温湿提睾", "806 体表水流", "780 三液", "655/686/727 姿态受力",
+                "810/926/731 阴茎状态", "835 因果链", "825 跨场结转",
+            ),
             first.stages.map { it.part },
         )
-        // 六步（③ 是两件：806 与 780）＋ ⑥ = 七行；一行不少。
-        assertEquals(7, first.stages.size)
+        // 七段（③ 是两件：806 与 780）＝ 八行；1347 补的第⑤段在姿态之后、因果链之前。
+        assertEquals(8, first.stages.size)
     }
 
     @Test

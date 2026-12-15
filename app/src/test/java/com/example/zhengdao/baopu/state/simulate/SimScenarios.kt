@@ -24,6 +24,26 @@ import com.example.zhengdao.baopu.state.causal.Span825
 import com.example.zhengdao.baopu.state.cavity.ContactBucket
 import com.example.zhengdao.baopu.state.environment.EnvironmentSolver
 import com.example.zhengdao.baopu.state.environment.EnvironmentState
+import com.example.zhengdao.baopu.state.erect.AnglePair
+import com.example.zhengdao.baopu.state.erect.CoronaState
+import com.example.zhengdao.baopu.state.erect.DurationTier
+import com.example.zhengdao.baopu.state.erect.ErectAngle
+import com.example.zhengdao.baopu.state.erect.ErectProfile
+import com.example.zhengdao.baopu.state.erect.ErectSheet
+import com.example.zhengdao.baopu.state.erect.ErectionSource
+import com.example.zhengdao.baopu.state.erect.FrequencyTier
+import com.example.zhengdao.baopu.state.erect.GrowthTier
+import com.example.zhengdao.baopu.state.erect.GrowthType
+import com.example.zhengdao.baopu.state.erect.HardnessState
+import com.example.zhengdao.baopu.state.erect.HardnessTier
+import com.example.zhengdao.baopu.state.erect.NoticedTier
+import com.example.zhengdao.baopu.state.erect.PrepuceState
+import com.example.zhengdao.baopu.state.erect.ReflexEvent
+import com.example.zhengdao.baopu.state.erect.ReflexKind
+import com.example.zhengdao.baopu.state.erect.ResolutionTier
+import com.example.zhengdao.baopu.state.erect.SizeState
+import com.example.zhengdao.baopu.state.zone.ZoneFixtures
+import com.example.zhengdao.baopu.state.zone.ZoneState
 import com.example.zhengdao.baopu.state.fluid.DrynessGrade
 import com.example.zhengdao.baopu.state.fluid.ElapsedBand
 import com.example.zhengdao.baopu.state.fluid.EnvBand
@@ -249,4 +269,59 @@ internal object SimScenarios {
     fun overnightBeat(incoming: CarryoverLedger): SimBeat = SimBeat(
         carry = CarryoverBeat(tier = JumpTier.OVERNIGHT, incoming = incoming),
     )
+
+    // ── 1347 的阴茎夹具 ──────────────────────────────────────────────
+
+    /** 810 的五行两态表：默认 EHS4／增长型·明显增／勃起上翘·疲软略下／廓形变直。 */
+    fun erectSheet(
+        ehs: HardnessTier = HardnessTier.EHS4,
+        type: GrowthType = GrowthType.INCREASE,
+        tier: GrowthTier = GrowthTier.CLEAR,
+        angleErect: ErectAngle = ErectAngle.UP,
+        angleFlaccid: ErectAngle = ErectAngle.SLIGHT_DOWN,
+        profile: ErectProfile = ErectProfile.STRAIGHT,
+    ): ErectSheet = ErectSheet.of(
+        SizeState(type, tier),
+        AnglePair(angleFlaccid, angleErect),
+        HardnessState(ehs),
+        PrepuceState("过半", "退至冠后"),
+        CoronaState(profile),
+    )
+
+    /** 926 的一次夜勃：来源夜勃、醒来才知、自行消退——四类之一，合法输入。 */
+    fun nocturnalReflex(): ReflexEvent = ReflexEvent(
+        kind = ReflexKind.NOCTURNAL,
+        frequency = FrequencyTier.SOMETIMES,
+        duration = DurationTier.BRIEF,
+        noticed = NoticedTier.ON_WAKE,
+        resolution = ResolutionTier.SPONTANEOUS,
+        source = ErectionSource.NOCTURNAL,
+    )
+
+    /** 926 的一次「性欲来源」事件：本步不当无性欲反射记（不淡化）。 */
+    fun sexualReflex(): ReflexEvent = ReflexEvent(
+        kind = ReflexKind.MORNING,
+        frequency = FrequencyTier.RARE,
+        duration = DurationTier.BRIEF,
+        noticed = NoticedTier.DURING,
+        resolution = ResolutionTier.SPONTANEOUS,
+        source = ErectionSource.SEXUAL,
+    )
+
+    /** 731 的区级现值：柱身区（shaft）——真装配给出来的 ZoneState，不是手搓的档。 */
+    fun penileZone(): ZoneState = ZoneFixtures.query(impact = null).getZoneState("shaft")
+
+    /** 一拍阴茎状态：默认勃起、810／926／731 三件齐。 */
+    fun penileTick(
+        state: PenileState = PenileState.ERECT,
+        erect: ErectSheet? = erectSheet(),
+        reflex: ReflexEvent? = nocturnalReflex(),
+        zone: ZoneState? = penileZone(),
+    ): PenileTick = PenileTick(state, erect, reflex, zone)
+
+    /** 与 730 冷档同向的一拍：垂度 0（冷）＋ 勃起角度上翘 0 ⇒ 同档、记一致。 */
+    fun penileAlignedBeat(): SimBeat = SimBeat(thermo = thermoCold(), penile = penileTick())
+
+    /** 与 730 热档反向的一拍：垂度 2（热）＋ 勃起角度上翘 0 ⇒ 必须报冲突。 */
+    fun penileConflictBeat(): SimBeat = SimBeat(thermo = thermoHot(), penile = penileTick())
 }

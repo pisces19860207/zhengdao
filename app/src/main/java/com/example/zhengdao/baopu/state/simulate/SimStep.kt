@@ -1,13 +1,17 @@
 // 独立开发声明：本文件为本项目原创，不含对第三方源码的拷贝。
 //
-// 第八百九十二批 · 推演引擎：**一拍**怎么走（六步的固定顺序就在这里）。
+// 第八百九十二批 · 推演引擎：**一拍**怎么走（七段的固定顺序就在这里；第⑤段由 1347 补）。
 //
 // 顺序写死在 [run] 里，不查表、不按数据决定先调谁：
 //   ① 657 时间/环境 → ② 730 温湿提睾 → ③ 806 汗流判定 / 780 三液一步
-//   → ④ 725/686/901 姿态与 727 受力 → ⑤ 835 因果链 → ⑥ 825 跨场结转
+//   → ④ 725/686/901 姿态与 727 受力 → ⑤ 810/926/731 阴茎状态 → ⑥ 835 因果链 → ⑦ 825 跨场结转
+//
+// 第⑤步为什么在 ④ 之后、⑥ 之前（1347）：阴茎的"当前态"要先看姿态与受力（压扁/牵拉/接触），
+// 再看它自己的硬度/角度/反射/充血；而 835 的因果链吃的是"这一拍之后的部位状态"，
+// 825 的结转吃的是全拍终态——所以它必须排在 ④ 之后、⑥ 之前，不能提到 ④ 前面。
 //
 // 三条不许越的线：
-//   · 每一步**只调部件、不重算内部**：投影表在 [SimParts]，这里连一个系数都不出现；
+//   · 每一步**只调部件、不重算内部**：投影表在 [SimParts]/[SimPenile]，这里连一个系数都不出现；
 //   · 每一拍**落一条 stage**，SKIPPED 与 ABSENT 也落——"没调"和"调了没事"必须分得开；
 //   · 任何一步判红（部件判红／步长不对／同维冲突）**当场收口**，不带着红往下推。
 package com.example.zhengdao.baopu.state.simulate
@@ -65,7 +69,7 @@ internal class SimBox(initial: SceneState) {
 internal object SimStep {
 
     /**
-     * 走一拍。六个阶段按固定次序调，每个阶段无论调没调都落一条 stage。
+     * 走一拍。七个阶段按固定次序调，每个阶段无论调没调都落一条 stage。
      *
      * [seq] 是这一拍的拍号（上一拍 +1，由 [SimEngine] 保证）。
      */
@@ -77,6 +81,7 @@ internal object SimStep {
         stageFluid(cur, beat, box, ledger)
         if (box.halt == null) {
             stagePose(beat, box, ledger)
+            stagePenile(beat, box, ledger)
             stageCausal(cur, beat, box, ledger)
             stageCarry(beat, box)
         }
@@ -288,7 +293,60 @@ internal object SimStep {
         else -> null
     }
 
-    // ── ⑤ 835 ─────────────────────────────────────────────────────────
+    // ── ⑤ 810 / 926 / 731 ─────────────────────────────────────────────
+
+    /**
+     * ⑤ 阴茎状态：只搬 810/926/731 的档，**不算 EHS、不推角度**。
+     *
+     * 三件都可缺：缺一件就记一件 `absent(pending:<号>)`，推演继续（R6）。
+     * 810 的当前态角度档**不落账**，只拿去和已写的"形态·垂度"探一次：
+     * 730 的垂度或 727 的压扁与它不同档 ⇒ 记冲突、整拍收口（R5，不静默取一）。
+     */
+    private fun stagePenile(beat: SimBeat, box: SimBox, ledger: SimLedger) {
+        val tick = beat.penile
+        if (tick == null) {
+            box.stage(StageTrace("810/926/731 阴茎状态", StageStatus.SKIPPED, "本拍没给阴茎状态"))
+            return
+        }
+        if (tick.erect == null && tick.reflex == null && tick.zone == null) {
+            box.stage(
+                StageTrace(
+                    "810/926/731 阴茎状态", StageStatus.ABSENT, "三件都没给",
+                    note = "absent(pending:810)｜absent(pending:926)｜absent(pending:731)",
+                ),
+            )
+            return
+        }
+        val read = SimPenile.read(tick)
+        read.writes.forEach { ledger.write(it.part, it.level) }
+        box.stage(
+            StageTrace(
+                "810/926/731 阴茎状态", StageStatus.RAN, read.line,
+                wrote = read.writes.map { it.level },
+                note = joinNote(read.note, probeNote(tick, read, ledger)),
+            ),
+        )
+    }
+
+    /** 810 的角度档与 730/727 已写的垂度对账：没人写过就不写，同档记一致，不同档报冲突。 */
+    private fun probeNote(tick: PenileTick, read: PenileRead, ledger: SimLedger): String {
+        val claim = read.hangClaim ?: return ""
+        return when (ledger.probe("810", claim)) {
+            ProbeVerdict.NO_PRIOR -> ""
+            ProbeVerdict.AGREED -> "与已写垂度同档（" + claim.level + "），记一致"
+            ProbeVerdict.CONFLICT ->
+                "与 730 垂度/727 压扁不同档：810 " + tick.state.label + "列角度 " + claim.level +
+                    "，不取一，整拍收口"
+        }
+    }
+
+    private fun joinNote(first: String, second: String): String = when {
+        first.isBlank() -> second
+        second.isBlank() -> first
+        else -> first + "；" + second
+    }
+
+    // ── ⑥ 835 ─────────────────────────────────────────────────────────
 
     /**
      * 835：把本拍的事件并进日志，回放到"这一拍过去之后"。
@@ -339,7 +397,7 @@ internal object SimStep {
         CausalDim.LIGHT -> SimDim.SUN_LIGHT
     }
 
-    // ── ⑥ 825 ─────────────────────────────────────────────────────────
+    // ── ⑦ 825 ─────────────────────────────────────────────────────────
 
     private fun stageCarry(beat: SimBeat, box: SimBox) {
         val jump = beat.carry
