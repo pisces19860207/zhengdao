@@ -299,26 +299,6 @@
         "self_file_refs": 0
       }
     },
-    "Containment": {
-      "verdict": "wired",
-      "note": "谁接：**后续装配单**（741 派工单边界为「空间容纳与受限姿态」判据层，8 生产件全新增、零改既有、零装配）；本件为纯档位与三态判定，无 IO、无时钟、无坐标。装配单落地时由「谁给出场景空间与站位」那一层调用。 本件＝容纳判定的总入口（档位＋三态＋文案）。",
-      "auto": {
-        "scan": "B",
-        "decl": "app/src/main/java/com/example/zhengdao/baopu/state/containment/Containment.kt:14",
-        "prod_refs": [],
-        "test_refs": [
-          "app/src/test/java/com/example/zhengdao/baopu/state/containment/ContainmentBoundaryTest.kt:78",
-          "app/src/test/java/com/example/zhengdao/baopu/state/containment/ContainmentBoundaryTest.kt:133",
-          "app/src/test/java/com/example/zhengdao/baopu/state/containment/ContainmentBoundaryTest.kt:134",
-          "app/src/test/java/com/example/zhengdao/baopu/state/containment/ContainmentBoundaryTest.kt:153",
-          "app/src/test/java/com/example/zhengdao/baopu/state/containment/ContainmentBoundaryTest.kt:154",
-          "app/src/test/java/com/example/zhengdao/baopu/state/containment/ContainmentBoundaryTest.kt:163",
-          "app/src/test/java/com/example/zhengdao/baopu/state/containment/ContainmentCouplingTest.kt:20",
-          "app/src/test/java/com/example/zhengdao/baopu/state/containment/ContainmentCouplingTest.kt:52"
-        ],
-        "self_file_refs": 0
-      }
-    },
     "StanceLegality": {
       "verdict": "wired",
       "note": "谁接：**后续装配单**（741 派工单边界为「空间容纳与受限姿态」判据层，8 生产件全新增、零改既有、零装配）；本件为纯档位与三态判定，无 IO、无时钟、无坐标。装配单落地时由「谁给出场景空间与站位」那一层调用。 本件＝**唯一的度量桥**（全包只有它碰 655 的四项判定，距离算一次即丢、返回里无坐标无毫米）。",
@@ -352,26 +332,6 @@
           "app/src/test/java/com/example/zhengdao/baopu/state/motion/MotionKeyframesTest.kt:20",
           "app/src/test/java/com/example/zhengdao/baopu/state/motion/MotionKeyframesTest.kt:33",
           "app/src/test/java/com/example/zhengdao/baopu/state/motion/MotionKeyframesTest.kt:34"
-        ],
-        "self_file_refs": 0
-      }
-    },
-    "CapacityRule": {
-      "verdict": "wired",
-      "note": "谁接：**后续装配单**（795 派工单边界为「容量类断言判定层」，2 生产件全新增、零改 741 `containment`、零装配）；本件为纯判定（四要素缺一⇒未知、判矛盾必给带来源锚的逐项排除清单、拿房间数反推一律红/拒），无 IO、无时钟。装配单落地时由「谁产出容量类断言」那一层调用。",
-      "auto": {
-        "scan": "B",
-        "decl": "app/src/main/java/com/example/zhengdao/baopu/state/capacity/CapacityRule.kt:11",
-        "prod_refs": [],
-        "test_refs": [
-          "app/src/test/java/com/example/zhengdao/baopu/state/capacity/CapacityRuleTest.kt:36",
-          "app/src/test/java/com/example/zhengdao/baopu/state/capacity/CapacityRuleTest.kt:45",
-          "app/src/test/java/com/example/zhengdao/baopu/state/capacity/CapacityRuleTest.kt:48",
-          "app/src/test/java/com/example/zhengdao/baopu/state/capacity/CapacityRuleTest.kt:55",
-          "app/src/test/java/com/example/zhengdao/baopu/state/capacity/CapacityRuleTest.kt:67",
-          "app/src/test/java/com/example/zhengdao/baopu/state/capacity/CapacityRuleTest.kt:76",
-          "app/src/test/java/com/example/zhengdao/baopu/state/capacity/CapacityRuleTest.kt:90",
-          "app/src/test/java/com/example/zhengdao/baopu/state/capacity/CapacityRuleTest.kt:104"
         ],
         "self_file_refs": 0
       }
@@ -1080,6 +1040,58 @@
         ],
         "self_file_refs": 0
       }
+    },
+    "Containment": {
+      "verdict": "wired",
+      "note": "谁接：**后续装配单**（741 派工单边界为「空间容纳与受限姿态」判据层，8 生产件全新增、零改既有、零装配）；本件为纯档位与三态判定，无 IO、无时钟、无坐标。装配单落地时由「谁给出场景空间与站位」那一层调用。 本件＝容纳判定的总入口（档位＋三态＋文案）。",
+      "auto": {
+        "scan": "wired",
+        "decl": "app/src/main/java/com/example/zhengdao/baopu/state/containment/Containment.kt:14",
+        "prod_refs": [
+          "app/src/main/java/com/example/zhengdao/baopu/state/scenegraph/SceneJudge.kt:16",
+          "app/src/main/java/com/example/zhengdao/baopu/state/scenegraph/SceneJudge.kt:131"
+        ],
+        "test_refs": [
+          "app/src/test/java/com/example/zhengdao/baopu/state/containment/ContainmentBoundaryTest.kt:78",
+          "app/src/test/java/com/example/zhengdao/baopu/state/containment/ContainmentBoundaryTest.kt:133",
+          "app/src/test/java/com/example/zhengdao/baopu/state/containment/ContainmentBoundaryTest.kt:134",
+          "app/src/test/java/com/example/zhengdao/baopu/state/containment/ContainmentBoundaryTest.kt:153",
+          "app/src/test/java/com/example/zhengdao/baopu/state/containment/ContainmentBoundaryTest.kt:154",
+          "app/src/test/java/com/example/zhengdao/baopu/state/containment/ContainmentBoundaryTest.kt:163",
+          "app/src/test/java/com/example/zhengdao/baopu/state/containment/ContainmentCouplingTest.kt:20",
+          "app/src/test/java/com/example/zhengdao/baopu/state/containment/ContainmentCouplingTest.kt:52"
+        ],
+        "self_file_refs": 0
+      },
+      "left_ledger_at": "836（2026-12-14 接入：state/scenegraph/SceneJudge.kt:131 调用；836 之前 scan 判定已有生产引用，不再进 B）",
+      "wired_at": "state/scenegraph/SceneJudge.kt:131 Containment.judge(space, request.stance, request.facing, audit)（CRAWL_INTO／ENTER_ROOM 两档分派，结果映射 无／逐条软／硬＋补硬）",
+      "fact": "真接线，生产可达：836 场景图判定把 741 当唯一空间容纳判据调用，判死时硬原因原样带出、三轴差两档补硬；包外（scenegraph 之外）生产侧仍零引用，跨包的装配单仍未派。"
+    },
+    "CapacityRule": {
+      "verdict": "wired",
+      "note": "谁接：**后续装配单**（795 派工单边界为「容量类断言判定层」，2 生产件全新增、零改 741 `containment`、零装配）；本件为纯判定（四要素缺一⇒未知、判矛盾必给带来源锚的逐项排除清单、拿房间数反推一律红/拒），无 IO、无时钟。装配单落地时由「谁产出容量类断言」那一层调用。",
+      "auto": {
+        "scan": "wired",
+        "decl": "app/src/main/java/com/example/zhengdao/baopu/state/capacity/CapacityRule.kt:11",
+        "prod_refs": [
+          "app/src/main/java/com/example/zhengdao/baopu/state/scenegraph/SceneJudge.kt:12",
+          "app/src/main/java/com/example/zhengdao/baopu/state/scenegraph/SceneJudge.kt:165"
+        ],
+        "test_refs": [
+          "app/src/test/java/com/example/zhengdao/baopu/state/capacity/CapacityRuleTest.kt:36",
+          "app/src/test/java/com/example/zhengdao/baopu/state/capacity/CapacityRuleTest.kt:45",
+          "app/src/test/java/com/example/zhengdao/baopu/state/capacity/CapacityRuleTest.kt:48",
+          "app/src/test/java/com/example/zhengdao/baopu/state/capacity/CapacityRuleTest.kt:55",
+          "app/src/test/java/com/example/zhengdao/baopu/state/capacity/CapacityRuleTest.kt:67",
+          "app/src/test/java/com/example/zhengdao/baopu/state/capacity/CapacityRuleTest.kt:76",
+          "app/src/test/java/com/example/zhengdao/baopu/state/capacity/CapacityRuleTest.kt:90",
+          "app/src/test/java/com/example/zhengdao/baopu/state/capacity/CapacityRuleTest.kt:104"
+        ],
+        "self_file_refs": 0
+      },
+      "left_ledger_at": "836（2026-12-14 接入：state/scenegraph/SceneJudge.kt:165 调用；836 之前 scan 判定已有生产引用，不再进 B）",
+      "wired_at": "state/scenegraph/SceneJudge.kt:165 CapacityRule.judge(claim)（ENTER_ROOM 分派：CONTRADICTION⇒硬、UNKNOWN⇒软、SUPPORT⇒无）",
+      "fact": "真接线，生产可达：836 场景图判定只在 ENTER_ROOM 时查容量四要素，矛盾即判进不去、判不出最多勉强；包外（scenegraph 之外）生产侧仍零引用，跨包的装配单仍未派。"
     }
   }
 }
