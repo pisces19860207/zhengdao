@@ -905,6 +905,97 @@
    },
    {
     "debug_only_refs": [],
+    "file": "app/src/main/java/com/example/zhengdao/baopu/state/capacity/CapacityRule.kt",
+    "file_mates_wired": false,
+    "kind": "object",
+    "line": 11,
+    "list": "B",
+    "member_scan": [],
+    "member_scan_more": 0,
+    "note": "谁接：**后续装配单**（795 派工单边界为「容量类断言判定层」，2 生产件全新增、零改 741 `containment`、零装配）；本件为纯判定（四要素缺一⇒未知、判矛盾必给带来源锚的逐项排除清单、拿房间数反推一律红/拒），无 IO、无时钟。装配单落地时由「谁产出容量类断言」那一层调用。",
+    "package": "com.example.zhengdao.baopu.state.capacity",
+    "proguard_hits": [],
+    "self_file_refs": 0,
+    "symbol": "CapacityRule",
+    "test_refs": [
+     {
+      "file": "app/src/test/java/com/example/zhengdao/baopu/state/capacity/CapacityRuleTest.kt",
+      "line": 36
+     },
+     {
+      "file": "app/src/test/java/com/example/zhengdao/baopu/state/capacity/CapacityRuleTest.kt",
+      "line": 45
+     },
+     {
+      "file": "app/src/test/java/com/example/zhengdao/baopu/state/capacity/CapacityRuleTest.kt",
+      "line": 48
+     },
+     {
+      "file": "app/src/test/java/com/example/zhengdao/baopu/state/capacity/CapacityRuleTest.kt",
+      "line": 55
+     },
+     {
+      "file": "app/src/test/java/com/example/zhengdao/baopu/state/capacity/CapacityRuleTest.kt",
+      "line": 67
+     },
+     {
+      "file": "app/src/test/java/com/example/zhengdao/baopu/state/capacity/CapacityRuleTest.kt",
+      "line": 76
+     },
+     {
+      "file": "app/src/test/java/com/example/zhengdao/baopu/state/capacity/CapacityRuleTest.kt",
+      "line": 90
+     },
+     {
+      "file": "app/src/test/java/com/example/zhengdao/baopu/state/capacity/CapacityRuleTest.kt",
+      "line": 104
+     },
+     {
+      "file": "app/src/test/java/com/example/zhengdao/baopu/state/capacity/CapacityRuleTest.kt",
+      "line": 116
+     },
+     {
+      "file": "app/src/test/java/com/example/zhengdao/baopu/state/capacity/CapacityRuleTest.kt",
+      "line": 118
+     },
+     {
+      "file": "app/src/test/java/com/example/zhengdao/baopu/state/capacity/CapacityRuleTest.kt",
+      "line": 123
+     },
+     {
+      "file": "app/src/test/java/com/example/zhengdao/baopu/state/capacity/CapacityRuleTest.kt",
+      "line": 134
+     },
+     {
+      "file": "app/src/test/java/com/example/zhengdao/baopu/state/capacity/CapacityRuleTest.kt",
+      "line": 135
+     },
+     {
+      "file": "app/src/test/java/com/example/zhengdao/baopu/state/capacity/CapacityScopeLimitedTest.kt",
+      "line": 26
+     },
+     {
+      "file": "app/src/test/java/com/example/zhengdao/baopu/state/capacity/CapacityScopeLimitedTest.kt",
+      "line": 51
+     },
+     {
+      "file": "app/src/test/java/com/example/zhengdao/baopu/state/capacity/CapacityScopeLimitedTest.kt",
+      "line": 84
+     },
+     {
+      "file": "app/src/test/java/com/example/zhengdao/baopu/state/capacity/CapacityScopeLimitedTest.kt",
+      "line": 91
+     },
+     {
+      "file": "app/src/test/java/com/example/zhengdao/baopu/state/capacity/CapacityScopeLimitedTest.kt",
+      "line": 100
+     }
+    ],
+    "verdict": "wired",
+    "wrapper_scan": []
+   },
+   {
+    "debug_only_refs": [],
     "file": "app/src/main/java/com/example/zhengdao/baopu/state/cavity/ProxyLegality.kt",
     "file_mates_wired": true,
     "kind": "object",
@@ -1001,6 +1092,109 @@
     ],
     "verdict": "wired",
     "wrapper_scan": []
+   },
+   {
+    "debug_only_refs": [],
+    "file": "app/src/main/java/com/example/zhengdao/baopu/state/containment/Containment.kt",
+    "file_mates_wired": false,
+    "kind": "object",
+    "line": 14,
+    "list": "B",
+    "member_scan": [],
+    "member_scan_more": 0,
+    "note": "谁接：**后续装配单**（741 派工单边界为「空间容纳与受限姿态」判据层，8 生产件全新增、零改既有、零装配）；本件为纯档位与三态判定，无 IO、无时钟、无坐标。装配单落地时由「谁给出场景空间与站位」那一层调用。 本件＝容纳判定的总入口（档位＋三态＋文案）。",
+    "package": "com.example.zhengdao.baopu.state.containment",
+    "proguard_hits": [],
+    "self_file_refs": 0,
+    "symbol": "Containment",
+    "test_refs": [
+     {
+      "file": "app/src/test/java/com/example/zhengdao/baopu/state/containment/ContainmentBoundaryTest.kt",
+      "line": 78
+     },
+     {
+      "file": "app/src/test/java/com/example/zhengdao/baopu/state/containment/ContainmentBoundaryTest.kt",
+      "line": 133
+     },
+     {
+      "file": "app/src/test/java/com/example/zhengdao/baopu/state/containment/ContainmentBoundaryTest.kt",
+      "line": 134
+     },
+     {
+      "file": "app/src/test/java/com/example/zhengdao/baopu/state/containment/ContainmentBoundaryTest.kt",
+      "line": 153
+     },
+     {
+      "file": "app/src/test/java/com/example/zhengdao/baopu/state/containment/ContainmentBoundaryTest.kt",
+      "line": 154
+     },
+     {
+      "file": "app/src/test/java/com/example/zhengdao/baopu/state/containment/ContainmentBoundaryTest.kt",
+      "line": 163
+     },
+     {
+      "file": "app/src/test/java/com/example/zhengdao/baopu/state/containment/ContainmentCouplingTest.kt",
+      "line": 20
+     },
+     {
+      "file": "app/src/test/java/com/example/zhengdao/baopu/state/containment/ContainmentCouplingTest.kt",
+      "line": 52
+     },
+     {
+      "file": "app/src/test/java/com/example/zhengdao/baopu/state/containment/ContainmentCouplingTest.kt",
+      "line": 53
+     },
+     {
+      "file": "app/src/test/java/com/example/zhengdao/baopu/state/containment/ContainmentCouplingTest.kt",
+      "line": 54
+     },
+     {
+      "file": "app/src/test/java/com/example/zhengdao/baopu/state/containment/ContainmentCouplingTest.kt",
+      "line": 62
+     },
+     {
+      "file": "app/src/test/java/com/example/zhengdao/baopu/state/containment/ContainmentCouplingTest.kt",
+      "line": 63
+     },
+     {
+      "file": "app/src/test/java/com/example/zhengdao/baopu/state/containment/ContainmentCouplingTest.kt",
+      "line": 70
+     },
+     {
+      "file": "app/src/test/java/com/example/zhengdao/baopu/state/containment/ContainmentCouplingTest.kt",
+      "line": 80
+     },
+     {
+      "file": "app/src/test/java/com/example/zhengdao/baopu/state/containment/ContainmentCouplingTest.kt",
+      "line": 87
+     },
+     {
+      "file": "app/src/test/java/com/example/zhengdao/baopu/state/containment/ContainmentCouplingTest.kt",
+      "line": 94
+     },
+     {
+      "file": "app/src/test/java/com/example/zhengdao/baopu/state/containment/ContainmentJudgeTest.kt",
+      "line": 28
+     },
+     {
+      "file": "app/src/test/java/com/example/zhengdao/baopu/state/containment/ContainmentJudgeTest.kt",
+      "line": 75
+     },
+     {
+      "file": "app/src/test/java/com/example/zhengdao/baopu/state/containment/ContainmentJudgeTest.kt",
+      "line": 151
+     }
+    ],
+    "verdict": "wired",
+    "wrapper_scan": [
+     {
+      "delegates_to_class": false,
+      "file": "app/src/main/java/com/example/zhengdao/baopu/state/geometry/applied/OpeningGrades.kt",
+      "line": 59,
+      "wrapper": "containmentOrdinal",
+      "wrapper_external_refs": 2
+     }
+    ]
    },
    {
     "debug_only_refs": [],
@@ -2525,17 +2719,6 @@
    },
    {
     "can_enable": false,
-    "key": "prompt_export",
-    "key_expr": "SWITCH_KEY",
-    "note": "理由：459 批诊断件（导出「上一次请求的 system 段」做取证）——缺省跟构建类型（promptexport/PromptExport.kt:16），Release 默认关；App 内没有写口，唯一开启路径是 adb run-as 改 SP（459 报告 §五原文），广播口 PromptExportReceiver 受 DUMP 保护且只导出、不负责开关。属 debug 取证工具，Release 兜底默认关不是漏接；U 批要做设置页开关另立批",
-    "read_file": "app/src/main/java/com/example/zhengdao/baopu/promptexport/PromptExport.kt",
-    "read_line": 224,
-    "snippet": "if (sp.contains(SWITCH_KEY)) sp.getBoolean(SWITCH_KEY, false) else null",
-    "verdict": "not_urgent",
-    "write_sites": []
-   },
-   {
-    "can_enable": false,
     "key": "search_phone_on",
     "key_expr": "KEY_PHONE_ON",
     "note": "理由：229 批停用的兼容读口——判定路径（SearchScopeRules.phoneAccessOf／plan）已不调用它（search/SearchScope.kt:27），键名保留专为读老 prefs（删＝老账变哑键，search/SearchScopeSettings.kt:4-10 文件头写明）；无行为影响",
@@ -2549,11 +2732,11 @@
  },
  "summary": {
   "A": 4,
-  "B": 32,
-  "C": 4,
-  "gates_with_write_path": 5,
-  "not_wired": 30,
+  "B": 34,
+  "C": 3,
+  "gates_with_write_path": 6,
+  "not_wired": 32,
   "production_top_level_public": 1296,
-  "wired": 1260
+  "wired": 1258
  }
 }

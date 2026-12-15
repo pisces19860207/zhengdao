@@ -984,6 +984,19 @@
     <string name="baopu_settings_session_card">Conversations</string>
     <string name="baopu_settings_session_desc">Past conversations grouped by workspace; delete by long-pressing a row in the drawer.</string>
     <string name="baopu_settings_session_open">Open history</string>
+    <!-- 第一千三百二十七批：提示词诊断件的隐私开关／状态／清除（与 zh 成对） -->
+    <string name="baopu_prompt_export_card">Prompt diagnostics</string>
+    <string name="baopu_prompt_export_title">Save prompt diagnostic copies</string>
+    <string name="baopu_prompt_export_desc">When on, every request copies the system prompt and your message for that round into this app\'s private cache (it may contain personal information, creative work, or a credential you pasted by mistake). Nothing is uploaded automatically; when off, nothing new is written from the next round on.</string>
+    <string name="baopu_prompt_export_policy">Default: on in debug builds, off in release builds. You can turn it off here at any time.</string>
+    <string name="baopu_prompt_export_state">Current state</string>
+    <string name="baopu_prompt_export_on">On (still capturing)</string>
+    <string name="baopu_prompt_export_off">Off (not capturing)</string>
+    <string name="baopu_prompt_export_last">Last capture</string>
+    <string name="baopu_prompt_export_never">Nothing captured yet</string>
+    <string name="baopu_prompt_export_clear">Delete diagnostic files</string>
+    <string name="baopu_prompt_export_cleared">Diagnostic files deleted: %1$d</string>
+    <string name="baopu_prompt_export_none">No diagnostic files to delete</string>
     <string name="baopu_session_empty">No conversations yet.</string>
     <string name="baopu_session_unnamed">Unnamed session</string>
     <plurals name="baopu_session_rounds">

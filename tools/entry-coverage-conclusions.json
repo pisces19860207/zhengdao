@@ -690,14 +690,6 @@
         "read": "app/src/main/java/com/example/zhengdao/baopu/eval/SelfCheckGate.kt:42"
       }
     },
-    "prompt_export": {
-      "verdict": "not_urgent",
-      "note": "理由：459 批诊断件（导出「上一次请求的 system 段」做取证）——缺省跟构建类型（promptexport/PromptExport.kt:16），Release 默认关；App 内没有写口，唯一开启路径是 adb run-as 改 SP（459 报告 §五原文），广播口 PromptExportReceiver 受 DUMP 保护且只导出、不负责开关。属 debug 取证工具，Release 兜底默认关不是漏接；U 批要做设置页开关另立批",
-      "auto": {
-        "scan": "C",
-        "read": "app/src/main/java/com/example/zhengdao/baopu/promptexport/PromptExport.kt:224"
-      }
-    },
     "search_phone_on": {
       "verdict": "not_urgent",
       "note": "理由：229 批停用的兼容读口——判定路径（SearchScopeRules.phoneAccessOf／plan）已不调用它（search/SearchScope.kt:27），键名保留专为读老 prefs（删＝老账变哑键，search/SearchScopeSettings.kt:4-10 文件头写明）；无行为影响",
@@ -708,6 +700,21 @@
     }
   },
   "已接线存档": {
+    "PromptExport": {
+      "left_ledger_at": "1327（2026-12-15 接线；原 C 区 prompt_export 条目移出）",
+      "wired_at": "ui/baopu/BaopuSettingsScreen.kt：提示词诊断件卡 → PromptExport.setEnabled（写 zhengdao-inspect/prompt_export）／statusNow（开/关＋上次捕获）／clear（删五份并清内存缓存）",
+      "fact": "真接线，生产可达：用户不再只能靠 adb run-as 改 SP 开关；Debug 默认开（可一键关）、Release 默认关的策略未变；捕获内容结构（五份文件／每轮覆盖／user 段九个行头）一字未动",
+      "note": "原 C 区理由（459 批：App 内没有写口，唯一开启路径是 adb 改 SP）由本批兑现，故条目从 C 区移到这里留档",
+      "auto": {
+        "scan": "wired",
+        "decl": "app/src/main/java/com/example/zhengdao/baopu/promptexport/PromptExport.kt:224",
+        "prod_refs": [
+          "app/src/main/java/com/example/zhengdao/ui/baopu/BaopuSettingsScreen.kt:389"
+        ],
+        "test_refs": [],
+        "self_file_refs": 0
+      }
+    },
     "RelationTrack": {
       "left_ledger_at": "747（2026-11-20 重跑；scan 判定已有生产引用，不再进 B）",
       "wired_at": "state/anchor/AnchorTrack.kt:51 private val relation = RelationTrack(modifier) → :76 relation.step(to, evidence.toSet())（越界与回流的边校验全权交给 670，本包只包一层不改它）",

@@ -97,6 +97,7 @@ import com.example.zhengdao.baopu.SkillScope
 import com.example.zhengdao.baopu.SkillStore
 import com.example.zhengdao.baopu.agent.AskHabitSwitch
 import com.example.zhengdao.baopu.pack.ContentPackGate
+import com.example.zhengdao.baopu.promptexport.PromptExport
 import com.example.zhengdao.baopu.state.fiction.FictionModeGate
 import com.example.zhengdao.baopu.agent.PersonaApprovalCard
 import com.example.zhengdao.baopu.agent.ToolGroup
@@ -342,6 +343,89 @@ internal fun BaopuSettingsScreen(
                 Spacer(Modifier.height(8.dp))
                 TextButton(onClick = onOpenSessionLibrary) {
                     Text(stringResource(R.string.baopu_settings_session_open))
+                }
+            }
+
+            // ── 提示词诊断件（第一千三百二十七批）：隐私开关＋状态＋清除 ──────────────
+            // 病根（1300 之后）：user 段捕获有价值，但写入口只有调试手段（adb 改 SP），
+            // 日常用 Debug 包时用户的原话会被复制进本机诊断缓存，用户既看不见也关不掉。
+            // 这张卡只做三件：① 可见开关（写 SP 的唯一 UI 入口）② 当前状态（开/关＋上次捕获）
+            // ③ 清除上一轮五份诊断件（连内存缓存一起清，防止「导出上一次」把原话复活）。
+            // 边界：不改捕获内容结构（五份文件、每轮覆盖、user 段九个行头原样）。
+            Spacer(Modifier.height(12.dp))
+            SectionCard(stringResource(R.string.baopu_prompt_export_card)) {
+                // 现读现写：开关一拨，下一轮请求就按新值走（引擎每轮现读 SP）。
+                var exportOn by remember { mutableStateOf(PromptExport.enabledNow(ctx)) }
+                var statusTick by remember { mutableIntStateOf(0) }
+                var clearNote by remember { mutableStateOf<String?>(null) }
+                val status = remember(statusTick, exportOn) { PromptExport.statusNow(ctx) }
+                Text(
+                    text = stringResource(R.string.baopu_prompt_export_desc),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.baopu_prompt_export_title),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = stringResource(R.string.baopu_prompt_export_policy),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(
+                        checked = status.enabled,
+                        onCheckedChange = { want ->
+                            if (PromptExport.setEnabled(ctx, want)) {
+                                exportOn = want
+                                statusTick++
+                                clearNote = null
+                            }
+                            RunLog.log("抱朴设置：提示词诊断件捕获 = $want（SP ${PromptExport.SWITCH_FILE}/${PromptExport.SWITCH_KEY}）")
+                        },
+                        colors = zhengdaoSwitchColors(),
+                    )
+                }
+                InfoRow(
+                    stringResource(R.string.baopu_prompt_export_state),
+                    stringResource(
+                        if (status.enabled) R.string.baopu_prompt_export_on else R.string.baopu_prompt_export_off,
+                    ),
+                )
+                InfoRow(
+                    stringResource(R.string.baopu_prompt_export_last),
+                    status.lastCaptureMs?.let { TimeFormats.minuteStamp(it) }
+                        ?: stringResource(R.string.baopu_prompt_export_never),
+                )
+                TextButton(
+                    onClick = {
+                        val removed = PromptExport.clear(ctx)
+                        statusTick++
+                        clearNote = res.getString(
+                            if (removed > 0) R.string.baopu_prompt_export_cleared else R.string.baopu_prompt_export_none,
+                            removed,
+                        )
+                        RunLog.log("抱朴设置：清除提示词诊断件 = $removed 份")
+                    },
+                ) {
+                    Text(stringResource(R.string.baopu_prompt_export_clear))
+                }
+                clearNote?.let { note ->
+                    Text(
+                        text = note,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
 

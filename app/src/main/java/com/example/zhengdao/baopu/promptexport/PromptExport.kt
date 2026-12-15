@@ -25,9 +25,17 @@
 //
 // 落盘位置用 `cacheDir/prompt-export/`：debug 包可以 `adb exec-out run-as <包名> cat …` 取；
 // cacheDir 由系统在空间紧张时清理，属于「诊断产物」该待的地方（不占 filesDir 的备份配额）。
+//
+// 第一千三百二十七批 · **隐私边界**：诊断件里躺着用户的原话，光有「调试手段」不够——
+// ① 设置页给可见开关与当前状态（开/关＋上次捕获时间），不再只能靠 adb 改 SP；
+// ② 给「清除诊断件」入口，一键删掉上一轮的五份文件（并清内存缓存，防止再导出复活）；
+// ③ 脱敏覆盖 deepseek / openai 兼容 / anthropic / custom 四家 Key 形态；
+// ④ 默认策略照旧写明：Debug 默认开（可一键关）、Release 默认关。
+// **捕获内容结构一个字不动**：五份文件、每轮覆盖、user 段九个行头原样（1300 判据继续咬）。
 package com.example.zhengdao.baopu.promptexport
 
 import android.content.Context
+import androidx.core.content.edit
 import com.example.zhengdao.BuildConfig
 import com.example.zhengdao.baopu.CriteriaPitPack
 import com.example.zhengdao.baopu.TokenEstimator
@@ -46,6 +54,19 @@ internal data class PackFacts(
     val criteriaCount: Int,
     val pitCount: Int,
     val criteriaVersion: String,
+)
+
+/**
+ * 1327：诊断件的**当前状态**（设置页要能看见的那三件）。
+ *
+ * @param enabled 现该不该捕获（SP 显式值优先，没写过才落到构建类型缺省）
+ * @param lastCaptureMs 诊断件最后一次落盘时间；目录空／从没捕获过为 null
+ * @param files 目录里现有的诊断件份数（正常 0 或 5）
+ */
+internal data class ExportStatus(
+    val enabled: Boolean,
+    val lastCaptureMs: Long?,
+    val files: Int,
 )
 
 /** 元信息的输入（纯数据，没有时钟也没有文件——时间由调用方给）。 */
@@ -99,11 +120,42 @@ internal object PromptExport {
      */
     const val MAX_CHARS = 32_768
 
-    /** 疑似密钥的四条洗法（顺序有意义：先洗 `sk-` 与 `Bearer`，再洗长 hex，最后洗 base64）。 */
-    private val RULES: List<Pair<Regex, String>> = listOf(
-        Regex("""sk-[A-Za-z0-9_\-]{6,}""") to "***",
-        Regex("""(?i)bearer\s+[A-Za-z0-9._\-+/=]{8,}""") to "Bearer ***",
+    /** 诊断件的五份文件（清除键只认这五份；顺序与结构说明一致）。 */
+    val FILES: List<String> = listOf(SYSTEM_FILE, META_FILE, USER_FILE, USER_META_FILE, STRUCTURE_FILE)
+
+    /**
+     * 疑似密钥的洗法（1327 起覆盖四家通道的 Key 形态；顺序有意义：先整键、再头名、最后通用长串）。
+     *
+     * · **deepseek**：`sk-` ＋ 32 位十六进制/字母数字 —— 第 ① 条。
+     * · **openai 兼容**：`sk-proj-…`／`sk-svcacct-…`／`sk-admin-…`／`sk-or-v1-…` —— 同第 ① 条
+     *   （`-` 与 `_` 都在字符集里）。
+     * · **anthropic**：`sk-ant-api03-…` —— 同第 ① 条；另有第 ③ 条 `x-api-key:` 头名兜底。
+     * · **custom**：各家网关的任意长串 —— 带头名（`x-api-key`／`api_key`／`access_token`／
+     *   `secret_key`／`client_secret`／`authorization`，第 ③ 条）、URL 查询参数 `?key=`（第 ④ 条）、
+     *   JWT（第 ⑤ 条）、长 hex（第 ⑥ 条）、长 base64（第 ⑦ 条）各有一条。
+     *
+     * 为什么头名规则保留头名：`x-api-key: ***` 比孤零零一个 `***` 更能让人看出「这里原本有把 Key」，
+     * 也才能让「脱敏命中了几处」这个读数说得清。替换串里的 `$1` 是分组引用（不是字面量）。
+     *
+     * `internal`（不是 private）**只为判据可注入**：外部变异/单测要能撤掉某一家规则，证明它会漏。
+     */
+    internal val RULES: List<Pair<Regex, String>> = listOf(
+        // ① sk- 家族：deepseek / openai 兼容（含 sk-proj-、sk-svcacct-、sk-admin-、sk-or-v1-）/ anthropic
+        Regex("""\bsk-[A-Za-z0-9_\-]{6,}""") to "***",
+        // ② 标准 Bearer 头
+        Regex("""(?i)\bbearer\s+[A-Za-z0-9._\-+/=]{8,}""") to "Bearer ***",
+        // ③ custom：带 Key 头名的任意长串（Anthropic 的 x-api-key 也走这条兜底）
+        Regex(
+            """(?i)\b(x-api-key|x-goog-api-key|api[-_]?key|access[-_]?token|auth[-_]?token|""" +
+                """secret[-_]?key|client[-_]?secret|authorization)\b(\s*[:=]\s*)["']?[A-Za-z0-9._\-+/=]{8,}["']?""",
+        ) to "\$1\$2***",
+        // ④ custom：URL 查询参数里的 key/token（网关把 Key 拼在地址上的形态）
+        Regex("""(?i)([?&](?:key|api_key|apikey|token)=)[A-Za-z0-9._\-+/=]{8,}""") to "\$1***",
+        // ⑤ custom：JWT（三段点分 base64url）
+        Regex("""\beyJ[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]{8,}""") to "***",
+        // ⑥ 通用长 hex（≥32）
         Regex("""[0-9a-fA-F]{32,}""") to "***",
+        // ⑦ 通用长 base64（≥40）
         Regex("""[A-Za-z0-9+/]{40,}={0,2}""") to "***",
     )
 
@@ -139,14 +191,22 @@ internal object PromptExport {
     fun enabled(devMode: Boolean, pref: Boolean?): Boolean = pref ?: defaultOn(devMode)
 
     /** 洗疑似密钥：只替换、不删除——命中处一律变 `***`，让人一眼看出这里被洗过。 */
-    fun scrub(raw: String): Scrubbed {
+    fun scrub(raw: String): Scrubbed = scrubWith(RULES, raw)
+
+    /**
+     * 1327：可注入规则的洗法（JVM 判据用：撤掉某一家规则必须能证明那一家的串会漏）。
+     * 生产路径只走 [scrub]（规则表只有 [RULES] 一份）。
+     *
+     * 替换串按 `Regex.replace` 的分组引用语义解释：`***` 无 `$` ⇒ 字面量；`$1$2***` ⇒ 保留头名。
+     */
+    fun scrubWith(rules: List<Pair<Regex, String>>, raw: String): Scrubbed {
         var out = raw
         var hits = 0
-        for ((re, replacement) in RULES) {
+        for ((re, replacement) in rules) {
             val found = re.findAll(out).count()
             if (found > 0) {
                 hits += found
-                out = re.replace(out, Regex.escapeReplacement(replacement))
+                out = re.replace(out, replacement)
             }
         }
         return Scrubbed(out, hits)
@@ -224,9 +284,60 @@ internal object PromptExport {
         if (sp.contains(SWITCH_KEY)) sp.getBoolean(SWITCH_KEY, false) else null
     }.getOrNull()
 
+    /**
+     * 1327：设置页的**唯一写入口**——把可见开关落到 SP（显式值，从此优先于构建类型缺省）。
+     *
+     * 写失败返回 false、不抛：设置页不该因为一个诊断开关把整页弄崩。
+     * @return true ＝ 写进去了（设置页据此决定要不要回读）
+     */
+    fun setEnabled(ctx: Context, on: Boolean): Boolean = runCatching {
+        ctx.applicationContext.getSharedPreferences(SWITCH_FILE, Context.MODE_PRIVATE)
+            .edit { putBoolean(SWITCH_KEY, on) }
+        true
+    }.getOrDefault(false)
+
     /** 当前该不该导（生产口径：devMode 取 `BuildConfig.DEBUG`）。 */
     fun enabledNow(ctx: Context, devMode: Boolean = BuildConfig.DEBUG): Boolean =
         enabled(devMode, prefOf(ctx))
+
+    /**
+     * 1327：诊断件当前状态（设置页的「开/关＋上次捕获时间」）。
+     *
+     * 只认 [FILES] 这五份（与清除键同一张表）；`lastCaptureMs` 取它们的最后修改时间——
+     * 捕获每轮覆盖，所以这就是「上一轮什么时候写的」。从没捕获过 ⇒ null，不编一个假时间。
+     */
+    fun statusOf(dir: File, devMode: Boolean, pref: Boolean?): ExportStatus {
+        val present = if (dir.isDirectory) {
+            dir.listFiles().orEmpty().filter { it.isFile && it.name in FILES }
+        } else {
+            emptyList()
+        }
+        val last = present.maxOfOrNull { it.lastModified() }
+        return ExportStatus(enabled = enabled(devMode, pref), lastCaptureMs = last, files = present.size)
+    }
+
+    /** 生产口径的状态（devMode 缺省取 `BuildConfig.DEBUG`）。 */
+    fun statusNow(ctx: Context, devMode: Boolean = BuildConfig.DEBUG): ExportStatus =
+        statusOf(dirOf(ctx), devMode, prefOf(ctx))
+
+    /**
+     * 1327：清除上一轮诊断件（设置页的「清除」按钮）。返回实际删掉的份数（0–5）。
+     *
+     * **必须同时清内存缓存**：否则清完再点一次「导出上一次」，上一轮原话会从 [lastBody] 复活。
+     * 只删 [FILES] 这五份，不递归、不碰目录里的别的东西。
+     */
+    @Synchronized
+    fun clearTo(dir: File): Int {
+        lastBody = null
+        lastMeta = null
+        lastUserBody = null
+        lastUserMeta = null
+        if (!dir.isDirectory) return 0
+        return FILES.count { File(dir, it).delete() }
+    }
+
+    /** [clearTo] 的 Context 面（设置页直接调这个）。 */
+    fun clear(ctx: Context): Int = clearTo(dirOf(ctx))
 
     /**
      * 写两份文件（覆盖）。返回 true 表示两份都写成了。

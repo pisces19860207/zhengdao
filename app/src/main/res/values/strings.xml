@@ -951,6 +951,19 @@
     <string name="baopu_settings_session_card">会话</string>
     <string name="baopu_settings_session_desc">历史会话按工作区列在一起；删除在左侧栏长按会话行。</string>
     <string name="baopu_settings_session_open">打开历史会话</string>
+    <!-- 第一千三百二十七批：提示词诊断件的隐私开关／状态／清除（R1/R2 的可见面） -->
+    <string name="baopu_prompt_export_card">提示词诊断件</string>
+    <string name="baopu_prompt_export_title">保存提示词诊断副本</string>
+    <string name="baopu_prompt_export_desc">打开时，每轮请求会把 system 段和本轮你的原话复制到本机 App 私有缓存（可能含个人信息、创作隐私或误贴的凭据），不会自动上传；关掉后下一轮起不再写。</string>
+    <string name="baopu_prompt_export_policy">默认策略：调试版开、正式版关；这里可随时一键关。</string>
+    <string name="baopu_prompt_export_state">当前状态</string>
+    <string name="baopu_prompt_export_on">开（仍在捕获）</string>
+    <string name="baopu_prompt_export_off">关（不再捕获）</string>
+    <string name="baopu_prompt_export_last">上次捕获</string>
+    <string name="baopu_prompt_export_never">还没有捕获过</string>
+    <string name="baopu_prompt_export_clear">清除诊断件</string>
+    <string name="baopu_prompt_export_cleared">已清除诊断件：%1$d 份</string>
+    <string name="baopu_prompt_export_none">没有可清除的诊断件</string>
     <string name="baopu_session_empty">还没有聊过。</string>
     <string name="baopu_session_unnamed">未命名会话</string>
     <plurals name="baopu_session_rounds">
