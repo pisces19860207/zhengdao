@@ -4,7 +4,7 @@
 //
 // 顺序写死在 [run] 里，不查表、不按数据决定先调谁：
 //   ① 657 时间/环境 → ② 730 温湿提睾 → ③ 806 汗流判定 / 780 三液一步
-//   → ④ 725/686/901 姿态与 727 受力 → ⑤ 810/926/731 阴茎状态 → ⑥ 835 因果链 → ⑦ 825 跨场结转
+//   → ④ 725/686/901 姿态与 727 受力 → ⑤ 810/926/731/734/1009 阴茎状态 → ⑥ 835 因果链 → ⑦ 825 跨场结转
 //
 // 第⑤步为什么在 ④ 之后、⑥ 之前（1347）：阴茎的"当前态"要先看姿态与受力（压扁/牵拉/接触），
 // 再看它自己的硬度/角度/反射/充血；而 835 的因果链吃的是"这一拍之后的部位状态"，
@@ -296,23 +296,27 @@ internal object SimStep {
     // ── ⑤ 810 / 926 / 731 ─────────────────────────────────────────────
 
     /**
-     * ⑤ 阴茎状态：只搬 810/926/731 的档，**不算 EHS、不推角度**。
+     * ⑤ 阴茎状态：只搬 810/926/731/734/1009 的档，**不算 EHS、不推角度、不造敏感/青筋**。
      *
-     * 三件都可缺：缺一件就记一件 `absent(pending:<号>)`，推演继续（R6）。
+     * 五件都可缺：缺一件就记一件 `absent(pending:<号>)`，推演继续（R6）。
      * 810 的当前态角度档**不落账**，只拿去和已写的"形态·垂度"探一次：
      * 730 的垂度或 727 的压扁与它不同档 ⇒ 记冲突、整拍收口（R5，不静默取一）。
+     * 受击本体在 ④ 步（727），后果归 748（未合）——这里只记 `absent(pending:748)`。
      */
     private fun stagePenile(beat: SimBeat, box: SimBox, ledger: SimLedger) {
         val tick = beat.penile
         if (tick == null) {
-            box.stage(StageTrace("810/926/731 阴茎状态", StageStatus.SKIPPED, "本拍没给阴茎状态"))
+            box.stage(StageTrace("810/926/731/734/1009 阴茎状态", StageStatus.SKIPPED, "本拍没给阴茎状态"))
             return
         }
-        if (tick.erect == null && tick.reflex == null && tick.zone == null) {
+        if (tick.erect == null && tick.reflex == null && tick.zone == null &&
+            tick.sensitivity == null && tick.vein == null
+        ) {
             box.stage(
                 StageTrace(
-                    "810/926/731 阴茎状态", StageStatus.ABSENT, "三件都没给",
-                    note = "absent(pending:810)｜absent(pending:926)｜absent(pending:731)",
+                    "810/926/731/734/1009 阴茎状态", StageStatus.ABSENT, "五件都没给",
+                    note = "absent(pending:810)｜absent(pending:926)｜absent(pending:731)" +
+                        "｜absent(pending:734)｜absent(pending:1009)｜absent(pending:748)",
                 ),
             )
             return
@@ -321,7 +325,7 @@ internal object SimStep {
         read.writes.forEach { ledger.write(it.part, it.level) }
         box.stage(
             StageTrace(
-                "810/926/731 阴茎状态", StageStatus.RAN, read.line,
+                "810/926/731/734/1009 阴茎状态", StageStatus.RAN, read.line,
                 wrote = read.writes.map { it.level },
                 note = joinNote(read.note, probeNote(tick, read, ledger)),
             ),

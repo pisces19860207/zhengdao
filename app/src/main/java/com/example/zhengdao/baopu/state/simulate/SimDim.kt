@@ -25,7 +25,7 @@ internal data class SimLevel(val dim: SimDim, val level: Int) {
 }
 
 /**
- * 推演的维度闭集：三十一格（892 的 23 格 ＋ 1347 补的 8 格阴茎维）。
+ * 推演的维度闭集：三十九格（892 的 23 格 ＋ 1347 的 16 格阴茎／青筋维）。
  *
  * 每一格的闭集大小都来自它的业主包，**本包不新造刻度**：
  * 730 的六格是 0..3（`ThermoSolver.toGrade` 只出 0..3）；780 的四格是 0..3（`FluidGrade` 四档）；
@@ -112,6 +112,20 @@ internal enum class SimDim(val label: String, val low: Int, val high: Int, val o
     /** 731 区级现值：`shape.radius` 充血后半径档 0..3（本包当 turgor 现值用）。 */
     PENILE_TURGOR("阴茎·充血（731）", 0, 3, "731"),
 
+    /** 734 当下的敏感档：迟钝／偏低／常态／敏锐（0..3）。 */
+    PENILE_SENS("阴茎·敏感（734）", 0, 3, "734"),
+
+    /** 1009 青筋四维，各 0..2（互不互推，各记一档）。 */
+    VEIN_VISIBLE("青筋·可见（1009）", 0, 2, "1009"),
+    VEIN_FIRM("青筋·触感硬（1009）", 0, 2, "1009"),
+    VEIN_MOBILE("青筋·可推移（1009）", 0, 2, "1009"),
+    VEIN_PULSE("青筋·搏动（1009）", 0, 2, "1009"),
+
+    /** 1009 形数三组：干数与分支形态／显度／走向。 */
+    VEIN_PATTERN("青筋·形数（1009）", 0, 2, "1009"),
+    VEIN_PROMINENCE("青筋·显度（1009）", 0, 3, "1009"),
+    VEIN_COURSE("青筋·走向（1009）", 0, 3, "1009"),
+
     /** 部位·伤情档 0..3：727 的后果档与 835 的 SITE_INJURY 是同一刻度。 */
     INJURY("部位·伤情（727/835）", 0, 3, "727/835"),
 
@@ -132,7 +146,7 @@ internal enum class SimDim(val label: String, val low: Int, val high: Int, val o
     fun holds(level: Int): Boolean = level in low..high
 
     companion object {
-        /** 维度总数：报告与测试的计数锁（892 的 23 格 ＋ 1347 的 8 格阴茎维）。 */
-        const val COUNT = 31
+        /** 维度总数：报告与测试的计数锁（892 的 23 格 ＋ 1347 的 16 格阴茎／青筋维）。 */
+        const val COUNT = 39
     }
 }

@@ -42,17 +42,19 @@ internal class SimPenileSourceAssertTest {
     }
 
     @Test
-    fun `R2_只import三件_810_926_731`() {
+    fun `R2_只import允许清单_810_926_731_734_1009`() {
         val imports = source("SimPenile.kt").lines().filter { it.trim().startsWith("import ") }
         val allowed = listOf(
             "import com.example.zhengdao.baopu.state.erect.",
             "import com.example.zhengdao.baopu.state.zone.",
+            "import com.example.zhengdao.baopu.state.stimulus.",
+            "import com.example.zhengdao.baopu.state.vein.",
         )
         imports.forEach { line ->
             assertTrue("多调了别的包：$line", allowed.any { line.trim().startsWith(it) })
         }
-        listOf("ErectSheet", "ReflexEvent", "ZoneState").forEach { type ->
-            assertTrue("三件里少了 $type", imports.any { it.contains(type) })
+        listOf("ErectSheet", "ReflexEvent", "ZoneState", "SensitivityGrade", "VeinClaim").forEach { type ->
+            assertTrue("允许清单里少了 $type", imports.any { it.contains(type) })
         }
     }
 

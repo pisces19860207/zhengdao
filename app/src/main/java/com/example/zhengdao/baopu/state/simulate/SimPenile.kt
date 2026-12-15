@@ -3,17 +3,19 @@
 // 第一千三百四十七批 · 推演引擎补一步：**阴茎状态推进**（只搬档，不算档）。
 //
 // 这一步为什么在：892 的六步里 ② 是 730 的温湿提睾（睾丸/提睾反射），**不是阴茎**；
-// 810（硬度/分型/角度/廓形）、926（四类无性欲反射）、731（区级现值）三件都已合，
-// 缺的只是"按时序叫它们"的这一格。于是本文件只做三件事：
-//   ① **读**：把 810 的五行、926 的一次反射事件、731 的一个区级现值读成档；
+// 810（硬度/分型/角度/廓形）、926（四类无性欲反射）、731（区级现值）、734（当下敏感档）、
+// 1009（青筋四维＋形数三组）五件都已合，缺的只是"按时序叫它们"的这一格。于是本文件只做三件事：
+//   ① **读**：把 810 的五行、926 的一次反射、731 的一个区级现值、734 的敏感档、1009 的一条青筋形数读成档；
 //   ② **搬**：读出来的档原样交给调用方写账（[PenileRead.writes]），一个系数都不乘；
 //   ③ **对账**：810 当前态的角度档与 730 的垂度/727 的压扁同格（形态·垂度）——两边都在时
 //      由引擎探一次（[SimLedger.probe]），不同档就报冲突，**不静默取一**。
 //
 // 不是什么：
 //   · **不是勃起计算器**：EHS、分型、角度、廓形全部来自 810 的类型，本文件不加减乘除；
-//   · **不是新刻度**：八条维度全部落在 810/926/731 各自的闭集里（见 [SimDim]）；
-//   · **不是 926 的判据口**：反射事件在它自己那一层判完才进来，这里只搬类别与频度。
+//   · **不是敏感/青筋的第二套刻度**：敏感只读 734 的 `SensitivityGrade`，青筋只读 1009 的
+//     `VeinClaim`（四维各 0–2、形数三组、驱动因），不拿青筋或受击字段冒充敏感；
+//   · **不是 926 的判据口**：反射事件在它自己那一层判完才进来，这里只搬类别与频度；
+//   · **不造受击后果**：727 的本体在 ④ 步，后果归 748（未合）——这里只记 absent(pending:748)。
 package com.example.zhengdao.baopu.state.simulate
 
 import com.example.zhengdao.baopu.state.erect.AnglePair
@@ -23,6 +25,9 @@ import com.example.zhengdao.baopu.state.erect.HardnessState
 import com.example.zhengdao.baopu.state.erect.ReflexEvent
 import com.example.zhengdao.baopu.state.erect.SheetRow
 import com.example.zhengdao.baopu.state.erect.SizeState
+import com.example.zhengdao.baopu.state.stimulus.SensitivityGrade
+import com.example.zhengdao.baopu.state.vein.VeinClaim
+import com.example.zhengdao.baopu.state.vein.VeinDimension
 import com.example.zhengdao.baopu.state.zone.ZoneState
 
 /** 这一拍阴茎处于哪一态。由调用方给，**不由引擎从硬度反推**（反推就是自造判定）。 */
@@ -32,17 +37,21 @@ internal enum class PenileState(val label: String) {
 }
 
 /**
- * 阴茎状态这一拍的输入。三件都可缺——缺谁就记谁的 `absent(pending:<号>)`，不拿默认顶。
+ * 阴茎状态这一拍的输入。五件都可缺——缺谁就记谁的 `absent(pending:<号>)`，不拿默认顶。
  *
  * [erect] 是 810 已产好的五行两态表（本步只读行，不改表）；
  * [reflex] 是 926 的一次反射事件（可空＝这一拍没有反射）；
- * [zone] 是 731 `getZoneState` 给的一个区级现值（本步取 `shape.radius` 作充血现值）。
+ * [zone] 是 731 `getZoneState` 给的一个区级现值（本步取 `shape.radius` 作充血现值）；
+ * [sensitivity] 是 734 的当下敏感档（只读，不从青筋/受击反推）；
+ * [vein] 是 1009 的一条青筋形数断言（四维＋三组＋驱动，只读）。
  */
 internal data class PenileTick(
     val state: PenileState,
     val erect: ErectSheet? = null,
     val reflex: ReflexEvent? = null,
     val zone: ZoneState? = null,
+    val sensitivity: SensitivityGrade? = null,
+    val vein: VeinClaim? = null,
 )
 
 /** 一条写：来自哪件（810/926/731）＋落到哪一维。trace 的"写"按来源分开记账。 */
@@ -63,7 +72,7 @@ internal data class PenileRead(
 
 internal object SimPenile {
 
-    /** 读一拍。顺序固定：810 → 926 → 731 → 敏感占位；同一输入逐字同输出。 */
+    /** 读一拍。顺序固定：810 → 926 → 731 → 734 → 1009 → 748 占位；同一输入逐字同输出。 */
     fun read(tick: PenileTick): PenileRead {
         val writes = ArrayList<PenileWrite>()
         val parts = ArrayList<String>()
@@ -71,7 +80,9 @@ internal object SimPenile {
         val hang = erectOf(tick, writes, parts)
         reflexOf(tick.reflex, writes, parts, notes)
         zoneOf(tick.zone, writes, parts, notes)
-        parts.add(SENSITIVITY_TOKEN)
+        sensitivityOf(tick.sensitivity, writes, parts)
+        veinOf(tick.vein, writes, parts, notes)
+        parts.add(IMPACT_TOKEN)
         return PenileRead(
             line = parts.joinToString("｜"),
             writes = writes.toList(),
@@ -80,8 +91,11 @@ internal object SimPenile {
         )
     }
 
-    /** 731 的十九维里没有敏感档：照实标缺，不拿别的字段冒充（敏感档属 734）。 */
+    /** 734 的当下敏感档：只认这一件；读不到就记缺，不拿青筋/受击字段冒充。 */
     private const val SENSITIVITY_TOKEN = "敏感=absent(pending:734)"
+
+    /** 受击本体在 ④ 步的 727，后果归 748——748 未合，照实记缺，不自造受击逻辑。 */
+    private const val IMPACT_TOKEN = "受击后果=absent(pending:748)"
 
     // ── 810 ───────────────────────────────────────────────────────────
 
@@ -180,5 +194,62 @@ internal object SimPenile {
         }
         writes.add(PenileWrite("731", SimLevel(SimDim.PENILE_TURGOR, radius)))
         parts.add("turgor=" + radius + "（区=" + zone.zone.id + "）")
+    }
+
+    // ── 734 ───────────────────────────────────────────────────────────
+
+    /** 734：当下敏感档（迟钝／偏低／常态／敏锐）。**只读**；读不到记缺，不拿青筋/受击冒充。 */
+    private fun sensitivityOf(
+        grade: SensitivityGrade?,
+        writes: MutableList<PenileWrite>,
+        parts: MutableList<String>,
+    ) {
+        if (grade == null) {
+            parts.add(SENSITIVITY_TOKEN)
+            return
+        }
+        writes.add(PenileWrite("734", SimLevel(SimDim.PENILE_SENS, grade.level)))
+        parts.add("敏感=" + grade.label + "（←734）")
+    }
+
+    // ── 1009 ──────────────────────────────────────────────────────────
+
+    /**
+     * 1009：青筋四维（可见／触感硬／可推移／搏动，各 0–2）＋形数三组（干数与分支形态／显度／走向）。
+     * 驱动因只进读数、不落维——它不是档，是这条断言的来路（1009 的 S2/S4）。
+     */
+    private fun veinOf(
+        claim: VeinClaim?,
+        writes: MutableList<PenileWrite>,
+        parts: MutableList<String>,
+        notes: MutableList<String>,
+    ) {
+        if (claim == null) {
+            parts.add("青筋=absent(pending:1009)")
+            return
+        }
+        val dims = VeinDimension.entries.map { it to claim.levelOf(it) }
+        dims.forEach { (dim, level) -> writes.add(PenileWrite("1009", SimLevel(veinDimOf(dim), level))) }
+        // 三组的档序就是枚举表序（单干/双干/多支网状）；这里只搬，不重排。
+        writes.add(PenileWrite("1009", SimLevel(SimDim.VEIN_PATTERN, claim.pattern.ordinal)))
+        writes.add(PenileWrite("1009", SimLevel(SimDim.VEIN_PROMINENCE, claim.prominence.level)))
+        writes.add(PenileWrite("1009", SimLevel(SimDim.VEIN_COURSE, claim.course.level)))
+        parts.add(
+            "青筋=" + dims.joinToString("·") { (dim, level) -> dim.label + "=" + level + "（" + dim.word(level) + "）" } +
+                "（←1009）",
+        )
+        parts.add("形数=" + claim.pattern.label + "/" + claim.prominence.label + "/" + claim.course.label + "（←1009）")
+        parts.add("驱动=" + claim.driverLabels().ifBlank { "无" })
+        if (claim.pulse > 0 && claim.pulseSource == null) {
+            notes.add("1009：搏动非零但没给来源（S3 归 1009 判，这里只留痕）")
+        }
+    }
+
+    /** 1009 的四维 → 本包的四个维格（一一对应，不换序、不合并）。 */
+    private fun veinDimOf(dim: VeinDimension): SimDim = when (dim) {
+        VeinDimension.VISIBLE -> SimDim.VEIN_VISIBLE
+        VeinDimension.FIRM -> SimDim.VEIN_FIRM
+        VeinDimension.MOBILE -> SimDim.VEIN_MOBILE
+        VeinDimension.PULSE -> SimDim.VEIN_PULSE
     }
 }

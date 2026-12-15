@@ -90,7 +90,7 @@ internal class SimSourceAssertTest {
     @Test
     fun `闸四_维度表与码表都收得住`() {
         assertEquals(SimDim.COUNT, SimDim.entries.size)
-        assertEquals(31, SimDim.COUNT)
+        assertEquals(39, SimDim.COUNT)
         val codes = listOf(
             SimCodes.OK, SimCodes.NO_BEAT, SimCodes.STEP_CAP, SimCodes.STEP_LIMIT,
             SimCodes.STEP_SIZE, SimCodes.PART_RED, SimCodes.CONFLICT, SimCodes.DIM_RANGE,

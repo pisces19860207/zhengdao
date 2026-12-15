@@ -42,6 +42,14 @@ import com.example.zhengdao.baopu.state.erect.ReflexEvent
 import com.example.zhengdao.baopu.state.erect.ReflexKind
 import com.example.zhengdao.baopu.state.erect.ResolutionTier
 import com.example.zhengdao.baopu.state.erect.SizeState
+import com.example.zhengdao.baopu.state.stimulus.SensitivityGrade
+import com.example.zhengdao.baopu.state.vein.VeinClaim
+import com.example.zhengdao.baopu.state.vein.VeinCourse
+import com.example.zhengdao.baopu.state.vein.VeinDimension
+import com.example.zhengdao.baopu.state.vein.VeinDriver
+import com.example.zhengdao.baopu.state.vein.VeinPattern
+import com.example.zhengdao.baopu.state.vein.VeinProminence
+import com.example.zhengdao.baopu.state.vein.VeinSite
 import com.example.zhengdao.baopu.state.zone.ZoneFixtures
 import com.example.zhengdao.baopu.state.zone.ZoneState
 import com.example.zhengdao.baopu.state.fluid.DrynessGrade
@@ -311,13 +319,33 @@ internal object SimScenarios {
     /** 731 的区级现值：柱身区（shaft）——真装配给出来的 ZoneState，不是手搓的档。 */
     fun penileZone(): ZoneState = ZoneFixtures.query(impact = null).getZoneState("shaft")
 
-    /** 一拍阴茎状态：默认勃起、810／926／731 三件齐。 */
+    /** 734 的当下敏感档：常态（四档之一，合法输入）。 */
+    fun sensitivityNormal(): SensitivityGrade = SensitivityGrade.NORMAL
+
+    /** 1009 的一条青筋形数：四维齐、三组齐、两条驱动（非零档的 S2 下限）。 */
+    fun veinClaim(): VeinClaim = VeinClaim.of(
+        dims = mapOf(
+            VeinDimension.VISIBLE to 2,
+            VeinDimension.FIRM to 1,
+            VeinDimension.MOBILE to 2,
+            VeinDimension.PULSE to 0,
+        ),
+        pattern = VeinPattern.DOUBLE,
+        prominence = VeinProminence.OBVIOUS,
+        course = VeinCourse.OBLIQUE,
+        sites = listOf(VeinSite.DORSAL_TRUNK, VeinSite.LATERAL),
+        drivers = setOf(VeinDriver.ENGORGEMENT, VeinDriver.AGE),
+    )
+
+    /** 一拍阴茎状态：默认勃起、810／926／731／734／1009 五件齐。 */
     fun penileTick(
         state: PenileState = PenileState.ERECT,
         erect: ErectSheet? = erectSheet(),
         reflex: ReflexEvent? = nocturnalReflex(),
         zone: ZoneState? = penileZone(),
-    ): PenileTick = PenileTick(state, erect, reflex, zone)
+        sensitivity: SensitivityGrade? = sensitivityNormal(),
+        vein: VeinClaim? = veinClaim(),
+    ): PenileTick = PenileTick(state, erect, reflex, zone, sensitivity, vein)
 
     /** 与 730 冷档同向的一拍：垂度 0（冷）＋ 勃起角度上翘 0 ⇒ 同档、记一致。 */
     fun penileAlignedBeat(): SimBeat = SimBeat(thermo = thermoCold(), penile = penileTick())

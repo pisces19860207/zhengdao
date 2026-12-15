@@ -27,7 +27,7 @@ internal class SimPenileTest {
     fun `R1_顺序表里阴茎状态在姿态受力之后_因果链之前`() {
         val done = SimEngine.advance(SceneState.start(), listOf(SimScenarios.penileAlignedBeat())) as SimRun.Done
         val parts = done.trace.steps.single().stages.map { it.part }
-        val at = parts.indexOf("810/926/731 阴茎状态")
+        val at = parts.indexOf("810/926/731/734/1009 阴茎状态")
         assertTrue("第⑤段必须在表里：$parts", at >= 0)
         assertEquals("紧跟在姿态受力之后", "655/686/727 姿态受力", parts[at - 1])
         assertEquals("紧挨在因果链之前", "835 因果链", parts[at + 1])
@@ -37,7 +37,7 @@ internal class SimPenileTest {
     @Test
     fun `R1_没有阴茎输入时记跳过_不占调用数`() {
         val done = SimEngine.advance(SceneState.start(), listOf(SimBeat())) as SimRun.Done
-        val stage = done.trace.steps.single().stages.first { it.part == "810/926/731 阴茎状态" }
+        val stage = done.trace.steps.single().stages.first { it.part == "810/926/731/734/1009 阴茎状态" }
         assertEquals(StageStatus.SKIPPED, stage.status)
         assertEquals("跳过不算调用", 0, done.trace.calledTotal())
     }
@@ -64,9 +64,9 @@ internal class SimPenileTest {
     // ── R3 三块读数各贴一条 ──────────────────────────────────────────
 
     @Test
-    fun `R3_硬度_增长角度廓形_反射_turgor_各有一条读数`() {
+    fun `R3_硬度_增长角度廓形_反射_turgor_敏感_青筋_各有一条读数`() {
         val done = SimEngine.advance(SceneState.start(), listOf(SimScenarios.penileAlignedBeat())) as SimRun.Done
-        val stage = done.trace.steps.single().stages.first { it.part == "810/926/731 阴茎状态" }
+        val stage = done.trace.steps.single().stages.first { it.part == "810/926/731/734/1009 阴茎状态" }
         listOf(
             "EHS=4（极硬）",
             "分型=增长型",
@@ -75,13 +75,42 @@ internal class SimPenileTest {
             "廓形=变直",
             "反射=夜勃",
             "turgor=",
-            "敏感=absent(pending:734)",
+            "敏感=常态（←734）",
+            "青筋=可见=2（可见）",
+            "形数=双干/明显/斜",
+            "驱动=",
+            "受击后果=absent(pending:748)",
         ).forEach { piece ->
             assertTrue("读数缺「$piece」：${stage.read}", stage.read.contains(piece))
         }
-        assertEquals("八条写全落", 8, stage.wrote.size)
+        assertEquals("十六条写全落", 16, stage.wrote.size)
         assertTrue(stage.wrote.any { it.dim == SimDim.PENILE_REFLEX })
         assertTrue(stage.wrote.any { it.dim == SimDim.PENILE_TURGOR })
+        assertTrue(stage.wrote.any { it.dim == SimDim.PENILE_SENS })
+        assertTrue(stage.wrote.any { it.dim == SimDim.VEIN_VISIBLE })
+    }
+
+    @Test
+    fun `R3_青筋四维与三组原样落表_一档不改`() {
+        val done = SimEngine.advance(SceneState.start(), listOf(SimBeat(penile = SimScenarios.penileTick()))) as SimRun.Done
+        assertEquals(2, done.state.level(SimDim.VEIN_VISIBLE))
+        assertEquals(1, done.state.level(SimDim.VEIN_FIRM))
+        assertEquals(2, done.state.level(SimDim.VEIN_MOBILE))
+        assertEquals(0, done.state.level(SimDim.VEIN_PULSE))
+        assertEquals(1, done.state.level(SimDim.VEIN_PATTERN))
+        assertEquals(2, done.state.level(SimDim.VEIN_PROMINENCE))
+        assertEquals(1, done.state.level(SimDim.VEIN_COURSE))
+        assertEquals(2, done.state.level(SimDim.PENILE_SENS))
+    }
+
+    @Test
+    fun `R2_敏感只认734_青筋在也不冒充`() {
+        val tick = SimScenarios.penileTick(sensitivity = null)
+        val done = SimEngine.advance(SceneState.start(), listOf(SimBeat(penile = tick))) as SimRun.Done
+        val stage = done.trace.steps.single().stages.first { it.part == "810/926/731/734/1009 阴茎状态" }
+        assertTrue("要记缺：${stage.read}", stage.read.contains("敏感=absent(pending:734)"))
+        assertNull("青筋在也不许顶敏感", done.state.level(SimDim.PENILE_SENS))
+        assertEquals("青筋照旧落", 2, done.state.level(SimDim.VEIN_VISIBLE))
     }
 
     // ── F3 926 命中必须看得见 ────────────────────────────────────────
@@ -89,7 +118,7 @@ internal class SimPenileTest {
     @Test
     fun `F3_命中926的无性欲反射_trace里必须看得见类别与频度`() {
         val done = SimEngine.advance(SceneState.start(), listOf(SimBeat(penile = SimScenarios.penileTick()))) as SimRun.Done
-        val stage = done.trace.steps.single().stages.first { it.part == "810/926/731 阴茎状态" }
+        val stage = done.trace.steps.single().stages.first { it.part == "810/926/731/734/1009 阴茎状态" }
         assertTrue("要看见夜勃", stage.read.contains("反射=夜勃"))
         assertTrue("要看见频度", stage.read.contains("频度=时有"))
         assertEquals(0, done.state.level(SimDim.PENILE_REFLEX))
@@ -100,7 +129,7 @@ internal class SimPenileTest {
     fun `F3反例_性欲来源不冒充无性欲反射_但读数必须留痕`() {
         val tick = SimScenarios.penileTick(reflex = SimScenarios.sexualReflex())
         val done = SimEngine.advance(SceneState.start(), listOf(SimBeat(penile = tick))) as SimRun.Done
-        val stage = done.trace.steps.single().stages.first { it.part == "810/926/731 阴茎状态" }
+        val stage = done.trace.steps.single().stages.first { it.part == "810/926/731/734/1009 阴茎状态" }
         assertTrue("要说明不归本步：${stage.read}", stage.read.contains("不归本步"))
         assertNull("性欲来源不许记成反射档", done.state.level(SimDim.PENILE_REFLEX))
         assertTrue(stage.note.contains("不淡化"))
@@ -144,7 +173,7 @@ internal class SimPenileTest {
     fun `R6_缺810_记absent_pending_810_其余照推`() {
         val tick = SimScenarios.penileTick(erect = null)
         val done = SimEngine.advance(SceneState.start(), listOf(SimBeat(penile = tick))) as SimRun.Done
-        val stage = done.trace.steps.single().stages.first { it.part == "810/926/731 阴茎状态" }
+        val stage = done.trace.steps.single().stages.first { it.part == "810/926/731/734/1009 阴茎状态" }
         assertTrue("要点名缺谁：${stage.read}", stage.read.contains("absent(pending:810)"))
         assertEquals("926 照记", 0, done.state.level(SimDim.PENILE_REFLEX))
         assertTrue("731 照记", done.state.level(SimDim.PENILE_TURGOR) != null)
@@ -155,20 +184,51 @@ internal class SimPenileTest {
     fun `R6_缺731_记absent_pending_731_其余照推`() {
         val tick = SimScenarios.penileTick(zone = null)
         val done = SimEngine.advance(SceneState.start(), listOf(SimBeat(penile = tick))) as SimRun.Done
-        val stage = done.trace.steps.single().stages.first { it.part == "810/926/731 阴茎状态" }
+        val stage = done.trace.steps.single().stages.first { it.part == "810/926/731/734/1009 阴茎状态" }
         assertTrue("要点名缺谁：${stage.read}", stage.read.contains("absent(pending:731)"))
         assertEquals(4, done.state.level(SimDim.PENILE_EHS))
         assertNull(done.state.level(SimDim.PENILE_TURGOR))
     }
 
     @Test
-    fun `R6_三件全缺_记前置缺且不造档`() {
+    fun `R6_五件全缺_记前置缺且不造档`() {
         val tick = PenileTick(PenileState.ERECT)
         val done = SimEngine.advance(SceneState.start(), listOf(SimBeat(penile = tick))) as SimRun.Done
-        val stage = done.trace.steps.single().stages.first { it.part == "810/926/731 阴茎状态" }
+        val stage = done.trace.steps.single().stages.first { it.part == "810/926/731/734/1009 阴茎状态" }
         assertEquals(StageStatus.ABSENT, stage.status)
-        assertTrue(stage.note.contains("pending:810") && stage.note.contains("pending:926") && stage.note.contains("pending:731"))
+        listOf("pending:810", "pending:926", "pending:731", "pending:734", "pending:1009", "pending:748")
+            .forEach { token -> assertTrue("缺项没记全：$token｜${stage.note}", stage.note.contains(token)) }
         assertNull(done.state.level(SimDim.PENILE_EHS))
+        assertNull(done.state.level(SimDim.PENILE_SENS))
+        assertNull(done.state.level(SimDim.VEIN_VISIBLE))
+    }
+
+    @Test
+    fun `R6_缺734_记absent_青筋照推`() {
+        val tick = SimScenarios.penileTick(sensitivity = null)
+        val done = SimEngine.advance(SceneState.start(), listOf(SimBeat(penile = tick))) as SimRun.Done
+        val stage = done.trace.steps.single().stages.first { it.part == "810/926/731/734/1009 阴茎状态" }
+        assertTrue(stage.read.contains("敏感=absent(pending:734)"))
+        assertNull(done.state.level(SimDim.PENILE_SENS))
+        assertEquals(2, done.state.level(SimDim.VEIN_VISIBLE))
+    }
+
+    @Test
+    fun `R6_缺1009_记absent_敏感照推`() {
+        val tick = SimScenarios.penileTick(vein = null)
+        val done = SimEngine.advance(SceneState.start(), listOf(SimBeat(penile = tick))) as SimRun.Done
+        val stage = done.trace.steps.single().stages.first { it.part == "810/926/731/734/1009 阴茎状态" }
+        assertTrue(stage.read.contains("青筋=absent(pending:1009)"))
+        assertNull(done.state.level(SimDim.VEIN_VISIBLE))
+        assertEquals(2, done.state.level(SimDim.PENILE_SENS))
+    }
+
+    @Test
+    fun `R6_受击后果只记748_不自造受击逻辑`() {
+        val done = SimEngine.advance(SceneState.start(), listOf(SimScenarios.penileAlignedBeat())) as SimRun.Done
+        val stage = done.trace.steps.single().stages.first { it.part == "810/926/731/734/1009 阴茎状态" }
+        assertTrue("受击后果必须记缺：${stage.read}", stage.read.contains("受击后果=absent(pending:748)"))
+        assertTrue("本步不许写伤情维", stage.wrote.none { it.dim == SimDim.INJURY })
     }
 
     // ── R4 / F5 确定性 ───────────────────────────────────────────────
