@@ -1,0 +1,84 @@
+// 独立开发声明：本文件为本项目原创，不含对第三方源码的拷贝。
+//
+// 第八百九十二批 · 推演引擎：一拍要什么。
+//
+// **引擎不发明事件，只调度事件**。所以"这一拍发生了什么"全部由调用方给（[SimBeat]），
+// 引擎只负责按固定顺序把它们交给既有部件，再把各部件的产出收进同一条 trace。
+//
+// 六个口与派工单的六步一一对应，缺哪个就记哪个"本拍没有输入"——**不拿默认值补**：
+//   ① [SimBeat.env] 给 657 一次求解的整体产出（`EnvironmentState`，834 的 `EnvironmentInput` 同一形状）
+//   ② [SimBeat.thermo] 给 730 的一拍入参（`steps` 必须显式写 1）
+//   ③ [SimBeat.flow] 给 806 一次判定、[SimBeat.fluid] 给 780 一步变化
+//   ④ [SimBeat.pose] 给 725 的档、686 的接触档、901 的出口三态、727 的作用力清单
+//   ⑤ [SimBeat.events] 给 835 的事件（本拍新发生的）
+//   ⑥ [SimBeat.carry] 给 825 的一次跳跃（跨场时才有）
+package com.example.zhengdao.baopu.state.simulate
+
+import com.example.zhengdao.baopu.state.carryover.CarryoverLedger
+import com.example.zhengdao.baopu.state.carryover.JumpTier
+import com.example.zhengdao.baopu.state.carryover.ResidueItem
+import com.example.zhengdao.baopu.state.cavity.ContactBucket
+import com.example.zhengdao.baopu.state.causal.CausalEvent
+import com.example.zhengdao.baopu.state.environment.EnvironmentState
+import com.example.zhengdao.baopu.state.fluid.FluidStep
+import com.example.zhengdao.baopu.state.geometry.PoseGateState
+import com.example.zhengdao.baopu.state.impact.ForceKind
+import com.example.zhengdao.baopu.state.impact.ImpactSite
+import com.example.zhengdao.baopu.state.prepuce.AreaLevel
+import com.example.zhengdao.baopu.state.prepuce.SkinAmount
+import com.example.zhengdao.baopu.state.surfaceflow.SurfaceFlowClaim
+import com.example.zhengdao.baopu.state.thermo.ThermoInput
+
+/**
+ * 一次作用力：七类力之一 ＋ 十三子区之一 ＋ 覆盖位／皮量（可空）。
+ * 字段与 727 `ImpactMatrix.cell` 的签名逐字一致——本包只是搬运，不另立参数。
+ */
+internal data class ForceHit(
+    val force: ForceKind,
+    val site: ImpactSite,
+    val coverage: AreaLevel? = null,
+    val skin: SkinAmount? = null,
+)
+
+/**
+ * 姿态与受力这一拍要给的东西。
+ *
+ * [joint] / [com] 是 725 的 L1..L5 档（可空＝这一拍没给）；[contact] 是 686 的接触档；
+ * [gate] 是 901 的姿态出口三态；[hits] 是这一拍施加的作用力（727 查矩阵）。
+ * **不给 655/686 的连续几何**：本引擎是档位级，几何内核的入口要 Vec3 与 Double，
+ * 那是 655/686 自己的事；这里只收它们已经算好的档（见 `SimParts` 的边界注）。
+ */
+internal data class PoseTick(
+    val joint: Int? = null,
+    val com: Int? = null,
+    val contact: ContactBucket? = null,
+    val gate: PoseGateState? = null,
+    val violations: Int = 0,
+    val hits: List<ForceHit> = emptyList(),
+)
+
+/**
+ * 跨场这一拍：825 的一次跳跃。
+ *
+ * 两条路，走哪条由调用方给：
+ *   · [incoming] 为空 ⇒ **引擎替它推**：调 `CarryoverChecks.applyJump`，按十项 × 留存列往后走一格；
+ *   · [incoming] 给了 ⇒ **引擎替它复核**：调 `CarryoverChecks.review`，凭空消失／补默认值一律判红。
+ *
+ * [tier] 是四档之一（同一场内／数小时／一夜／多日）；[established] 是"下游已定值"，825 的 R4 说它优先。
+ */
+internal data class CarryoverBeat(
+    val tier: JumpTier,
+    val incoming: CarryoverLedger? = null,
+    val established: Map<ResidueItem, String> = emptyMap(),
+)
+
+/** 一拍的输入。六个口都可缺——缺就是"这一拍没有这一路"，不是"这一路等于零"。 */
+internal data class SimBeat(
+    val env: EnvironmentState? = null,
+    val thermo: ThermoInput? = null,
+    val fluid: FluidStep? = null,
+    val flow: SurfaceFlowClaim? = null,
+    val pose: PoseTick? = null,
+    val events: List<CausalEvent> = emptyList(),
+    val carry: CarryoverBeat? = null,
+)

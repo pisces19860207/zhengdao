@@ -1,0 +1,404 @@
+// 独立开发声明：本文件为本项目原创，不含对第三方源码的拷贝。
+//
+// 第八百九十二批 · 推演引擎：**一拍**怎么走（六步的固定顺序就在这里）。
+//
+// 顺序写死在 [run] 里，不查表、不按数据决定先调谁：
+//   ① 657 时间/环境 → ② 730 温湿提睾 → ③ 806 汗流判定 / 780 三液一步
+//   → ④ 725/686/901 姿态与 727 受力 → ⑤ 835 因果链 → ⑥ 825 跨场结转
+//
+// 三条不许越的线：
+//   · 每一步**只调部件、不重算内部**：投影表在 [SimParts]，这里连一个系数都不出现；
+//   · 每一拍**落一条 stage**，SKIPPED 与 ABSENT 也落——"没调"和"调了没事"必须分得开；
+//   · 任何一步判红（部件判红／步长不对／同维冲突）**当场收口**，不带着红往下推。
+package com.example.zhengdao.baopu.state.simulate
+
+import com.example.zhengdao.baopu.state.carryover.CarryVerdict
+import com.example.zhengdao.baopu.state.carryover.CarryoverChecks
+import com.example.zhengdao.baopu.state.causal.CausalDim
+import com.example.zhengdao.baopu.state.causal.CausalLog
+import com.example.zhengdao.baopu.state.causal.CausalReplay
+import com.example.zhengdao.baopu.state.fluid.FluidBody
+import com.example.zhengdao.baopu.state.geometry.PoseGateState
+import com.example.zhengdao.baopu.state.impact.ForceKind
+import com.example.zhengdao.baopu.state.thermo.ThermoReading
+
+/** 一拍的终局：要么推进出一拍，要么当场收口（[Stop.code] 点名是哪一条）。 */
+internal sealed interface StepRun {
+    val trace: BeatTrace
+
+    /** 走完了：新状态 ＋ 这一拍的账。 */
+    data class Ok(val state: SceneState, override val trace: BeatTrace) : StepRun
+
+    /** 收口：已经走完的那几拍是事实，[trace] 一样要落。 */
+    data class Stop(val code: String, val detail: String, override val trace: BeatTrace) : StepRun
+}
+
+/** 一拍之内的可变槽：只在 [SimStep.run] 里活一次，不泄漏到状态上。 */
+internal class SimBox(initial: SceneState) {
+    val stages = ArrayList<StageTrace>()
+    var env: EnvReading? = initial.env
+    var thermo: ThermoReading? = initial.thermo
+    var fluid: FluidBody? = initial.fluid
+    var pose: PoseReading? = initial.pose
+    var log: CausalLog = initial.log
+    var carry = initial.carry
+    var halt: Pair<String, String>? = null
+
+    fun stage(trace: StageTrace) {
+        stages.add(trace)
+    }
+
+    fun stop(code: String, detail: String) {
+        if (halt == null) halt = code to detail
+    }
+
+    fun slots(): SimSlots = SimSlots(
+        env = env,
+        thermo = thermo,
+        fluid = fluid,
+        pose = pose,
+        log = log,
+        carry = carry,
+    )
+}
+
+internal object SimStep {
+
+    /**
+     * 走一拍。六个阶段按固定次序调，每个阶段无论调没调都落一条 stage。
+     *
+     * [seq] 是这一拍的拍号（上一拍 +1，由 [SimEngine] 保证）。
+     */
+    fun run(cur: SceneState, beat: SimBeat, seq: Int): StepRun {
+        val box = SimBox(cur)
+        val ledger = SimLedger(seq)
+        stageEnv(cur, beat, box, ledger)
+        stageThermo(beat, box, ledger)
+        stageFluid(cur, beat, box, ledger)
+        if (box.halt == null) {
+            stagePose(beat, box, ledger)
+            stageCausal(cur, beat, box, ledger)
+            stageCarry(beat, box)
+        }
+        return close(cur, seq, box, ledger)
+    }
+
+    // ── ① 657 ─────────────────────────────────────────────────────────
+
+    private fun stageEnv(cur: SceneState, beat: SimBeat, box: SimBox, ledger: SimLedger) {
+        val env = beat.env
+        if (env == null) {
+            box.stage(StageTrace("657 环境", StageStatus.SKIPPED, "沿上一拍 " + (cur.env?.line() ?: "未给")))
+            return
+        }
+        val reading = SimParts.envReading(env)
+        val writes = SimParts.envWrites(reading)
+        writes.forEach { ledger.write("657", it) }
+        box.env = reading
+        box.stage(StageTrace("657 环境", StageStatus.RAN, reading.line(), writes))
+    }
+
+    // ── ② 730 ─────────────────────────────────────────────────────────
+
+    private fun stageThermo(beat: SimBeat, box: SimBox, ledger: SimLedger) {
+        val input = beat.thermo
+        if (input == null) {
+            box.stage(StageTrace("730 温湿提睾", StageStatus.SKIPPED, "本拍没给温湿入参"))
+            return
+        }
+        if (input.steps != SimClock.STEP) {
+            box.stage(
+                StageTrace(
+                    "730 温湿提睾", StageStatus.BLOCKED,
+                    read = "steps=" + input.steps,
+                    note = "步长固定 " + SimClock.STEP + " 拍，引擎不替调用方改值",
+                ),
+            )
+            box.stop(SimCodes.STEP_SIZE, "730 入参 steps=" + input.steps + "，必须显式写 " + SimClock.STEP)
+            return
+        }
+        val verdict = SimParts.thermoJudge(input)
+        if (verdict.red) {
+            box.stage(
+                StageTrace(
+                    "730 温湿提睾", StageStatus.BLOCKED,
+                    read = verdict.codes.joinToString(","),
+                    note = verdict.messages.joinToString("；"),
+                ),
+            )
+            box.stop(SimCodes.PART_RED, "730 判红：" + verdict.messages.joinToString("；"))
+            return
+        }
+        val reading = requireNotNull(verdict.reading) { "730 判过却没有读数" }
+        val writes = SimParts.thermoWrites(reading)
+        writes.forEach { ledger.write("730", it) }
+        box.thermo = reading
+        box.stage(StageTrace("730 温湿提睾", StageStatus.RAN, oneLine(SimParts.thermoText(reading)), writes))
+    }
+
+    // ── ③ 806 / 780 ───────────────────────────────────────────────────
+
+    private fun stageFluid(cur: SceneState, beat: SimBeat, box: SimBox, ledger: SimLedger) {
+        stageFlow(beat, box)
+        if (box.halt == null) stageLiquid(cur, beat, box, ledger)
+    }
+
+    /** 806：判据口，不产状态——它只在 trace 的"读"里留一行。 */
+    private fun stageFlow(beat: SimBeat, box: SimBox) {
+        val claim = beat.flow
+        if (claim == null) {
+            box.stage(StageTrace("806 体表水流", StageStatus.SKIPPED, "本拍没给汗流 claim（806 是判据口，不产状态）"))
+            return
+        }
+        val verdict = SimParts.flowJudge(claim)
+        if (verdict.reds.isNotEmpty()) {
+            val why = verdict.reds.joinToString("；") { it.line() }
+            box.stage(StageTrace("806 体表水流", StageStatus.BLOCKED, claim.source.label, note = why))
+            box.stop(SimCodes.PART_RED, "806 判红：" + why)
+            return
+        }
+        box.stage(
+            StageTrace(
+                "806 体表水流", StageStatus.RAN,
+                read = claim.source.label + "／" + claim.source.name,
+                note = "提示 " + verdict.prompts.size + " 条；806 只判据、不写档",
+            ),
+        )
+    }
+
+    /** 780：唯一一个"吃上一拍、吐这一拍"的液体推进口。没有上一拍就不推，不拿默认顶。 */
+    private fun stageLiquid(cur: SceneState, beat: SimBeat, box: SimBox, ledger: SimLedger) {
+        val step = beat.fluid
+        if (step == null) {
+            box.stage(StageTrace("780 三液", StageStatus.SKIPPED, "本拍没给液体一步"))
+            return
+        }
+        val before = box.fluid
+        if (before == null) {
+            box.stage(
+                StageTrace(
+                    "780 三液", StageStatus.ABSENT,
+                    read = "干涸 " + (cur.fluid?.dryness?.grade?.label ?: "未给"),
+                    note = "没有上一拍的液体体（缺基线），不拿默认值顶",
+                ),
+            )
+            return
+        }
+        val verdict = SimParts.fluidStep(before, step)
+        if (verdict.reds.isNotEmpty()) {
+            val why = verdict.reds.joinToString("；") { it.line() }
+            box.stage(StageTrace("780 三液", StageStatus.BLOCKED, "干涸 " + before.dryness.grade.label, note = why))
+            box.stop(SimCodes.PART_RED, "780 判红：" + why)
+            return
+        }
+        val after = requireNotNull(verdict.value) { "780 判过却没有体" }
+        val writes = SimParts.fluidWrites(after)
+        writes.forEach { ledger.write("780", it) }
+        box.fluid = after
+        box.stage(
+            StageTrace(
+                "780 三液", StageStatus.RAN,
+                read = "量" + after.volume.grade.label + "/黏" + after.viscosity.grade.label +
+                    "/温" + after.temperature.grade.label + "/干涸" + after.dryness.grade.label,
+                wrote = writes,
+            ),
+        )
+    }
+
+    // ── ④ 725 / 686 / 901 / 727 ───────────────────────────────────────
+
+    private fun stagePose(beat: SimBeat, box: SimBox, ledger: SimLedger) {
+        val tick = beat.pose
+        if (tick == null) {
+            box.stage(StageTrace("655/686/727 姿态受力", StageStatus.SKIPPED, "本拍没给姿态与受力"))
+            return
+        }
+        val writes = ArrayList<SimLevel>()
+        tick.joint?.let {
+            writes.add(SimLevel(SimDim.JOINT_ANGLE, it))
+            ledger.write("725", SimLevel(SimDim.JOINT_ANGLE, it))
+        }
+        tick.com?.let {
+            writes.add(SimLevel(SimDim.COM, it))
+            ledger.write("725", SimLevel(SimDim.COM, it))
+        }
+        tick.contact?.let {
+            writes.add(SimLevel(SimDim.CONTACT, it.ordinal))
+            ledger.write("686", SimLevel(SimDim.CONTACT, it.ordinal))
+        }
+        tick.gate?.let {
+            writes.add(SimLevel(SimDim.POSE_GATE, gateLevel(it)))
+            ledger.write("901", SimLevel(SimDim.POSE_GATE, gateLevel(it)))
+        }
+        val hits = ArrayList<String>()
+        var heaviest = -1
+        tick.hits.forEach { hit ->
+            val cell = SimParts.impactCell(hit)
+            if (cell.tier < 0) {
+                hits.add(hit.force.label + "@" + hit.site.label + "=不适用")
+            } else {
+                hits.add(hit.force.label + "@" + hit.site.label + "=" + cell.tierLabel)
+                heaviest = maxOf(heaviest, cell.tier)
+                shapeClaim(hit, cell.tier)?.let {
+                    writes.add(it)
+                    ledger.write("727", it)
+                }
+            }
+        }
+        if (heaviest >= 0) {
+            writes.add(SimLevel(SimDim.INJURY, heaviest))
+            ledger.write("727", SimLevel(SimDim.INJURY, heaviest))
+        }
+        box.pose = PoseReading(tick.joint, tick.com, tick.contact, tick.gate, tick.violations)
+        val poseText = box.pose?.line() ?: "未给"
+        box.stage(
+            StageTrace(
+                "655/686/727 姿态受力", StageStatus.RAN,
+                read = poseText + if (hits.isEmpty()) "" else "｜" + hits.joinToString("、"),
+                wrote = writes,
+            ),
+        )
+    }
+
+    /** 901 的三态 → 0..2。显式列举，不靠枚举序号（序号一重排就换档）。 */
+    private fun gateLevel(gate: PoseGateState): Int = when (gate) {
+        PoseGateState.OK -> 0
+        PoseGateState.COLLISION -> 1
+        PoseGateState.UNKNOWN -> 2
+    }
+
+    /**
+     * 727 的后果档在"形态·垂度"这一维上的落点（**接线假设，单点常量**）：
+     * 挤压到明显档（≥2）＝压扁，垂度退到 0；牵拉到明显档（≥2）＝拉长，垂度到 3；
+     * 其余力不动这一维（擦伤/钝击的形状后果归 748 的形态表，本包不替它写）。
+     */
+    private fun shapeClaim(hit: ForceHit, tier: Int): SimLevel? = when {
+        hit.force == ForceKind.COMPRESSION && tier >= 2 -> SimLevel(SimDim.SHAPE_EXTENT, 0)
+        hit.force == ForceKind.TRACTION && tier >= 2 -> SimLevel(SimDim.SHAPE_EXTENT, 3)
+        else -> null
+    }
+
+    // ── ⑤ 835 ─────────────────────────────────────────────────────────
+
+    /**
+     * 835：把本拍的事件并进日志，回放到"这一拍过去之后"。
+     *
+     * 只写**这一拍变了的**维（与上一拍比）：835 的投影是全量投影，把没变的也写成"本拍写的"
+     * 会让 trace 说谎——那一格是上一拍就有的值，不是这一拍的动作。
+     */
+    private fun stageCausal(cur: SceneState, beat: SimBeat, box: SimBox, ledger: SimLedger) {
+        if (beat.events.isEmpty() && cur.log.events.isEmpty()) {
+            box.stage(StageTrace("835 因果链", StageStatus.SKIPPED, "本拍没有事件、日志也还空"))
+            return
+        }
+        val log = CausalLog(cur.log.events + beat.events)
+        val replay = CausalReplay.of(log)
+        if (replay.issues.isNotEmpty()) {
+            val why = replay.issues.joinToString("；") { it.code + " " + it.message }
+            box.stage(StageTrace("835 因果链", StageStatus.BLOCKED, "累计 " + log.events.size + " 条", note = why))
+            box.stop(SimCodes.PART_RED, "835 日志审计红：" + why)
+            return
+        }
+        val projection = replay.at(SimClock.BEAT_SPAN)
+        val changed = projection.levels.entries.mapNotNull { (dim, level) ->
+            simDimOf(dim)?.let { SimLevel(it, level) }
+        }.filter { cur.level(it.dim) != it.level }
+        changed.forEach { ledger.write("835", it) }
+        box.log = log
+        box.stage(
+            StageTrace(
+                "835 因果链", StageStatus.RAN,
+                read = "本拍事件 " + beat.events.size + "／累计 " + log.events.size +
+                    "／滞后未到 " + projection.pending.size + "（" + SimClock.BEAT_SPAN.label + "）",
+                wrote = changed,
+                note = if (changed.isEmpty()) "投影与上一拍同值，本拍不改档" else "",
+            ),
+        )
+    }
+
+    /** 835 的九维 → 本包的二十三格。九维逐条对上，没有一条落到"无主"上。 */
+    private fun simDimOf(dim: CausalDim): SimDim = when (dim) {
+        CausalDim.SITE_INJURY -> SimDim.INJURY
+        CausalDim.SENSE_PAIN -> SimDim.PAIN
+        CausalDim.POSE_JOINT -> SimDim.JOINT_ANGLE
+        CausalDim.POSE_COM -> SimDim.COM
+        CausalDim.SKIN_WET -> SimDim.SKIN_WETNESS
+        CausalDim.SKIN_TEMP -> SimDim.BODY_TEMP
+        CausalDim.SENSE_FEEL -> SimDim.SENSE_FEEL
+        CausalDim.SENSE_FATIGUE -> SimDim.FATIGUE
+        CausalDim.LIGHT -> SimDim.SUN_LIGHT
+    }
+
+    // ── ⑥ 825 ─────────────────────────────────────────────────────────
+
+    private fun stageCarry(beat: SimBeat, box: SimBox) {
+        val jump = beat.carry
+        if (jump == null) {
+            box.stage(StageTrace("825 跨场结转", StageStatus.SKIPPED, "本拍没有跨场跳跃"))
+            return
+        }
+        val prev = box.carry
+        if (prev == null) {
+            box.stage(
+                StageTrace(
+                    "825 跨场结转", StageStatus.ABSENT,
+                    read = "无上一场清单",
+                    note = "首场没有余量可承（825 要上一场清单才谈得上结转），不造一张空表顶上",
+                ),
+            )
+            return
+        }
+        val incoming = jump.incoming
+        val jumped = if (incoming == null) SimParts.carryJump(prev, jump.tier, jump.established) else null
+        val findings = jumped?.findings ?: SimParts.carryReview(prev, incoming!!, jump.tier)
+        val via = if (incoming == null) "引擎推进" else "复核外来清单"
+        val read = "跳 " + jump.tier.label + "｜" + via + "｜" + CarryoverChecks.summary(findings)
+        if (CarryoverChecks.worst(findings) == CarryVerdict.DENY) {
+            val deny = findings.filter { it.verdict == CarryVerdict.DENY }
+            box.stage(
+                StageTrace("825 跨场结转", StageStatus.BLOCKED, read, note = deny.joinToString("；") { it.line() }),
+            )
+            box.stop(SimCodes.PART_RED, "825 结转判红：" + read)
+            return
+        }
+        box.carry = jumped?.ledger ?: incoming
+        box.stage(
+            StageTrace(
+                "825 跨场结转", StageStatus.RAN, read,
+                note = findings.joinToString("；") { it.line() },
+            ),
+        )
+    }
+
+    // ── 收口 ──────────────────────────────────────────────────────────
+
+    private fun close(cur: SceneState, seq: Int, box: SimBox, ledger: SimLedger): StepRun {
+        val conflicts = ledger.conflicts()
+        val trace = BeatTrace(
+            beat = seq,
+            stages = box.stages.toList(),
+            wrote = ledger.accepted(),
+            conflicts = conflicts,
+            agreements = ledger.agreements(),
+            slots = box.slots(),
+        )
+        box.halt?.let { return StepRun.Stop(it.first, it.second, trace) }
+        if (conflicts.isNotEmpty()) {
+            return StepRun.Stop(SimCodes.CONFLICT, conflicts.joinToString("；") { it.line() }, trace)
+        }
+        val state = SceneState(
+            beat = seq,
+            levels = mergeLevels(cur.levels, ledger.accepted()),
+            env = box.env,
+            thermo = box.thermo,
+            fluid = box.fluid,
+            pose = box.pose,
+            log = box.log,
+            carry = box.carry,
+        )
+        return StepRun.Ok(state, trace)
+    }
+
+    /** 部件读数可能多行；trace 一行一 stage，"读"这一格压成一行。 */
+    private fun oneLine(text: String): String = text.replace("\n", "；").trim()
+}
