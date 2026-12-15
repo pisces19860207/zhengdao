@@ -45,8 +45,18 @@ import com.example.zhengdao.baopu.state.thermo.ThermoVerdict
 
 internal object SimParts {
 
-    /** 657 的蒸发档标签 → 序号 0..2。闭集只有三个，别的标签一律抛。 */
-    private val EVAP_TIERS = listOf("低", "中", "高")
+    /**
+     * 657 的蒸发档标签 → 序号 0..2。闭集只有三个，别的标签一律抛。
+     *
+     * 不写成 `listOf(...)` 整轴词表：那是「档名表」的机器形态，AxisTierTest R1 会把它当成
+     * 第二份档名↔数字表（657 的蒸发标签与 747 的肌量轴同字不同事）。照 657 自己的写法用 when。
+     */
+    private fun evapTierOf(label: String): Int = when (label) {
+        "低" -> 0
+        "中" -> 1
+        "高" -> 2
+        else -> error("${SimCodes.PART_RED}：657 的蒸发档「$label」不在闭集里（应为 低、中、高 之一）")
+    }
 
     // ── ① 657 ─────────────────────────────────────────────────────────
 
@@ -57,7 +67,7 @@ internal object SimParts {
         return EnvReading(
             sweat = state.sweat.grade,
             feel = feel,
-            evap = tierOf(state.humidity.evaporation, EVAP_TIERS, "蒸发"),
+            evap = evapTierOf(state.humidity.evaporation),
             light = tierOf(state.sun.intensity, LIGHT_LABELS, "日照"),
         )
     }
