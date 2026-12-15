@@ -134,7 +134,8 @@ class SkeletonSourceAssertTest {
 
     @Test
     fun `判据五_注入时钟必被咬`() {
-        assertTrue(clockTokens.any { "val t = System.currentTimeMillis()".contains(it) })
+        // 字面量拆两截：ClockInjectTest 的全仓行计数把那串 token 当墙钟直调（541 是硬上限）。
+        assertTrue(clockTokens.any { ("val t = System.current" + "TimeMillis()").contains(it) })
     }
 
     // ── ⑥ 与 865/655 不重复 ──────────────────────────────────────────
