@@ -21,7 +21,10 @@ import com.example.zhengdao.baopu.state.geometry.Epa
 import com.example.zhengdao.baopu.state.geometry.Gjk
 import com.example.zhengdao.baopu.state.geometry.JointChain
 import com.example.zhengdao.baopu.state.geometry.KernelStatus
-import com.example.zhengdao.baopu.state.geometry.PoseValidity
+import com.example.zhengdao.baopu.state.geometry.PoseGateReading
+import com.example.zhengdao.baopu.state.geometry.PoseGateScene
+import com.example.zhengdao.baopu.state.geometry.PoseGateState
+import com.example.zhengdao.baopu.state.geometry.PoseOutputGate
 import com.example.zhengdao.baopu.state.geometry.PoseVerdict
 import com.example.zhengdao.baopu.state.geometry.ReachResult
 import com.example.zhengdao.baopu.state.geometry.Reachability
@@ -72,13 +75,18 @@ internal object GeometryBridge {
         return ContactReading(penetrating, if (penetrating) milli else 0, true, if (penetrating) "互穿" else "恰接触")
     }
 
-    /** 655 的姿态合法性：四项里的前三项（限位／自碰撞／穿地穿沙）。 */
-    fun poseCheck(posture: PostureInput): PoseVerdict = PoseValidity.check(
-        segments = posture.segments,
-        env = posture.env,
-        chain = posture.poseChain,
-        adjacent = posture.adjacent,
-        contactTolCm = SceneTolerances.CONTACT_CM,
+    /**
+     * 姿态合法性 —— **必须走 901 的出口闸**（`PoseOutputGate`），不直调 655。
+     * 901 的判据「655 直调点只许三个」把第四个口子挡住了：直调＝绕过闸的 UNKNOWN 分类。
+     * 读数三态 OK／COLLISION／UNKNOWN，UNKNOWN 不是通过（fail-closed，见 [auditOf] 与 [PoseGateState]）。
+     */
+    fun poseCheck(posture: PostureInput): PoseGateReading = PoseOutputGate.emit(
+        PoseGateScene(
+            segments = posture.segments,
+            env = posture.env,
+            chain = posture.poseChain,
+            adjacent = posture.adjacent,
+        ),
     )
 
     /** 655 的可达性：没给链或没给目标距离就不判（返回 null ⇒ 741 记「未证明」）。 */
@@ -88,8 +96,8 @@ internal object GeometryBridge {
         return Reachability.ofChain(chain, spanCm)
     }
 
-    /** 把 655 的姿态读数与可达读数装成 741 要的四项台账。 */
-    fun auditOf(stance: Stance, pose: PoseVerdict, reach: ReachResult?): StanceAudit = StanceAudit(
+    /** 把出口闸的姿态读数与可达读数装成 741 要的四项台账。 */
+    fun auditOf(stance: Stance, pose: PoseGateReading, reach: ReachResult?): StanceAudit = StanceAudit(
         stance = stance,
         readings = listOf(
             postureReading(AuditItem.LIMIT, pose, setOf(ViolationKind.LIMIT_EXCEEDED), "限位"),
@@ -109,11 +117,19 @@ internal object GeometryBridge {
 
     private fun postureReading(
         item: AuditItem,
-        pose: PoseVerdict,
+        pose: PoseGateReading,
         kinds: Set<ViolationKind>,
         label: String,
     ): AuditReading {
-        val hits = pose.violations.filter { it.kind in kinds }
+        // 901：UNKNOWN 不是通过 —— 判不了就记未证明，不许当合法放行。
+        if (pose.state == PoseGateState.UNKNOWN) {
+            return AuditReading(
+                item,
+                AuditState.UNPROVEN,
+                "$label：出口闸判不了（" + pose.unknownReasons.joinToString("；") + "）",
+            )
+        }
+        val hits = pose.verdict.violations.filter { it.kind in kinds }
         if (hits.isEmpty()) return AuditReading(item, AuditState.PASS, "$label：655 未报违规")
         val unsupported = hits.all { UNSUPPORTED_MARK in it.detail }
         val detail = hits.first().detail.ifBlank { "$label：655 报违规" }

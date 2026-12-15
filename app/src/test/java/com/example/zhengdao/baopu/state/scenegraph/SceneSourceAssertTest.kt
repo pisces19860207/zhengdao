@@ -66,7 +66,7 @@ class SceneSourceAssertTest {
         assertTrue("必须调 742 的孔位判定", judge.contains("OpeningJudge.judge("))
         assertTrue("必须调 795 的容量口径", judge.contains("CapacityRule.judge("))
         val bridge = text("GeometryBridge.kt")
-        assertTrue("必须调 655 的姿态判定", bridge.contains("PoseValidity.check("))
+        assertTrue("必须走 901 的出口闸（不直调 655）", bridge.contains("PoseOutputGate.emit("))
         assertTrue("必须调 655 的距离", bridge.contains("Gjk.distance("))
         assertTrue("必须调 655 的穿透", bridge.contains("Epa.penetration("))
         assertTrue("必须调 655 的可达性", bridge.contains("Reachability.ofChain("))
@@ -121,6 +121,6 @@ class SceneSourceAssertTest {
             "acos(",
         )
 
-        val KERNEL_CALLS = listOf("Gjk.distance(", "Epa.penetration(", "PoseValidity.check(", "Reachability.ofChain(")
+        val KERNEL_CALLS = listOf("Gjk.distance(", "Epa.penetration(", "PoseOutputGate.emit(", "Reachability.ofChain(")
     }
 }

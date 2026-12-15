@@ -19,6 +19,8 @@ import com.example.zhengdao.baopu.state.containment.Grade
 import com.example.zhengdao.baopu.state.containment.LimitReason
 import com.example.zhengdao.baopu.state.containment.StanceAudit
 import com.example.zhengdao.baopu.state.geometry.ConvexShape
+import com.example.zhengdao.baopu.state.geometry.PoseGateReading
+import com.example.zhengdao.baopu.state.geometry.PoseGateState
 import com.example.zhengdao.baopu.state.geometry.PoseVerdict
 import com.example.zhengdao.baopu.state.geometry.applied.OpeningJudge
 import com.example.zhengdao.baopu.state.geometry.applied.OpeningState
@@ -31,7 +33,11 @@ internal object SceneJudge {
         val target = graph.node(request.target) ?: return absent(request)
         val basis = ArrayList<String>()
         val pose = GeometryBridge.poseCheck(request.posture)
-        basis += "655:姿态=" + if (pose.valid) "合法" else "不合法"
+        basis += "655:姿态=" + when (pose.state) {
+            PoseGateState.OK -> "合法"
+            PoseGateState.COLLISION -> "不合法"
+            PoseGateState.UNKNOWN -> "判不了"
+        }
         val audit = GeometryBridge.auditOf(
             stance = request.stance,
             pose = pose,
@@ -54,9 +60,15 @@ internal object SceneJudge {
         if (reach != AuditState.UNPROVEN) basis += "655:可达=" + reach.label
     }
 
-    private fun poseBlockers(target: SceneNode, pose: PoseVerdict): List<SceneBlocker> {
-        if (pose.valid) return emptyList()
-        val kinds = pose.violations.map { it.kind.name }.distinct().sorted()
+    private fun poseBlockers(target: SceneNode, pose: PoseGateReading): List<SceneBlocker> {
+        // 901：UNKNOWN 不是通过 —— 出口闸判不了，就按 fail-closed 给硬阻塞（「没排除穿模」）。
+        if (pose.state == PoseGateState.UNKNOWN) {
+            return listOf(
+                hard(target, null, "655:姿态判不了（" + pose.unknownReasons.joinToString("；") + "）"),
+            )
+        }
+        if (pose.verdict.valid) return emptyList()
+        val kinds = pose.verdict.violations.map { it.kind.name }.distinct().sorted()
         return listOf(hard(target, null, "655:姿态不合法（" + kinds.joinToString("、") + "）"))
     }
 
