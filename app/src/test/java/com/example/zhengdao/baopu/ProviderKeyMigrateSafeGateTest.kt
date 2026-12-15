@@ -92,7 +92,14 @@ class ProviderKeyMigrateSafeGateTest {
     fun R4_三条关键路径共用同一把锁() {
         assertTrue("必须定义唯一共用锁", prefs.contains("private val KEY_LOCK = Any()"))
         assertTrue("readKeySlot 进锁", bodyOf(prefs, "private fun readKeySlot(").let { it.contains("synchronized(KEY_LOCK)") || prefs.contains("readKeySlot(context: Context, legacyKey: String): String? = synchronized(KEY_LOCK)") })
-        assertTrue("saveKeyPool 进锁", prefs.contains("fun saveKeyPool(context: Context, id: String, entries: List<KeyPool.Entry>, cursor: Int = 0): Unit = synchronized(KEY_LOCK)"))
+        // 1348 返修：原断言钉死 `: Unit`——saveKeyPool 现按 1348① 返回 KeySaveOutcome 三态，
+        // 改到现状，并补反向一条（不许退回 Unit），否则"标记丢了"与"真的返回三态"会同为绿。
+        // 1348 返修：context 参数放宽为 Context?（R5 真 SP 故障注入在 JVM 可达；生产调用方仍传非空）。
+        // 核心判据不变：返回三态 KeySaveOutcome、整段进 KEY_LOCK、不许退回 Unit。
+        assertTrue("saveKeyPool 进锁且返回三态",
+            Regex("""fun saveKeyPool\(context: Context\?, id: String, entries: List<KeyPool.Entry>, cursor: Int = 0\): KeySaveOutcome = synchronized\(KEY_LOCK\)""").containsMatchIn(prefs))
+        assertFalse("1348①：saveKeyPool 不许退回 Unit",
+            Regex("""fun saveKeyPool\([^)]*\): Unit = synchronized\(KEY_LOCK\)""").containsMatchIn(prefs))
         assertTrue("migrateAll 进锁", prefs.contains("internal fun migrateAllPlaintextKeys(context: Context): KeyMigrationReport = synchronized(KEY_LOCK)"))
         // 只有一把锁：不许出现第二把。
         assertFalse("不许有第二把锁", prefs.contains("KEY_LOCK2"))

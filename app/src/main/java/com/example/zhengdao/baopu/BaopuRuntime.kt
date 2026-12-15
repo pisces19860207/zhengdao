@@ -1264,8 +1264,13 @@ internal object BaopuRuntime {
                     )
                 } else {
                     // 与 Key 无关（超时/断流/5xx）或全池不可用 ⇒ 照旧走通道降级。
-                    // Exhausted 的那句人话（不含任何 Key 原文）挂在 notice 上带给界面。
-                    val notice = (rotation as? ProviderPrefs.KeyRotation.Exhausted)?.notice.orEmpty()
+                    // 1348④：Exhausted 的全池不可用、SaveFailed 的「新池没落盘」两句人话
+                    // （都不含任何 Key 原文）挂在 notice 上带给界面——后者绝不能静默当成轮换成功。
+                    val notice = when (rotation) {
+                        is ProviderPrefs.KeyRotation.Exhausted -> rotation.notice
+                        is ProviderPrefs.KeyRotation.SaveFailed -> rotation.notice
+                        else -> ""
+                    }
                     val (cb, cm) = ProviderPrefs.storedCustom(appCtx)
                     val cp = ProviderPrefs.storedCustomProtocol(appCtx)
                     RunRules.ChannelCandidate(

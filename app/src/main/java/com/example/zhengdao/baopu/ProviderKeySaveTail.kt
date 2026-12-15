@@ -69,6 +69,50 @@ internal object ProviderKeySaveTail {
      */
     fun ledgerCommitted(startCommitted: Boolean, finishCommitted: Boolean): Boolean =
         startCommitted && finishCommitted
+
+    /**
+     * 1348：一次写回的三态归纳——展示层唯一口径，不再让 UI 自己拿两个布尔拼文案。
+     *
+     * 三态恰好覆盖 outcome 的全部有效组合（cipherCommitted=false 时 plaintextCleared
+     * 恒为 false，因为薄壳在 commitPut 失败处 early return）：
+     * - [CIPHER_MISSING] 密文未存（写失败，Key 根本没落盘）；
+     * - [CIPHER_ONLY] 密文已存、旧明文未清（Key 可用，但残留待补清）；
+     * - [FULLY_SETTLED] 全部落定。
+     *
+     * 这是「归纳/映射」，不是第二套判据：真值仍只有 [KeySaveOutcome] 那两个布尔，
+     * 判定仍走 [allSettled]；这里只把它们翻成用户能读懂的三档。
+     */
+    internal fun tierOf(o: KeySaveOutcome): KeySaveTier = when {
+        !o.cipherCommitted -> KeySaveTier.CIPHER_MISSING
+        !o.plaintextCleared -> KeySaveTier.CIPHER_ONLY
+        else -> KeySaveTier.FULLY_SETTLED
+    }
+
+    /** 是否真正持久化（密文落盘）——四个写口 Boolean 返回值的唯一依据。 */
+    internal fun persisted(o: KeySaveOutcome): Boolean = o.cipherCommitted
+
+    /**
+     * 1348 三态人话：不含任何 Key 原文，只说落盘状态。
+     * UI 显示 [notice]；失败态明确告诉用户「没保存成功、请重试」，不许再说成功。
+     */
+    internal fun notice(tier: KeySaveTier): String = when (tier) {
+        KeySaveTier.CIPHER_MISSING ->
+            "Key 没能存进本机：加密写入失败，这次没有保存成功，请重试。"
+        KeySaveTier.CIPHER_ONLY ->
+            "Key 已加密保存，但旧明文还没清干净；下次启动会自动补清。"
+        KeySaveTier.FULLY_SETTLED ->
+            "Key 已安全保存到本机。"
+    }
+
+    /** 便捷：从 outcome 直接出文案，UI 调用这一条即可。 */
+    internal fun noticeOf(o: KeySaveOutcome): String = notice(tierOf(o))
+}
+
+/** 1348：一次 Key 写回对用户可见的三态（详见 [ProviderKeySaveTail.tierOf]）。 */
+internal enum class KeySaveTier {
+    CIPHER_MISSING,      // 密文未存
+    CIPHER_ONLY,         // 密文已存·明文未清
+    FULLY_SETTLED,       // 全部落定
 }
 
 /**

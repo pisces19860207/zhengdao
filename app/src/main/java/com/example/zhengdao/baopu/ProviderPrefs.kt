@@ -7,6 +7,7 @@
 package com.example.zhengdao.baopu
 
 import android.content.Context
+import android.content.SharedPreferences
 import androidx.core.content.edit
 import com.example.zhengdao.baopu.consequence.ConsequenceWiring
 import com.example.zhengdao.baopu.consequence.CredentialBinding
@@ -61,16 +62,31 @@ internal object ProviderPrefs {
     // 元数据）。**自定义不用这格**——它的模型名早就存在 `custom_model` 里，再存一份就是第二真相。
     private fun modelOf(id: String) = "user_model_$id"
 
-    private fun prefs(context: Context) =
-        context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+    /**
+     * 1348 R5 故障注入缝：**生产恒 null**，只有 JVM 单测显式设置。
+     * 注入的是实现 [SharedPreferences] 接口的真对象（带 commit 语义的内存实现），
+     * 让测试能走 [saveKeyPool] → [commitPut] → [commitOn] → editor.commit() 的**真链路**，
+     * 而不是只测 Context-free 的回执计算器。生产路径与注入前逐字一致。
+     */
+    @Volatile
+    internal var sharedPrefsFactoryForTest: ((Context?, String) -> SharedPreferences)? = null
+
+    private fun sp(context: Context?, file: String): SharedPreferences =
+        sharedPrefsFactoryForTest?.invoke(context, file)
+            ?: checkNotNull(context).applicationContext.getSharedPreferences(file, Context.MODE_PRIVATE)
+
+    private fun prefs(context: Context?) = sp(context, FILE)
 
     /** 密文文件：只放 AES-GCM 密文，键名与旧格一一对应（`user_keys_$id` 等）。 */
-    private fun securePrefs(context: Context) =
-        context.applicationContext.getSharedPreferences(SECURE_FILE, Context.MODE_PRIVATE)
+    private fun securePrefs(context: Context?) = sp(context, SECURE_FILE)
 
     // 加密实现只在真机构造；JVM 单测只跑 [ProviderKeyMigration] 的纯判据与源码闸，
     // 不 instantiate 本类（android.jar 是 stub）。用 lazy 避免测试类初始化时碰 Keystore。
-    private val cipher: ProviderKeyCipher by lazy { AndroidProviderKeyCipher() }
+    // 1348 R5：新增 cipher 注入缝，让真 SP 链路单测能加密 KeyPool（不碰 AndroidKeyStore）。
+    @Volatile
+    internal var cipherForTest: ProviderKeyCipher? = null
+
+    private val cipher: ProviderKeyCipher by lazy { cipherForTest ?: AndroidProviderKeyCipher() }
 
     // 第一千三百二十九批（P0 并发）：迁移线程与用户改 Key 的**唯一共用锁**。
     // 所有 Key 池读写（readKeySlot / saveKeyPool / migrateAll）都进这把锁 ⇒
@@ -96,10 +112,11 @@ internal object ProviderPrefs {
      * 不存在「一次 put 就能用 edit{} 代替」的形态——那条 KTX 建议恰恰会把 commit 换成 apply，
      * 与 1329 的持久化确认要求冲突（未压制该 lint 规则，也未改 lint 基线）。
      */
-    private fun commitWrite(context: Context, file: String, key: String, value: String?, remove: Boolean): Boolean =
+    private fun commitWrite(context: Context?, file: String, key: String, value: String?, remove: Boolean): Boolean =
         commitOn(
             // edit() 的返回值直接作为实参交给 commitOn，editor 的 put/remove/commit 全在那边完成。
-            context.applicationContext.getSharedPreferences(file, Context.MODE_PRIVATE).edit(),
+            // 1348 R5：走 sp() 注入缝（生产恒等于原 getSharedPreferences 调用），故障注入才能咬到真链路。
+            sp(context, file).edit(),
             key, value, remove,
         )
 
@@ -118,11 +135,11 @@ internal object ProviderPrefs {
     }
 
     /** 同步落盘写入并拿布尔确认（密文 blob / 迁移账本）。 */
-    private fun commitPut(context: Context, file: String, key: String, value: String): Boolean =
+    private fun commitPut(context: Context?, file: String, key: String, value: String): Boolean =
         commitWrite(context, file, key, value, remove = false)
 
     /** 同步落盘删除并拿布尔确认（抹旧明文同样要确认，避免半删状态）。 */
-    private fun commitRemove(context: Context, file: String, key: String): Boolean =
+    private fun commitRemove(context: Context?, file: String, key: String): Boolean =
         commitWrite(context, file, key, null, remove = true)
 
     /**
@@ -138,7 +155,7 @@ internal object ProviderPrefs {
      *
      * @param legacyKey 旧明文格的键名（[keysOf] / [keyOf]）；密文格用同名
      */
-    private fun readKeySlot(context: Context, legacyKey: String): String? = synchronized(KEY_LOCK) {
+    private fun readKeySlot(context: Context?, legacyKey: String): String? = synchronized(KEY_LOCK) {
         val secure = securePrefs(context)
         val legacy = prefs(context)
         val blob = secure.getString(legacyKey, null)
@@ -307,17 +324,17 @@ internal object ProviderPrefs {
      * 为什么要单独给这一层：[keyPool] 返回的是列表，坏池与空池在这里又混成一件事——
      * 写侧（加/删/禁用/保存）必须先看清档位，否则会把读坏了的那一格整池盖掉。
      */
-    fun keyPoolRead(context: Context, id: String): KeyPool.PoolRead =
+    fun keyPoolRead(context: Context?, id: String): KeyPool.PoolRead =
         KeyPool.read(readKeySlot(context, keysOf(id)), readKeySlot(context, keyOf(id)))
 
     /** 轮询走到哪一把（0 = 从头）。 */
-    fun keyCursor(context: Context, id: String): Int = prefs(context).getInt(cursorOf(id), 0)
+    fun keyCursor(context: Context?, id: String): Int = prefs(context).getInt(cursorOf(id), 0)
 
     /**
      * 写池子：写新格、**清掉老格**（一格一池两份真相就是漂移的开始），并把游标夹回范围内。
      * 空池 ⇒ 新格写 `"[]"`（"删光了"与"从来没填过"在读取端仍是两件事，见 KeyPool.encode）。
      */
-    fun saveKeyPool(context: Context, id: String, entries: List<KeyPool.Entry>, cursor: Int = 0): Unit = synchronized(KEY_LOCK) {
+    fun saveKeyPool(context: Context?, id: String, entries: List<KeyPool.Entry>, cursor: Int = 0): KeySaveOutcome = synchronized(KEY_LOCK) {
         val p = prefs(context)
         val kept = entries.take(KeyPool.MAX_KEYS)
         val blob = cipher.encrypt(KeyPool.encode(kept))
@@ -329,7 +346,8 @@ internal object ProviderPrefs {
             // 但**这次也要留一条回执**——否则上一次保存的「全部落定」会被当成这一次的结果，
             // 那就是拿旧读数给新失败背书。明文一动没动 ⇒ plaintextCleared=false。
             lastKeySaveOutcome = ProviderKeySaveTail.outcome(stored, false, false)
-            return@synchronized
+            // 1348①：把这一档原样返回给写口，别让上层拿"上一次的成功"当这一次的结果。
+            return@synchronized checkNotNull(lastKeySaveOutcome)
         }
         // 1341①：旧明文两格的抹除同样要同步落盘确认（commitRemove），不再用 p.edit{remove}
         // 的 apply 异步——否则磁盘上旧明文可能还在。两格各自拿布尔，交给内核分别记：
@@ -342,22 +360,28 @@ internal object ProviderPrefs {
         p.edit {
             putInt(cursorOf(id), if (kept.isEmpty()) 0 else cursor.mod(kept.size))
         }
-        Unit
+        // 1348①：三态结果贯通到底——写口拿这个 outcome 决定返回值，UI 拿它显示文案。
+        checkNotNull(lastKeySaveOutcome)
     }
 
     /**
      * 加一把 Key（② 用户自管；App 不自动创建/购买、不预填、不读剪贴板）。
      *
      * @return false = 空串／这把已在池里／池子到 [KeyPool.MAX_KEYS] 上限／**这一格读坏了**
-     *   （坏池一律「一个字都不写」，理由由 [poolWriteRefusal] 交给调用方）
+     *   （坏池一律「一个字都不写」，理由由 [poolWriteRefusal] 交给调用方）／**密文没落盘**。
+     *   1348②：写入前算出来的 true 一律不作数，返回值只信 [saveKeyPool] 的落盘回执。
      */
-    fun addKey(context: Context, id: String, key: String): Boolean = synchronized(KEY_LOCK) {
+    fun addKey(context: Context?, id: String, key: String): Boolean = synchronized(KEY_LOCK) {
+        // 1348④：本次操作的回执先归零——业务拒绝（空串/重复/上限/坏池）不该读到上一次的旧回执。
+        lastKeySaveOutcome = null
         val read = keyPoolRead(context, id)
         if (poolWriteRefusal(read) != null) return@synchronized false
         val pool = read.entriesOrEmpty()
         val next = KeyPool.add(pool, key)
         if (next.size == pool.size) return@synchronized false
-        saveKeyPool(context, id, next, keyCursor(context, id))
+        val outcome = saveKeyPool(context, id, next, keyCursor(context, id))
+        // 1348②：密文没落盘就不许报成功（F1：此前这里无条件 return true）。
+        if (!ProviderKeySaveTail.persisted(outcome)) return@synchronized false
         // 1244：Key 入池成功即投行，handle 用 providerId（id）——key 原文永不进绑定表。
         // 1257：返回值必须处理——池子已写进 SP（操作成功），但归属没记上要留回执，不许静默。
         val issued = CredentialBinding.issue(
@@ -375,29 +399,34 @@ internal object ProviderPrefs {
         return@synchronized true
     }
 
-    /** 删一把（按原文精确匹配）。 */
-    fun removeKey(context: Context, id: String, key: String): Boolean = synchronized(KEY_LOCK) {
+    /** 删一把（按原文精确匹配）；1348②：密文没落盘返回 false。 */
+    fun removeKey(context: Context?, id: String, key: String): Boolean = synchronized(KEY_LOCK) {
+        lastKeySaveOutcome = null
         val read = keyPoolRead(context, id)
         if (poolWriteRefusal(read) != null) return@synchronized false
         val pool = read.entriesOrEmpty()
         val next = KeyPool.remove(pool, key)
         if (next.size == pool.size) return@synchronized false
-        saveKeyPool(context, id, next, keyCursor(context, id))
+        val outcome = saveKeyPool(context, id, next, keyCursor(context, id))
+        if (!ProviderKeySaveTail.persisted(outcome)) return@synchronized false
         return@synchronized true
     }
 
     /**
      * 禁用／解禁一把（**只有用户点**：401 自动置位的禁用，引擎永不自己解开）。
      * 解禁顺带清掉它的冷却——用户既然说"这把还能用"，就别再拿旧冷却挡它。
+     * 1348②：密文没落盘返回 false。
      */
-    fun setKeyDisabled(context: Context, id: String, index: Int, disabled: Boolean): Boolean = synchronized(KEY_LOCK) {
+    fun setKeyDisabled(context: Context?, id: String, index: Int, disabled: Boolean): Boolean = synchronized(KEY_LOCK) {
+        lastKeySaveOutcome = null
         val read = keyPoolRead(context, id)
         if (poolWriteRefusal(read) != null) return@synchronized false
         val pool = read.entriesOrEmpty()
         if (index !in pool.indices) return@synchronized false
         val next = KeyPool.setDisabled(pool, index, disabled)
             .mapIndexed { i, e -> if (i == index && !disabled) e.copy(cooldownUntil = 0L) else e }
-        saveKeyPool(context, id, next, keyCursor(context, id))
+        val outcome = saveKeyPool(context, id, next, keyCursor(context, id))
+        if (!ProviderKeySaveTail.persisted(outcome)) return@synchronized false
         return@synchronized true
     }
 
@@ -411,7 +440,8 @@ internal object ProviderPrefs {
      * - [KeyRotation.Rotated]：处罚这把（429 冷却 60s／403·额度 5min／401 禁用）＋给出下一把；
      * - [KeyRotation.Exhausted]：处罚完这把之后没有可用的了 ⇒ 带一句可读提示（不静默重试）。
      */
-    fun rotateAfterFailure(context: Context, id: String, usedKey: String, rawError: String): KeyRotation = synchronized(KEY_LOCK) {
+    fun rotateAfterFailure(context: Context?, id: String, usedKey: String, rawError: String): KeyRotation = synchronized(KEY_LOCK) {
+        lastKeySaveOutcome = null
         val outcome = KeyPool.classify(rawError)
         if (outcome == KeyPool.Outcome.NOT_ABOUT_KEY) return@synchronized KeyRotation.NotKeyRelated
         val p = prefs(context)
@@ -424,10 +454,19 @@ internal object ProviderPrefs {
         if (index < 0) return@synchronized KeyRotation.Exhausted(KeyPool.allUnavailableNotice(pool, now))
         val (punished, next, key) = KeyPool.rotate(pool, index, outcome, now)
         if (next < 0 || key == null) {
-            saveKeyPool(context, id, punished, index)
+            val saved = saveKeyPool(context, id, punished, index)
+            if (!ProviderKeySaveTail.persisted(saved)) {
+                // 1348③：处罚与"全池不可用"都没落盘 ⇒ 不冒充 Exhausted，交出可见的保存失败态。
+                return@synchronized KeyRotation.SaveFailed(ProviderKeySaveTail.noticeOf(saved))
+            }
             return@synchronized KeyRotation.Exhausted(KeyPool.allUnavailableNotice(punished, now))
         }
-        saveKeyPool(context, id, punished, next)
+        val saved = saveKeyPool(context, id, punished, next)
+        // 1348③：新池没落盘就不许把新 Key 交出去——否则引擎拿一把只在内存里的 Key 去发请求，
+        // 界面还会以为轮换成功。失败态带三态人话，由 BaopuRuntime 带给界面（R4）。
+        if (!ProviderKeySaveTail.persisted(saved)) {
+            return@synchronized KeyRotation.SaveFailed(ProviderKeySaveTail.noticeOf(saved))
+        }
         return@synchronized KeyRotation.Rotated(key)
     }
 
@@ -441,6 +480,12 @@ internal object ProviderPrefs {
 
         /** 全池不可用：带一句给用户的人话（不含任何 Key 原文）。 */
         data class Exhausted(val notice: String) : KeyRotation
+
+        /**
+         * 1348③：新池没落盘——**不给新 Key**，带一句三态人话（不含任何 Key 原文）。
+         * 与 [Exhausted] 的区别：那是"处罚已落盘但没可用的了"，这是"处罚本身没写进去"。
+         */
+        data class SaveFailed(val notice: String) : KeyRotation
     }
 
     /** 自定义通道的 baseUrl / model（同上）。 */

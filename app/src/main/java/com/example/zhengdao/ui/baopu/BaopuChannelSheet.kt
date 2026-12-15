@@ -57,10 +57,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.example.zhengdao.baopu.KeyPool
+import com.example.zhengdao.baopu.KeySaveTier
 import com.example.zhengdao.baopu.ModelCatalog
 import com.example.zhengdao.baopu.ModelCatalogCache
 import com.example.zhengdao.baopu.ModelEntry
 import com.example.zhengdao.baopu.ModelPickerRules
+import com.example.zhengdao.baopu.ProviderKeySaveTail
 import com.example.zhengdao.baopu.ProviderPrefs
 import com.example.zhengdao.baopu.Providers
 import com.example.zhengdao.ui.theme.zhengdaoErrorText
@@ -153,6 +155,32 @@ internal fun BaopuChannelSheet(
     // Key 池每次增删都当场写 SP；挪这个数让本段重新读池子（不在 Compose 里缓存池子）。
     var poolEpoch by remember { mutableIntStateOf(0) }
     var addKeyMsg by remember { mutableStateOf<String?>(null) }
+    // 1348④：加/删/禁用后的**持久化回执**——从 lastKeySaveOutcome 取三态文案。
+    // 与 addKeyMsg 分开：后者只管"没加成"的输入校验，这条专管"存没存进去"。
+    var keyStateMsg by remember { mutableStateOf<String?>(null) }
+
+    /**
+     * 1348④：把一个写口的结果翻成用户可见的三态提示，并同步刷新池子。
+     * 生产 UI 在这里真消费 [ProviderPrefs.lastKeySaveOutcome]（R4 的非测试命中点）。
+     * @param accepted 写口的 Boolean 返回（只有密文落盘才为 true）
+     * @param rejectText 业务拒绝（空串/重复/上限/坏池）时的话术
+     */
+    fun afterKeyWrite(accepted: Boolean) {
+        val outcome = ProviderPrefs.lastKeySaveOutcome
+        if (!accepted) {
+            // 只有"落盘失败"才走 keyStateMsg（可见的失败态）；业务拒绝（空串/重复/上限/坏池）
+            // 由 addKeyMsg 单独说清，这里不再重复一遍。两条路都不许静默说成功。
+            keyStateMsg = if (outcome != null) ProviderKeySaveTail.noticeOf(outcome) else null
+            return
+        }
+        // 写入成功（密文落盘）：CIPHER_ONLY 要额外提醒旧明文未清，FULLY_SETTLED 给成功确认。
+        keyStateMsg = when (ProviderKeySaveTail.tierOf(checkNotNull(outcome))) {
+            KeySaveTier.CIPHER_ONLY -> ProviderKeySaveTail.notice(KeySaveTier.CIPHER_ONLY)
+            KeySaveTier.FULLY_SETTLED -> ProviderKeySaveTail.notice(KeySaveTier.FULLY_SETTLED)
+            KeySaveTier.CIPHER_MISSING -> ProviderKeySaveTail.notice(KeySaveTier.CIPHER_MISSING)
+        }
+        poolEpoch++
+    }
 
     val isCustom = selected == ProviderPrefs.CHANNEL_CUSTOM
     // 第一百三十六批：自定义 Anthropic 没有清单接口 ⇒ 即使换了 base/Key 也不发这次请求。
@@ -466,6 +494,17 @@ internal fun BaopuChannelSheet(
 
             // ── 三、Key（多把轮询；②） ──────────────────────────────────────
             GroupLabel("Key（最多 ${KeyPool.MAX_KEYS} 把，轮询使用）")
+            // 1348④/R6：三态文案在此可见——失败态用报警字色，另两态用次墨，肉眼能分清。
+            keyStateMsg?.let { msg ->
+                val failed = ProviderPrefs.lastKeySaveOutcome
+                    ?.let { ProviderKeySaveTail.tierOf(it) == KeySaveTier.CIPHER_MISSING } == true
+                Text(
+                    msg,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (failed) zhengdaoErrorText() else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+            }
             if (pool.isEmpty()) {
                 Footnote(
                     if (isFreeLane) ModelPickerRules.NEED_FREE_KEY_HINT
@@ -480,12 +519,12 @@ internal fun BaopuChannelSheet(
                         selected = i == activeKeyIndex,
                         trailing = {
                             SmallAction(if (e.disabled) "解禁" else "禁用") {
-                                ProviderPrefs.setKeyDisabled(ctx, selected, i, !e.disabled)
-                                poolEpoch++
+                                val ok = ProviderPrefs.setKeyDisabled(ctx, selected, i, !e.disabled)
+                                afterKeyWrite(ok)
                             }
                             SmallAction("删除") {
-                                ProviderPrefs.removeKey(ctx, selected, e.key)
-                                poolEpoch++
+                                val ok = ProviderPrefs.removeKey(ctx, selected, e.key)
+                                afterKeyWrite(ok)
                             }
                         },
                     )
@@ -513,13 +552,13 @@ internal fun BaopuChannelSheet(
             )
             Row(verticalAlignment = Alignment.CenterVertically) {
                 SmallAction("加一把") {
-                    if (ProviderPrefs.addKey(ctx, selected, addKeyText)) {
-                        addKeyText = ""
-                        addKeyMsg = null
-                        poolEpoch++
-                    } else {
+                    val ok = ProviderPrefs.addKey(ctx, selected, addKeyText)
+                    if (!ok) {
                         addKeyMsg = addKeyRejectReason(addKeyText, pool.size)
                     }
+                    afterKeyWrite(ok)
+                    // 只有密文落盘才清空输入框：写失败时留住用户填的 Key，别让他白打一遍（病根④）。
+                    if (ok) addKeyText = ""
                 }
                 addKeyMsg?.let {
                     Text(it, style = MaterialTheme.typography.bodySmall, color = zhengdaoErrorText())
