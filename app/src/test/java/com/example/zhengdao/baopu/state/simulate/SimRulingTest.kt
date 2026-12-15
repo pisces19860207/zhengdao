@@ -111,8 +111,8 @@ internal class SimRulingTest {
         val parts = done.trace.steps.first().stages.map { it.part }
         assertFalse("726 没合，不许出现在阶段行里", parts.any { it.contains("726") })
         assertFalse("749 不进六步，更不该有阶段行", parts.any { it.contains("749") })
-        // 892 时是七行（六步，③ 占两行）；1347 补第⑤段「阴茎状态」后八行（见 SimEngineTest.kt:36-37）。
-        assertEquals("阶段行仍是八行（七段，③ 占两行）", 8, parts.size)
+        // 892 时是七行（六步，③ 占两行）；1347 补第⑤段「阴茎状态」后八行，1357 补第⑥段「体表与整体状态推进」后九行（见 SimEngineTest.kt:37-38）。
+        assertEquals("阶段行是九行（八段，③ 占两行）", 9, parts.size)
     }
 
     @Test

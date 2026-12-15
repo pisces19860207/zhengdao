@@ -1,17 +1,22 @@
 // 独立开发声明：本文件为本项目原创，不含对第三方源码的拷贝。
 //
-// 第八百九十二批 · 推演引擎：**一拍**怎么走（七段的固定顺序就在这里；第⑤段由 1347 补）。
+// 第八百九十二批 · 推演引擎：**一拍**怎么走（八段的固定顺序就在这里；第⑤段由 1347 补、第⑥段由 1357 补）。
 //
 // 顺序写死在 [run] 里，不查表、不按数据决定先调谁：
 //   ① 657 时间/环境 → ② 730 温湿提睾 → ③ 806 汗流判定 / 780 三液一步
-//   → ④ 725/686/901 姿态与 727 受力 → ⑤ 810/926/731/734/1009 阴茎状态 → ⑥ 835 因果链 → ⑦ 825 跨场结转
+//   → ④ 725/686/901 姿态与 727 受力 → ⑤ 810/926/731/734/1009 阴茎状态
+//   → ⑥ 827/883/728/929/658/1072 体表与整体状态推进 → ⑦ 835 因果链 → ⑧ 825 跨场结转
 //
 // 第⑤步为什么在 ④ 之后、⑥ 之前（1347）：阴茎的"当前态"要先看姿态与受力（压扁/牵拉/接触），
 // 再看它自己的硬度/角度/反射/充血；而 835 的因果链吃的是"这一拍之后的部位状态"，
 // 825 的结转吃的是全拍终态——所以它必须排在 ④ 之后、⑥ 之前，不能提到 ④ 前面。
 //
+// 第⑥步为什么在 ④⑤ 之后、⑦ 之前（1357）：883 包皮垢/清洁与 827 气味吃第③步的汗与清洁语境，
+// 728 伤情观察档吃第④步 727 的冲击并在 727 已写 INJURY 上对账，929 服装吃本拍事件，658 轻生理吃整体驱动；
+// 而 835 的因果链吃的是"这一拍之后的部位/整体状态"，825 结转吃全拍终态——所以它必须排在 ④⑤ 之后、⑦ 之前。
+//
 // 三条不许越的线：
-//   · 每一步**只调部件、不重算内部**：投影表在 [SimParts]/[SimPenile]，这里连一个系数都不出现；
+//   · 每一步**只调部件、不重算内部**：投影表在 [SimParts]/[SimPenile]/[SimSurface]，这里连一个系数都不出现；
 //   · 每一拍**落一条 stage**，SKIPPED 与 ABSENT 也落——"没调"和"调了没事"必须分得开；
 //   · 任何一步判红（部件判红／步长不对／同维冲突）**当场收口**，不带着红往下推。
 package com.example.zhengdao.baopu.state.simulate
@@ -69,7 +74,7 @@ internal class SimBox(initial: SceneState) {
 internal object SimStep {
 
     /**
-     * 走一拍。七个阶段按固定次序调，每个阶段无论调没调都落一条 stage。
+     * 走一拍。八个阶段按固定次序调，每个阶段无论调没调都落一条 stage。
      *
      * [seq] 是这一拍的拍号（上一拍 +1，由 [SimEngine] 保证）。
      */
@@ -82,6 +87,7 @@ internal object SimStep {
         if (box.halt == null) {
             stagePose(beat, box, ledger)
             stagePenile(beat, box, ledger)
+            stageSurface(beat, box, ledger)
             stageCausal(cur, beat, box, ledger)
             stageCarry(beat, box)
         }
@@ -350,7 +356,45 @@ internal object SimStep {
         else -> first + "；" + second
     }
 
-    // ── ⑥ 835 ─────────────────────────────────────────────────────────
+    // ── ⑥ 827 / 883 / 728 / 929 / 658 / 1072 ───────────────────────────
+    /**
+     * ⑥ 体表与整体状态推进：只搬 827/883/728/929/658 的档（1072 仅 779 嵌顿路径触发时读），
+     * **不算气味、不推包皮垢、不复算伤情联动、不自造服装/整体档**。
+     *
+     * 五件都可缺：缺一件就记一件 `absent(pending:<号>)`，推演继续（R6）；
+     * 728 写 INJURY/PAIN、658 写 BODY_TEMP/FATIGUE 时与 727/835 同维不同档 ⇒ [SimLedger.write] 报冲突（R5）。
+     * 包皮冠沟/体毛轴只作别处读数，不进本步（R3）。
+     */
+    private fun stageSurface(beat: SimBeat, box: SimBox, ledger: SimLedger) {
+        val tick = beat.surface
+        if (tick == null) {
+            box.stage(StageTrace("827/883/728/929/658/1072 体表与整体状态推进", StageStatus.SKIPPED, "本拍没给体表与整体输入"))
+            return
+        }
+        val read = SimSurface.read(tick)
+        val block = read.blocked
+        if (block != null) {
+            box.stage(
+                StageTrace(
+                    "827/883/728/929/658/1072 体表与整体状态推进", StageStatus.BLOCKED, read.line,
+                    note = joinNote(read.notes.joinToString("；"), block.part + " 判红：" + block.detail),
+                ),
+            )
+            box.stop(SimCodes.PART_RED, block.part + " 判红：" + block.detail)
+            return
+        }
+        read.writes.forEach { ledger.write(it.part, it.level) }
+        val status = if (read.ranParts.isEmpty()) StageStatus.ABSENT else StageStatus.RAN
+        box.stage(
+            StageTrace(
+                "827/883/728/929/658/1072 体表与整体状态推进", status, read.line,
+                wrote = read.writes.map { it.level },
+                note = read.notes.joinToString("；"),
+            ),
+        )
+    }
+
+    // ── ⑦ 835 ─────────────────────────────────────────────────────────
 
     /**
      * 835：把本拍的事件并进日志，回放到"这一拍过去之后"。
@@ -401,7 +445,7 @@ internal object SimStep {
         CausalDim.LIGHT -> SimDim.SUN_LIGHT
     }
 
-    // ── ⑦ 825 ─────────────────────────────────────────────────────────
+    // ── ⑧ 825 ─────────────────────────────────────────────────────────
 
     private fun stageCarry(beat: SimBeat, box: SimBox) {
         val jump = beat.carry
@@ -474,3 +518,4 @@ internal object SimStep {
     /** 部件读数可能多行；trace 一行一 stage，"读"这一格压成一行。 */
     private fun oneLine(text: String): String = text.replace("\n", "；").trim()
 }
+

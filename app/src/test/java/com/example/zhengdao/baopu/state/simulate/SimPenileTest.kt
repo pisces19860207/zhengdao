@@ -30,7 +30,7 @@ internal class SimPenileTest {
         val at = parts.indexOf("810/926/731/734/1009 阴茎状态")
         assertTrue("第⑤段必须在表里：$parts", at >= 0)
         assertEquals("紧跟在姿态受力之后", "655/686/727 姿态受力", parts[at - 1])
-        assertEquals("紧挨在因果链之前", "835 因果链", parts[at + 1])
+        assertEquals("其后紧接 1357 的体表与整体步，再进因果链", "827/883/728/929/658/1072 体表与整体状态推进", parts[at + 1])
         assertEquals("位置固定在第 6 行（0 起算 5）", 5, at)
     }
 
