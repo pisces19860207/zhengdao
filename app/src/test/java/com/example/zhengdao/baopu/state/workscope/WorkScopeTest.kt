@@ -14,6 +14,7 @@ package com.example.zhengdao.baopu.state.workscope
 
 import com.example.zhengdao.baopu.state.casting.CastingCardSource
 import java.io.File
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -31,8 +32,19 @@ class WorkScopeTest {
     private fun spec(root: File, slug: String, text: String): File =
         File(ws(root, slug), WorkScopePaths.SPEC_NAME).also { it.writeText(text, Charsets.UTF_8) }
 
+    // 607 水位：freshRoot 每调用一次建一个临时根，原先从不删（ci #2568 实测 zd1167-* 泄漏）。
+    private val tempDirs = mutableListOf<File>()
+
+    @After
+    fun cleanTempDirs() {
+        tempDirs.forEach { it.deleteRecursively() }
+        tempDirs.clear()
+    }
+
     private fun freshRoot(tag: String): File =
-        File(System.getProperty("java.io.tmpdir"), "zd1167-$tag-${System.nanoTime()}").also { it.mkdirs() }
+        File(System.getProperty("java.io.tmpdir"), "zd1167-$tag-${System.nanoTime()}")
+            .also { it.mkdirs() }
+            .also { tempDirs += it }
 
     // ── R1：三层路径逐字 ────────────────────────────────────────────────
 

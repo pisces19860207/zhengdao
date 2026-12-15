@@ -14,6 +14,7 @@ import com.example.zhengdao.baopu.projection.ProjectionDoc
 import com.example.zhengdao.baopu.projection.ProjectionFixtures
 import com.example.zhengdao.baopu.projection.ProjectionPage
 import com.example.zhengdao.baopu.projection.ProjectionStamp
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -25,8 +26,10 @@ import java.security.MessageDigest
 class ProjectionMountTest {
 
     companion object {
-        /** 设备真卡的 SHA-256（换夹具即红，F2）。 */
-        const val REAL_CARD_SHA = "421a1827cfcbe34acf3559d365882281de21753fc381e41a3fce597394b11fd1"
+        // 2026-12-15（ci #2568 / emit #719）：原钉的 421a… 是 **Windows CRLF 形态**的哈希；仓库形态是 LF（85f7…），
+        // CI 一律 LF ⇒ 全部 8 条真卡用例都红。照 862/983/1303 的规矩：哈希一律按仓库形态（LF）算并重钉。
+        /** 设备真卡的 SHA-256（仓库形态 LF；换夹具即红，F2）。 */
+        const val REAL_CARD_SHA = "85f7f3ab37d9b7fbdb6fd76f9e69626f0fbad860953fc4f51817e1b44ee25f1c"
         const val WORK = "走查样例"
         const val ROLE = "hero"
     }
@@ -43,14 +46,25 @@ class ProjectionMountTest {
         return text
     }
 
+    /** 仓库形态（LF）哈希：Windows 检出 CRLF 时也与 CI 同指纹；R6 的『构建前后逐字不变』仍能咬住任何改动。 */
     private fun sha256(s: String): String {
-        val d = MessageDigest.getInstance("SHA-256").digest(s.toByteArray(Charsets.UTF_8))
+        val lf = s.replace("\r\n", "\n")
+        val d = MessageDigest.getInstance("SHA-256").digest(lf.toByteArray(Charsets.UTF_8))
         return d.joinToString("") { "%02x".format(it) }
+    }
+
+    // 607 水位：本文件每个 workspace() 都建一个临时工作区，必须自清（原先一个都没删，实测泄漏）。
+    private val tempDirs = mutableListOf<File>()
+
+    @After
+    fun cleanTempDirs() {
+        tempDirs.forEach { it.deleteRecursively() }
+        tempDirs.clear()
     }
 
     /** 搭一个最小工作区：真卡按 1207 的规范路径放，口径表逐字从仓内拷（不另造表）。 */
     private fun workspace(): File {
-        val root = Files.createTempDirectory("zd1344-realcard-").toFile()
+        val root = Files.createTempDirectory("zd1344-realcard-").toFile().also { tempDirs += it }
         val card = File(root, "抱朴记忆/作品/$WORK/角色/$ROLE/卡.json")
         card.parentFile.mkdirs()
         card.writeText(realCardText(), Charsets.UTF_8)

@@ -239,12 +239,10 @@ class CardSheetMigrationTest {
 
     @Test
     fun `R7 交付报告首行 DONE`() {
-        val report = listOf(
-            "../1336-交付-2026-12-13.md",
-            "1336-交付-2026-12-13.md",
-            "docs/1336-交付-2026-12-13.md",
-        ).map { File(repoRoot(), it) }.firstOrNull { it.isFile }
-        assertNotNull("缺 1336 交付报告（工作区根／仓根／docs 三处都找过）", report)
+        // 2026-12-15（ci #2565~#2568 / emit #716~#719）：1336 报告已按归档规整移进 docs/批次报告/
+        // 并改名为 `1336-卡格式迁移-交付-2026-12-13.md`；手写的旧路径候选跟不上，改用统一寻址助手。
+        val report = ReportFixtures.reportFor("1336")?.let { File(repoRoot(), it) }
+        assertNotNull("缺 1336 交付报告（ReportFixtures 五候选都没找着）", report)
         // 1340 收口：首行判定走同一条生产断言（只认 DONE 或 DONE 起头；DONE? 必红）。
         val first = ReportFixtures.assertDoneFirstLine(report!!)
         println("[读数] R7 报告=${report.path}｜首行=${first.take(12)}")
