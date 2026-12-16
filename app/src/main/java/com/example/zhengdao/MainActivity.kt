@@ -85,8 +85,8 @@ private const val APP_RELEASES_API = "https://api.github.com/repos/pisces1986020
 private val incomingIntentSingleShot = IntentSingleShot()
 
 /**
- * 应用入口：Compose Navigation 承载 欢迎页 → 首页（Agent/终端 双 Tab）。
- * 终端本体是独立 Activity（TerminalActivity，零改动复用），从首页 Tab 启动。
+ * 应用入口：Compose Navigation 承载 欢迎页 → 首页（抱朴 / 玄览 / 律令 三 Tab）。
+ * 第二百五十批起底栏只留三 Tab：逍遥（终端）与怡然（Agent 管理）已随终端拆出主 APP。
  */
 class MainActivity : ComponentActivity() {
 
@@ -243,7 +243,7 @@ class MainActivity : ComponentActivity() {
 
         // 主界面全程保持屏幕常亮（2026-10-18 用户逐字：「打开APP手机应该是常亮的才对啊，
         // 昨天我看好像跟着手机设置的熄屏时间差不多，手机就熄屏了」）。
-        // 口径：**只要主界面在前台就常亮**（四个 Tab 都算），退出/进后台时窗口标志随 Activity
+        // 口径：**只要主界面在前台就常亮**（三个 Tab 都算），退出/进后台时窗口标志随 Activity
         // 生命周期自然失效，不需要手动清——`FLAG_KEEP_SCREEN_ON` 是窗口级标志，不是 WakeLock。
         // 与 TerminalActivity 同一行写法（终端页早就加了，主界面一直漏着）。
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -587,12 +587,12 @@ fun ZhengdaoApp(
         // 只在 `MainRouteRules.restoreRoute` 命中白名单（`last_route == "settings"`）时叠加出来，
         // 让老装机冷启动能回到上次那一页、且返回键能退回 home。
         // 除恢复路径外**没有任何入口**会 navigate 到这里，这是刻意的（不是漏接线）：
-        // 以前从「怡然」页的齿轮进来，怡然随终端拆走后入口就没了；若再补一个入口，
+        // 以前从「怡然」页的齿轮进来，怡然已在第二百五十批随终端拆走后入口就没了；若再补一个入口，
         // 就等于同一个 SettingsScreen 有两套顶栏、两个进法——别接，接了要再删一遍。
         composable("settings") {
             // 设置页（二级页）：顶栏＝「‹ 返回 + 居中标题」，内容区不再重复写一遍标题
             //（旧版外层"设置"与页内大字"设置"上下叠着，是最扎眼的重复）。
-            // 层级约定：根页（怡然）用大标题，二级页用导航栏标题——与 iOS 的分层一致。
+            // 层级约定：根页（底栏三 Tab：抱朴 / 玄览 / 律令）用大标题，二级页用导航栏标题——与 iOS 的分层一致。
             // edge-to-edge 下必须自行避让系统栏，否则返回栏会被状态栏压住、末项被导航栏遮挡。
             Column(Modifier.statusBarsPadding().navigationBarsPadding()) {
                 // B-补-8（2026-10-16）：顶栏不再是写死高度，理由见 SettingsCommon.SettingsTopBar。
@@ -643,17 +643,20 @@ fun ZhengdaoApp(
 }
 
 /**
- * 底栏四个 Tab 的索引 —— **唯一真相源**（§B 顺序 33，2026-10-14）。
+ * 底栏三个 Tab 的索引 —— **唯一真相源**（§B 顺序 33，2026-10-14）。
  *
- * 顺序：抱朴 / 逍遥 / 玄览 / 怡然。用户要求「玄览排到逍遥之后」⇒ 与怡然交换了 2/3。
+ * 现状（第二百五十批）：顺序：抱朴 / 玄览 / 律令（BAOPU=0 / BROWSER=1 / SETTINGS=2）。
+ * 第二百五十批底栏从四 Tab 收到三 Tab —— 逍遥（终端）与怡然（Agent 管理）都随终端拆走，
+ * 位置给了设置「律令」；旧四 Tab 顺序（抱朴 / 逍遥 / 玄览 / 怡然，玄览与怡然交换过 2/3）
+ * 仅作历史，不再是现状。
  *
  * 为什么要抽常量：这次交换暴露了隐患 —— 全文件原有 **20 处硬编码索引**
  * （`when (tab)` 分支、底栏 selected/onClick/图标、`animateToTop`、ON_RESUME 切 Tab、
  * 抱朴页的 onExit —— 旧线清场后一度是占位页 BaopuRebuilding（第六十二批已删除），
  * 刀 1 起是真页面 BaopuScreen），
- * 漏改任何一处都会**静默错位**。最隐蔽的一处是初始值
+ * 漏改任何一处都会**静默错位**。历史上最隐蔽的一处是初始值
  * `mutableIntStateOf(2)`：2 原本是怡然、交换后变成玄览，不跟着换常量的话，
- * 启动页会无声无息地从"怡然"漂到"玄览"。改顺序时只动这里。
+ * 启动页会无声无息地从"怡然"漂到"玄览"（现已直接使用 `TabIndex.BAOPU`）。改顺序时只动这里。
  */
 internal object TabIndex {
     /** 抱朴（真实）：Compose 原生对话。 */
@@ -676,10 +679,10 @@ internal object TabIndex {
 fun HomeTabs() {
     // P2-1（§B 顺序 2，2026-10-14）：必须是 **rememberSaveable**，不能是 remember。
     // `remember` 不跨**配置变更**（旋转屏幕 / 切深浅色 / 改字体大小）保留 ⇒ 转一次屏，
-    // tab 就被打回初始值——人正停在逍遥（终端）或玄览，一转屏被甩回怡然。
+    // tab 就被打回初始值——人正停在玄览或律令，一转屏被甩回抱朴。
     // rememberSaveable 把值写进 Bundle，配置变更后原样恢复（同文件下面两个
     // listState 走 rememberSaveable 也是这个道理，见 :559 那段注释）。
-    // 初始值语义不变：首次进 App 落怡然（与原字面 2 一致）。
+    // 初始值：首次进 App 落抱朴（`TabIndex.BAOPU`）。
     var tab by androidx.compose.runtime.saveable.rememberSaveable {
         mutableIntStateOf(TabIndex.BAOPU)
     }
@@ -735,7 +738,8 @@ fun HomeTabs() {
     //
     // 之前 listState 在各 tab 内部用 rememberLazyListState() 创建：切走 tab 时整个 tab
     // 的 Composable 退出 Composition，state 跟着 destroy；切回时拿到的是"出厂态"。
-    // 用户实感：怡然翻到第 8 个 Agent，切抱朴再切回，又被甩到顶。
+    // （旧四 Tab 时期）用户实感：怡然翻到第 8 个 Agent，切抱朴再切回，又被甩到顶。
+    // 注：怡然已在第二百五十批随终端拆走，这里只留作当年列表定位问题的由来。
     //
     // 提到外层后 state 跟 HomeTabs 同寿命；rememberLazyListState() 内部用 saver 走
     // rememberSaveable，顺带覆盖了"配置变更（旋转、深浅色）"也要保留位置。
@@ -825,7 +829,7 @@ fun HomeTabs() {
 
     // K1（双击 Tab 滚顶）：在 HomeTabs 顶层记"上一次点同一个 Tab 的时间"。
     // 300ms 内再次点同一 Tab → 视为双击 → animateScrollToItem(0)。
-    // 终端 Tab 没 listState（点了直接跳 Activity），双击分支对它 no-op。
+    // 玄览 / 律令没 listState（页面区不是列表 / 设置页），双击分支对它 no-op。
     //
     // 为什么不在 Composable 内做手势检测（detectTapGestures onDoubleTap）：
     //   NavigationBarItem 已自带 onClick 包了 clickable，叠加 pointerInput 会与 clickable
@@ -846,8 +850,8 @@ fun HomeTabs() {
     fun animateToTop(target: Int) {
         when (target) {
             TabIndex.BAOPU -> scope.launch { baopuListState.animateScrollToItem(0) }
-            // 逍遥（终端）：点了就跳 TerminalActivity，不存在"滚顶"概念，no-op；
-            // 玄览：页面区不是列表，同样 no-op。
+            // 玄览：页面区不是列表，同样 no-op；律令：设置页不是列表，同样 no-op。
+            // （逍遥已在第二百五十批随终端拆走，不再是底栏 Tab。）
         }
     }
 
@@ -904,7 +908,7 @@ fun HomeTabs() {
                 // 抱朴：刀 1 起是真页面（自研 agent：状态机 + 守卫管线 + 两个读工具）。
                 // 旧线（opencode serve）史见 docs/ERRATA.md E-140；占位页 BaopuRebuilding 已于第六十二批删除。
                 // 第二百八十六批：`onExit` 形参已删 —— 它自始没有调用点（抱朴页从不主动切 Tab），
-                // 原注释「onExit 仍落怡然」也跟着删了：怡然随终端拆走，这句早已不成立。
+                // 原注释「onExit 仍落怡然」也跟着删了：怡然已在第二百五十批随终端拆走，这句早已不成立。
                 TabIndex.BAOPU -> com.example.zhengdao.ui.baopu.BaopuScreen(
                     controller = chatController,
                     channelEpoch = channelEpoch,
@@ -919,9 +923,7 @@ fun HomeTabs() {
                         Modifier.widthIn(max = editorMax).wrapContentWidth(Alignment.CenterHorizontally)
                     },
                 )
-                // 逍遥：终端本身是独立的整屏页面（不在 Tab 里内嵌），所以这里只是"回程落点"。
-                // ⚠️ 以前这里是 `else -> {}`（全白）——红点关掉终端后落在逍遥会看到一片空白，
-                //    用户完全无从判断发生了什么。给一个诚实的空态：说清终端在哪、给一个再进去的按钮。
+                // 律令（第二百五十批）：设置页。逍遥原在这里的终端回程落点已随终端拆走。
                 TabIndex.SETTINGS -> com.example.zhengdao.ui.SettingsScreen()
                 // 玄览：浏览器（用户模式 MVP，阶段 1）。WebView 实例由 BrowserHolder
                 // 跨 Tab 保活；外部打开入口（终端链接点击等）走 BrowserHolder.pendingUrl
@@ -979,8 +981,7 @@ private fun HomeBottomBar(
                 )
                 NavigationBarItem(
                     selected = tab == TabIndex.BROWSER,
-                    // 玄览（期望）：浏览器。**排在逍遥之后**（§B 顺序 33，2026-10-14
-                    // 用户要求：抱朴 / 逍遥 / 玄览 / 怡然）。
+                    // 玄览（期望）：浏览器。现居第 2 位（第二百五十批三 Tab：抱朴 / 玄览 / 律令）。
                     // 页面区不是列表，双击滚顶 no-op（animateToTop 的 when 不含它）。
                     onClick = { onTabClicked(TabIndex.BROWSER) },
                     icon = { XuanLanIcon(tab == TabIndex.BROWSER) },
@@ -1008,14 +1009,16 @@ private fun HomeBottomBar(
 // ── 底部 Tab 自绘图标：四枚一套（Compose Path，零第三方素材）──
 //
 // 为什么整组重绘（2026-10-16，与四 Tab 改名同批）：
-//   旧四枚是给旧 Tab 名画的（抱朴 / 逍遥 / 怡然 / 玄览），Tab 名已定稿为祝福名
-//   （抱朴 / 逍遥 / 玄览 / 怡然），图形跟着改名，一套旧稿整组退役：
+//   旧四枚是给旧 Tab 名画的（抱朴 / 逍遥 / 怡然 / 玄览），四 Tab 时期的 Tab 名已定稿为祝福名
+//   （抱朴 / 逍遥 / 玄览 / 怡然），图形跟着改名，一套旧稿整组退役
+//   （注：第二百五十批已收三 Tab，逍遥 / 怡然已随终端拆走，两枚图标仅留作历史设计）：
 //   · 旧抱朴在真机上是一片"叶子/旗子"——根因是 S 分界用 close() 直线拉回形成月牙；
 //   · 旧月洞门（逍遥）、圆腹鼎（怡然）随旧 Tab 名退出；
 //   · 旧杏眼在 26dp 下读成"鱼"（上下弧太尖），换成明潭（环 + 偏心瞳）。
 //   旧稿全文留痕在 `证道设计报告/`（三件：AI 提示词 / 新设计.kt / 新设计稿.html）。
 //
-// 四枚的剪影分工（一眼分得开，才有资格占底栏）：竖（芽）/ 横（流云）/ 圆（明潭）/ 舟（扁舟）。
+// 四枚（四 Tab 时期的设计；现底栏只用抱朴 / 玄览 / 律令三枚）的剪影分工
+// （一眼分得开，才有资格占底栏）：竖（芽）/ 横（流云）/ 圆（明潭）/ 舟（扁舟）。
 // 全套设计语言（四枚必须像同一个人画的）：
 //   · 画布 26dp，光学框 20dp（四边各留 ~3dp 呼吸，Tab 图标不做满框）
 //   · 描边 1.9f + 圆头 + 圆角连接（StrokeCap.Round / StrokeJoin.Round），四枚共用 tabStroke()
@@ -1102,7 +1105,7 @@ private fun leafPath(w: Float, h: Float, ax: Float, ay: Float, tx: Float, ty: Fl
  * 抱朴：一株破土的芽（茎 = 生长，两片实心叶 = 未雕之朴）。
  *
  * 2026-10-16 定稿（用户逐枚拍板，S1「错开」）：四枚图标里唯一的**竖向**剪影 ——
- * 与逍遥的横流云、玄览的圆、怡然的舟互不撞车。叶走**实心**（26dp 下描边叶
+ * 与逍遥的横流云、玄览的圆、怡然的舟互不撞车（逍遥 / 怡然已在第二百五十批随终端拆走）。叶走**实心**（26dp 下描边叶
  * 会读成蜻蜓），茎仍用统一描边 tabStroke()，与其余三枚是同一支笔。
  */
 @Composable
@@ -1129,6 +1132,7 @@ fun BaoPuIcon(selected: Boolean) {
 
 /**
  * 逍遥：一笔流云（主流云 + 上方一短横远云）。
+ * 第二百五十批已收三 Tab：逍遥随终端拆走，现底栏不再使用此图标（代码仅留作历史）。
  *
  * 《逍遥游》"乘云气，御飞龙"。长身微弧一笔，右端向上卷成云头；
  * 全套图标里唯一的**横向流动**形，与抱朴的"竖静"相对。2 笔。
@@ -1163,6 +1167,7 @@ fun XiaoYaoIcon(selected: Boolean) {
 
 /**
  * 怡然：一叶扁舟（船体一笔 + 桅杆 + 三角帆）。
+ * 第二百五十批已收三 Tab：怡然随终端拆走，现底栏不再使用此图标（代码仅留作历史）。
  *
  * 《赤壁赋》"驾一叶之扁舟，举匏樽以相属"——怡然自得之形。
  * 船底一笔（左舷起、底部鼓、右舷收、回起点闭合＝甲板一条直线），
