@@ -79,4 +79,28 @@
     <string name="baopu_cardui_zone_edited">来源：你改过的（原为生成器建议）</string>
     <string name="baopu_cardui_zone_typed">来源：你手填</string>
     <string name="baopu_cardui_zone_unknown">来源：未标注</string>
+
+    <!-- 1352：旧卡格式迁移预览页（消费 1336 SheetMigrationPreview；只读预览、可拒绝、确认才保存） -->
+    <string name="baopu_cardui_migration_open">旧卡格式迁移预览</string>
+    <string name="baopu_cardui_migration_title">旧卡格式迁移预览（先看会怎么变，确认才保存）</string>
+    <string name="baopu_cardui_migration_loading">正在读卡预览…</string>
+    <string name="baopu_cardui_migration_no_context">先在「角色卡」里选好作品和角色，再回来预览迁移。</string>
+    <string name="baopu_cardui_migration_from">原卡版本：v%1$d</string>
+    <string name="baopu_cardui_migration_steps">将跑的步骤（%1$d 步）：</string>
+    <string name="baopu_cardui_migration_step_none">无需跑步骤（已是最新格式）</string>
+    <string name="baopu_cardui_migration_fields">会被改的字段：%1$s</string>
+    <string name="baopu_cardui_migration_defaults">是否补默认值：%1$s —— %2$s</string>
+    <string name="baopu_cardui_migration_defaults_yes">是</string>
+    <string name="baopu_cardui_migration_defaults_no">否</string>
+    <string name="baopu_cardui_migration_to">保存后变成：v%1$d（当前格式）</string>
+    <string name="baopu_cardui_migration_lineage">迁移线 meta.migratedFrom：%1$s</string>
+    <string name="baopu_cardui_migration_source">卡：%1$s</string>
+    <string name="baopu_cardui_migration_reject">暂不迁移（不写盘）</string>
+    <string name="baopu_cardui_migration_confirm">确认迁移并保存</string>
+    <string name="baopu_cardui_migration_saving">保存中…</string>
+    <string name="baopu_cardui_migration_saved">已保存：%1$s｜rev=%2$d｜版本 v%3$d</string>
+    <string name="baopu_cardui_migration_refused">没保存：%1$s</string>
+    <string name="baopu_cardui_migration_current">当前卡已是 v%1$d，无需迁移（也没写盘）。</string>
+    <string name="baopu_cardui_migration_missing">没找到这张卡（%1$s），没有可迁移的内容，也没写盘。</string>
+    <string name="baopu_cardui_migration_invalid">这张卡不能迁移：%1$s</string>
 </resources>

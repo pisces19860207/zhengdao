@@ -87,10 +87,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** 设置页那一节：一行说明 ＋ 一个入口按钮；点开进八步向导。 */
+/** 设置页那一节：一行说明 ＋ 入口按钮；点开进八步向导。1352 起同节带「旧卡迁移预览」入口。 */
 @Composable
 internal fun CardSetupSection() {
     var open by remember { mutableStateOf(false) }
+    var migrationOpen by remember { mutableStateOf(false) }
     SectionCard(stringResource(R.string.baopu_cardui_card)) {
         Text(
             text = stringResource(R.string.baopu_cardui_desc),
@@ -101,8 +102,13 @@ internal fun CardSetupSection() {
         Button(onClick = { open = true }, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.baopu_cardui_open))
         }
+        // 1352：旧卡格式迁移预览入口——只读预览五要素，拒绝不写盘，确认才保存。
+        TextButton(onClick = { migrationOpen = true }, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.baopu_cardui_migration_open))
+        }
     }
     if (open) CardSetupDialog(onClose = { open = false })
+    if (migrationOpen) CardMigrationDialog(onClose = { migrationOpen = false })
 }
 
 /**

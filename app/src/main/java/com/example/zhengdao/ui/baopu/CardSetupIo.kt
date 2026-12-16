@@ -21,7 +21,10 @@ package com.example.zhengdao.ui.baopu
 
 import com.example.zhengdao.baopu.calibration.CalibrationBodySource
 import com.example.zhengdao.baopu.state.cardloop.CardDraft
+import com.example.zhengdao.baopu.state.cardloop.SaveResult
 import com.example.zhengdao.baopu.state.cardsetup.BodyStatus
+import com.example.zhengdao.baopu.state.cardsetup.CardMigrationFlow
+import com.example.zhengdao.baopu.state.cardsetup.CardMigrationState
 import com.example.zhengdao.baopu.state.cardsetup.CardSetupFlow
 import com.example.zhengdao.baopu.state.cardsetup.ReloadOutcome
 import com.example.zhengdao.baopu.state.cardsetup.ZoneDeficiency
@@ -77,6 +80,14 @@ internal object CardSetupIo {
         withContext(Dispatchers.IO) {
             CardSetupFlow.zoneGeneratorState(root, draft, seed, baseSkinTone = baseSkinTone)
         }
+
+    /** 1352 · 旧卡迁移预览：只读（经 CardSheetPort.load），组合期间不碰磁盘。 */
+    suspend fun migrationPreview(root: File, work: String, roleId: String): CardMigrationState =
+        withContext(Dispatchers.IO) { CardMigrationFlow.preview(root, work, roleId) }
+
+    /** 1352 · 用户确认迁移：落盘走 1250 唯一写路 CardSheetSave.save，整段在 IO 上。 */
+    suspend fun confirmMigration(root: File, work: String, roleId: String): SaveResult =
+        withContext(Dispatchers.IO) { CardMigrationFlow.confirm(root, work, roleId) }
 }
 
 /** ⑧ 一次重开校验的两件结果：两次读回的结论 ＋（卡缺色值时）三态缺区说明（1326①）。 */

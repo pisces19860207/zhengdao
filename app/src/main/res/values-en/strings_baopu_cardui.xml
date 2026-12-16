@@ -72,4 +72,28 @@
     <string name="baopu_cardui_zone_edited">Source: edited by you (was a generator suggestion)</string>
     <string name="baopu_cardui_zone_typed">Source: typed by you</string>
     <string name="baopu_cardui_zone_unknown">Source: unlabeled</string>
+
+    <!-- 1352: legacy card format migration preview (read-only, rejectable, confirm to save) -->
+    <string name="baopu_cardui_migration_open">Legacy card migration preview</string>
+    <string name="baopu_cardui_migration_title">Legacy card migration preview (see what changes; save only on confirm)</string>
+    <string name="baopu_cardui_migration_loading">Reading card preview…</string>
+    <string name="baopu_cardui_migration_no_context">Pick a work and role under Character card first, then preview the migration.</string>
+    <string name="baopu_cardui_migration_from">Original card version: v%1$d</string>
+    <string name="baopu_cardui_migration_steps">Steps to run (%1$d):</string>
+    <string name="baopu_cardui_migration_step_none">No steps needed (already on the latest format)</string>
+    <string name="baopu_cardui_migration_fields">Fields that will change: %1$s</string>
+    <string name="baopu_cardui_migration_defaults">Fill default values: %1$s — %2$s</string>
+    <string name="baopu_cardui_migration_defaults_yes">yes</string>
+    <string name="baopu_cardui_migration_defaults_no">no</string>
+    <string name="baopu_cardui_migration_to">Becomes after saving: v%1$d (current format)</string>
+    <string name="baopu_cardui_migration_lineage">Migration lineage meta.migratedFrom: %1$s</string>
+    <string name="baopu_cardui_migration_source">Card: %1$s</string>
+    <string name="baopu_cardui_migration_reject">Don\'t migrate (write nothing)</string>
+    <string name="baopu_cardui_migration_confirm">Confirm migration and save</string>
+    <string name="baopu_cardui_migration_saving">Saving…</string>
+    <string name="baopu_cardui_migration_saved">Saved: %1$s | rev=%2$d | version v%3$d</string>
+    <string name="baopu_cardui_migration_refused">Not saved: %1$s</string>
+    <string name="baopu_cardui_migration_current">This card is already v%1$d; no migration needed (nothing written).</string>
+    <string name="baopu_cardui_migration_missing">Card not found (%1$s); nothing to migrate and nothing written.</string>
+    <string name="baopu_cardui_migration_invalid">This card cannot be migrated: %1$s</string>
 </resources>
