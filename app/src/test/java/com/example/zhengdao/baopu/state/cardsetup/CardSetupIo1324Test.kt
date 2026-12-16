@@ -212,10 +212,11 @@ class CardSetupIo1324Test {
         val save = functionBody(uiCode, "private fun SaveStep(")
         assertTrue("保存仍须在 IO 上（1305）", save.contains("withContext(Dispatchers.IO)"))
         val io = stripComments(src(ioKt))
-        assertEquals("四个读盘口各一次 withContext(Dispatchers.IO)",
-            4, Regex("""withContext\(Dispatchers\.IO\)""").findAll(io).count())
+        // 1324 时是四个读盘口各一次；1352 新增 migrationPreview / confirmMigration 两个 IO 口 ⇒ 6 次。
+        assertEquals("读盘口与 1352 迁移口各一次 withContext(Dispatchers.IO)",
+            6, Regex("""withContext\(Dispatchers\.IO\)""").findAll(io).count())
         assertTrue("重开校验须真调 reloadTwice", io.contains("CardSetupFlow.reloadTwice("))
-        println("[读数] R3 ReloadStep→CardSetupIo.reloadCheck；SaveStep 仍 withContext(IO)；读盘口 4/4 在 IO")
+        println("[读数] R3 ReloadStep→CardSetupIo.reloadCheck；SaveStep 仍 withContext(IO)；读盘口＋迁移口 6/6 在 IO")
     }
 
     @Test

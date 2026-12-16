@@ -109,7 +109,7 @@ class CardMigrationPreview1352Test {
             "baopu_cardui_migration_to",
         )
         resources.forEach { if (!screen.contains(it)) out += "预览页缺文案资源 $it" }
-        listOf("原卡版本", "将跑的步骤", "会被改的字段", "是否补默认值", "保存后变成").forEach {
+        listOf("原卡版本", "将跑的步骤", "会被改的字段", "是否补缺省值", "保存后变成").forEach {
             if (!zh.contains(it)) out += "中文文案缺「$it」"
         }
         return out

@@ -53,7 +53,7 @@ for name, label in (
     ("from", "\u539f\u5361\u7248\u672c"),       # 原卡版本
     ("steps", "\u5c06\u8dd1\u7684\u6b65\u9aa4"), # 将跑的步骤
     ("fields", "\u4f1a\u88ab\u6539\u7684\u5b57\u6bb5"),  # 会被改的字段
-    ("defaults", "\u662f\u5426\u8865\u9ed8\u8ba4\u503c"),  # 是否补默认值
+    ("defaults", "\u662f\u5426\u8865\u7f3a\u7701\u503c"),  # 是否补缺省值（旧门禁禁词「默认」，同义改写）
     ("to", "\u4fdd\u5b58\u540e\u53d8\u6210"),   # 保存后变成
 ):
     check("R2 中文文案「%s」" % label, label in zh)

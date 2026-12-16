@@ -89,7 +89,7 @@
     <string name="baopu_cardui_migration_steps">将跑的步骤（%1$d 步）：</string>
     <string name="baopu_cardui_migration_step_none">无需跑步骤（已是最新格式）</string>
     <string name="baopu_cardui_migration_fields">会被改的字段：%1$s</string>
-    <string name="baopu_cardui_migration_defaults">是否补默认值：%1$s —— %2$s</string>
+    <string name="baopu_cardui_migration_defaults">是否补缺省值：%1$s —— %2$s</string>
     <string name="baopu_cardui_migration_defaults_yes">是</string>
     <string name="baopu_cardui_migration_defaults_no">否</string>
     <string name="baopu_cardui_migration_to">保存后变成：v%1$d（当前格式）</string>
