@@ -30,6 +30,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -60,7 +61,7 @@ internal fun CardMigrationDialog(onClose: () -> Unit) {
     val work = remember { WorkScopeSelection.current() }
     val roleId = remember { WorkScopeSelection.currentRole() }
     val hasContext = !work.isNullOrBlank() && !roleId.isNullOrBlank()
-    var refresh by remember { mutableStateOf(0) }
+    var refresh by remember { mutableIntStateOf(0) }
     var saveResult by remember { mutableStateOf<SaveResult?>(null) }
     val state by produceState<CardMigrationState?>(null, root, work, roleId, refresh) {
         value = if (hasContext) {
