@@ -8,6 +8,7 @@ package com.example.zhengdao.baopu.state.motion
 
 import com.example.zhengdao.baopu.state.bearing.BearingOutcome
 import com.example.zhengdao.baopu.state.form.BodyState
+import com.example.zhengdao.baopu.state.geometry.CompoundProxy
 import com.example.zhengdao.baopu.state.geometry.Environment
 import com.example.zhengdao.baopu.state.geometry.PoseGateScene
 import com.example.zhengdao.baopu.state.geometry.PoseGateState
@@ -33,11 +34,18 @@ internal object FrameCheckEval {
     /**
      * [selfContact] 是 768 自接触结论进 901 姿态出口闸的生产输入（默认空 ⇒ 旧行为不变）。
      * 与 1353 的 concaveParts 同一取向：名单/结论由生产侧给，不在闸里硬编。
+     *
+     * [concaveParts] 是凹形部位名单，默认取 [RigGeometry.CONCAVE_PARTS]（生产既有段名，
+     * 不硬编在闸里）；[compounds] 是已装配的复合代理，默认空＝凹形部位未注册。
+     * 两者都显式送进 [PoseGateScene]，由闸统一出三态——缺复合体的凹形段 ⇒ UNKNOWN，
+     * unknown 不算通过（901 fail-closed）；不改 901 的闸结构。
      */
     fun evaluate(
         intensity: Int,
         action: MotionAction,
         selfContact: List<SelfContactOutcome> = emptyList(),
+        concaveParts: Set<String> = RigGeometry.CONCAVE_PARTS,
+        compounds: Map<String, CompoundProxy> = emptyMap(),
     ): FrameChecks {
         val gate = PoseOutputGate.emit(
             PoseGateScene(
@@ -45,6 +53,8 @@ internal object FrameCheckEval {
                 env = RigGeometry.ENV,
                 chain = RigGeometry.chainPose(intensity, action),
                 adjacent = RigGeometry.ADJACENT,
+                concaveParts = concaveParts,
+                compounds = compounds,
                 selfContact = selfContact.map(::gateSelfContact),
             ),
         )
@@ -76,6 +86,7 @@ internal object FrameCheckEval {
     ): FrameChecks = evaluate(
         intensity = intensity,
         action = action,
+        concaveParts = RigGeometry.CONCAVE_PARTS,
         selfContact = listOf(
             SelfContactJudge.judge(body, env, request, zoneState, zoneReach, restriction),
         ),

@@ -42,6 +42,11 @@ data class FrameChecks(
     val noSelfCollision: Boolean,
     val noGroundPenetration: Boolean,
 ) {
+    /**
+     * 四项全过才算过。与姿态闸 `PoseGateReading.passes` 的区别（1353）：
+     * 闸的 passes 只反映三态（自碰+凹形降级+768 自接触），限位/穿地/可达由本类
+     * [limitOk]/[noGroundPenetration]/[reachOk] 在此汇总——这里才是"四项全过"的唯一真相。
+     */
     val allOk: Boolean
         get() = limitOk && reachOk && noSelfCollision && noGroundPenetration
 

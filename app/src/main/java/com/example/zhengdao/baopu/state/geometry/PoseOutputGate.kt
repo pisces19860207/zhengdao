@@ -69,6 +69,14 @@ internal data class PoseGateScene(
  *
  * [passes] 只由 [state] 推出来（不是另存一个布尔）：三态与放行是同一个事实，
  * 不许出现"state=UNKNOWN 但 passes=true"这种自相矛盾的读数。
+ *
+ * 第一千三百五十三批 · [passes] 的语义边界（别当成"四项全过"）：
+ * 本闸只判**姿态三态**——自碰撞、凹形段缺复合代理的降级、768 自接触判不了，
+ * 全部收进 [state]。限位 / 穿地穿沙 / 可达这三项**不在闸的判定范围内**：
+ * 由生产侧 motion/FrameCheckEval 从 655 台账与 Reachability 另读，汇总成
+ * `FrameChecks.allOk` 才是"四项全过"。所以 [passes] == true 只说明"姿态闸过"，
+ * 不等于四项全过；把两者混说会让调用方误以为限位/穿地也已替它判过。
+ * [blockNote] 的 OK 文案因此只说"姿态闸判过"，不写"四项"。
  */
 internal data class PoseGateReading(
     val state: PoseGateState,
@@ -76,6 +84,7 @@ internal data class PoseGateReading(
     val unknownReasons: List<String>,
     val compoundParts: Int,
 ) {
+    /** 姿态闸三态是否放行；只含自碰+凹形降级+768 自接触，不含限位/穿地/可达（见类注释）。 */
     val passes: Boolean get() = state == PoseGateState.OK
     val blocks: Boolean get() = !passes
 
@@ -84,7 +93,8 @@ internal data class PoseGateReading(
 
     /** 拦下来时给人看的一句话（不许只给"失败"两个字）。 */
     fun blockNote(): String = when (state) {
-        PoseGateState.OK -> "四项判过"
+        // 1353：只说姿态闸过，不写"四项"——限位/穿地/可达不归本闸判。
+        PoseGateState.OK -> "姿态闸判过（自碰已排除；限位/穿地/可达另计）"
         PoseGateState.COLLISION -> {
             val hits = verdict.violations.filter { it.kind == ViolationKind.SELF_COLLISION }
             if (hits.isEmpty()) {
