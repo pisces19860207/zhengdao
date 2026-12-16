@@ -17,6 +17,8 @@
 // 本文件只在既有 655 判据外面加一层出口闸，不重算任何几何。
 package com.example.zhengdao.baopu.state.geometry
 
+import com.example.zhengdao.baopu.state.selfcontact.SelfContactOutcome
+
 /** 姿态出口三态。名字与 917 的 status/quality 对照表见报告：917 未合前这段是临时口径。 */
 internal enum class PoseGateState(val label: String) {
     OK("通过"),
@@ -30,6 +32,10 @@ internal enum class PoseGateState(val label: String) {
  * [compounds] 是部位名→复合代理（895 复合体）；注册了就用复合体判，没注册而该部位又是
  * 凹形的（腋下/胯/颈侧这类，名单由调用方给）就只能给 UNKNOWN——粗凸代理会把凹口填平，
  * 它说"没碰到"不足信。
+ *
+ * [selfContact] 是 768 自接触判定的生产输入（可选，默认空＝旧行为不变）：条件不足 ⇒ gate
+ * 记 UNKNOWN（fail-closed，判不了不是通过）；判出 SELF_COLLISION ⇒ gate 记 COLLISION；
+ * Reached（合法自身接触）不拦。不重算 768 内部。
  */
 internal data class PoseGateScene(
     val segments: List<SegmentProxy>,
@@ -38,6 +44,7 @@ internal data class PoseGateScene(
     val adjacent: Set<Pair<String, String>> = emptySet(),
     val compounds: Map<String, CompoundProxy> = emptyMap(),
     val concaveParts: Set<String> = emptySet(),
+    val selfContact: List<SelfContactOutcome> = emptyList(),
 ) {
     init {
         // 空段集会让四项检查空转成"过"——构造即拒，不留假绿入口。
@@ -66,9 +73,14 @@ internal data class PoseGateReading(
     /** 拦下来时给人看的一句话（不许只给"失败"两个字）。 */
     fun blockNote(): String = when (state) {
         PoseGateState.OK -> "四项判过"
-        PoseGateState.COLLISION -> "有段穿进另一段：" + verdict.violations
-            .filter { it.kind == ViolationKind.SELF_COLLISION }
-            .joinToString("；") { "${it.segment}↔${it.other.orEmpty()}" }
+        PoseGateState.COLLISION -> {
+            val hits = verdict.violations.filter { it.kind == ViolationKind.SELF_COLLISION }
+            if (hits.isEmpty()) {
+                "有段穿进另一段：" + unknownReasons.joinToString("；")
+            } else {
+                "有段穿进另一段：" + hits.joinToString("；") { "${it.segment}↔${it.other.orEmpty()}" }
+            }
+        }
         PoseGateState.UNKNOWN -> "判不了，未排除穿模：" + unknownReasons.joinToString("；")
     }
 }
@@ -112,12 +124,35 @@ internal object PoseOutputGate {
         val reasons = ArrayList<String>()
         hits.filter { isUnknown(it) }.forEach { reasons += "${it.segment}↔${it.other.orEmpty()}：${it.detail}" }
         reasons += coarseMisses(scene, collisions)
-        return PoseGateReading(classify(collisions, reasons), verdict, reasons, scene.compounds.size)
+        reasons += selfContactReasons(scene.selfContact)
+        val selfCollision = scene.selfContact.any {
+            it is SelfContactOutcome.Blocked && ViolationKind.SELF_COLLISION.name in it.blockage.blockedBy
+        }
+        return PoseGateReading(classify(collisions, reasons, selfCollision), verdict, reasons, scene.compounds.size)
+    }
+
+    /** 768 自接触三态进闸：条件不足记判不了（UNKNOWN）；判出 SELF_COLLISION 记碰撞；Reached 不拦。 */
+    private fun selfContactReasons(outcomes: List<SelfContactOutcome>): List<String> = outcomes.mapNotNull { out ->
+        when (out) {
+            is SelfContactOutcome.Insufficient -> "768 自接触判不了（条件不足）：" +
+                out.absences.joinToString("；") { it.what + "：" + it.reason }
+            is SelfContactOutcome.Blocked ->
+                if (ViolationKind.SELF_COLLISION.name in out.blockage.blockedBy) {
+                    "768 自接触判出碰：" + out.blockage.detail
+                } else {
+                    null
+                }
+            is SelfContactOutcome.Reached -> null
+        }
     }
 
     /** 三态优先级：判出碰撞就先说碰撞；只剩"判不了"才说判不了；都没有才是通过。 */
-    private fun classify(collisions: List<Violation>, reasons: List<String>): PoseGateState = when {
-        collisions.isNotEmpty() -> PoseGateState.COLLISION
+    private fun classify(
+        collisions: List<Violation>,
+        reasons: List<String>,
+        selfContactCollision: Boolean,
+    ): PoseGateState = when {
+        collisions.isNotEmpty() || selfContactCollision -> PoseGateState.COLLISION
         reasons.isNotEmpty() -> PoseGateState.UNKNOWN
         else -> PoseGateState.OK
     }

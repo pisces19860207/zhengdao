@@ -18,6 +18,7 @@ import com.example.zhengdao.baopu.state.cavity.ContactBucket
 import com.example.zhengdao.baopu.state.causal.CausalLog
 import com.example.zhengdao.baopu.state.fluid.FluidBody
 import com.example.zhengdao.baopu.state.geometry.PoseGateState
+import com.example.zhengdao.baopu.state.snapshot.Snapshot
 import com.example.zhengdao.baopu.state.thermo.ThermoReading
 
 /** 657 的档位投影：只留四档，一个连续量都不带。 */
@@ -62,6 +63,8 @@ internal data class SceneState(
     val pose: PoseReading? = null,
     val log: CausalLog = CausalLog(emptyList()),
     val carry: CarryoverLedger? = null,
+    /** 834 统一状态快照：作为 sceneState 的只读输入原样带着走（只读，不重算任何档）。 */
+    val snapshot: Snapshot? = null,
 ) {
 
     /** 取一维的档；没被写过返回 null（不是 0）。 */
@@ -74,6 +77,25 @@ internal data class SceneState(
         /** 首场起点：零拍、空档表。液体体／余量清单由调用方在起点就给（首场没有"上一场"）。 */
         fun start(fluid: FluidBody? = null, carry: CarryoverLedger? = null): SceneState =
             SceneState(beat = 0, levels = emptyList(), fluid = fluid, carry = carry)
+
+        /**
+         * 834 快照作为 sceneState 输入（R4 选定路线：sceneState 输入，不选 738 读数）。
+         * 只读：拍号取快照的 tick，快照原样挂在状态上；不派生任何档、不补任何默认值。
+         */
+        fun fromSnapshot(
+            snapshot: Snapshot,
+            fluid: FluidBody? = null,
+            carry: CarryoverLedger? = null,
+        ): SceneState {
+            require(snapshot.tick in 0..Int.MAX_VALUE) { "快照 tick 超出引擎拍号范围：" + snapshot.tick }
+            return SceneState(
+                beat = snapshot.tick.toInt(),
+                levels = emptyList(),
+                fluid = fluid,
+                carry = carry,
+                snapshot = snapshot,
+            )
+        }
     }
 }
 

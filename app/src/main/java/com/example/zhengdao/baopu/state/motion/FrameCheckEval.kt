@@ -6,11 +6,20 @@
 // 三态里 UNKNOWN 不许当通过（noSelfCollision=false），容差由闸钉死。
 package com.example.zhengdao.baopu.state.motion
 
+import com.example.zhengdao.baopu.state.bearing.BearingOutcome
+import com.example.zhengdao.baopu.state.form.BodyState
+import com.example.zhengdao.baopu.state.geometry.Environment
 import com.example.zhengdao.baopu.state.geometry.PoseGateScene
 import com.example.zhengdao.baopu.state.geometry.PoseGateState
 import com.example.zhengdao.baopu.state.geometry.PoseOutputGate
 import com.example.zhengdao.baopu.state.geometry.Reachability
 import com.example.zhengdao.baopu.state.geometry.ViolationKind
+import com.example.zhengdao.baopu.state.selfcontact.SelfContactJudge
+import com.example.zhengdao.baopu.state.selfcontact.SelfContactOutcome
+import com.example.zhengdao.baopu.state.selfcontact.SelfContactRequest
+import com.example.zhengdao.baopu.state.selfcontact.SelfContactRestriction
+import com.example.zhengdao.baopu.state.selfcontact.SelfContactRestrictions
+import com.example.zhengdao.baopu.state.zone.ZoneState
 
 /**
  * 每帧过四项：
@@ -20,13 +29,22 @@ import com.example.zhengdao.baopu.state.geometry.ViolationKind
  */
 internal object FrameCheckEval {
 
-    fun evaluate(intensity: Int, action: MotionAction): FrameChecks {
+    /**
+     * [selfContact] 是 768 自接触结论进 901 姿态出口闸的生产输入（默认空 ⇒ 旧行为不变）。
+     * 与 1353 的 concaveParts 同一取向：名单/结论由生产侧给，不在闸里硬编。
+     */
+    fun evaluate(
+        intensity: Int,
+        action: MotionAction,
+        selfContact: List<SelfContactOutcome> = emptyList(),
+    ): FrameChecks {
         val gate = PoseOutputGate.emit(
             PoseGateScene(
                 segments = RigGeometry.segments(intensity),
                 env = RigGeometry.ENV,
                 chain = RigGeometry.chainPose(intensity, action),
                 adjacent = RigGeometry.ADJACENT,
+                selfContact = selfContact,
             ),
         )
         val reach = Reachability.ofChain(RigGeometry.legChain(), RigGeometry.REACH_TARGET_CM)
@@ -40,4 +58,25 @@ internal object FrameCheckEval {
                 ViolationKind.SAND_PENETRATION !in kinds,
         )
     }
+
+    /**
+     * 768 → 901 的生产接线：生产侧真调 SelfContactJudge.judge，结论直接进
+     * PoseGateScene.selfContact，再由闸统一出三态（不改 901 的闸结构）。
+     */
+    fun evaluateWithSelfContact(
+        intensity: Int,
+        action: MotionAction,
+        body: BodyState,
+        env: Environment,
+        request: SelfContactRequest,
+        zoneState: ZoneState? = null,
+        zoneReach: BearingOutcome? = null,
+        restriction: SelfContactRestriction = SelfContactRestrictions.NONE,
+    ): FrameChecks = evaluate(
+        intensity = intensity,
+        action = action,
+        selfContact = listOf(
+            SelfContactJudge.judge(body, env, request, zoneState, zoneReach, restriction),
+        ),
+    )
 }

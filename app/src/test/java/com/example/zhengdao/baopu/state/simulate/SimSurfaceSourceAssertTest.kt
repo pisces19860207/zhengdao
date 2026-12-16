@@ -53,7 +53,7 @@ internal class SimSurfaceSourceAssertTest {
     }
 
     @Test
-    fun `R2_只import允许清单_827_883_728_929_658_1072`() {
+    fun `R2_只import允许清单_827_883_728_929_658_1072_735只读`() {
         val imports = source("SimSurface.kt").lines().filter { it.trim().startsWith("import ") }
         val allowed = listOf(
             "import com.example.zhengdao.baopu.state.garment.",
@@ -61,6 +61,7 @@ internal class SimSurfaceSourceAssertTest {
             "import com.example.zhengdao.baopu.state.hygiene.",
             "import com.example.zhengdao.baopu.state.injury.",
             "import com.example.zhengdao.baopu.state.physiology.",
+            "import com.example.zhengdao.baopu.state.prostate.",
             "import com.example.zhengdao.baopu.state.smell.",
         )
         imports.forEach { line ->
@@ -68,11 +69,12 @@ internal class SimSurfaceSourceAssertTest {
         }
         listOf(
             "OdorClaim", "HygieneState", "GarmentLockSegment",
-            "PhysioInputs", "IncarcerationInput",
+            "PhysioInputs", "IncarcerationInput", "ProstateSensation",
         ).forEach { type ->
             assertTrue("允许清单里少了 $type", imports.any { it.contains(type) })
         }
         assertTrue("同包 728 入参 InjuryBeat 也须真用上", source("SimSurface.kt").contains("InjuryBeat"))
+        assertTrue("735 前列腺只读入口须真用上", source("SimSurface.kt").contains("ProstateChannel.emit("))
     }
 
     @Test
@@ -85,6 +87,7 @@ internal class SimSurfaceSourceAssertTest {
             "GarmentLockChecks.all(",
             "LightPhysiologySolver.solve(",
             "IncarcerationJudge.judge(",
+            "ProstateChannel.emit(",
         ).forEach { call -> assertTrue("必须真调组件：$call", code.contains(call)) }
         listOf("SmegmaTable", "SmellTable", "LightPhysiology(", "InjuryGrade.entries").forEach { forbidden ->
             assertFalse("不许重算组件内部：$forbidden", code.contains(forbidden))

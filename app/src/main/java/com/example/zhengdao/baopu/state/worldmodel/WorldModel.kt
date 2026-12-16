@@ -1,0 +1,58 @@
+// 独立开发声明：本文件为本项目原创，不含对第三方源码的拷贝。
+//
+// 第一千一百八十三批 · 世界模型统一入口（门面）：四个口只转发，不重写。
+//
+// 2026-12-15 裁定（1183）：「只建门面（calc/verify/rehearse/simulate），只转发不重写；
+// 先盘清单再逐步收编；新代码绕过门面即红；收编前后输出逐字相同」。
+// 不合并能力，只合并入口——影子预演与世界推演引擎仍分开。
+//
+// 四个口分别转给谁（file:行，本仓内可执行真源）：
+//   calc     → calc/CalcEngine.kt:21            CalcEngine.evaluate
+//   verify   → verify/ArtifactVerifier.kt:48    ArtifactVerifier.check
+//   rehearse → agent/RehearsalRunner.kt:63      RehearsalRunner.run
+//   simulate → state/simulate/SimEngine.kt:39   SimEngine.advance（892 唯一推演口）
+//
+// 边界：本件不写任何判定、不重排阶段、不加减系数；simulate 只转发 892.advance，
+// 1347/1357/835/825 的调度都在 892 的 SimStep 里，门面不重复一遍。
+package com.example.zhengdao.baopu.state.worldmodel
+
+import com.example.zhengdao.baopu.agent.EnvReading
+import com.example.zhengdao.baopu.agent.RehearsalPlan
+import com.example.zhengdao.baopu.agent.RehearsalReport
+import com.example.zhengdao.baopu.agent.RehearsalRunner
+import com.example.zhengdao.baopu.calc.CalcAnswer
+import com.example.zhengdao.baopu.calc.CalcEngine
+import com.example.zhengdao.baopu.state.simulate.SceneState
+import com.example.zhengdao.baopu.state.simulate.SimBeat
+import com.example.zhengdao.baopu.state.simulate.SimClock
+import com.example.zhengdao.baopu.state.simulate.SimEngine
+import com.example.zhengdao.baopu.state.simulate.SimRun
+import com.example.zhengdao.baopu.verify.ArtifactVerifier
+import com.example.zhengdao.baopu.verify.Finding
+import java.io.File
+
+/** 世界模型统一入口（1183 门面）。全 internal，公开面零变化。 */
+internal object WorldModel {
+
+    /** calc 口：转发 988 的 CalcEngine.evaluate（calc/CalcEngine.kt:21）。 */
+    fun calc(expression: String): CalcAnswer = CalcEngine.evaluate(expression)
+
+    /** verify 口：转发收尾验收器 ArtifactVerifier.check（verify/ArtifactVerifier.kt:48）。 */
+    fun verify(root: File, touched: Collection<String>): List<Finding> = ArtifactVerifier.check(root, touched)
+
+    /** rehearse 口：转发军师预演 RehearsalRunner.run（agent/RehearsalRunner.kt:63）；影子预演仍另走各入口。 */
+    fun rehearse(
+        plan: RehearsalPlan,
+        cacheRoot: File,
+        env: EnvReading,
+        availableBytes: Long,
+        stop: () -> Boolean = { false },
+    ): RehearsalReport = RehearsalRunner.run(plan, cacheRoot, env, availableBytes, stop)
+
+    /** simulate 口：只转发 892 的唯一推演口 SimEngine.advance（state/simulate/SimEngine.kt:39）。 */
+    fun simulate(
+        initial: SceneState,
+        beats: List<SimBeat>,
+        maxSteps: Int = SimClock.MAX_STEPS,
+    ): SimRun = SimEngine.advance(initial, beats, maxSteps)
+}

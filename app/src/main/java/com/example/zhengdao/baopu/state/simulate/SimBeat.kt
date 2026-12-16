@@ -28,6 +28,7 @@ import com.example.zhengdao.baopu.state.impact.ForceKind
 import com.example.zhengdao.baopu.state.impact.ImpactSite
 import com.example.zhengdao.baopu.state.prepuce.AreaLevel
 import com.example.zhengdao.baopu.state.prepuce.SkinAmount
+import com.example.zhengdao.baopu.state.relation.RelationSheet
 import com.example.zhengdao.baopu.state.surfaceflow.SurfaceFlowClaim
 import com.example.zhengdao.baopu.state.thermo.ThermoInput
 
@@ -70,11 +71,14 @@ internal data class PoseTick(
  *   · [incoming] 给了 ⇒ **引擎替它复核**：调 `CarryoverChecks.review`，凭空消失／补默认值一律判红。
  *
  * [tier] 是四档之一（同一场内／数小时／一夜／多日）；[established] 是"下游已定值"，825 的 R4 说它优先。
+ * [relation] 是 670/747 的关系单：步⑥ 只读它，把 [RelationSheet.summaryLine] 接进 825 的
+ * `WARMTH`（情绪与关系余温）作为下游已定值；显式写进 [established] 的 WARMTH 仍优先。
  */
 internal data class CarryoverBeat(
     val tier: JumpTier,
     val incoming: CarryoverLedger? = null,
     val established: Map<ResidueItem, String> = emptyMap(),
+    val relation: RelationSheet? = null,
 )
 
 /** 一拍的输入。八个口都可缺——缺就是"这一拍没有这一路"，不是"这一路等于零"。 */

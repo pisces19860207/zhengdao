@@ -23,6 +23,7 @@ package com.example.zhengdao.baopu.state.simulate
 
 import com.example.zhengdao.baopu.state.carryover.CarryVerdict
 import com.example.zhengdao.baopu.state.carryover.CarryoverChecks
+import com.example.zhengdao.baopu.state.carryover.ResidueItem
 import com.example.zhengdao.baopu.state.causal.CausalDim
 import com.example.zhengdao.baopu.state.causal.CausalLog
 import com.example.zhengdao.baopu.state.causal.CausalReplay
@@ -465,14 +466,24 @@ internal object SimStep {
             return
         }
         val incoming = jump.incoming
-        val jumped = if (incoming == null) SimParts.carryJump(prev, jump.tier, jump.established) else null
+        val relationLine = jump.relation?.summaryLine()
+        val established = if (relationLine == null) {
+            jump.established
+        } else {
+            mapOf(ResidueItem.WARMTH to relationLine) + jump.established
+        }
+        val jumped = if (incoming == null) SimParts.carryJump(prev, jump.tier, established) else null
         val findings = jumped?.findings ?: SimParts.carryReview(prev, incoming!!, jump.tier)
         val via = if (incoming == null) "引擎推进" else "复核外来清单"
         val read = "跳 " + jump.tier.label + "｜" + via + "｜" + CarryoverChecks.summary(findings)
+        val relationNote = if (relationLine == null) "" else "关系余温（670/747）＝" + relationLine
         if (CarryoverChecks.worst(findings) == CarryVerdict.DENY) {
             val deny = findings.filter { it.verdict == CarryVerdict.DENY }
             box.stage(
-                StageTrace("825 跨场结转", StageStatus.BLOCKED, read, note = deny.joinToString("；") { it.line() }),
+                StageTrace(
+                    "825 跨场结转", StageStatus.BLOCKED, read,
+                    note = joinNote(deny.joinToString("；") { it.line() }, relationNote),
+                ),
             )
             box.stop(SimCodes.PART_RED, "825 结转判红：" + read)
             return
@@ -481,7 +492,7 @@ internal object SimStep {
         box.stage(
             StageTrace(
                 "825 跨场结转", StageStatus.RAN, read,
-                note = findings.joinToString("；") { it.line() },
+                note = joinNote(findings.joinToString("；") { it.line() }, relationNote),
             ),
         )
     }
@@ -511,6 +522,7 @@ internal object SimStep {
             pose = box.pose,
             log = box.log,
             carry = box.carry,
+            snapshot = cur.snapshot,
         )
         return StepRun.Ok(state, trace)
     }

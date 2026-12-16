@@ -40,6 +40,12 @@ import com.example.zhengdao.baopu.state.injury.RecoveryModel
 import com.example.zhengdao.baopu.state.physiology.LightPhysiologySolver
 import com.example.zhengdao.baopu.state.physiology.PhysioInputs
 import com.example.zhengdao.baopu.state.physiology.PhysioRenderer
+import com.example.zhengdao.baopu.state.prostate.ExpulsionKind
+import com.example.zhengdao.baopu.state.prostate.OutflowVolume
+import com.example.zhengdao.baopu.state.prostate.ProstateChannel
+import com.example.zhengdao.baopu.state.prostate.ProstateOutcome
+import com.example.zhengdao.baopu.state.prostate.ProstateSensation
+import com.example.zhengdao.baopu.state.prostate.TriggerClass
 import com.example.zhengdao.baopu.state.smell.Odor
 import com.example.zhengdao.baopu.state.smell.OdorClaim
 import com.example.zhengdao.baopu.state.smell.SmellIntensityRef
@@ -62,12 +68,26 @@ internal data class InjuryBeat(
 )
 
 /**
+ * 735 前列腺通道的只读一拍（R6：进 1357 允许清单，只读、不落任何维）。
+ * 参数逐字对应 `ProstateChannel.emit`，本步不补默认触发、不判感觉档。
+ */
+internal data class ProstateTick(
+    val sensation: ProstateSensation,
+    val trigger: TriggerClass? = null,
+    val kind: ExpulsionKind? = null,
+    val outflowVolume: OutflowVolume? = null,
+    val emissionCondition: String? = null,
+    val allowUnverified: Boolean = false,
+)
+
+/**
  * 体表与整体状态这一拍的输入。五件可缺，缺谁记谁的 `absent(pending:<号>)`；
  * [incarceration] 只在这拍走 779 嵌顿路径时给，没走就不调 1072（不是缺件）。
  *
  * [odor] 是 827 的断言（强度槽由本步用同一次 883 派生结果覆写）；
  * [hygiene] 是 883 的状态＋语境；[injury] 是 728 的冲击档＋轮次；
- * [garment] 是 929 的一段服装账（五件＋跨段继承）；[physiology] 是 658 的五类驱动。
+ * [garment] 是 929 的一段服装账（五件＋跨段继承）；[physiology] 是 658 的五类驱动；
+ * [prostate] 是 735 前列腺通道的只读输入（给了就记读数，不落维；不给不记缺项）。
  */
 internal data class SurfaceTick(
     val odor: OdorClaim? = null,
@@ -76,6 +96,7 @@ internal data class SurfaceTick(
     val garment: GarmentLockSegment? = null,
     val physiology: PhysioInputs? = null,
     val incarceration: IncarcerationInput? = null,
+    val prostate: ProstateTick? = null,
 )
 
 /** 一条写：来自哪件（827/883/728/929/658/1072）＋落到哪一维。 */
@@ -119,6 +140,7 @@ internal object SimSurface {
         garmentOf(tick.garment, writes, parts, notes, ran)?.let { blocks.add(it) }
         physiologyOf(tick.physiology, writes, parts, notes, ran)
         incarcerationOf(tick.incarceration, writes, parts, notes, ran)?.let { blocks.add(it) }
+        prostateOf(tick.prostate, parts, notes, ran)
 
         return SurfaceRead(
             line = parts.joinToString("｜"),
@@ -323,6 +345,33 @@ internal object SimSurface {
         ran.add("1072")
         parts.add("1072=" + oneLine(IncarcerationGuard.line(verdict)))
         return null
+    }
+
+    // ── 735：前列腺通道（只读；进 1357 允许清单，不落维） ────────────────
+
+    private fun prostateOf(
+        tick: ProstateTick?,
+        parts: MutableList<String>,
+        notes: MutableList<String>,
+        ran: MutableList<String>,
+    ) {
+        if (tick == null) return
+        val outcome = ProstateChannel.emit(
+            sensation = tick.sensation,
+            trigger = tick.trigger,
+            kind = tick.kind,
+            outflowVolume = tick.outflowVolume,
+            emissionCondition = tick.emissionCondition,
+            allowUnverified = tick.allowUnverified,
+        )
+        ran.add("735")
+        when (outcome) {
+            is ProstateOutcome.Event -> parts.add("735=" + oneLine(outcome.line))
+            is ProstateOutcome.Rejected -> {
+                parts.add("735=拒绝(" + outcome.reason + ")")
+                notes.add("735 拒绝：" + outcome.reason)
+            }
+        }
     }
 
     /** 布尔 → 0/1：显式编码，不拿布尔做算术。 */
