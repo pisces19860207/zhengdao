@@ -12,6 +12,7 @@ import com.example.zhengdao.baopu.state.geometry.Environment
 import com.example.zhengdao.baopu.state.geometry.PoseGateScene
 import com.example.zhengdao.baopu.state.geometry.PoseGateState
 import com.example.zhengdao.baopu.state.geometry.PoseOutputGate
+import com.example.zhengdao.baopu.state.geometry.PoseSelfContact
 import com.example.zhengdao.baopu.state.geometry.Reachability
 import com.example.zhengdao.baopu.state.geometry.ViolationKind
 import com.example.zhengdao.baopu.state.selfcontact.SelfContactJudge
@@ -44,7 +45,7 @@ internal object FrameCheckEval {
                 env = RigGeometry.ENV,
                 chain = RigGeometry.chainPose(intensity, action),
                 adjacent = RigGeometry.ADJACENT,
-                selfContact = selfContact,
+                selfContact = selfContact.map(::gateSelfContact),
             ),
         )
         val reach = Reachability.ofChain(RigGeometry.legChain(), RigGeometry.REACH_TARGET_CM)
@@ -79,4 +80,26 @@ internal object FrameCheckEval {
             SelfContactJudge.judge(body, env, request, zoneState, zoneReach, restriction),
         ),
     )
+
+    /**
+     * 768 → 901 闸的中性投影：geometry 只许 import kotlin.*，闸不认识 SelfContactOutcome，
+     * 所以在这里把结论翻成闸的 [PoseSelfContact]。
+     * 条件不足 ⇒ unknown（闸记 UNKNOWN，fail-closed）；SELF_COLLISION ⇒ collision（闸记 COLLISION）；
+     * Reached 与不构成碰撞的 Blocked ⇒ 不拦（两者皆空）。
+     */
+    fun gateSelfContact(outcome: SelfContactOutcome): PoseSelfContact = when (outcome) {
+        is SelfContactOutcome.Insufficient -> PoseSelfContact(
+            unknown = listOf(
+                "768 自接触判不了（条件不足）：" +
+                    outcome.absences.joinToString("；") { it.what + "：" + it.reason },
+            ),
+        )
+        is SelfContactOutcome.Blocked ->
+            if (ViolationKind.SELF_COLLISION.name in outcome.blockage.blockedBy) {
+                PoseSelfContact(collision = listOf("768 自接触判出碰：" + outcome.blockage.detail))
+            } else {
+                PoseSelfContact()
+            }
+        is SelfContactOutcome.Reached -> PoseSelfContact()
+    }
 }

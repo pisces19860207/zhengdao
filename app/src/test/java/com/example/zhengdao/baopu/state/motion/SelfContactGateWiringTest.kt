@@ -97,7 +97,7 @@ internal class SelfContactGateWiringTest {
             env = RigGeometry.ENV,
             chain = RigGeometry.chainPose(1, MotionAction.WALK),
             adjacent = RigGeometry.ADJACENT,
-            selfContact = listOf(outcome),
+            selfContact = listOf(FrameCheckEval.gateSelfContact(outcome)),
         )
         val read = PoseOutputGate.emit(scene)
         assertEquals(PoseGateState.UNKNOWN, read.state)
@@ -120,7 +120,7 @@ internal class SelfContactGateWiringTest {
             env = RigGeometry.ENV,
             chain = RigGeometry.chainPose(1, MotionAction.WALK),
             adjacent = RigGeometry.ADJACENT,
-            selfContact = listOf(blocked),
+            selfContact = listOf(FrameCheckEval.gateSelfContact(blocked)),
         )
         val read = PoseOutputGate.emit(scene)
         assertEquals(PoseGateState.COLLISION, read.state)
