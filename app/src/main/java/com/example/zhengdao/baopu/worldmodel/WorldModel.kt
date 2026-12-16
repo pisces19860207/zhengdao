@@ -14,7 +14,7 @@
 //
 // 边界：本件不写任何判定、不重排阶段、不加减系数；simulate 只转发 892.advance，
 // 1347/1357/835/825 的调度都在 892 的 SimStep 里，门面不重复一遍。
-package com.example.zhengdao.baopu.state.worldmodel
+package com.example.zhengdao.baopu.worldmodel
 
 import com.example.zhengdao.baopu.agent.EnvReading
 import com.example.zhengdao.baopu.agent.RehearsalPlan

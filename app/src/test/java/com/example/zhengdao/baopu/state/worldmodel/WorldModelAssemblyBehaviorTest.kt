@@ -5,6 +5,7 @@
 package com.example.zhengdao.baopu.state.worldmodel
 
 import com.example.zhengdao.baopu.calc.CalcEngine
+import com.example.zhengdao.baopu.worldmodel.WorldModel
 import com.example.zhengdao.baopu.state.carryover.CarryoverLedger
 import com.example.zhengdao.baopu.state.carryover.JumpTier
 import com.example.zhengdao.baopu.state.carryover.ResidueItem

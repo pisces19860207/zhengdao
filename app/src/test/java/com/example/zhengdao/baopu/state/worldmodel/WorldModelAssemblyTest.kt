@@ -36,7 +36,7 @@ internal class WorldModelAssemblyTest {
 
     @Test
     fun `R1_门面四个口各自转发_登记file行`() {
-        val text = source("src/main/java/com/example/zhengdao/baopu/state/worldmodel/WorldModel.kt")
+        val text = source("src/main/java/com/example/zhengdao/baopu/worldmodel/WorldModel.kt")
         val code = stripped(text)
         assertTrue("calc 口须转 CalcEngine.evaluate", code.contains("CalcEngine.evaluate(expression)"))
         assertTrue("verify 口须转 ArtifactVerifier.check", code.contains("ArtifactVerifier.check(root, touched)"))
@@ -52,7 +52,7 @@ internal class WorldModelAssemblyTest {
 
     @Test
     fun `夹具F1_门面自己重写推演一遍没转892_必须红`() {
-        val real = source("src/main/java/com/example/zhengdao/baopu/state/worldmodel/WorldModel.kt")
+        val real = source("src/main/java/com/example/zhengdao/baopu/worldmodel/WorldModel.kt")
         assertTrue(simulateIsForward(real))
         val rewritten = "internal object WorldModel { fun simulate(initial: SceneState, beats: List<SimBeat>): SimRun { " +
             "beats.forEach { SimStep.run(initial, it, 1) }; return SimRun.Done(initial, SimTrace(emptyList(), emptyList(), emptyList(), \"OK\", \"\")) } }"
@@ -171,7 +171,7 @@ internal class WorldModelAssemblyTest {
     fun `R8_profile不入推演_推演与门面零引用`() {
         val dirs = listOf(
             "src/main/java/com/example/zhengdao/baopu/state/simulate",
-            "src/main/java/com/example/zhengdao/baopu/state/worldmodel",
+            "src/main/java/com/example/zhengdao/baopu/worldmodel",
         )
         val contents = dirs.flatMap { dir ->
             File(SrcRoots.find(dir).absolutePath).listFiles { f: File -> f.isFile && f.name.endsWith(".kt") }!!
