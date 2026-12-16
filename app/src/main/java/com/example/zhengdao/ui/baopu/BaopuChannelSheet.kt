@@ -553,8 +553,13 @@ internal fun BaopuChannelSheet(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 SmallAction("加一把") {
                     val ok = ProviderPrefs.addKey(ctx, selected, addKeyText)
-                    if (!ok) {
-                        addKeyMsg = addKeyRejectReason(addKeyText, pool.size)
+                    // 1348 返修：只有"业务拒绝"（空串/重复/上限/坏池，outcome 仍为 null）才用
+                    // addKeyRejectReason；落盘失败（outcome 非 null）由 afterKeyWrite 说三态，
+                    // 否则写失败会被说成"已在池里"——又是一句界面假话。
+                    addKeyMsg = if (!ok && ProviderPrefs.lastKeySaveOutcome == null) {
+                        addKeyRejectReason(addKeyText, pool.size)
+                    } else {
+                        null
                     }
                     afterKeyWrite(ok)
                     // 只有密文落盘才清空输入框：写失败时留住用户填的 Key，别让他白打一遍（病根④）。
