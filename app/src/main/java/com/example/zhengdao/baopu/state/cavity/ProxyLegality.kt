@@ -84,9 +84,11 @@ object ProxyLegality {
     /**
      * 全部读数都已证明合法才为真：要求每条都是 LEGAL。
      * NOT_PROVEN ⇒ false（未证明不等于已证明）；ILLEGAL 当然 false。
+     * 空读数 ⇒ false：无读数 ≠ 已证明；Kotlin 的 all 对空集合返回 true 是真空真，
+     * 不能把「没有代理体/没有读数」当成全部证明合法。
      */
     fun allProven(readings: List<LegalityReading>): Boolean =
-        readings.all { it.state == LegalityState.LEGAL }
+        readings.isNotEmpty() && readings.all { it.state == LegalityState.LEGAL }
 
     fun illegalCount(readings: List<LegalityReading>): Int = readings.count { it.state == LegalityState.ILLEGAL }
 

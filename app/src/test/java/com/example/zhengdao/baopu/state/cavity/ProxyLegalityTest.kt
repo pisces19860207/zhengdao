@@ -173,6 +173,13 @@ class ProxyLegalityTest {
         assertEquals("含 ILLEGAL ⇒ (false,false)", false to false, ProxyLegality.noIllegal(withIllegal) to ProxyLegality.allProven(withIllegal))
     }
 
+    /** 空读数不是「全都合法」：all 对空集合的 vacuous truth 不许冒充已证明。 */
+    @Test
+    fun `空读数不算已证明_allProven对空集合返false`() {
+        val empty = emptyList<LegalityReading>()
+        assertFalse("无读数 ≠ 已证明：allProven(emptyList()) 必须为 false", ProxyLegality.allProven(empty))
+    }
+
     @Test
     fun `等价性_686说的非法条数等于655自己说的条数`() {
         // 三球全悬在地面之上：只留自碰撞一类违规，×2 的换算才干净（穿地只挂单侧）。
