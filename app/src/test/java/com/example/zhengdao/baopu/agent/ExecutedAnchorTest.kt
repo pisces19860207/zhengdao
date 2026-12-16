@@ -41,7 +41,7 @@ class ExecutedAnchorTest {
         if ("val executedAt: Long?" !in code) bad += "R1 缺 executedAt 字段"
         if ("val verifiedAt: Long?" !in code) bad += "R1 缺 verifiedAt 字段"
         if ("pending_executed_at = ?" !in code) bad += "R1 缺落执行锚 SQL"
-        if ("const val VERSION = 27" !in code) bad += "R1 缺 v27 迁移版本"
+        if ("const val VERSION = 28" !in code) bad += "R1 缺 v27 迁移版本（v28 现行）"
         return bad
     }
 

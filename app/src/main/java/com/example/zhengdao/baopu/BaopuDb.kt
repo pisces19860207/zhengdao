@@ -1661,6 +1661,7 @@ class BaopuDb(context: Context) : SQLiteOpenHelper(
         applyV25Migration(db)
         applyV26Migration(db)
         applyV27Migration(db)
+        applyV28Migration(db)
     }
 
     /**
@@ -1706,6 +1707,7 @@ class BaopuDb(context: Context) : SQLiteOpenHelper(
         if (oldVersion < 25) applyV25Migration(db)
         if (oldVersion < 26) applyV26Migration(db)
         if (oldVersion < 27) applyV27Migration(db)
+        if (oldVersion < 28) applyV28Migration(db)
     }
 
     /** v2 迁移体：memory 表 ＋ 索引（IF NOT EXISTS）＋ session 加列（看列再动）。 */
@@ -2074,6 +2076,15 @@ class BaopuDb(context: Context) : SQLiteOpenHelper(
             if (stmt.args.isEmpty()) db.execSQL(stmt.sql) else db.execSQL(stmt.sql, stmt.args)
         }
     }
+
+    /**
+     * v28（721 常驻二原语 · Event Inbox）：`event_inbox` 表 ＋ 状态索引。
+     * event_id 唯一去重，状态机 pending/claimed/done/failed，重试计数/时间戳/失败原因落库；
+     * DDL 在 [AlwaysOnSql] 一份字面量，onCreate 与升级链共用，重复跑幂等。
+     */
+    private fun applyV28Migration(db: SQLiteDatabase) {
+        AlwaysOnSql.DDL.forEach { db.execSQL(it) }
+    }
     /**
      * v19（第一百七十二批 L4 · 玄览页签快照）：`browser_tab` 表 ＋ LRU 索引。
      *
@@ -2138,7 +2149,10 @@ class BaopuDb(context: Context) : SQLiteOpenHelper(
  *  v26 = 990（双模式接线：session 加 `work_mode` 列（'' = 未设置），模式来源优先级①「会话级设置」的落库形态；**看列再动**⇒幂等；老行 '' = 当时本就没人设过）。
  *  v27 = 1286（session 加 pending 执行锚两列 `pending_executed_at`／`pending_verified_at`：执行前落锚、
  *  正常返回后落核对锚；恢复时三态分清未执行／已执行结果未知／已执行已核对，有锚就不重做；
- *  **看列再动**⇒幂等；老行两格 NULL ＝没落锚，判「未执行」照旧走恢复）。 */        const val VERSION = 27
+ *  **看列再动**⇒幂等；老行两格 NULL ＝没落锚，判「未执行」照旧走恢复）。
+ *  v28 = 721（常驻二原语：`event_inbox` 事件收件箱表：event_id 唯一去重、状态机
+ *  pending/claimed/done/failed、重试计数/时间戳/失败原因；与既有 baopu.db 同源，
+ *  **IF NOT EXISTS**⇒幂等；老库升上来只多一张空表）。 */        const val VERSION = 28
 
         /** 库目录名（App 私有；设计 §9 定版落点）。 */
         const val DIR_BAOPU = "baopu"
