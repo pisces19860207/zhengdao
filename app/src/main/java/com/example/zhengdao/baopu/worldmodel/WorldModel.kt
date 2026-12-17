@@ -61,4 +61,10 @@ internal object WorldModel {
      * 只读、不改状态、不重写 892 的任何一步；消费方经门面可读 G-1 契约。
      */
     fun coord(): String = CoordWiring.identityLine()
+
+    /**
+     * spatial 口（917 G-3）：统一 SpatialQuery 契约只读回显，
+     * 转发 SpatialQueryWiring（worldmodel/SpatialQueryWiring.kt:19）。
+     */
+    fun spatial(): String = SpatialQueryWiring.identityLine()
 }
