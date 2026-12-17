@@ -20,6 +20,12 @@
 // 零 Android / 零 IO / 零时钟：`now` 由调用方传入。
 package com.example.zhengdao.baopu.state.profile
 
+import com.example.zhengdao.baopu.brain.PersonaTierMap
+import com.example.zhengdao.baopu.brain.RankCandidate
+import com.example.zhengdao.baopu.brain.RankScene
+import com.example.zhengdao.baopu.brain.SnnRankSwitch
+import com.example.zhengdao.baopu.brain.SnnRanker
+
 /** 卡片种类（只分「正常」与「促销」；促销是硬禁，不给任何档位开口子）。 */
 internal enum class CardKind { NORMAL, PROMO }
 
@@ -56,6 +62,60 @@ internal sealed interface CardOutcome {
     data class Skip(override val why: String, override val `when`: String) : CardOutcome
 }
 
+/**
+ * 弹卡三信号分列（派工单 933 追加判据②）：values冲突 / state高压 / SNN优先级
+ * 三者必须分开写、分开可核对，**不许合并成一个综合分**。
+ */
+internal data class CardWhySignals(
+    val valuesConflict: String,
+    val stateHighPressure: String,
+    val snnPriority: String,
+) {
+    /** 出行格式：三段各自带标签，分隔符不丢。 */
+    fun line(): String =
+        "values冲突：$valuesConflict｜state高压：$stateHighPressure｜SNN优先级：$snnPriority"
+}
+
+/** 三信号的取值器：只搬既有事实与档位，不改任何弹/忍/不弹的判定。 */
+internal object CardWhyAttribution {
+
+    /** 三个信号各自成段。 */
+    fun signals(input: CardDecisionInput): CardWhySignals = CardWhySignals(
+        valuesConflict = conflictText(input.values),
+        stateHighPressure = pressureText(input.state),
+        snnPriority = snnText(input),
+    )
+
+    private fun conflictText(values: UserValues): String {
+        val conflict = values.conflict ?: return "无"
+        val state = if (conflict.unresolved) "未决" else "已决"
+        return "$state（${conflict.axis.label}）"
+    }
+
+    private fun pressureText(state: UserState): String =
+        if (state.highPressure) "是（高压）" else "否（${state.pressure.name}）"
+
+    /** SNN 优先级只报放电特征档位（只给档，不给权重数值）。 */
+    private fun snnText(input: CardDecisionInput): String {
+        val scene = RankScene(
+            valueTier = PersonaTierMap.valueTier(input.values.top().level),
+            stateTier = PersonaTierMap.stateTier(
+                input.state.pressure.ordinal,
+                input.state.mood.ordinal,
+                input.state.timeBudget.ordinal,
+            ),
+        )
+        val candidate = RankCandidate(
+            id = "card:${input.card.name}",
+            relevanceTier = scene.valueTier,
+            urgencyTier = scene.stateTier,
+            ruleTier = if (input.card == CardKind.PROMO) 0 else 1,
+        )
+        val firing = SnnRanker.firingOf(candidate, scene)
+        return "放电档=${firing.turgorTier}，兴奋档=${firing.arousalTier}，适应档=${firing.adaptTier}"
+    }
+}
+
 /** 弹卡决定（纯函数；没有任何模型调用）。 */
 internal object CardDecision {
 
@@ -65,13 +125,18 @@ internal object CardDecision {
     /** 每日最多 5 张。 */
     const val MAX_PER_DAY = 5
 
-    fun decide(input: CardDecisionInput, now: Long): CardOutcome {
+    fun decide(
+        input: CardDecisionInput,
+        now: Long,
+        enabled: Boolean = SnnRankSwitch.ENABLED_DEFAULT,
+    ): CardOutcome {
         val top = input.values.top().line()
+        val snnSuffix = if (enabled) "｜" + CardWhyAttribution.signals(input).line() else ""
 
         // V5 变异：生产默认恒关；打开后输出综合评分——W10/F8 必须咬住。
         if (ProfileRuleSwitch.blackboxScore) {
             return CardOutcome.Show(
-                why = "综合评分 8.4，建议弹卡（$top）",
+                why = "综合评分 8.4，建议弹卡（$top）$snnSuffix",
                 `when` = "现在",
             )
         }
@@ -80,7 +145,7 @@ internal object CardDecision {
         val conflict = input.values.conflict
         if (conflict != null && conflict.unresolved) {
             return CardOutcome.Skip(
-                why = "冲突未决：${conflict.axis.label} 需要你二选一（权重项 $top 暂不参与）",
+                why = "冲突未决：${conflict.axis.label} 需要你二选一（权重项 $top 暂不参与）$snnSuffix",
                 `when` = "用户二选一后",
             )
         }
@@ -88,7 +153,7 @@ internal object CardDecision {
         // 2. 旧画像：超过 TTL 30 天（W8/F6）。V4 打开后这里整段跳过。
         if (!ProfileRuleSwitch.dropTtl && input.values.isStale(now)) {
             return CardOutcome.Hold(
-                why = "旧画像：上次观测已超 30 天（权重项 $top 仍是旧值），先更新再谈",
+                why = "旧画像：上次观测已超 30 天（权重项 $top 仍是旧值），先更新再谈$snnSuffix",
                 `when` = "画像更新后",
             )
         }
@@ -96,7 +161,7 @@ internal object CardDecision {
         // 3. 高压：忍，且必须给 when（W7/F4/F5）。
         if (input.state.highPressure) {
             return CardOutcome.Hold(
-                why = "高压：此刻不打扰（依据权重项 $top 也只是提示，不是催办）",
+                why = "高压：此刻不打扰（依据权重项 $top 也只是提示，不是催办）$snnSuffix",
                 `when` = "压力回落后",
             )
         }
@@ -104,7 +169,7 @@ internal object CardDecision {
         // 4. 促销：任何情况不弹。
         if (input.card == CardKind.PROMO) {
             return CardOutcome.Skip(
-                why = "促销卡不弹（权重项 $top 不构成推销理由）",
+                why = "促销卡不弹（权重项 $top 不构成推销理由）$snnSuffix",
                 `when` = "不适用",
             )
         }
@@ -112,20 +177,20 @@ internal object CardDecision {
         // 5/6. 配额：每场 ≤2、每日 ≤5。
         if (input.counters.perScene >= MAX_PER_SCENE) {
             return CardOutcome.Hold(
-                why = "本场已弹 ${input.counters.perScene} 张（上限 $MAX_PER_SCENE，权重项 $top 留到下场）",
+                why = "本场已弹 ${input.counters.perScene} 张（上限 $MAX_PER_SCENE，权重项 $top 留到下场）$snnSuffix",
                 `when` = "下一场",
             )
         }
         if (input.counters.perDay >= MAX_PER_DAY) {
             return CardOutcome.Hold(
-                why = "今日已弹 ${input.counters.perDay} 张（上限 $MAX_PER_DAY，权重项 $top 留到明天）",
+                why = "今日已弹 ${input.counters.perDay} 张（上限 $MAX_PER_DAY，权重项 $top 留到明天）$snnSuffix",
                 `when` = "明天",
             )
         }
 
         // 7. 弹：why 指到档位最高的显式权重项（W6/F9）。
         return CardOutcome.Show(
-            why = "按显式权重项 $top 提示（逐轴档位，可逐项核对）",
+            why = "按显式权重项 $top 提示（逐轴档位，可逐项核对）$snnSuffix",
             `when` = "现在",
         )
     }

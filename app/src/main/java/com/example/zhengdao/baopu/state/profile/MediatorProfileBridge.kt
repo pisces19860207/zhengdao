@@ -10,6 +10,12 @@
 // 零 Android / 零 IO / 零时钟。
 package com.example.zhengdao.baopu.state.profile
 
+import com.example.zhengdao.baopu.brain.PersonaTierMap
+import com.example.zhengdao.baopu.brain.RankCandidate
+import com.example.zhengdao.baopu.brain.RankScene
+import com.example.zhengdao.baopu.brain.SnnRankSwitch
+import com.example.zhengdao.baopu.brain.SnnRanker
+
 /** 调解器给出的选项表＋一句依据（依据必须指到显式权重项）。 */
 internal data class MediatorOptions(
     val options: List<String>,
@@ -31,6 +37,7 @@ internal object MediatorProfileBridge {
         values: UserValues,
         state: UserState,
         base: List<String>,
+        enabled: Boolean = SnnRankSwitch.ENABLED_DEFAULT,
     ): MediatorOptions {
         val top = values.top().line()
 
@@ -46,9 +53,52 @@ internal object MediatorProfileBridge {
 
         // 没空时只留两条最短退路，但**绝不少于两条**。
         val options = if (state.busy) merged.take(2) else merged
+        val ranked = if (!enabled) options else rankOptions(options, base, values, state)
+        val note = if (enabled && ranked != options) {
+            "；SNN优先级：只改呈报先后，不增删选项"
+        } else {
+            ""
+        }
         return MediatorOptions(
-            options = options,
-            why = "读画像后仍给 ${options.size} 条（权重项 $top 只用来排先后，不用来删选项）",
+            options = ranked,
+            why = "读画像后仍给 ${ranked.size} 条（权重项 $top 只用来排先后，不用来删选项）$note",
         )
+    }
+
+    /** 用 SNN 排选项顺序：同集合、稳定、确定性；特征全部是档位（无连续值）。 */
+    private fun rankOptions(
+        options: List<String>,
+        base: List<String>,
+        values: UserValues,
+        state: UserState,
+    ): List<String> {
+        if (options.size <= 1) return options
+        val baseSet = base.map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+        val scene = RankScene(
+            valueTier = PersonaTierMap.valueTier(values.top().level),
+            stateTier = PersonaTierMap.stateTier(
+                state.pressure.ordinal,
+                state.mood.ordinal,
+                state.timeBudget.ordinal,
+            ),
+        )
+        val candidates = options.mapIndexed { index, option ->
+            RankCandidate(
+                id = "opt:$index",
+                relevanceTier = if (option in baseSet) 2 else 1,
+                urgencyTier = effortTier(option),
+                ruleTier = if (index < 3) 3 - index else 0,
+            )
+        }
+        val result = SnnRanker.rank(candidates, scene, enabled = true)
+        return result.ordered.map { options[it.originalIndex] }
+    }
+
+    /** 选项长度 → 省力档（0 最短 … 3 最长）；只是档位，不是连续值。 */
+    private fun effortTier(option: String): Int = when {
+        option.length <= 2 -> 0
+        option.length <= 4 -> 1
+        option.length <= 8 -> 2
+        else -> 3
     }
 }

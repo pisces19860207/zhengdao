@@ -12,6 +12,12 @@
 // 零 Android / 零 IO / 零时钟。
 package com.example.zhengdao.baopu.state.profile
 
+import com.example.zhengdao.baopu.brain.PersonaTierMap
+import com.example.zhengdao.baopu.brain.RankCandidate
+import com.example.zhengdao.baopu.brain.RankScene
+import com.example.zhengdao.baopu.brain.SnnRankSwitch
+import com.example.zhengdao.baopu.brain.SnnRanker
+
 /**
  * 右相侧提示（**不是结论**）。
  *
@@ -56,5 +62,45 @@ internal object RightChancellorBridge {
             why = "显式权重项 $top 仅作提示，右相三态原样不动",
             `when` = "现在",
         )
+    }
+
+    /**
+     * 933：右相提示的**优先级排序**。产出全部是 [RightHint]（提示类型），
+     * 没有任何 verdict/veto 字段——排序只决定"先看哪条提示"，不参与通过/不通过。
+     */
+    fun rankedHints(
+        input: CardDecisionInput,
+        now: Long,
+        enabled: Boolean = SnnRankSwitch.ENABLED_DEFAULT,
+    ): List<RightHint> {
+        val hints = listOf(
+            hint(input, now),
+            RightHint(
+                text = "提示：当前压力档（${input.state.pressure.name}）只影响提示先后，不参与验收三态",
+                why = "states 压力档只进排序，不进验收判定",
+                `when` = "现在",
+            ),
+            RightHint(
+                text = "提示：SNN 优先级只排提示先后，不参与验收三态",
+                why = "SNN 排序只影响提示顺序，右相三态原样不动",
+                `when` = "现在",
+            ),
+        )
+        if (!enabled || hints.size <= 1) return hints
+        val scene = RankScene(
+            valueTier = PersonaTierMap.valueTier(input.values.top().level),
+            stateTier = PersonaTierMap.stateTier(
+                input.state.pressure.ordinal,
+                input.state.mood.ordinal,
+                input.state.timeBudget.ordinal,
+            ),
+        )
+        val candidates = listOf(
+            RankCandidate("hint:values", scene.valueTier, 0, 2),
+            RankCandidate("hint:state", scene.stateTier, 1, 1),
+            RankCandidate("hint:snn", 1, 0, 0),
+        )
+        val result = SnnRanker.rank(candidates, scene, enabled = true)
+        return result.ordered.map { hints[it.originalIndex] }
     }
 }

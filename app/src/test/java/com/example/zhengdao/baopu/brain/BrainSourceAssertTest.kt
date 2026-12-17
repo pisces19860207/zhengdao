@@ -58,9 +58,20 @@ class BrainSourceAssertTest {
             val root = productionRoots.single { file.toPath().startsWith(it.toPath()) }
             return file.relativeTo(root).invariantSeparatorsPath
         }
-        val symbols = listOf(
+        val shadowSymbols = listOf(
             "BrainShadow", "ShadowFeed", "ZoneShadow", "ShadowNet", "ShadowRound",
             "ShadowRecorder", "MapToTier", "LifNeuron", "LifParams", "Encode",
+        )
+        // 933：排序器是 788 同包新增件，只许被 931 画像包四个桥接文件引用（不改旧影子边界）。
+        val rankSymbols = listOf(
+            "SnnRanker", "SnnRankSwitch", "RankCandidate", "RankScene", "RankFiring",
+            "RankedCandidate", "RankResult", "RankAgreement", "PersonaTierMap",
+        )
+        val allowedRankFiles = listOf(
+            "com/example/zhengdao/baopu/state/profile/CardDecision.kt",
+            "com/example/zhengdao/baopu/state/profile/LeftPhaseInput.kt",
+            "com/example/zhengdao/baopu/state/profile/MediatorProfileBridge.kt",
+            "com/example/zhengdao/baopu/state/profile/RightChancellorBridge.kt",
         )
         val allProductionFiles = productionRoots.flatMap { root ->
             root.walkTopDown()
@@ -75,7 +86,7 @@ class BrainSourceAssertTest {
         val hits = productionFiles
             .filter { file ->
                 val code = productionCode(file)
-                "baopu.brain" in code || symbols.any { symbol ->
+                shadowSymbols.any { symbol ->
                     Regex("\\b${Regex.escape(symbol)}\\b").containsMatchIn(code)
                 }
             }
@@ -85,6 +96,21 @@ class BrainSourceAssertTest {
             "包外引用必须恰好一处，且只在 TriggerWiring：$hits",
             listOf("com/example/zhengdao/baopu/inspect/TriggerWiring.kt"),
             hits,
+        )
+        val rankHits = productionFiles
+            .filter { file ->
+                val code = productionCode(file)
+                rankSymbols.any { symbol ->
+                    Regex("\\b${Regex.escape(symbol)}\\b").containsMatchIn(code)
+                }
+            }
+            .map { file -> relativePath(file) }
+            .sorted()
+            .toList()
+        assertEquals(
+            "933 排序器只许被 931 画像包四个桥接文件引用",
+            allowedRankFiles,
+            rankHits,
         )
 
         val src = find("app/src/main/java/com/example/zhengdao/baopu/inspect/TriggerWiring.kt")
@@ -97,7 +123,7 @@ class BrainSourceAssertTest {
         val usageCode = code.lines()
             .filterNot { it.trimStart().startsWith("import ") }
             .joinToString("\n")
-        val references = symbols.mapNotNull { symbol ->
+        val references = shadowSymbols.mapNotNull { symbol ->
             val count = Regex("\\b${Regex.escape(symbol)}\\b").findAll(usageCode).count()
             if (count == 0) null else "$symbol=$count"
         }
@@ -110,7 +136,11 @@ class BrainSourceAssertTest {
                 line.trimStart().startsWith("import ") && "baopu.brain" in line
             }
         }.map { file -> relativePath(file) }.sorted()
-        assertEquals("brain import 只许出现在唯一接线文件", listOf("com/example/zhengdao/baopu/inspect/TriggerWiring.kt"), brainImports)
+        assertEquals(
+            "brain import 只许出现在唯一接线文件与 933 四个桥接文件",
+            (listOf("com/example/zhengdao/baopu/inspect/TriggerWiring.kt") + allowedRankFiles).sorted(),
+            brainImports,
+        )
         val brainShadowCounts = allProductionFiles.mapNotNull { file ->
             val usage = productionCode(file).lines()
                 .filterNot { it.trimStart().startsWith("import ") }

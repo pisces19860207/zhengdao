@@ -12,6 +12,12 @@
 // 零 Android / 零 IO / 零时钟。
 package com.example.zhengdao.baopu.state.profile
 
+import com.example.zhengdao.baopu.brain.PersonaTierMap
+import com.example.zhengdao.baopu.brain.RankCandidate
+import com.example.zhengdao.baopu.brain.RankScene
+import com.example.zhengdao.baopu.brain.SnnRankSwitch
+import com.example.zhengdao.baopu.brain.SnnRanker
+
 /** 左相输入的最小形状（只读，无画像）。 */
 internal interface LeftPhaseShape
 
@@ -42,5 +48,43 @@ internal object LeftPhaseBridge {
         LeftPhaseWithValues(userText, sessionId, now, values)
     } else {
         LeftPhaseInput(userText, sessionId, now)
+    }
+
+    /**
+     * 左相选项顺序（933）：只读 [UserState]（不读画像，W4 不放宽），用 SNN 排先后。
+     * 同集合（不增删）、稳定、确定性；开关关或 ≤1 项 ⇒ 原样返回。
+     */
+    fun orderOptions(
+        options: List<String>,
+        state: UserState,
+        enabled: Boolean = SnnRankSwitch.ENABLED_DEFAULT,
+    ): List<String> {
+        if (!enabled || options.size <= 1) return options
+        val scene = RankScene(
+            valueTier = 0,
+            stateTier = PersonaTierMap.stateTier(
+                state.pressure.ordinal,
+                state.mood.ordinal,
+                state.timeBudget.ordinal,
+            ),
+        )
+        val candidates = options.mapIndexed { index, option ->
+            RankCandidate(
+                id = "left:$index",
+                relevanceTier = if (index < 2) 2 else 1,
+                urgencyTier = effortTier(option),
+                ruleTier = if (index < 3) 3 - index else 0,
+            )
+        }
+        val result = SnnRanker.rank(candidates, scene, enabled = true)
+        return result.ordered.map { options[it.originalIndex] }
+    }
+
+    /** 选项长度 → 省力档（档位，不是连续值）。 */
+    private fun effortTier(option: String): Int = when {
+        option.length <= 2 -> 0
+        option.length <= 4 -> 1
+        option.length <= 8 -> 2
+        else -> 3
     }
 }
