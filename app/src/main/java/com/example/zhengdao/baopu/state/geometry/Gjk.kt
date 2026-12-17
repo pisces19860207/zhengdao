@@ -229,13 +229,7 @@ private fun affineClosest(pts: List<Vec3>): Projection? {
     // 822 尺度归一：负权重窗口随解的噪声地板走。κ̂ = Gram 对角比（走到此处必满秩 ⇒ 对角全 >0）：
     // 良态子集取基础窗 WEIGHT_REL；各向异性大（混合尺度对）按 eps×κ̂ 抬升——
     // 数值零权不再被误判成「重心出包」，同一特征不再被拆成两个。
-    var maxDiag = gram[0][0]
-    var minDiag = gram[0][0]
-    for (i in 1 until m) {
-        val d = gram[i][i]
-        if (d > maxDiag) maxDiag = d
-        if (d < minDiag) minDiag = d
-    }
+    val (maxDiag, minDiag) = diagRange(gram)
     val kappa = maxDiag / minDiag
     val weightTol = maxOf(WEIGHT_REL, DBL_EPS * kappa)
     fun weightsOf(t: DoubleArray?): List<Double>? {
@@ -266,6 +260,18 @@ private fun affineClosest(pts: List<Vec3>): Projection? {
     var q = p0
     for (i in 0 until m) q += edges[i] * t[i]
     return Projection(q, weights)
+}
+
+/** 1368 抽取：Gram 对角线最大/最小值（κ̂ 的分子分母），供收敛窗计算。 */
+private fun diagRange(gram: Array<DoubleArray>): Pair<Double, Double> {
+    var maxDiag = gram[0][0]
+    var minDiag = gram[0][0]
+    for (i in 1 until gram.size) {
+        val d = gram[i][i]
+        if (d > maxDiag) maxDiag = d
+        if (d < minDiag) minDiag = d
+    }
+    return maxDiag to minDiag
 }
 
 /** 812 加固：>3 元系统显式拒绝（单纯形恒 ≤4 点后此支不可达，防御纵深，绝不错解）。 */
