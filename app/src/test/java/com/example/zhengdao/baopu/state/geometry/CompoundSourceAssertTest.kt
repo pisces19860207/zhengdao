@@ -82,7 +82,8 @@ class CompoundSourceAssertTest {
     @Test
     fun 六五五边界版哈希锁定且形体算法未动() {
         val baseline = mapOf(
-            "Gjk.kt" to "a9302574d39997f82d0255dc67b311e68d3f4b46649544d4f6f8bc82affcbf31",
+            // 1368：GJK 收敛判据/求解尺度归一（H1 红线）后重新钉指纹。
+            "Gjk.kt" to "66e080a49b92c9a538ab14d718732a9feb46655ee8db3a648ba707da678370b5",
             // 1035：体积阈值相对化（VOL_REL/VOL_ABS_FLOOR/volumeFloor 两处应用）后重新钉指纹。
             "Epa.kt" to "897a298becb1f898a0f894327c36be5310d78c66a35e2bfded55550dacc86cc7",
             "Shapes.kt" to "619c9af044a92c1006668963ee30257079e7aa3ce15405de93357ff30071b7ef",

@@ -26,9 +26,8 @@ import org.junit.runners.Parameterized
  *    P1 截面包含（F2：D ≤ min(H,W)）、P2 平面斜放（F4/F5：L ≤ √((H−D)²+(W−D)²)），逐组相等；
  * ③ 三态合成：由 P1/P2＋净空比较推出的三态 == 判定器三态。
  *
- * 通过条件（事前钉死，963 §5）：①15/15、②24/24 精确＋2 组夹逼（B07/B15）、③9/9，零差异；
- * 另加 1 条**已登记内核漏检**（B10·P2，见 [KNOWN_KERNEL_GAPS]）——登记断言写成「当前行为」，
- * 内核修好即红，提醒回来更新 docs/M5样板-几何.md §3.3。
+ * 通过条件（事前钉死，963 §5）：①15/15、②24/24 精确＋2 组夹逼（B07/B15）、③9/9，零差异。
+ * 1368 修复 H1 后 B10·P2 已从 [KNOWN_KERNEL_GAPS] 迁移为常规对拍项（docs/M5样板-几何.md §3.3）。
  *
  * 深度容差 DEPTH_TOL=1e-6 cm（造表时钉死，不许事后放宽）。
  * 内核每次读数一律 `println` 成 READ|/GAP| 行：Gradle 把它收进 XML 的 system-out，读数可点验。
@@ -59,8 +58,9 @@ class M5CrossModuleSampleTest(
          * 已登记的内核差距（963 §6.3：只登记、不改基准、不迁就实现）。
          * 组号 → 谓词。断言写成「登记当前行为」：内核修好（谓词翻转）本条即红，
          * 提醒回来更新 docs/M5样板-几何.md §3.3 与本表；禁止为变绿而删表项。
+         * 1368（H1 红线）修好 B10·P2（3e5 斜放杆漏检）后，按登记协议移出本表并更新 §3.3。
          */
-        private val KNOWN_KERNEL_GAPS = mapOf("B10" to "P2")
+        private val KNOWN_KERNEL_GAPS: Map<String, String> = emptyMap()
 
         @JvmStatic
         @Parameterized.Parameters(name = "{0}")

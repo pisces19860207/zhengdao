@@ -13,6 +13,11 @@
 // 重复点阈值与负权重窗口改由形体标尺 L（两形体包围盒对角线之和，1 cm 兜底）推出；
 // 权重窗口另随 Gram 各向异性比 κ̂ 抬升噪声地板（混合尺度对不再把同一特征判成两个）。
 // 边界：只求静态最近距离/是否相交；不做时间积分、不做接触流形。
+// 第一千三百六十八批（H1 红线）：收敛判据与 Gram 求解尺度归一——
+// ① 进度判据按形体标尺 L 封顶（gap=progress/‖p‖ ≤ REL_EPS×min(‖p‖,L)），不再让杠杆臂 ‖p‖ 独自当标度；
+// ② 近奇异子集改走主元相对 maxEntry 的部分主元消去（消除显式行列式在长细单纯形上的
+//    灾难性抵消），四点特征权重全非负即原点在单纯形内返回精确原点；3e5–1e6 尺度比斜放杆不再漏检。
+//    常态输入仍走 812 原路径，逐位不变；公开语义（接触带等）不变。
 package com.example.zhengdao.baopu.state.geometry
 
 /** Minkowski 差 A−B 上的一个支撑点，保留两形状上的原像（见证点用）。 */
@@ -55,7 +60,7 @@ private const val GJK_ASSUMPTION =
 // MAX_ITER：性能参数（迭代轮数上限，无量纲），不随形体尺度变。
 // source=engineering——非物理口径、非数值容差，调整只需性能证据，不动语义（839 定性）。
 private const val MAX_ITER = 64         // 迭代上限（轮数，无量纲）
-private const val REL_EPS = 1e-12       // 进度判据：progress ≤ REL_EPS × ‖p‖²（相对，655）
+private const val REL_EPS = 1e-12       // 进度判据：progress ≤ REL_EPS × L × ‖p‖（相对形体标尺 L，1368 尺度归一）
 // ZERO_NORM_SQ：相交判定阈（平方口径，cm²）。线性 = 1e-8 cm = 1 埃。
 // 性质＝物理口径（838 定性）：公开承诺「两形体表面绝对间隙 ≤ 1 埃一律报
 // intersecting=true 且 distanceCm=0」。判定只依赖绝对间隙，不随形体标尺 L、
@@ -65,7 +70,10 @@ private const val REL_EPS = 1e-12       // 进度判据：progress ≤ REL_EPS �
 // 噪声地板 ≥3 个数量级，7.5 km 尺度才追平）。改值＝破坏公开语义（声明见
 // docs/geometry-semantics.md 与几何包 README），必须另立单＋版本标记。
 private const val ZERO_NORM_SQ = 1e-16  // 相交判定：原点命中阈（绝对，物理接触口径，655 原样）
-private const val REL_SINGULAR = 1e-12  // 奇异判据：|det| < REL_SINGULAR × maxEntry^m（相对，812 尺度归一）
+private const val REL_SINGULAR = 1e-12  // 奇异判据：消去主元 < REL_SINGULAR × maxEntry（相对，1368 主元尺度归一）
+// 1368：Gram 归一化行列式 |det|/maxEntry^m 低于此值时改走主元归一消去——近共线/
+// 近共面的长细子集上显式 Cramer 的权重误差会被放大；常态输入仍走 812 原路径，逐位不变。
+private const val STABLE_DET_REL = 1e-6
 // 822 相对量纲：标尺 L = 形体A包围盒对角线＋形体B包围盒对角线（支撑函数 ±三轴探针＝凸体精确
 // AABB），下限 SCALE_FLOOR_CM——L<1 cm 按 1 cm 兜底，相对阈值不随退化形体放大到无意义。
 // SCALE_FLOOR_CM：相对阈的绝对地板（工程口径，822 双阈机制件，839 定性）。
@@ -107,7 +115,8 @@ object Gjk {
     }
 
     private fun distanceCore(a: ConvexShape, b: ConvexShape): GjkResult {
-        val dupTol = dupTolSq(a, b) // 822：重复点阈值由形体标尺 L 推出，不再用绝对常数
+        val scaleLen = pairScaleLen(a, b) // 822/1368：形体标尺 L（收敛判据与重复点阈值共用）
+        val dupTol = DUP_REL * DUP_REL * scaleLen * scaleLen
         var simplex = listOf(minkSupport(a, b, Vec3.UNIT_X))
         var last = bestFeature(simplex)
         var iter = 0
@@ -116,15 +125,22 @@ object Gjk {
             val f = bestFeature(simplex)
             last = f
             if (f.point.normSq() <= ZERO_NORM_SQ) return finish(f, simplex, iter, true)
-            // 812 加固：全四点特征在精确算术下与边界子集并列（凸包最近点必在边界），
-            // 并列时 bestFeature 的严格小于让更早枚举的边界子集胜出 ⇒ 全四点胜出只可能是
-            // 近退化四面体的浮点近并列窗口——此时距离已收敛到噪声级，按收敛收口，
-            // 不再喂新支撑点（保证单纯形恒 ≤4 点，>4 点正是越界崩溃的路径）。
+            // 812 加固：全四点特征在精确算术下只在原点位于单纯形内时严格胜出（1368 起
+            // affineClosest 对该情形返回原点，由上一行 hit 收口）；此处保留为单纯形不超
+            // 四点的防御闸，不再喂新支撑点（>4 点正是越界崩溃的路径）。
             if (simplex.size == 4 && f.indices.size == 4) return finish(f, simplex, iter, false)
             val m = minkSupport(a, b, -f.point)
             val progress = f.point.normSq() - f.point.dot(m.w)
             val stuck = simplex.any { (it.w - m.w).normSq() < dupTol }
-            if (progress <= REL_EPS * f.point.normSq() || stuck) return finish(f, simplex, iter, false)
+            // 1368 收敛判据尺度归一：progress/‖p‖＝距离上界与支撑面下界之差（cm），
+            // 归一到 min(‖p‖, L)：‖p‖>L 时以形体标尺 L 封顶，不再让杠杆臂 ‖p‖ 独自当标度。
+            val pNormSq = f.point.normSq()
+            val progressTol = if (pNormSq <= scaleLen * scaleLen) {
+                REL_EPS * pNormSq
+            } else {
+                REL_EPS * scaleLen * f.point.norm()
+            }
+            if (progress <= progressTol || stuck) return finish(f, simplex, iter, false)
             simplex = f.indices.map { simplex[it] } + m
         }
         return finish(last, simplex, iter, false)
@@ -202,11 +218,14 @@ private fun affineClosest(pts: List<Vec3>): Projection? {
     val gram = Array(m) { i -> DoubleArray(m) { j -> edges[i].dot(edges[j]) } }
     // 812 尺度归一：奇异阈值随 Gram 量纲走（det ~ maxEntry^m），不随形状大小漂移；
     // 全同支撑点（maxEntry=0）＝点退化子集，直接剔除。
+    // 1368：先走 812 原路径（常态输入逐位不变）；归一化行列式低于 STABLE_DET_REL 的长细
+    // 子集、或显式路径被拒/解出负权者，再走主元尺度归一（pivot < REL_SINGULAR×maxEntry）
+    // 的部分主元消去兜底。
     val maxEntry = gram.maxOf { row -> row.maxOf { kotlin.math.abs(it) } }
     if (maxEntry <= 0.0) return null
     val singular = REL_SINGULAR * Math.pow(maxEntry, m.toDouble())
+    val pivotSingular = REL_SINGULAR * maxEntry
     val rhs = DoubleArray(m) { i -> -p0.dot(edges[i]) }
-    val t = solve(gram, rhs, singular) ?: return null
     // 822 尺度归一：负权重窗口随解的噪声地板走。κ̂ = Gram 对角比（走到此处必满秩 ⇒ 对角全 >0）：
     // 良态子集取基础窗 WEIGHT_REL；各向异性大（混合尺度对）按 eps×κ̂ 抬升——
     // 数值零权不再被误判成「重心出包」，同一特征不再被拆成两个。
@@ -217,9 +236,33 @@ private fun affineClosest(pts: List<Vec3>): Projection? {
         if (d > maxDiag) maxDiag = d
         if (d < minDiag) minDiag = d
     }
-    val weightTol = maxOf(WEIGHT_REL, DBL_EPS * (maxDiag / minDiag))
-    val weights = listOf(1.0 - t.sum()) + t.toList()
-    if (weights.any { it < -weightTol }) return null
+    val kappa = maxDiag / minDiag
+    val weightTol = maxOf(WEIGHT_REL, DBL_EPS * kappa)
+    fun weightsOf(t: DoubleArray?): List<Double>? {
+        if (t == null) return null
+        val w = listOf(1.0 - t.sum()) + t.toList()
+        return if (w.all { it >= -weightTol }) w else null
+    }
+    // 常态（归一化行列式 ≥ STABLE_DET_REL）走 812 显式行列式路径，逐位保持既有行为；
+    // 近奇异子集（长细/近共线/近共面）上显式 det 误差放大，改走主元归一消去。
+    val detRel = kotlin.math.abs(gramDet(gram)) / Math.pow(maxEntry, m.toDouble())
+    val oldSol = if (detRel >= STABLE_DET_REL) solve(gram, rhs, singular) else null
+    val oldW = weightsOf(oldSol)
+    val weights: List<Double>
+    val t: DoubleArray
+    if (oldW != null) {
+        weights = oldW
+        t = oldSol!!
+    } else {
+        // 812 显式行列式在长细单纯形上会灾难性抵消（解出垃圾权重被负权窗拒）；
+        // 1368 主元归一消去兜底（主元 < REL_SINGULAR×maxEntry 才判奇异）。
+        val st = solveStable(gram, rhs, pivotSingular) ?: return null
+        weights = weightsOf(st) ?: return null
+        t = st
+    }
+    // 1368：四点仿射无关 ⇒ 仿射包为全空间 R³，距原点最近点恒为原点（权重非负已证原点在
+    // 单纯形内）。直接返回精确原点，避免 t 的舍入经长边放大后把真实穿越读成微小正距离。
+    if (m == 3) return Projection(Vec3.ZERO, weights)
     var q = p0
     for (i in 0 until m) q += edges[i] * t[i]
     return Projection(q, weights)
@@ -251,6 +294,50 @@ private fun solve3(g: Array<DoubleArray>, b: DoubleArray, singular: Double): Dou
     val det = det3(g)
     if (kotlin.math.abs(det) < singular) return null
     return DoubleArray(3) { i -> det3(withColumn(g, i, b)) / det }
+}
+
+/**
+ * 1368：小 Gram 线性组兜底求解（部分主元高斯消去，1–3 元）。
+ * 812 的显式 det/Cramer 在长细单纯形上先算 det 再相除会灾难性抵消（如长边 1e3、
+ * 厚 1e-3 的四面体：Gram 元素 ~1e6、det ~2e-5），权重出垃圾 → 正确子集被丢弃。
+ * 主元阈值 singular = REL_SINGULAR×maxEntry 与矩阵元素同量纲，随形体尺度归一。
+ * >3 元系统显式拒绝（812 防御纵深，单纯形恒 ≤4 点时不可达）。
+ */
+private fun solveStable(g: Array<DoubleArray>, b: DoubleArray, singular: Double): DoubleArray? {
+    val n = b.size
+    if (n < 1 || n > 3) return null
+    val a = Array(n) { g[it].copyOf() }
+    val x = b.copyOf()
+    for (col in 0 until n) {
+        var piv = col
+        for (r in col + 1 until n) {
+            if (kotlin.math.abs(a[r][col]) > kotlin.math.abs(a[piv][col])) piv = r
+        }
+        if (kotlin.math.abs(a[piv][col]) < singular) return null
+        if (piv != col) {
+            val tr = a[piv]; a[piv] = a[col]; a[col] = tr
+            val tb = x[piv]; x[piv] = x[col]; x[col] = tb
+        }
+        for (r in col + 1 until n) {
+            val factor = a[r][col] / a[col][col]
+            for (c in col until n) a[r][c] -= factor * a[col][c]
+            x[r] -= factor * x[col]
+        }
+    }
+    val out = DoubleArray(n)
+    for (i in n - 1 downTo 0) {
+        var s = x[i]
+        for (c in i + 1 until n) s -= a[i][c] * out[c]
+        out[i] = s / a[i][i]
+    }
+    return out
+}
+
+private fun gramDet(g: Array<DoubleArray>): Double = when (g.size) {
+    1 -> g[0][0]
+    2 -> g[0][0] * g[1][1] - g[0][1] * g[1][0]
+    3 -> det3(g)
+    else -> 0.0
 }
 
 private fun det3(g: Array<DoubleArray>): Double =
