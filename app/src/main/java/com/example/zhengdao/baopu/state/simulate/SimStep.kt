@@ -23,6 +23,7 @@ package com.example.zhengdao.baopu.state.simulate
 
 import com.example.zhengdao.baopu.state.anatomy.DeclaredTopologyGraph
 import com.example.zhengdao.baopu.state.anatomy.TopologyRelations
+import com.example.zhengdao.baopu.science.bio.circulation.ErectHemodynamics
 import com.example.zhengdao.baopu.state.carryover.CarryVerdict
 import com.example.zhengdao.baopu.state.carryover.CarryoverChecks
 import com.example.zhengdao.baopu.state.carryover.ResidueItem
@@ -323,20 +324,26 @@ internal object SimStep {
      */
     private fun stagePenile(beat: SimBeat, box: SimBox, ledger: SimLedger) {
         val tick = beat.penile
+        val hemo = beat.hemodynamics?.let { HEMO_PREFIX + ErectHemodynamics.evaluate(it).line() }
         if (tick == null) {
+            if (hemo != null) {
+                box.stage(StageTrace("810/926/731/734/1009 阴茎状态", StageStatus.RAN, "本拍没给阴茎状态｜" + hemo, note = HEMO_NOTE))
+                return
+            }
             box.stage(StageTrace("810/926/731/734/1009 阴茎状态", StageStatus.SKIPPED, "本拍没给阴茎状态"))
             return
         }
         if (tick.erect == null && tick.reflex == null && tick.zone == null &&
             tick.sensitivity == null && tick.vein == null
         ) {
-            box.stage(
-                StageTrace(
-                    "810/926/731/734/1009 阴茎状态", StageStatus.ABSENT, "五件都没给",
-                    note = "absent(pending:810)｜absent(pending:926)｜absent(pending:731)" +
-                        "｜absent(pending:734)｜absent(pending:1009)｜absent(pending:748)",
-                ),
-            )
+            val note = if (hemo == null) {
+                "absent(pending:810)｜absent(pending:926)｜absent(pending:731)" +
+                    "｜absent(pending:734)｜absent(pending:1009)｜absent(pending:748)"
+            } else {
+                "absent(pending:810)｜absent(pending:926)｜absent(pending:731)" +
+                    "｜absent(pending:734)｜absent(pending:1009)｜absent(pending:748)｜" + hemo
+            }
+            box.stage(StageTrace("810/926/731/734/1009 阴茎状态", StageStatus.ABSENT, "五件都没给", note = note))
             return
         }
         val read = SimPenile.read(tick)
@@ -345,10 +352,13 @@ internal object SimStep {
             StageTrace(
                 "810/926/731/734/1009 阴茎状态", StageStatus.RAN, read.line,
                 wrote = read.writes.map { it.level },
-                note = joinNote(read.note, probeNote(tick, read, ledger)),
+                note = joinNote(joinNote(read.note, probeNote(tick, read, ledger)), hemo ?: ""),
             ),
         )
     }
+
+    private const val HEMO_PREFIX = "血流机制(1378)｜"
+    private const val HEMO_NOTE = "1378 血流动力学只作机制输入，不改 810 判定"
 
     /** 810 的角度档与 730/727 已写的垂度对账：没人写过就不写，同档记一致，不同档报冲突。 */
     private fun probeNote(tick: PenileTick, read: PenileRead, ledger: SimLedger): String {

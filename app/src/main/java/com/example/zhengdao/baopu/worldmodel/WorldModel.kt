@@ -23,6 +23,10 @@ import com.example.zhengdao.baopu.agent.RehearsalRunner
 import com.example.zhengdao.baopu.calc.CalcAnswer
 import com.example.zhengdao.baopu.calc.CalcEngine
 import com.example.zhengdao.baopu.state.anatomy.TopologyRelations
+import com.example.zhengdao.baopu.science.bio.circulation.ErectHemodynamics
+import com.example.zhengdao.baopu.science.bio.circulation.HemodynamicInput
+import com.example.zhengdao.baopu.science.bio.circulation.HemodynamicProvenance
+import com.example.zhengdao.baopu.science.bio.circulation.HemodynamicReading
 import com.example.zhengdao.baopu.state.simulate.SceneState
 import com.example.zhengdao.baopu.state.simulate.SimBeat
 import com.example.zhengdao.baopu.state.simulate.SimClock
@@ -75,4 +79,10 @@ internal object WorldModel {
      * state/anatomy/DeclaredTopologyGraph.kt）。不改四口门面语义，只是世界模型多一条只读查询。
      */
     fun anatomy(): TopologyRelations = SimStep.anatomyTopology()
+
+    /** 血流动力学口（1378）：只转发 ErectHemodynamics.evaluate（science/bio/circulation/ErectHemodynamics.kt）。 */
+    fun hemodynamics(input: HemodynamicInput): HemodynamicReading = ErectHemodynamics.evaluate(input)
+
+    /** 血流动力学来源与适用范围：只转发 ErectHemodynamics.PROVENANCE（1378 R3）。 */
+    fun hemodynamicProvenance(): HemodynamicProvenance = ErectHemodynamics.PROVENANCE
 }

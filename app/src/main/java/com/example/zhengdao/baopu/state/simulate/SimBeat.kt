@@ -11,11 +11,13 @@
 //   ③ [SimBeat.flow] 给 806 一次判定、[SimBeat.fluid] 给 780 一步变化
 //   ④ [SimBeat.pose] 给 725 的档、686 的接触档、901 的出口三态、727 的作用力清单
 //   ⑤ [SimBeat.penile] 给 810 的五行表、926 的一次反射、731 的一个区级现值（阴茎状态步）
+//      1378 的 [SimBeat.hemodynamics] 只作机制输入（流入→回流受阻→内压→硬度），不改 810 判定
 //   ⑥ [SimBeat.surface] 给 827/883/728/929/658（1072 仅嵌顿路径触发）的体表与整体输入（1357 新补）
 //   ⑦ [SimBeat.events] 给 835 的事件（本拍新发生的）
 //   ⑧ [SimBeat.carry] 给 825 的一次跳跃（跨场时才有）
 package com.example.zhengdao.baopu.state.simulate
 
+import com.example.zhengdao.baopu.science.bio.circulation.HemodynamicInput
 import com.example.zhengdao.baopu.state.carryover.CarryoverLedger
 import com.example.zhengdao.baopu.state.carryover.JumpTier
 import com.example.zhengdao.baopu.state.carryover.ResidueItem
@@ -89,6 +91,8 @@ internal data class SimBeat(
     val flow: SurfaceFlowClaim? = null,
     val pose: PoseTick? = null,
     val penile: PenileTick? = null,
+    /** 1378 血流动力学 v0 机制输入；只进读数/note，不写 810 的 PENILE_EHS，也不改 868 的时间进程。 */
+    val hemodynamics: HemodynamicInput? = null,
     val surface: SurfaceTick? = null,
     val events: List<CausalEvent> = emptyList(),
     val carry: CarryoverBeat? = null,
