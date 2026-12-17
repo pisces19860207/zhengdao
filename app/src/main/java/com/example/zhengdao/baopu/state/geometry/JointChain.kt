@@ -86,10 +86,14 @@ class JointChain(
                 return ChainPose(states, p, status = KernelStatus.Unsupported, reason = "关节限位非有限数")
             }
             val applied = j.limit.clamp(angles[i])
-            val jointRot = Rot3.fromAxisAngle(j.axis, applied)
+            // 916 G-1：轴角入口走统一契约（薄封装，仍是 915 那条 Rot3.fromAxisAngle 实现）。
+            val jointRot = RotationValidator.fromAxisAngle(j.axis, applied)
                 ?: return ChainPose(states, p, status = KernelStatus.Unsupported, reason = "关节轴或角度无效")
             val nextRot = rot * jointRot
-            val nextP = p + nextRot.times(Vec3(j.lengthCm, 0.0, 0.0))
+            // 916 G-1：连杆末端换算改走统一 Transform3（parentFromChild）。
+            // 旧式 `p + nextRot.times(Vec3(lengthCm,0,0))` 与下式逐位相同——
+            // Transform3.parentFromChild = offset + rotation.times(point)，offset=p、rotation=nextRot。
+            val nextP = Transform3(p, nextRot).parentFromChild(Vec3(j.lengthCm, 0.0, 0.0))
             if (!vec3IsFinite(nextP)) {
                 return ChainPose(states, p, status = KernelStatus.Unsupported, reason = "关节位置溢出")
             }

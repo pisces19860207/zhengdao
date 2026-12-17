@@ -38,12 +38,25 @@ data class PartSpec(
     }
 }
 
-/** 刚体局部变换：世界点 = offset + rotation·localPoint。无缩放。 */
+/**
+ * 刚体局部变换：世界点 = offset + rotation·localPoint。无缩放。
+ *
+ * 916 G-1 改造示范：换算改走统一的 [Transform3]（方向语义 parentFromChild）。
+ * 旧接口签名（offset / rotation / worldPoint / IDENTITY）全部保留，供兼容层调用；
+ * 换算表达式与旧式逐字相同（`offset + rotation.times(local)`），故结果逐位一致。
+ */
 data class LocalTransform(val offset: Vec3, val rotation: Rot3) {
-    fun worldPoint(local: Vec3): Vec3 = offset + rotation.times(local)
+    /** 委托 G-1 统一变换；[Transform3.parentFromChild] 与旧式同表达式，逐位一致。 */
+    fun worldPoint(local: Vec3): Vec3 = Transform3.fromLocal(offset, rotation).parentFromChild(local)
+
+    /** 适配器：本旧接口 → G-1 统一变换（不改数值）。 */
+    fun asTransform3(): Transform3 = Transform3.fromLocal(offset, rotation)
 
     companion object {
         val IDENTITY = LocalTransform(Vec3.ZERO, Rot3.IDENTITY)
+
+        /** 反向适配器：G-1 统一变换 → 本旧接口（不改数值）。 */
+        fun fromTransform3(t: Transform3): LocalTransform = LocalTransform(t.offset, t.rotation)
     }
 }
 

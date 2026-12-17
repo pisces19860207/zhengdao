@@ -31,6 +31,7 @@ import com.example.zhengdao.baopu.state.fluid.FluidBody
 import com.example.zhengdao.baopu.state.geometry.PoseGateState
 import com.example.zhengdao.baopu.state.impact.ForceKind
 import com.example.zhengdao.baopu.state.thermo.ThermoReading
+import com.example.zhengdao.baopu.worldmodel.CoordWiring
 
 /** 一拍的终局：要么推进出一拍，要么当场收口（[Stop.code] 点名是哪一条）。 */
 internal sealed interface StepRun {
@@ -273,11 +274,15 @@ internal object SimStep {
         }
         box.pose = PoseReading(tick.joint, tick.com, tick.contact, tick.gate, tick.violations)
         val poseText = box.pose?.line() ?: "未给"
+        // 916 G-1：坐标契约经推演引擎可达——只读留痕，不落任何维、不改任何档。
+        // 经世界模型门面 CoordWiring 取读数（worldmodel/CoordWiring.kt:22）；确定性纯串。
+        val coordNote = CoordWiring.defaultLine()
         box.stage(
             StageTrace(
                 "655/686/727 姿态受力", StageStatus.RAN,
                 read = poseText + if (hits.isEmpty()) "" else "｜" + hits.joinToString("、"),
                 wrote = writes,
+                note = coordNote,
             ),
         )
     }

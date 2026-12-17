@@ -55,4 +55,10 @@ internal object WorldModel {
         beats: List<SimBeat>,
         maxSteps: Int = SimClock.MAX_STEPS,
     ): SimRun = SimEngine.advance(initial, beats, maxSteps)
+
+    /**
+     * coord 口（916 G-1）：坐标契约的只读回显口，转发 CoordWiring（worldmodel/CoordWiring.kt:22）。
+     * 只读、不改状态、不重写 892 的任何一步；消费方经门面可读 G-1 契约。
+     */
+    fun coord(): String = CoordWiring.identityLine()
 }

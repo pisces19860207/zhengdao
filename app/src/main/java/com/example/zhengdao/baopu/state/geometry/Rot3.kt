@@ -21,7 +21,7 @@ data class Rot3(val ax: Vec3, val ay: Vec3, val az: Vec3) {
 
     fun determinant(): Double = ax.dot(ay.cross(az))
 
-    fun isOrthonormal(tolerance: Double = 1e-9): Boolean =
+    fun isOrthonormal(tolerance: Double = ORTHO_TOL): Boolean =
         tolerance.isFinite() && tolerance >= 0.0 &&
             vec3IsFinite(ax) && vec3IsFinite(ay) && vec3IsFinite(az) &&
             kotlin.math.abs(ax.normSq() - 1.0) <= tolerance &&
@@ -34,6 +34,9 @@ data class Rot3(val ax: Vec3, val ay: Vec3, val az: Vec3) {
 
     companion object {
         val IDENTITY = Rot3(Vec3.UNIT_X, Vec3.UNIT_Y, Vec3.UNIT_Z)
+
+        /** 正交判定默认档（916：既有 1e-9 提取为唯一真相源，供 G-1 契约引用；数值未变）。 */
+        const val ORTHO_TOL = 1e-9
 
         /** 绕单位轴 axis 转 rad（Rodrigues 公式，闭式）；无效轴或角度返回 null。 */
         fun fromAxisAngle(axis: Vec3, rad: Double): Rot3? {
