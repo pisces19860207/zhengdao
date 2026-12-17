@@ -42,6 +42,8 @@ data class GjkResult(
     internal val simplex: List<MinkPoint> = emptyList(),
     val status: KernelStatus = KernelStatus.Success,
     val reason: String? = null,
+    // 第八百四十三批：GJK 命中时最近一次支撑方向（仅作 EPA 相切短路法向的只读诊断，不改收敛）。
+    internal val lastSupportDir: Vec3 = Vec3.UNIT_X,
 ) {
     override fun toString(): String =
         "GjkResult(distanceCm=$distanceCm, witnessA=$witnessA, witnessB=$witnessB, " +
@@ -119,17 +121,20 @@ object Gjk {
         val dupTol = DUP_REL * DUP_REL * scaleLen * scaleLen
         var simplex = listOf(minkSupport(a, b, Vec3.UNIT_X))
         var last = bestFeature(simplex)
+        var lastDir = Vec3.UNIT_X
         var iter = 0
         while (iter < MAX_ITER) {
             iter++
             val f = bestFeature(simplex)
             last = f
-            if (f.point.normSq() <= ZERO_NORM_SQ) return finish(f, simplex, iter, true)
+            if (f.point.normSq() <= ZERO_NORM_SQ) return finish(f, simplex, iter, true, lastDir)
             // 812 加固：全四点特征在精确算术下只在原点位于单纯形内时严格胜出（1368 起
             // affineClosest 对该情形返回原点，由上一行 hit 收口）；此处保留为单纯形不超
             // 四点的防御闸，不再喂新支撑点（>4 点正是越界崩溃的路径）。
-            if (simplex.size == 4 && f.indices.size == 4) return finish(f, simplex, iter, false)
-            val m = minkSupport(a, b, -f.point)
+            if (simplex.size == 4 && f.indices.size == 4) return finish(f, simplex, iter, false, lastDir)
+            val dir = -f.point
+            lastDir = dir
+            val m = minkSupport(a, b, dir)
             val progress = f.point.normSq() - f.point.dot(m.w)
             val stuck = simplex.any { (it.w - m.w).normSq() < dupTol }
             // 1368 收敛判据尺度归一：progress/‖p‖＝距离上界与支撑面下界之差（cm），
@@ -140,10 +145,10 @@ object Gjk {
             } else {
                 REL_EPS * scaleLen * f.point.norm()
             }
-            if (progress <= progressTol || stuck) return finish(f, simplex, iter, false)
+            if (progress <= progressTol || stuck) return finish(f, simplex, iter, false, lastDir)
             simplex = f.indices.map { simplex[it] } + m
         }
-        return finish(last, simplex, iter, false)
+        return finish(last, simplex, iter, false, lastDir)
     }
 
     private fun unsupported(reason: String): GjkResult = GjkResult(
@@ -156,7 +161,13 @@ object Gjk {
         reason = reason,
     )
 
-    private fun finish(f: Feature, simplex: List<MinkPoint>, iter: Int, hit: Boolean): GjkResult {
+    private fun finish(
+        f: Feature,
+        simplex: List<MinkPoint>,
+        iter: Int,
+        hit: Boolean,
+        lastDir: Vec3,
+    ): GjkResult {
         var wa = Vec3.ZERO
         var wb = Vec3.ZERO
         for (k in f.indices.indices) {
@@ -165,7 +176,7 @@ object Gjk {
             wb += p.b * f.weights[k]
         }
         val d = if (hit) 0.0 else f.point.norm()
-        return GjkResult(d, wa, wb, iter, hit, simplex = simplex)
+        return GjkResult(d, wa, wb, iter, hit, simplex = simplex, lastSupportDir = lastDir)
     }
 }
 

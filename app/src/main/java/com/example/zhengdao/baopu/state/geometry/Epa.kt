@@ -118,7 +118,26 @@ object Epa {
         val initial = initialTetra(gjk, a, b)
         val verts = initial.vertices
         if (initial.source == InitialTetraSource.NONE) {
+            // 843 入口短路：GJK 判接触但不存在严格含原点的四面体 ⇒ 原点落在 Minkowski 边界
+            // （相切/贴边），直接返回零深度＋接触法向，不进扩张与选面。
+            // 例外：2 点终端单纯形是线段穿原点，既可能是相切也可能是低于 volumeFloor 的
+            // 亚分辨率浅穿（1035 C01/C02/C09：tiny 球/薄板），必须保持 812 fail-closed 的
+            // Degenerate，不得被短路冒领为 Success。
+            if (gjk.status == KernelStatus.Success && gjk.simplex.size != 2) {
+                return tangentContact(a, b, gjk)
+            }
             return degenerate(0.0, gjk.iterations, "无严格含原点的初始四面体")
+        }
+        if (initial.source == InitialTetraSource.GJK_SIMPLEX &&
+            !originInside(verts.map { it.w }, strict = true)
+        ) {
+            // 843 入口短路：非严格 GJK 四面体（裕度 -1e-12）在相切时也会被收下；
+            // 先确认是否另有严格含原点的候选，没有再按相切拦截，绝不拿贴边四面体选远侧面。
+            val strictPick = strictScanTetra(gjk.simplex, a, b)
+            if (strictPick == null) {
+                if (gjk.status == KernelStatus.Success) return tangentContact(a, b, gjk)
+                return degenerate(0.0, gjk.iterations, "无严格含原点的初始四面体")
+            }
         }
         if (verts.size != 4) return degenerate(0.0, gjk.iterations, "初始四面体顶点不足")
         var poly = Polytope(verts, tetraFaces(verts))
@@ -191,6 +210,50 @@ object Epa {
     private fun closestFaceIndex(faces: List<Face>): Int? =
         faces.indices.minByOrNull { faces[it].dist }
 
+    /** 843 相切/贴边短路：零深度，法向由 GJK 特征候选的最小支撑值选出（不变扩张逻辑）。 */
+    private fun tangentContact(a: ConvexShape, b: ConvexShape, gjk: GjkResult): EpaResult {
+        return EpaResult(0.0, tangentNormal(a, b, gjk), gjk.iterations, status = gjk.status, reason = gjk.reason)
+    }
+
+    /** 候选法向＝GJK 最近支撑方向＋终端单纯形平面法向；取支撑值 h(n)=n·support_C(n) 最小者。 */
+    private fun tangentNormal(a: ConvexShape, b: ConvexShape, gjk: GjkResult): Vec3 {
+        val candidates = ArrayList<Vec3>(16)
+        fun add(v: Vec3) {
+            if (!vec3IsFinite(v)) return
+            val len = v.norm()
+            if (!len.isFinite() || len <= 0.0) return
+            val u = v * (1.0 / len)
+            candidates.add(u)
+            candidates.add(-u)
+        }
+        val s = 1.0 / sqrt(3.0)
+        for (d in listOf(
+            Vec3.UNIT_X, -Vec3.UNIT_X, Vec3.UNIT_Y, -Vec3.UNIT_Y, Vec3.UNIT_Z, -Vec3.UNIT_Z,
+            Vec3(s, s, s), Vec3(s, -s, -s), Vec3(-s, s, -s), Vec3(-s, -s, s),
+        )) {
+            add(d)
+        }
+        add(gjk.lastSupportDir)
+        val w = gjk.simplex.map { it.w }
+        for (i in w.indices) {
+            for (j in i + 1 until w.size) {
+                for (k in j + 1 until w.size) {
+                    add((w[j] - w[i]).cross(w[k] - w[i]))
+                }
+            }
+        }
+        var best = Vec3.UNIT_Y
+        var bestH = Double.POSITIVE_INFINITY
+        for (n in candidates) {
+            val h = n.dot(minkSupport(a, b, n).w)
+            if (h.isFinite() && h < bestH) {
+                bestH = h
+                best = n
+            }
+        }
+        return best
+    }
+
     private fun degenerate(depth: Double, iterations: Int, reason: String): EpaResult = EpaResult(
         depth,
         Vec3.UNIT_Y,
@@ -215,18 +278,31 @@ private fun initialTetra(gjk: GjkResult, a: ConvexShape, b: ConvexShape): Initia
     if (simplex.size == 4 && tetraVolume(simplex) > volFloor && originInside(simplex.map { it.w }, strict = false)) {
         return InitialTetraTrace(simplex, InitialTetraSource.GJK_SIMPLEX)
     }
-    val s = 1.0 / sqrt(3.0)
-    val dirs = listOf(
-        Vec3.UNIT_X, -Vec3.UNIT_X, Vec3.UNIT_Y, -Vec3.UNIT_Y, Vec3.UNIT_Z, -Vec3.UNIT_Z,
-        Vec3(s, s, s), Vec3(s, -s, -s), Vec3(-s, s, -s), Vec3(-s, -s, s),
-    )
-    val candidates = simplex + dirs.map { minkSupport(a, b, it) }
-    val picked = pickTetra(candidates, volFloor)
+    val picked = pickTetra(scanCandidates(simplex, a, b), volFloor)
     return if (picked == null) {
         InitialTetraTrace(emptyList(), InitialTetraSource.NONE)
     } else {
         InitialTetraTrace(picked, InitialTetraSource.STRICT_SCAN)
     }
+}
+
+/** 843 严格候选复核：GJK 单纯形或 10 向扫描中存在严格含原点的四面体才算真穿透。 */
+private fun strictScanTetra(simplex: List<MinkPoint>, a: ConvexShape, b: ConvexShape): List<MinkPoint>? {
+    val volFloor = volumeFloor(a, b)
+    if (simplex.size == 4) {
+        val vol = tetraVolume(simplex)
+        if (vol > volFloor && originInside(simplex.map { it.w }, strict = true)) return simplex
+    }
+    return pickTetra(scanCandidates(simplex, a, b), volFloor)
+}
+
+private fun scanCandidates(simplex: List<MinkPoint>, a: ConvexShape, b: ConvexShape): List<MinkPoint> {
+    val s = 1.0 / sqrt(3.0)
+    val dirs = listOf(
+        Vec3.UNIT_X, -Vec3.UNIT_X, Vec3.UNIT_Y, -Vec3.UNIT_Y, Vec3.UNIT_Z, -Vec3.UNIT_Z,
+        Vec3(s, s, s), Vec3(s, -s, -s), Vec3(-s, s, -s), Vec3(-s, -s, s),
+    )
+    return simplex + dirs.map { minkSupport(a, b, it) }
 }
 
 private fun pickTetra(c: List<MinkPoint>, volFloor: Double): List<MinkPoint>? {

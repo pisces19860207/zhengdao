@@ -26,8 +26,10 @@ class CompoundBaselineSnapshotTest {
             // 2026-11-27 重钉（emit #340 / ci #2189）：915 把内核边界显式化后，既有夹具的输出摘要
             // 有两处**有意的**变化——① 同心等球不再造伪深度（degenerate，depth 0）；
             // ② PoseValidity 对 compound 读数走 status 分支（Unsupported 另有 detail）。
-            // 旧 79f6d858… 是 915 之前的口径；新 71c0a9cc… 与 CI 实测逐字相同（两台机器同值，非漂移）。
-            assertEquals("71c0a9ccca62fa9ea1f1f3628dc0f3c6d0234764187ccb72fc2d79a2b749ddab", digest)
+            // 2026-12-17 重钉（843）：EPA 相切入口短路后 chest/spine 的贴边相切法向由
+            // 错误的 UNIT_Y 修正为 -Y（ContactReading.normal PLUS_Y→MINUS_Y）；深度仍为 0，
+            // 其余行逐字未变。新 63b95f36… 由本机与单测实测得到。
+            assertEquals("63b95f3677b2baa38867d16e9dcfbc4ce411aa28de257a4a4218277be871f329", digest)
         } finally {
             CompoundWiring.detach()
         }
