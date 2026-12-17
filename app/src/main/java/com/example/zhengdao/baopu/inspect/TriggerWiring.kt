@@ -76,6 +76,18 @@ internal object TriggerWiring {
                 BrainReadoutRuntime.contributor,
             )
         }
+        // 第一千三百六十七批 · WorldModel 生产接线（simulate 一条）：世界模型门面第一次有了
+        // 运行期调用者。收工即装配一次，**复用 738 那条多贡献者出口**（与神经读数同一条缝，
+        // 不另开）——simulate 读一拍、出一行 [世界推演]，trace 同时写审计账。旁路、不参与 ran
+        // 计数；读源抛错由 WorldSimRuntime 自己吞成 absent，本行整段再被 safe 兜一层。
+        safe("世界推演") {
+            com.example.zhengdao.baopu.worldmodel.WorldSimRuntime.install(
+                trace = { line -> RunLog.log(line) },
+            )
+            com.example.zhengdao.baopu.calibration.CalibrationWiring.addBodyLine(
+                com.example.zhengdao.baopu.worldmodel.WorldSimRuntime.contributor,
+            )
+        }
         return ran
     }
 
