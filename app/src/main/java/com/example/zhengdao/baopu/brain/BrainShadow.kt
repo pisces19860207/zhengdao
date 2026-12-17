@@ -88,6 +88,11 @@ internal object BrainShadow {
     /**
      * 纯计算入口（无盘、无 IO）：跑一个物类的一轮影子，给三档与帧快照。
      * 测试直接打这里；接线层只经 [onRoundEnd]。
+     *
+     * 828 追加（2026-11-22）：兴奋度档**当前无实现**——原「群体平均膜电位」映射在 LIF 下
+     * 非单调（reason=nonmonotonic_under_LIF），已下线；此处不再调用 MapToTier.arousal，
+     * arousalTier 恒为 0（0 档＝静息/无驱动哨兵，不是一次兴奋度测量）。帧快照仍保留
+     * meanPotential 字段（v=...）供历史复现，但那只是中间量，不进任何兴奋度判定。
      */
     fun runZone(feed: ShadowFeed): ZoneShadow {
         val steps = stepsOf(feed.elapsedMs)
@@ -96,12 +101,15 @@ internal object BrainShadow {
         return ZoneShadow(
             turgorTier = MapToTier.turgor(round.spikeRate),
             adaptTier = MapToTier.adaptation(round.adaptSlope),
-            arousalTier = MapToTier.arousal(round.meanPotential),
+            arousalTier = AROUSAL_NOT_IMPLEMENTED,
             spikeRate = round.spikeRate,
             steps = steps,
             frame = round.frame(),
         )
     }
+
+    /** 828：兴奋度档当前无实现的哨兵值（0 档＝静息/无驱动，非测量值）。 */
+    private const val AROUSAL_NOT_IMPLEMENTED = 0
 
     /** 时长 ⇒ 步数：夹在「至少一窗 20 步」与「定稿上限 1200 步」之间。 */
     fun stepsOf(elapsedMs: Long): Int {
