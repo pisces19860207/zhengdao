@@ -22,10 +22,12 @@ import com.example.zhengdao.baopu.agent.RehearsalReport
 import com.example.zhengdao.baopu.agent.RehearsalRunner
 import com.example.zhengdao.baopu.calc.CalcAnswer
 import com.example.zhengdao.baopu.calc.CalcEngine
+import com.example.zhengdao.baopu.state.anatomy.TopologyRelations
 import com.example.zhengdao.baopu.state.simulate.SceneState
 import com.example.zhengdao.baopu.state.simulate.SimBeat
 import com.example.zhengdao.baopu.state.simulate.SimClock
 import com.example.zhengdao.baopu.state.simulate.SimEngine
+import com.example.zhengdao.baopu.state.simulate.SimStep
 import com.example.zhengdao.baopu.state.simulate.SimRun
 import com.example.zhengdao.baopu.verify.ArtifactVerifier
 import com.example.zhengdao.baopu.verify.Finding
@@ -67,4 +69,10 @@ internal object WorldModel {
      * 转发 SpatialQueryWiring（worldmodel/SpatialQueryWiring.kt:19）。
      */
     fun spatial(): String = SpatialQueryWiring.identityLine()
+
+    /**
+     * anatomy 口：只读转发 918 拓扑（state/simulate/SimStep.kt:anatomyTopology →
+     * state/anatomy/DeclaredTopologyGraph.kt）。不改四口门面语义，只是世界模型多一条只读查询。
+     */
+    fun anatomy(): TopologyRelations = SimStep.anatomyTopology()
 }

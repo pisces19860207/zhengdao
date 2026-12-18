@@ -21,6 +21,8 @@
 //   · 任何一步判红（部件判红／步长不对／同维冲突）**当场收口**，不带着红往下推。
 package com.example.zhengdao.baopu.state.simulate
 
+import com.example.zhengdao.baopu.state.anatomy.DeclaredTopologyGraph
+import com.example.zhengdao.baopu.state.anatomy.TopologyRelations
 import com.example.zhengdao.baopu.state.carryover.CarryVerdict
 import com.example.zhengdao.baopu.state.carryover.CarryoverChecks
 import com.example.zhengdao.baopu.state.carryover.ResidueItem
@@ -538,5 +540,14 @@ internal object SimStep {
 
     /** 部件读数可能多行；trace 一行一 stage，"读"这一格压成一行。 */
     private fun oneLine(text: String): String = text.replace("\n", "；").trim()
+
+    // ── 918 拓扑：只读出口（不进八阶段、不落账）────────────────────────────
+    /**
+     * 把 918 的 [TopologyGraph] 挂到推演引擎的**只读出口**，供世界模型门面读。
+     *
+     * 只做一次只读引用，不改变 [run] 的八段次序、不新增 stage、不写任何 SimLevel：
+     * 拓扑 ≠ 碰撞、形态 ≠ 状态，拓扑不参与档位判定，仅作为可查询的世界模型信息带出。
+     */
+    fun anatomyTopology(): TopologyRelations = DeclaredTopologyGraph.relations
 }
 
