@@ -165,17 +165,17 @@ internal object CalibrationAssembly {
         // 取不到 / 七档没写 ⇒ GenitalShapeFeed 返回 null ⇒ 空表 ⇒ 与没有本单逐字节一致
         // （不编默认身子这条纪律照旧：缺一档就整块不出，不拿中性档凑一行）。
         GenitalShapeRuntime.install({ GenitalShapeFeed.blockOf(current().state) })
-        // ② PhysiologyProvider 的缝在 CalibrationPhysiology.sceneProvider ——【1236 明文决定·2026-12-07】
-        //    「本项目不提供逐场档位」：scene 恒 absent，生产端该缝恒 null，是有意决定，不是欠账。
-        //    理由（1236 已判，详见 1236-交付-2026-12-07.md）：
-        //      · 六类逐场档位＝环境温度/湿度/活动强度/时长/情绪/个体差异，是 658 求解器入参的形状；
-        //        658 已合入，但数据源 660（身体设定）/665/719/711 都不产出这六类逐场值；
-        //      · 卡（1207）只写不逐场变的身份体态，场景声明（1229 SceneSpec 五字段）无「逐场档」字段，
-        //        1229 契约 SceneState 四组（人物/环境/动作/结果）也没有它们的位置——要接就得另开一套，
-        //        违反 1229「不另开一套」口径；
-        //      · 658 自己禁拿合成基线当读数（档位必须带出处＋时点），无真源时编档＝编读数。
-        //    故状态行按事实留"未接入＋前置单"，resetForTest 之外生产零赋值（源码断言钉住）。
-        //    将来若真源出现，须先改 1229 的 SceneSpec/SceneState 立位置、再另单接入，不放宽本决定。
+        // ② PhysiologyProvider 的缝在 CalibrationPhysiology.sceneProvider
+        //    ——【1236 明文决定·2026-12-07；1369 显式放宽·2026-12-17】
+        //    1236 判「无逐场档位真源 ⇒ 生产端恒 null」，并留口：真源出现须另单接入、该决定不放宽，
+        //    除非该单显式改它。本单 1369 即该另单，逐条对账：
+        //      · 真源＝角色卡同目录《生理读数.json》，走 1207/1200 的卡归属与 1167 作用域闸，
+        //        与 1230 的《需要读数.json》同一套管法——卡只当身份锚点，动态档不写进卡内，
+        //        不在 1229 SceneSpec/SceneState 里另开字段、不另造一套场景契约；
+        //      · 六类档位精确匹配 658 档表（不走会夹取的 of()），且必须带 source＋asOf；
+        //      · 缺卡/缺档/越界/无出处一律 null ⇒ 消费者原样留「未接入」，绝不拿 BASELINE 顶上。
+        //    只接这一根既有缝：658 求解器与 722 状态行格式一个字未动。
+        CalibrationPhysiology.sceneProvider = { physioScene() }
         CalibrationWiring.entryProvider = { zones -> entries(zones) }
         CalibrationWiring.notesObserver = { notes -> observe(notes) }
         // ③ FactsProvider：711 索引 / 719 事实片 / 723 变体的取数（只读原文，解析在 738 那侧复用）。
@@ -205,6 +205,14 @@ internal object CalibrationAssembly {
         val rid = roleId()
         return NeedCardSource.reading(root, slug, rid)
     }
+
+    /**
+     * 1369 · 生理真源唯一取数口（被上面那条闭包现读，不进指纹、不缓存——状态逐场变）。
+     * 作品/角色两根缝与 need 同源：无选中角色 ⇒ null，绝不从角色索引里猜第一个。
+     * 取不到 / 六档缺一 / 无出处 ⇒ PhysioCardSource 给 null ⇒ 空表 ⇒ 与没有本单逐字节一致。
+     */
+    private fun physioScene(): PhysioScene? =
+        PhysioCardSource.scene(workspaceProvider?.invoke(), scopeSlug(), roleId())
 
     /** 真源原文：文件不在/读不动 ⇒ 空串（解析端拿到空表，不编条目）。 */
     fun factsJson(name: String): String {
