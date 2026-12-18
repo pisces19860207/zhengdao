@@ -928,11 +928,11 @@
      },
      {
       "file": "app/src/test/java/com/example/zhengdao/baopu/state/cavity/CompoundBaselineSnapshotTest.kt",
-      "line": 50
+      "line": 52
      },
      {
       "file": "app/src/test/java/com/example/zhengdao/baopu/state/cavity/CompoundBaselineSnapshotTest.kt",
-      "line": 58
+      "line": 60
      },
      {
       "file": "app/src/test/java/com/example/zhengdao/baopu/state/cavity/CompoundWiringTest.kt",
@@ -1093,6 +1093,26 @@
       "line": 167
      },
      {
+      "file": "app/src/test/java/com/example/zhengdao/baopu/state/simulate/SimScenarios.kt",
+      "line": 25
+     },
+     {
+      "file": "app/src/test/java/com/example/zhengdao/baopu/state/simulate/SimScenarios.kt",
+      "line": 83
+     },
+     {
+      "file": "app/src/test/java/com/example/zhengdao/baopu/state/simulate/SimScenarios.kt",
+      "line": 96
+     },
+     {
+      "file": "app/src/test/java/com/example/zhengdao/baopu/state/simulate/SimSurfaceTest.kt",
+      "line": 14
+     },
+     {
+      "file": "app/src/test/java/com/example/zhengdao/baopu/state/simulate/SimSurfaceTest.kt",
+      "line": 100
+     },
+     {
       "file": "app/src/test/java/com/example/zhengdao/baopu/state/smell/OdorJudgeTest.kt",
       "line": 3
      },
@@ -1115,18 +1135,6 @@
      {
       "file": "app/src/test/java/com/example/zhengdao/baopu/state/smell/OdorModelTest.kt",
       "line": 3
-     },
-     {
-      "file": "app/src/test/java/com/example/zhengdao/baopu/state/smell/OdorModelTest.kt",
-      "line": 17
-     },
-     {
-      "file": "app/src/test/java/com/example/zhengdao/baopu/state/smell/OdorTextTest.kt",
-      "line": 3
-     },
-     {
-      "file": "app/src/test/java/com/example/zhengdao/baopu/state/smell/OdorTextTest.kt",
-      "line": 18
      }
     ],
     "verdict": "wired",
@@ -1233,6 +1241,64 @@
    },
    {
     "debug_only_refs": [],
+    "file": "app/src/main/java/com/example/zhengdao/baopu/state/geometry/FrameId.kt",
+    "file_mates_wired": true,
+    "kind": "object",
+    "line": 69,
+    "list": "B",
+    "member_scan": [],
+    "member_scan_more": 0,
+    "note": "谁接：**后续装配单**（916 G-1 坐标契约草案，六件全新增；已接生产的是 CoordWiring/WorldModel.coord()/SimStep 只读留痕，本件尚无生产调用）。FrameGraph.validate 迭代 DFS 防环、单根=world（FrameId.kt:69），当前只有 CoordContractTest 在调；谁要用它校验帧图，先在这条欠账上登记。",
+    "package": "com.example.zhengdao.baopu.state.geometry",
+    "proguard_hits": [],
+    "self_file_refs": 0,
+    "symbol": "FrameGraph",
+    "test_refs": [
+     {
+      "file": "app/src/test/java/com/example/zhengdao/baopu/state/geometry/CoordContractTest.kt",
+      "line": 200
+     },
+     {
+      "file": "app/src/test/java/com/example/zhengdao/baopu/state/geometry/CoordContractTest.kt",
+      "line": 212
+     },
+     {
+      "file": "app/src/test/java/com/example/zhengdao/baopu/state/geometry/CoordContractTest.kt",
+      "line": 219
+     }
+    ],
+    "verdict": "wired",
+    "wrapper_scan": []
+   },
+   {
+    "debug_only_refs": [],
+    "file": "app/src/main/java/com/example/zhengdao/baopu/state/geometry/Pose3.kt",
+    "file_mates_wired": true,
+    "kind": "class",
+    "line": 34,
+    "list": "B",
+    "member_scan": [],
+    "member_scan_more": 0,
+    "note": "谁接：**后续装配单**（916 G-1 坐标契约草案；判据② 明写未做全泛型 Point3<TFrame>，用 PointRef(frameId, Vec3)（Pose3.kt:34），热点路径仍 Vec3 + GeometryContext）。当前只有 CoordContractTest 在调；谁要按帧引用坐标点，先在这条欠账上登记。",
+    "package": "com.example.zhengdao.baopu.state.geometry",
+    "proguard_hits": [],
+    "self_file_refs": 0,
+    "symbol": "PointRef",
+    "test_refs": [
+     {
+      "file": "app/src/test/java/com/example/zhengdao/baopu/state/geometry/CoordContractTest.kt",
+      "line": 38
+     },
+     {
+      "file": "app/src/test/java/com/example/zhengdao/baopu/state/geometry/CoordSourceAssertTest.kt",
+      "line": 83
+     }
+    ],
+    "verdict": "wired",
+    "wrapper_scan": []
+   },
+   {
+    "debug_only_refs": [],
     "file": "app/src/main/java/com/example/zhengdao/baopu/state/geometry/TwoBodyCollision.kt",
     "file_mates_wired": true,
     "kind": "object",
@@ -1252,7 +1318,7 @@
      },
      {
       "file": "app/src/test/java/com/example/zhengdao/baopu/state/cavity/CompoundBaselineSnapshotTest.kt",
-      "line": 61
+      "line": 63
      },
      {
       "file": "app/src/test/java/com/example/zhengdao/baopu/state/cavity/CompoundWiringTest.kt",
@@ -1504,6 +1570,10 @@
       "line": 53
      },
      {
+      "file": "app/src/test/java/com/example/zhengdao/baopu/state/motion/ConcavePartsWiringTest.kt",
+      "line": 147
+     },
+     {
       "file": "app/src/test/java/com/example/zhengdao/baopu/state/motion/MotionKeyframesTest.kt",
       "line": 11
      },
@@ -1574,10 +1644,6 @@
      {
       "file": "app/src/test/java/com/example/zhengdao/baopu/state/motion/MotionKeyframesTest.kt",
       "line": 71
-     },
-     {
-      "file": "app/src/test/java/com/example/zhengdao/baopu/state/motion/MotionKeyframesTest.kt",
-      "line": 76
      }
     ],
     "verdict": "wired",
@@ -2538,11 +2604,11 @@
  },
  "summary": {
   "A": 4,
-  "B": 32,
+  "B": 34,
   "C": 3,
   "gates_with_write_path": 6,
-  "not_wired": 30,
-  "production_top_level_public": 1296,
-  "wired": 1260
+  "not_wired": 32,
+  "production_top_level_public": 1308,
+  "wired": 1270
  }
 }
