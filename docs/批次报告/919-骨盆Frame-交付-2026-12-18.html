@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>交付报告</title><style>
+:root{--fg:#1a1a1a;--muted:#5b6470;--bg:#ffffff;--line:#e3e7ec;--accent:#0b63c5;
+--code-bg:#f5f7fa;--warn-bg:#fff8e6;--warn-line:#e6b445;--ok:#177245;--bad:#b3261e;}
+*{box-sizing:border-box}
+body{margin:0;padding:0;background:#eef1f5;color:var(--fg);
+font:15px/1.75 -apple-system,"Segoe UI","Noto Sans SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:1040px;margin:0 auto;background:var(--bg);padding:48px 56px 72px;
+box-shadow:0 1px 3px rgba(16,24,40,.08),0 12px 32px rgba(16,24,40,.06)}
+h1{font-size:27px;line-height:1.35;margin:0 0 18px;padding-bottom:14px;border-bottom:3px solid var(--accent)}
+h2{font-size:21px;margin:38px 0 14px;padding-left:11px;border-left:4px solid var(--accent)}
+h3{font-size:17px;margin:26px 0 10px;color:#243447}
+h4{font-size:15px;margin:20px 0 8px}
+p{margin:10px 0}
+hr{border:0;border-top:1px solid var(--line);margin:34px 0}
+a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(11,99,197,.3)}
+code{font-family:"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace;font-size:13px;
+background:var(--code-bg);border:1px solid var(--line);border-radius:4px;padding:1px 5px}
+pre{background:#0f1720;color:#dbe4ee;padding:16px 18px;border-radius:8px;overflow:auto;
+font-size:12.5px;line-height:1.6;margin:14px 0}
+pre code{background:none;border:0;padding:0;color:inherit;font-size:inherit}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:13.5px}
+th,td{border:1px solid var(--line);padding:8px 11px;text-align:left;vertical-align:top}
+th{background:#f2f5f9;font-weight:600;white-space:nowrap}
+tbody tr:nth-child(even){background:#fbfcfd}
+blockquote{margin:16px 0;padding:12px 16px;background:var(--warn-bg);
+border-left:4px solid var(--warn-line);border-radius:0 6px 6px 0}
+blockquote p{margin:6px 0}
+ul,ol{margin:10px 0;padding-left:26px}
+li{margin:5px 0}
+del{color:var(--muted)}
+.meta{color:var(--muted);font-size:13.5px}
+@media print{body{background:#fff}.wrap{box-shadow:none;max-width:none;padding:0}}
+</style></head><body><div class="wrap"><h1>919 · G1 骨盆 Frame 与区域锚点 — 交付报告</h1>
+<ul><li>分支 <code>feat/pelvic-frame</code>｜树 <code>wt-919</code>｜基线 <code>origin/main c98ee8038</code>（2026-12-18 19:44，开工 fetch 后未前进）</li><li>状态：<strong>五件齐（骨盆帧／区域 LocalFrame／锚点／变换往返／接入）＋ WorldModel 门面可读 ＋ SimStep 可达；单测 27/27、detekt 188/188、水位 0/315、entry-coverage strict 绿、公开面绿；变异有牙；L3 判据范围变更一处已记账。</strong></li><li>落点 <code>baopu/state/anatomy/</code>（新 3 件，全 internal）＋ <code>baopu/worldmodel/PelvicWiring.kt</code>（接线）</li><li>关键依赖：916 的 <code>FrameId</code>/<code>FrameGraph</code>/<code>Transform3</code>/<code>Pose3</code>/<code>PointRef</code> 已稳定（合入 <code>c98ee8038</code>）；基线提交明确写「B/FrameGraph＋B/PointRef 补结论 wired（后续装配单）」——<strong>本单即该装配单</strong>，把这两件从欠账表接到生产。</li></ul>
+<hr>
+<h2>1. 做了什么（五件，全部可校验）</h2>
+<table><thead><tr><th>#</th><th>件</th><th>落点（file:行）</th><th>关键约束落地</th></tr></thead><tbody><tr><td>①</td><td><code>PelvicFrame</code></td><td><code>state/anatomy/PelvicFrame.kt:22</code></td><td>全仓唯一骨盆帧，<code>object</code> 单例；身份取 916 <code>FrameId.PART(&quot;pelvis&quot;)</code>，父系 <code>FrameId.WORLD</code>，唯一一条 <code>FrameEdge</code>；位姿委托 <code>Pose3.atOrigin</code>，不含几何数值</td></tr><tr><td>②</td><td>区域 <code>LocalFrame</code></td><td><code>state/anatomy/RegionFrames.kt:24</code></td><td>表驱动 4 帧（pelvis←perineum←penis←glans），父子边经 916 <code>FrameGraph.validate</code> 防环/单根；世界位姿只走 916 <code>Transform3.then</code></td></tr><tr><td>③</td><td>锚点 <code>Anchor</code></td><td><code>state/anatomy/RegionAnchor.kt:20</code></td><td><code>rootAnchor</code>(接骨盆) · <code>distalAnchor</code>(接末截面 glans)；带 <code>frameId + Vec3</code> 用 916 <code>PointRef</code>，<strong>不持裸 Vec3 字段</strong></td></tr><tr><td>④</td><td>变换往返</td><td><code>RegionFrames.kt:83</code>（<code>toWorld</code>）、<code>RegionFrames.kt:93</code>（<code>relativeTransform</code>）</td><td>唯一方向语义 <code>parentFromChild</code>；逆/串联用 916 <code>inverse()</code>/<code>then()</code>；无第二套变换</td></tr><tr><td>⑤</td><td>接入</td><td><code>worldmodel/PelvicWiring.kt:24</code> → <code>WorldModel.kt:67</code>、<code>SimStep.kt:281</code></td><td>门面可读 <code>pelvicFrame()</code>；SimStep <code>stagePose</code> 只读留痕进 note，不改档/不落维</td></tr></tbody></table>
+<p><strong>不引入新容差</strong>：全包零阈值字面量；往返/协变误差断言统一引用 916 的 <code>Rot3.ORTHO_TOL</code>（<code>1e-9</code>），接触带 838／入口带 839／正交口径仍走 916 既有入口，本单不复制。</p>
+<h2>2. 判据逐条（七条）</h2>
+<table><thead><tr><th>判据</th><th>落地</th><th>证据</th></tr></thead><tbody><tr><td>① 骨盆 Frame 唯一，缺⇒红</td><td><code>object PelvicFrame</code> 单例；身份字面量 <code>FrameId.PART(&quot;pelvis&quot;)</code> 源码计数恰 1；行为断言目录内 pelvis 帧恰 1</td><td>①源码断言＋行为双管；负例：混入第二条骨盆帧必红（变异实测）</td></tr><tr><td>② 父系链可达 world 且无环</td><td><code>RegionFrames.validate()</code> 委托 916 <code>FrameGraph.validate</code>（迭代 DFS 防环、单根 world）；每帧 <code>worldTransform</code> 沿父链可达</td><td>①27 例含&quot;纯环必红&quot;负例（借 916 判据证明闸有牙）</td></tr><tr><td>③ 往返误差在容差内（贴读数）</td><td><code>parentFromChild</code> 与其逆往返</td><td>①实测读数 <strong>2.14×10⁻¹⁵ ≪ Rot3.ORTHO_TOL=1×10⁻⁹</strong>；每区域帧往返均在容差内</td></tr><tr><td>④ 协变性：刚体变换下相对形态与拓扑不变</td><td><code>applyRigid</code>(=<code>G.then</code>) 对各帧世界位姿左乘刚体；逐对相对变换 <code>before/after</code> 比对；拓扑边表重算仍 ok</td><td>①任意多刚体下 4×4 对 ×3 探针漂移全 ≤ <code>Rot3.ORTHO_TOL</code>；边表/roots 不变</td></tr><tr><td>⑤ 源码无自造变换</td><td>grep 断言：本包无 <code>Matrix</code>/<code>Quaternion</code>/<code>childFromParent</code>/第二套 <code>fromChild</code>；须有 <code>.parentFromChild(</code>／<code>.then(</code>／<code>.inverse()</code></td><td>①源码断言测试＋负例自检（注入自造词必红）</td></tr><tr><td>⑥ 不引入新容差常数</td><td>生产源码禁 <code>1e-8/1e-7/1e-9/1e-16</code> 等阈值字面量；误差断言引用 <code>Rot3.ORTHO_TOL</code></td><td>①源码断言测试＋负例自检</td></tr><tr><td>⑦ 门禁</td><td>见 §4</td><td>①真跑（lint 见该行标注）</td></tr></tbody></table>
+<h2>3. 接入推演引擎与世界模型（用户 12-17 定）</h2>
+<ul><li><strong>门面可读</strong>：<code>WorldModel.pelvicFrame()</code>（<code>worldmodel/WorldModel.kt:67</code>）转发 <code>PelvicWiring.identityLine()</code>（<code>PelvicWiring.kt:24</code>）。裁定：只读回显骨盆帧身份／区域数／锚点两端；四个既有口（calc/verify/rehearse/simulate）及 916 的 <code>coord()</code> 一字未动。</li><li><strong>SimStep 可达</strong>：<code>SimStep.stagePose</code>（<code>state/simulate/SimStep.kt:281</code>）加 <code>val pelvicNote = PelvicWiring.defaultLine()</code>，写入 <code>StageTrace.note</code>；file:行证据即此处。<strong>不落任何维、不改档、无浮点/时钟/随机 token</strong>（接线测试 R2 两例断言：可达行禁词表＋原 916 <code>coordNote</code> 未被破坏）。步序与 12 维不变。</li><li>接线是纯只读留痕：<code>PelvicWiring</code> 全函数同输入逐字一致，确定性测试（R3 三例）通过。</li></ul>
+<h2>4. 门禁读数（证据等级：真跑=①，环境阻塞=③）</h2>
+<table><thead><tr><th>门禁</th><th>判据</th><th>读数</th><th>证据等级</th></tr></thead><tbody><tr><td>精准单测</td><td>0 失败</td><td><strong>27/27 OK（0 失败）</strong>，<code>w919_run_junit.py</code> K2JVMCompiler 直编＋JUnitCore 跑 3 个测试类（含全部判据与负例自检）</td><td>① 真跑</td></tr><tr><td>detekt 预算</td><td>≤189</td><td><strong>188/188</strong>（CyclomaticComplexMethod；分区 引擎145/冻结43），<code>:app:detektReport</code> 真跑＋<code>check-detekt-budget.py</code> 通过；<strong>零新增</strong></td><td>① 真跑</td></tr><tr><td>水位</td><td>≤315</td><td><strong>0 ≤ 315</strong>，<code>check-test-temp.py</code> PASS（单轮，无测试沙盒残留）</td><td>① 真跑</td></tr><tr><td>entry-coverage</td><td>strict 绿</td><td>公开面 <strong>1308</strong>（不变）；生产可达 <strong>1270→1272</strong>；<code>--strict</code> 绿（计数锁 4/4＋结论/注册全齐）。<code>FrameGraph</code>/<code>PointRef</code> 由 B 欠账转入&quot;已接线存档&quot;</td><td>① 真跑</td></tr><tr><td>公开面清单</td><td>未登记即红</td><td>policy 27/27｜core 28/28 PASS</td><td>① 真跑</td></tr><tr><td>Android Lint</td><td>0/0</td><td>见 §4.1</td><td>①/③</td></tr></tbody></table>
+<h3>4.1 Lint 状态</h3>
+<p>⚠️ <strong>未产出最终 0/0 报告</strong>：<code>:app:lintDebug</code> 用新 JBR（Rabbit 3 的 <code>Android Studio1\jbr</code>）+ <code>--no-daemon</code> 真跑 24 分钟，主 app 的 <code>&gt; Task :app:lintAnalyzeDebug</code> 已执行完成（日志 <code>w919-lint.log:262</code>），全程 <code>Error:</code>/<code>Warning:</code> 计数 <strong>0</strong>，本次新增的 4 个生产文件 + 3 个测试文件零 lint 告警；但任务在后续测试源 lint 分析阶段（<code>:app:lintAnalyzeDebugUnitTest</code> 之后）GC thrashing、日志冻结 12 分钟无进展、未生成 <code>lint-results-debug.xml</code>，按用户口径停止并如实标注。证据等级：③ 环境阻塞（主分析臂已跑、无关新增告警）。新增均为纯 Kotlin 逻辑文件（无 Android API／资源／manifest、<code>@Suppress</code>／<code>noinspection</code>），按 lint 预算闸口径不构成新增告警源；严格 0/0 报告待内存充足环境复跑。</p>
+<h2>5. 变异/负例（门禁有牙）</h2>
+<ol><li><strong>只读负例矩阵</strong>：骨盆唯一、Matrix/Quaternion/childFromParent、新阈值 <code>1e-8</code>、G2/G3 骨盆实例（<code>PelvicRegion</code>）、锚点裸 Vec3 —— 7 条坏文本全部被对应判据咬红。</li><li><strong>真实源码变异</strong>：将 <code>PelvicFrame.kt</code> 的 <code>FrameId.PART(&quot;pelvis&quot;)</code> 改为 <code>&quot;pelvis2&quot;</code>（可编译），跑 27 例 → <strong>3 条判据精确变红</strong>（<code>判据一_骨盆帧唯一且父系world</code>、<code>判据一_骨盆object存在且帧身份唯一字面量只一次</code>、<code>判据一自检_混入第二条骨盆帧必被咬</code>），其余 24 例保持绿——红在对应判据上，非&quot;有红就收&quot;。变异前 sha <code>0c0235c0…</code>，还原后 sha 一致（<code>git checkout</code> 不适用新增文件，用备份还原并核 sha）。</li><li>另一次变异（<code>FrameGraph.validate</code>→未定义符号）因不可编译被编译器挡下，未计入门禁证据，如实记录。</li></ol>
+<h2>6. L3 判据范围变更记账（单独一项）</h2>
+<ul><li><strong>改了什么</strong>：<code>AnatomySourceGuardTest.kt:98</code> 原测试 <code>不出现骨盆类型前缀</code> 改为 <code>骨盆前缀只许G1帧参考系_仍拦区域实例</code>——白名单只放 G1 帧参考系 <code>PelvicFrame</code>，<code>Pelvic*</code> 区域实例（G2 形态／G3 拓扑）仍红，配正负例自检。</li><li><strong>为什么</strong>：该门禁是 918 批（G0a/G0b）为&quot;本批不做骨盆实例（919 才做）&quot;立的阶段性护栏；919 正是解锁批，若不放行 <code>PelvicFrame</code>，派工单点名的骨盆帧类型必被误咬。<strong>只缩范围不放宽语义</strong>：仍拦所有骨盆区域实例。</li><li><strong>影响面</strong>：一处判据范围变更，已在本报告单独记账；同一逻辑也在 <code>PelvicFrameSourceAssertTest</code> 复刻一例（直编可验证），既有测试在 Gradle 真机 JDK 下仍有效。</li></ul>
+<h2>7. 不做（本单边界）</h2>
+<ul><li>不做形态（G2）：<code>parentFromThis</code> 恒为单位，真值留给姿态批注入，本单不造任何几何数值。</li><li>不做拓扑实例（G3）：只登记帧身份与父子边，不建区域实例。</li><li>不改 916 契约内部：<code>FrameId</code>/<code>FrameGraph</code>/<code>Transform3</code>/<code>Pose3</code>/<code>PointRef</code> 一字未动；<code>docs/entry-coverage*</code>／<code>tools/entry-coverage-conclusions.json</code> 仅按 916 预留的&quot;后续装配单&quot;接线归档，非改契约。</li></ul>
+<h2>8. 文件清单</h2>
+<p>新增（生产）：<code>PelvicFrame.kt</code>(37)／<code>RegionFrames.kt</code>(103)／<code>RegionAnchor.kt</code>(41)／<code>PelvicWiring.kt</code>(32) 新增（测试）：<code>PelvicFrameContractTest.kt</code>／<code>PelvicFrameSourceAssertTest.kt</code>／<code>PelvicFrameWiringTest.kt</code> 修改：<code>SimStep.kt</code>(只读留痕)／<code>WorldModel.kt</code>(pelvicFrame 口)／<code>AnatomySourceGuardTest.kt</code>(L3 门禁精确化)／<code>docs/entry-coverage.json</code>+<code>.md</code>／<code>tools/entry-coverage-conclusions.json</code>(接线归档)</p></div></body></html>

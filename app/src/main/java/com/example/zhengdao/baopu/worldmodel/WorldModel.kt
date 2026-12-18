@@ -102,4 +102,10 @@ internal object WorldModel {
      * 白膜破裂判定表的只读视图：三条前置、五类现象、命名纠正、775 口径。不进八阶段、不写医疗指引。
      */
     fun fracture(): FractureView = SimStep.fractureRupture()
+
+    /**
+     * pelvicFrame 口（919 G1）：骨盆参考系与区域锚点的只读回显口，转发 PelvicWiring（worldmodel/PelvicWiring.kt:25）。
+     * 只读、不改状态、不重写 892 的任何一步；消费方经门面可读 919 帧/锚点契约。
+     */
+    fun pelvicFrame(): String = PelvicWiring.identityLine()
 }
