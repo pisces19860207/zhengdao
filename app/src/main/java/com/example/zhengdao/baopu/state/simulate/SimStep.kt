@@ -30,6 +30,8 @@ import com.example.zhengdao.baopu.state.carryover.ResidueItem
 import com.example.zhengdao.baopu.state.causal.CausalDim
 import com.example.zhengdao.baopu.state.causal.CausalLog
 import com.example.zhengdao.baopu.state.causal.CausalReplay
+import com.example.zhengdao.baopu.state.erect.PremonitionCase
+import com.example.zhengdao.baopu.state.erect.PremonitionChecks
 import com.example.zhengdao.baopu.state.fluid.FluidBody
 import com.example.zhengdao.baopu.state.geometry.PoseGateState
 import com.example.zhengdao.baopu.state.impact.ForceKind
@@ -559,5 +561,15 @@ internal object SimStep {
      * 拓扑 ≠ 碰撞、形态 ≠ 状态，拓扑不参与档位判定，仅作为可查询的世界模型信息带出。
      */
     fun anatomyTopology(): TopologyRelations = DeclaredTopologyGraph.relations
+
+    // ── 1022 射精前兆三征：只读出口（不进八阶段、不落账）────────────────────
+    /**
+     * 把 1022 的射精前兆三征（signs＋inference 两栏与判据）挂到推演引擎的**只读出口**，
+     * 供世界模型门面读（WorldModel.kt:semenPremonition 转发本函数）。
+     *
+     * 只做一次只读调用 [PremonitionChecks.sceneLine]，不改变 [run] 的八段次序、
+     * 不新增 stage、不写任何 SimLevel；前兆三征是可选征象，不参与射精是否发生的判定。
+     */
+    fun semenPremonition(c: PremonitionCase): String = PremonitionChecks.sceneLine(c)
 }
 

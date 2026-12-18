@@ -23,6 +23,7 @@ import com.example.zhengdao.baopu.agent.RehearsalRunner
 import com.example.zhengdao.baopu.calc.CalcAnswer
 import com.example.zhengdao.baopu.calc.CalcEngine
 import com.example.zhengdao.baopu.state.anatomy.TopologyRelations
+import com.example.zhengdao.baopu.state.erect.PremonitionCase
 import com.example.zhengdao.baopu.science.bio.circulation.ErectHemodynamics
 import com.example.zhengdao.baopu.science.bio.circulation.HemodynamicInput
 import com.example.zhengdao.baopu.science.bio.circulation.HemodynamicProvenance
@@ -85,4 +86,11 @@ internal object WorldModel {
 
     /** 血流动力学来源与适用范围：只转发 ErectHemodynamics.PROVENANCE（1378 R3）。 */
     fun hemodynamicProvenance(): HemodynamicProvenance = ErectHemodynamics.PROVENANCE
+
+    /**
+     * semenPremonition 口（1022）：射精前兆三征只读转发，
+     * 转发 SimStep.semenPremonition（state/simulate/SimStep.kt:semenPremonition → PremonitionChecks.sceneLine）。
+     * 只读查询，不改四口门面语义，不进八阶段；signs＋inference 两栏由 PremonitionCase.render 出。
+     */
+    fun semenPremonition(c: PremonitionCase): String = SimStep.semenPremonition(c)
 }

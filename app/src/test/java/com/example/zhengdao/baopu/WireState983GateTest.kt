@@ -73,6 +73,77 @@ private val facilityFiles = mapOf(
         "frame" to "f6a03465c9b0598d55bc30b9b058ced0136742edd8432daa45dee3ff31a0c5e6",
     )
 
+    /**
+     * 1020 · 设施新增文件登记（facilityAdditions）。
+     *
+     * 983 改成显式名单后「新增文件不再触发哈希红」，后批新增件一度无人登记；
+     * 1020 要求：新增的 .kt 必须逐条登记 文件＋批次＋谁用/为什么（用途），
+     * 未登记的新增 ⇒ 红（G4），登记了但文件不见了 ⇒ 也红。
+     * 既有 [facilityFiles] 名单与 [facilityHash] 钉值一字未动。
+     */
+    private data class FacilityAddition(val file: String, val batch: String, val purpose: String)
+
+    private val facilityAdditions: Map<String, List<FacilityAddition>> = mapOf(
+        "anatomy" to listOf(
+            FacilityAddition("DeclaredTopologyGraph.kt", "1376", "918 TopologyGraph 实现；WorldModel.anatomy／SimStep.anatomyTopology 只读出口"),
+        ),
+        "erect" to listOf(
+            FacilityAddition("DynamicsChecks.kt", "868", "下体动态四维判据（DynamicsChecks.all／sceneLine）"),
+            FacilityAddition("DynamicsGrades.kt", "868", "下体动态八套枚举（起速／维持／消退／半硬态等）"),
+            FacilityAddition("DynamicsGuard.kt", "868", "下体动态包自有闸"),
+            FacilityAddition("DynamicsReading.kt", "868", "下体动态读数（三源／回落／两段落）"),
+            FacilityAddition("DynamicsSheet.kt", "868", "下体动态四维表与整张单"),
+            FacilityAddition("DynamicsSource.kt", "868", "下体动态口径常量"),
+            FacilityAddition("PremonitionChecks.kt", "1022", "射精前兆三征判据 P1'–P12；SimStep.semenPremonition／WorldModel.semenPremonition 只读出口调用"),
+            FacilityAddition("PremonitionGrades.kt", "1022", "射精前兆档位：三征三值／呼吸四档／肌肉绷四区四档／渗液四档／射精类型／流精场景／四类液体事件"),
+            FacilityAddition("PremonitionGuard.kt", "1022", "射精前兆包自有闸（确定结论／未知折成未见／渗稠合并／液体替换／数值／医学）"),
+            FacilityAddition("PremonitionReading.kt", "1022", "射精前兆读数：三征独立三值＋类型维度＋oozeEvent 独立轴"),
+            FacilityAddition("PremonitionSheet.kt", "1022", "射精前兆两栏输出（signs＋inference）与整张单"),
+            FacilityAddition("PremonitionSource.kt", "1022", "射精前兆口径常量与 730 节拍对齐（BreathCadence730）"),
+        ),
+        "frame" to listOf(
+            FacilityAddition("SkeletonCatalog.kt", "900", "骨架三层：点→段→关节目录"),
+            FacilityAddition("SkeletonChecks.kt", "900", "骨架三层判据"),
+            FacilityAddition("SkeletonGrades.kt", "900", "骨架三层档位"),
+            FacilityAddition("SkeletonGuard.kt", "900", "骨架三层自有闸"),
+        ),
+    )
+
+    private fun diskFacilityFiles(): Map<String, Set<String>> = facilityHash.keys.associateWith { name ->
+        val dir = path("app/src/main/java/com/example/zhengdao/baopu/state/$name")
+        dir.listFiles().orEmpty()
+            .filter { it.isFile && it.extension == "kt" }
+            .map { it.name }
+            .toSet()
+    }
+
+    /** G4：新增文件必须按 1020 登记；未登记、撞名单、缺批次/用途、登记后失踪都红。 */
+    private fun additionErrors(
+        actual: Map<String, Set<String>>,
+        existing: Map<String, List<String>>,
+        additions: Map<String, List<FacilityAddition>>,
+    ): List<Err> {
+        val out = mutableListOf<Err>()
+        facilityHash.keys.forEach { name ->
+            val listed = existing[name].orEmpty().toSet()
+            val adds = additions[name].orEmpty()
+            val addFiles = adds.map { it.file }
+            val dup = addFiles.groupingBy { it }.eachCount().filter { it.value > 1 }.keys
+            if (dup.isNotEmpty()) out += Err(name, "G4", "新增登记重复：$dup")
+            adds.forEach { a ->
+                if (a.file in listed) out += Err(name, "G4", "新增登记撞既有名单：${a.file}")
+                if (a.batch.isBlank() || a.purpose.isBlank()) {
+                    out += Err(name, "G4", "新增登记缺批次或用途：${a.file}")
+                }
+            }
+            val extra = actual[name].orEmpty() - listed - addFiles.toSet()
+            if (extra.isNotEmpty()) out += Err(name, "G4", "新增未登记文件：$extra")
+            val missing = addFiles.toSet() - actual[name].orEmpty()
+            if (missing.isNotEmpty()) out += Err(name, "G4", "已登记新增文件不见了：$missing")
+        }
+        return out
+    }
+
     private fun root(): File {
         val marker = "app/src/main/java/com/example/zhengdao/baopu"
         var dir = File(".").absoluteFile
@@ -159,6 +230,7 @@ private fun realHashes(): Map<String, String> = facilityHash.keys.associateWith 
         facilityHash.forEach { (name, expected) ->
             if (hashes[name] != expected) out += Err(name, "Z3", "被接设施源码指纹变了（$expected → ${hashes[name]}）")
         }
+        out += additionErrors(diskFacilityFiles(), facilityFiles, facilityAdditions)
         return out
     }
 
@@ -209,5 +281,36 @@ private fun realHashes(): Map<String, String> = facilityHash.keys.associateWith 
         sources[s3] = sources[s3]!!.replace(viewCall, "")
         val errors = audit(sources, realHashes())
         assertTrue("F4 必须红在 viewframe/Z5：$errors", errors.any { it.site == "viewframe" && it.code == "Z5" })
+    }
+
+    // ── 1020 / G4：设施新增文件登记 ─────────────────────────────────
+
+    @Test
+    fun `G4_新增文件已按1020登记_GREEN`() {
+        val errors = additionErrors(diskFacilityFiles(), facilityFiles, facilityAdditions)
+        assertTrue("G4 应全绿，实得：$errors", errors.isEmpty())
+    }
+
+    @Test
+    fun `G4负例_未登记新文件_RED`() {
+        val actual = diskFacilityFiles().toMutableMap()
+        actual["erect"] = actual.getValue("erect") + "SneakyNew.kt"
+        val errors = additionErrors(actual, facilityFiles, facilityAdditions)
+        assertTrue("未登记新文件必须红在 erect/G4：$errors", errors.any { it.site == "erect" && it.code == "G4" && it.detail.contains("SneakyNew.kt") })
+    }
+
+    @Test
+    fun `G4负例_登记文件不见了_RED`() {
+        val actual = diskFacilityFiles().toMutableMap()
+        actual["erect"] = actual.getValue("erect") - "PremonitionGuard.kt"
+        val errors = additionErrors(actual, facilityFiles, facilityAdditions)
+        assertTrue("登记后失踪必须红在 erect/G4：$errors", errors.any { it.site == "erect" && it.code == "G4" && it.detail.contains("PremonitionGuard.kt") })
+    }
+
+    @Test
+    fun `G4负例_缺批次或用途_RED`() {
+        val bad = mapOf("erect" to listOf(FacilityAddition("PremonitionGuard.kt", "", "")))
+        val errors = additionErrors(diskFacilityFiles(), facilityFiles, bad)
+        assertTrue("缺批次或用途必须红：$errors", errors.count { it.site == "erect" && it.code == "G4" } >= 2)
     }
 }
