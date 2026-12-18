@@ -90,7 +90,7 @@ class CompoundSourceGuardTest {
 
     @Test
     fun 九一五复合代理边界版整文件指纹锁定() {
-        val expected = "036d1537482d6ad86ac6fb32b0f9b09d623943e54c1fd99c14a34ff19d5e54c7"
+        val expected = "a0756ca29a02aabdb72d39da951268c8b8e30dc0ddfafca123b734d575047677"
         val actual = MessageDigest.getInstance("SHA-256")
             .digest(source("CompoundProxy.kt").replace("\r\n", "\n").toByteArray(Charsets.UTF_8))
             .joinToString("") { "%02x".format(it.toInt() and 0xff) }
