@@ -11,9 +11,11 @@
 //   verify   → verify/ArtifactVerifier.kt:48    ArtifactVerifier.check
 //   rehearse → agent/RehearsalRunner.kt:63      RehearsalRunner.run
 //   simulate → state/simulate/SimEngine.kt:39   SimEngine.advance（892 唯一推演口）
+//   fracture → state/simulate/SimStep.kt:fractureRupture  （910 白膜破裂判定表只读口，第五口）
 //
 // 边界：本件不写任何判定、不重排阶段、不加减系数；simulate 只转发 892.advance，
 // 1347/1357/835/825 的调度都在 892 的 SimStep 里，门面不重复一遍。
+// 910 的 fracture 口只转发只读出口，不进八阶段、不写医疗指引（正反两侧都不写）。
 package com.example.zhengdao.baopu.worldmodel
 
 import com.example.zhengdao.baopu.agent.EnvReading
@@ -28,12 +30,14 @@ import com.example.zhengdao.baopu.science.bio.circulation.ErectHemodynamics
 import com.example.zhengdao.baopu.science.bio.circulation.HemodynamicInput
 import com.example.zhengdao.baopu.science.bio.circulation.HemodynamicProvenance
 import com.example.zhengdao.baopu.science.bio.circulation.HemodynamicReading
+import com.example.zhengdao.baopu.state.impact.FractureView
 import com.example.zhengdao.baopu.state.simulate.SceneState
 import com.example.zhengdao.baopu.state.simulate.SimBeat
 import com.example.zhengdao.baopu.state.simulate.SimClock
 import com.example.zhengdao.baopu.state.simulate.SimEngine
 import com.example.zhengdao.baopu.state.simulate.SimStep
 import com.example.zhengdao.baopu.state.simulate.SimRun
+import com.example.zhengdao.baopu.state.simulate.SimStep
 import com.example.zhengdao.baopu.verify.ArtifactVerifier
 import com.example.zhengdao.baopu.verify.Finding
 import java.io.File
@@ -93,4 +97,10 @@ internal object WorldModel {
      * 只读查询，不改四口门面语义，不进八阶段；signs＋inference 两栏由 PremonitionCase.render 出。
      */
     fun semenPremonition(c: PremonitionCase): String = SimStep.semenPremonition(c)
+
+    /**
+     * fracture 口（910）：只转发 SimStep.fractureRupture()（state/simulate/SimStep.kt:fractureRupture）。
+     * 白膜破裂判定表的只读视图：三条前置、五类现象、命名纠正、775 口径。不进八阶段、不写医疗指引。
+     */
+    fun fracture(): FractureView = SimStep.fractureRupture()
 }

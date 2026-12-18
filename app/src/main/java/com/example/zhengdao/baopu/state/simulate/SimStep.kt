@@ -34,7 +34,9 @@ import com.example.zhengdao.baopu.state.erect.PremonitionCase
 import com.example.zhengdao.baopu.state.erect.PremonitionChecks
 import com.example.zhengdao.baopu.state.fluid.FluidBody
 import com.example.zhengdao.baopu.state.geometry.PoseGateState
+import com.example.zhengdao.baopu.state.impact.FRACTURE_READ
 import com.example.zhengdao.baopu.state.impact.ForceKind
+import com.example.zhengdao.baopu.state.impact.FractureView
 import com.example.zhengdao.baopu.state.thermo.ThermoReading
 import com.example.zhengdao.baopu.worldmodel.CoordWiring
 import com.example.zhengdao.baopu.worldmodel.SpatialQueryWiring
@@ -571,5 +573,16 @@ internal object SimStep {
      * 不新增 stage、不写任何 SimLevel；前兆三征是可选征象，不参与射精是否发生的判定。
      */
     fun semenPremonition(c: PremonitionCase): String = PremonitionChecks.sceneLine(c)
+
+    // ── 只读出口（910，不进八阶段） ──────────────────────────────────────
+
+    /**
+     * 第九百一十批 · 白膜破裂判定表的只读出口（不进八阶段、不落任何维）。
+     *
+     * 真读 [FRACTURE_READ] 那一份表快照，不自己拼表、不造硬度、不写医疗指引。
+     * 门面 WorldModel.fracture() 只转发本出口（state/simulate/SimStep.kt:fractureRupture），
+     * 三处取同一份引用。推演八阶段不因这条只读出口多落一条 stage。
+     */
+    fun fractureRupture(): FractureView = FRACTURE_READ
 }
 
