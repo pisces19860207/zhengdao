@@ -32,6 +32,7 @@ import com.example.zhengdao.baopu.science.bio.circulation.HemodynamicProvenance
 import com.example.zhengdao.baopu.science.bio.circulation.HemodynamicReading
 import com.example.zhengdao.baopu.state.impact.FractureView
 import com.example.zhengdao.baopu.state.bodyparts.WeightMassView
+import com.example.zhengdao.baopu.state.ejaculation.EjaculationChainSpec
 import com.example.zhengdao.baopu.state.simulate.SceneState
 import com.example.zhengdao.baopu.state.simulate.SimBeat
 import com.example.zhengdao.baopu.state.simulate.SimClock
@@ -116,4 +117,9 @@ internal object WorldModel {
      * 不进八阶段、不重写档位表、不做任何推导；消费方经门面可读三件各自的四档闭集。
      */
     fun weightMassVolume(): WeightMassView = SimStep.weightMassVolume()
+    /**
+     * ejaculation 口：只读转发 1419 射精链（state/simulate/SimStep.kt:ejaculationChain →
+     * state/ejaculation/EjaculationChain.kt）。不改四口门面语义，只是世界模型多一条只读查询。
+     */
+    fun ejaculation(): EjaculationChainSpec = SimStep.ejaculationChain()
 }

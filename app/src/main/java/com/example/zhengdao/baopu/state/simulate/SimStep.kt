@@ -34,6 +34,8 @@ import com.example.zhengdao.baopu.state.causal.CausalLog
 import com.example.zhengdao.baopu.state.causal.CausalReplay
 import com.example.zhengdao.baopu.state.erect.PremonitionCase
 import com.example.zhengdao.baopu.state.erect.PremonitionChecks
+import com.example.zhengdao.baopu.state.ejaculation.EjaculationChain
+import com.example.zhengdao.baopu.state.ejaculation.EjaculationChainSpec
 import com.example.zhengdao.baopu.state.fluid.FluidBody
 import com.example.zhengdao.baopu.state.geometry.PoseGateState
 import com.example.zhengdao.baopu.state.impact.FRACTURE_READ
@@ -597,5 +599,14 @@ internal object SimStep {
      * 三处取同一份引用。推演八阶段不因这条只读出口多落一条 stage。
      */
     fun fractureRupture(): FractureView = FRACTURE_READ
+    // ── 1419 射精链：只读出口（不进八阶段、不落账）────────────────────────────
+    /**
+     * 把 1419 射精链规格挂到推演引擎的**只读出口**，供世界模型门面读。
+     *
+     * 只做一次只读引用，不改变 [run] 的八段次序、不新增 stage、不写任何 SimLevel：
+     * 射精链独立于硬度/节拍/液体档，不参与既有档位判定，仅作为可查询信息带出。
+     * 真源：state/ejaculation/EjaculationChain.kt。
+     */
+    fun ejaculationChain(): EjaculationChainSpec = EjaculationChain.spec()
 }
 
