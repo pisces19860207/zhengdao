@@ -32,20 +32,22 @@ class SpatialQuerySourceAssertTest {
         }
 
     private fun sha256(text: String): String =
-        MessageDigest.getInstance("SHA-256").digest(text.toByteArray(Charsets.UTF_8))
+        MessageDigest.getInstance("SHA-256").digest(text.replace("\r\n", "\n").toByteArray(Charsets.UTF_8))
             .joinToString("") { "%02x".format(it) }
 
     // ── ④ 现有 GJK/EPA 适配不改公开语义：内核文件 SHA256 锁 ──────────
 
     @Test
     fun `判据四_655内核三文件SHA256未改_适配层只翻译`() {
+        // 1368/843 已改 Gjk.kt / Epa.kt（非 917 改）；917 自己未动 655 内核。
+        // 合并后按 LF 归一哈希重钉（sha256 先 CRLF→LF：Windows 本机与 Linux CI 同一指纹）。
         val expected = mapOf(
             "src/main/java/com/example/zhengdao/baopu/state/geometry/Gjk.kt" to
-                "4e44d54a5751a117433f45a798d8fa3482aefffb0fdd725d121ba4b9935c1aa7",
+                "15f1aae549077dbc2c64529a46d4ac0d10edabdeb679e98261ba237c6a3f78a6",
             "src/main/java/com/example/zhengdao/baopu/state/geometry/Epa.kt" to
-                "fb7ac2f75592815566081b1a2b371ed8b7b6114eaa05046b78c0cc3e3e47906d",
+                "76c9d967c1795edb4b6d0165e8a69ad183f014febeeb14ac9ca4f882704bdec3",
             "src/main/java/com/example/zhengdao/baopu/state/geometry/Shapes.kt" to
-                "2ca479fb37f0d9f5da514ca67a8938c64f381c7eef23824d75798c9106a96358",
+                "619c9af044a92c1006668963ee30257079e7aa3ce15405de93357ff30071b7ef",
         )
         expected.forEach { (rel, hash) ->
             assertEquals("$rel 不得被 917 改动", hash, sha256(src(rel)))
