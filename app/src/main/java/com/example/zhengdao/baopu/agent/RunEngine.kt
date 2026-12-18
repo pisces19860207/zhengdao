@@ -1645,7 +1645,21 @@ internal class RunEngine(
         // 免打扰弹卡闸（330 接线）：整组一起判——压就整组压（补问时整组原样重递），不许拆一半。
         if (quietDefer(req)) return null
         drainQuietQueue()
-        return askGroupRaw(req)
+        // 第一千四百零一批：过完两道闸、临出卡之前问一次画像排序桥（1401 的生产调用点）。
+        // 放在闸之后：压掉的卡没有排序这回事；放在拆卡之前：卡序即出序（与 406 排序建议同位）。
+        // 免打扰授权与"队列正忙"两个真读数都不在场 ⇒ 原卡递进去，与接线前逐字相同。
+        return askGroupRaw(orderProfileOptions(req))
+    }
+
+    /**
+     * 1401 · SNN 选项排序的引擎侧落点（只换一张卡里选项的先后，集合／答案键／必答不动，
+     * 不进右相三态、不改两道闸的结论）。留痕一行进 RunLog，真机可取证。
+     */
+    private fun orderProfileOptions(req: AskUserRequest): AskUserRequest {
+        val now = clock.nowMillis()
+        val ordered = ProfileAskBridge.orderBeforeShow(req, quietGrant, quietShape(now), now)
+        ordered.trace?.let { log(it) }
+        return ordered.request
     }
 
     /** 问题形状 ⇒ 档感重量（406 排序建议的输入；只看形状不看内容）。 */
