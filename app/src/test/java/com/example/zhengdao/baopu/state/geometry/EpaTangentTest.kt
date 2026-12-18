@@ -75,7 +75,18 @@ class EpaTangentTest {
         val b = Capsule(axis * shift + off, axis * (shift + l2) + off, r2)
         val gjk = Gjk.distance(a, b)
         val trace = Epa.initialTetraTrace(a, b)
-        assertEquals("该构型修前落在 GJK_SIMPLEX 非严格分支", InitialTetraSource.GJK_SIMPLEX, trace.source)
+        // 1368 合并后（GJK 收敛判据尺度归一）：该构型的 GJK 终态变了——直接判相交
+        // （intersecting=true, distanceCm=0.0, iterations=23, simplex=4），initialTetra 因四面体
+        // 体积不过 volumeFloor 给 NONE ⇒ 走 843 入口的**第一段**相切短路（tangentContact），
+        // 不再走修前那条 GJK_SIMPLEX 非严格分支。
+        assertTrue("1368 后 GJK 直接判接触", gjk.intersecting)
+        assertEquals("1368 后 GJK 距离为 0", 0.0, gjk.distanceCm, 0.0)
+        assertEquals(
+            "1368 后该构型落在 NONE 相切短路（旧时是 GJK_SIMPLEX 非严格分支）",
+            InitialTetraSource.NONE,
+            trace.source,
+        )
+        assertTrue("NONE 短路不带初始四面体", trace.vertices.isEmpty())
         val e = Epa.penetration(a, b)
         assertNotNull("idx=74 相切构型 EPA 不得返回 null", e)
         assertTrue("修前此处为 1.010269 假深度，修后须≤EPS_CONTACT: ${e!!.depthCm}", e.depthCm <= epsContact)
