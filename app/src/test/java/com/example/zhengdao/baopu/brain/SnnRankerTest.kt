@@ -69,7 +69,7 @@ class SnnRankerTest {
         val input = listOf(candidate("a", 1, 1, 1))
         SnnRanker.requireSameSet(
             input,
-            listOf(RankedCandidate(candidate("b", 1, 1, 1), RankFiring(0, 0, 0), 0, "")),
+            listOf(RankedCandidate(candidate("b", 1, 1, 1), RankFiring(0, 0), 0, "")),
         )
     }
 
@@ -117,15 +117,14 @@ class SnnRankerTest {
         val out = SnnRanker.rank(input, scene, enabled = true)
         for (item in out.ordered) {
             assertTrue("理由必须列出放电档：${item.reason}", item.reason.contains("放电档="))
-            assertTrue("理由必须列出兴奋档：${item.reason}", item.reason.contains("兴奋档="))
             assertTrue("理由必须列出适应档：${item.reason}", item.reason.contains("适应档="))
+            assertFalse("已作废的兴奋档不得再出现在理由：${item.reason}", item.reason.contains("兴奋档"))
             assertFalse("不许出现权重数值字样：${item.reason}", item.reason.contains("权重"))
             assertFalse("不许出现百分号：${item.reason}", item.reason.contains("%"))
             assertFalse("不许出现小数权重：${item.reason}", Regex("\\d+\\.\\d+").containsMatchIn(item.reason))
             assertTrue(
                 "档位必须落在 0..3：${item.firing}",
-                item.firing.turgorTier in 0..3 && item.firing.adaptTier in 0..3 &&
-                    item.firing.arousalTier in 0..3,
+                item.firing.turgorTier in 0..3 && item.firing.adaptTier in 0..3,
             )
         }
         val fired = out.ordered.first()
@@ -221,10 +220,67 @@ class SnnRankerTest {
             val snn = SnnRanker.rank(case.candidates, case.scene, enabled = true)
             println("SNN-RANK case$i rule=$rule snn=${snn.ids()} reason=" + snn.ordered.joinToString("; ") {
                 "${it.candidate.id}:" + SnnRanker.stimulusTier(it.candidate, case.scene) + "/" +
-                    "t${it.firing.turgorTier}a${it.firing.arousalTier}d${it.firing.adaptTier}"
+                    "t${it.firing.turgorTier}d${it.firing.adaptTier}"
             })
         }
         assertTrue("一致率必须 ≥0.80，实为 $avg（各例 $rates）", avg >= 0.80)
+    }
+
+    // ── ⑥附：1400 排序键＝放电档降序 → 适应档降序 → 原序（兴奋度档已作废移除） ──
+    @Test
+    fun `排序键_比较器按放电档降序再适应档降序_同档按原序`() {
+        fun item(id: String, turgor: Int, adapt: Int, index: Int) = RankedCandidate(
+            candidate(id, 0, 0, 0),
+            RankFiring(turgor, adapt),
+            index,
+            "",
+        )
+        val input = listOf(
+            item("a", 2, 1, 0),
+            item("b", 2, 3, 1),
+            item("c", 3, 0, 2),
+            item("d", 2, 3, 3),
+            item("e", 1, 3, 4),
+        )
+        assertEquals(
+            "放电档降序→同放电档按适应档降序→同两档按原序",
+            listOf("c", "b", "d", "a", "e"),
+            input.sortedWith(SnnRanker.RANK_ORDER).map { it.candidate.id },
+        )
+    }
+
+    @Test
+    fun `排序键_实测排序与明示比较器一致且同档保持原序`() {
+        var sameBoth = 0
+        var adaptDecided = 0
+        for (case in fixtures) {
+            val out = SnnRanker.rank(case.candidates, case.scene, enabled = true)
+            val expected = case.candidates.mapIndexed { index, c ->
+                Triple(c, SnnRanker.firingOf(c, case.scene), index)
+            }.sortedWith(
+                compareByDescending<Triple<RankCandidate, RankFiring, Int>> { it.second.turgorTier }
+                    .thenByDescending { it.second.adaptTier }
+                    .thenBy { it.third },
+            ).map { it.first.id }
+            assertEquals("排序必须等价于 放电档降序→适应档降序→原序：$case", expected, out.ids())
+            val ordered = out.ordered
+            for (i in 0 until ordered.size - 1) {
+                val a = ordered[i]
+                val b = ordered[i + 1]
+                assertTrue("放电档不得升序", a.firing.turgorTier >= b.firing.turgorTier)
+                if (a.firing.turgorTier == b.firing.turgorTier) {
+                    assertTrue("同放电档时适应档不得升序", a.firing.adaptTier >= b.firing.adaptTier)
+                    if (a.firing.adaptTier == b.firing.adaptTier) {
+                        assertTrue("同两档时必须保持原序", a.originalIndex < b.originalIndex)
+                        sameBoth += 1
+                    } else {
+                        adaptDecided += 1
+                    }
+                }
+            }
+        }
+        println("SNN-RANK order-key adaptDecided=$adaptDecided sameBoth=$sameBoth")
+        assertTrue("至少要有同放电档同适应档的稳定原序对（否则稳定键没测到）", sameBoth > 0)
     }
 
     @Test
@@ -279,6 +335,8 @@ class SnnRankerTest {
         assertTrue("必须有 values冲突 段：$why", why.contains("values冲突：未决（家庭）"))
         assertTrue("必须有 state高压 段：$why", why.contains("state高压：是（高压）"))
         assertTrue("必须有 SNN优先级 段：$why", why.contains("SNN优先级：放电档="))
+        assertTrue("SNN优先级 段必须含适应档：$why", why.contains("适应档="))
+        assertFalse("已作废的兴奋档不得再出现在 why：$why", why.contains("兴奋档"))
         val iVal = why.indexOf("values冲突：")
         val iState = why.indexOf("state高压：")
         val iSnn = why.indexOf("SNN优先级：")

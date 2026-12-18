@@ -7,6 +7,8 @@
 //     [PersonaTierMap] 落成档位，绝不塞连续值）；
 //   · 输出＝排序后的候选（**同集合，不增删**，排序后逐 id 对账）；
 //   · 稳定排序：放电特征档相同的候选按原序（绝不随机抖动）；
+//     排序键＝放电档（turgor）降序 → 适应档（adapt）降序 → 原序；
+//     兴奋度档已随 828 作废（膜电位非单调，当前无实现），1400 起不再参与排序与理由；
 //   · 可解释：每项附「被提前的理由」——哪几个放电特征，**只给档，不给权重数值**；
 //   · 确定性：同输入两次排序逐位一致；零随机源（拓扑种子在 788 的 ShadowNet）；
 //   · 无训练路径：本文件没有可变权重、没有更新循环、没有学习入口；
@@ -50,11 +52,15 @@ internal data class RankScene(
     }
 }
 
-/** 一个候选的放电特征档（只给档，不给权重数值）。 */
+/**
+ * 一个候选的放电特征档（只给档，不给权重数值）。
+ *
+ * 1400：兴奋度档已移除——828 判定膜电位映射在 LIF 下非单调并作废，
+ * 当前无实现；不再保留字段或 0 档哨兵冒充特征，排序与理由只认两个有效档。
+ */
 internal data class RankFiring(
     val turgorTier: Int,
     val adaptTier: Int,
-    val arousalTier: Int,
 )
 
 /** 排序后的一项：候选＋放电特征档＋原序下标＋可解释理由。 */
@@ -110,8 +116,8 @@ internal object SnnRanker {
     }
 
     /**
-     * 跑一次固定网络，取三套放电特征档（复用 788 的 ShadowNet/Encode/MapToTier，
-     * 不改任何 LIF 参数）。
+     * 跑一次固定网络，取两套有效放电特征档（复用 788 的 ShadowNet/Encode/MapToTier，
+     * 不改任何 LIF 参数）。828 作废的兴奋度档不入特征、不调用已下线的膜电位映射。
      */
     fun firingOf(candidate: RankCandidate, scene: RankScene): RankFiring {
         val net = ShadowNet(RANK_ZONE)
@@ -119,7 +125,6 @@ internal object SnnRanker {
         return RankFiring(
             turgorTier = MapToTier.turgor(round.spikeRate),
             adaptTier = MapToTier.adaptation(round.adaptSlope),
-            arousalTier = MapToTier.arousal(round.meanPotential),
         )
     }
 
@@ -137,7 +142,7 @@ internal object SnnRanker {
     ): RankResult {
         if (!enabled) {
             val kept = candidates.mapIndexed { index, candidate ->
-                RankedCandidate(candidate, RankFiring(0, 0, 0), index, "")
+                RankedCandidate(candidate, RankFiring(0, 0), index, "")
             }
             return RankResult(false, kept)
         }
@@ -167,20 +172,23 @@ internal object SnnRanker {
         require(input.size == output.size) { "排序改变了候选数：${input.size} -> ${output.size}" }
     }
 
-    /** 稳定比较：放电档降序 → 兴奋档降序 → 适应档降序 → 原序（同档保持原序）。 */
-    private val RANK_ORDER = compareByDescending<RankedCandidate> { it.firing.turgorTier }
-        .thenByDescending { it.firing.arousalTier }
-        .thenByDescending { it.firing.adaptTier }
-        .thenBy { it.originalIndex }
+    /**
+     * 稳定比较：放电档（turgor）降序 → 适应档（adapt）降序 → 原序（同档保持原序）。
+     * 1400：已作废的兴奋度档不再是排序键；内部可见仅供源码/行为测试直接钉住比较器。
+     */
+    internal val RANK_ORDER: Comparator<RankedCandidate> =
+        compareByDescending<RankedCandidate> { it.firing.turgorTier }
+            .thenByDescending { it.firing.adaptTier }
+            .thenBy { it.originalIndex }
 
     /**
-     * 可解释理由：只写档位（不写任何权重数值）。
-     * 被提前的候选明确写「被提前」并列三个放电特征档；未提前照实写「未提前」。
+     * 可解释理由：只写两个有效放电特征档（不写任何权重数值）。
+     * 被提前的候选明确写「被提前」；未提前照实写「未提前」；不再出现已作废的兴奋度档。
      */
     private fun reasonOf(item: RankedCandidate, newIndex: Int): String {
         val f = item.firing
         val head = if (newIndex < item.originalIndex) "被提前" else "未提前"
-        return "$head：放电档=${f.turgorTier}，兴奋档=${f.arousalTier}，适应档=${f.adaptTier}"
+        return "$head：放电档=${f.turgorTier}，适应档=${f.adaptTier}"
     }
 }
 

@@ -112,7 +112,7 @@ internal object CardWhyAttribution {
             ruleTier = if (input.card == CardKind.PROMO) 0 else 1,
         )
         val firing = SnnRanker.firingOf(candidate, scene)
-        return "放电档=${firing.turgorTier}，兴奋档=${firing.arousalTier}，适应档=${firing.adaptTier}"
+        return "放电档=${firing.turgorTier}，适应档=${firing.adaptTier}"
     }
 }
 
