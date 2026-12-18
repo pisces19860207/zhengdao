@@ -1241,37 +1241,6 @@
    },
    {
     "debug_only_refs": [],
-    "file": "app/src/main/java/com/example/zhengdao/baopu/state/geometry/FrameId.kt",
-    "file_mates_wired": true,
-    "kind": "object",
-    "line": 69,
-    "list": "B",
-    "member_scan": [],
-    "member_scan_more": 0,
-    "note": "谁接：**后续装配单**（916 G-1 坐标契约草案，六件全新增；已接生产的是 CoordWiring/WorldModel.coord()/SimStep 只读留痕，本件尚无生产调用）。FrameGraph.validate 迭代 DFS 防环、单根=world（FrameId.kt:69），当前只有 CoordContractTest 在调；谁要用它校验帧图，先在这条欠账上登记。",
-    "package": "com.example.zhengdao.baopu.state.geometry",
-    "proguard_hits": [],
-    "self_file_refs": 0,
-    "symbol": "FrameGraph",
-    "test_refs": [
-     {
-      "file": "app/src/test/java/com/example/zhengdao/baopu/state/geometry/CoordContractTest.kt",
-      "line": 200
-     },
-     {
-      "file": "app/src/test/java/com/example/zhengdao/baopu/state/geometry/CoordContractTest.kt",
-      "line": 212
-     },
-     {
-      "file": "app/src/test/java/com/example/zhengdao/baopu/state/geometry/CoordContractTest.kt",
-      "line": 219
-     }
-    ],
-    "verdict": "wired",
-    "wrapper_scan": []
-   },
-   {
-    "debug_only_refs": [],
     "file": "app/src/main/java/com/example/zhengdao/baopu/state/geometry/TwoBodyCollision.kt",
     "file_mates_wired": true,
     "kind": "object",
@@ -2240,7 +2209,15 @@
      }
     ],
     "verdict": "wired",
-    "wrapper_scan": []
+    "wrapper_scan": [
+     {
+      "delegates_to_class": false,
+      "file": "app/src/main/java/com/example/zhengdao/baopu/state/impact/FractureChecks.kt",
+      "line": 60,
+      "wrapper": "tunicaTouchHits",
+      "wrapper_external_refs": 0
+     }
+    ]
    },
    {
     "debug_only_refs": [],
@@ -2577,11 +2554,11 @@
  },
  "summary": {
   "A": 4,
-  "B": 33,
+  "B": 32,
   "C": 3,
   "gates_with_write_path": 6,
-  "not_wired": 31,
+  "not_wired": 30,
   "production_top_level_public": 1324,
-  "wired": 1287
+  "wired": 1288
  }
 }

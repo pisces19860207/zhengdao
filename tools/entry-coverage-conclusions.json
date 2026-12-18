@@ -671,10 +671,6 @@
         ],
         "self_file_refs": 0
       }
-    },
-    "FrameGraph": {
-      "verdict": "wired",
-      "note": "谁接：**后续装配单**（916 G-1 坐标契约草案，六件全新增；已接生产的是 CoordWiring/WorldModel.coord()/SimStep 只读留痕，本件尚无生产调用）。FrameGraph.validate 迭代 DFS 防环、单根=world（FrameId.kt:69），当前只有 CoordContractTest 在调；谁要用它校验帧图，先在这条欠账上登记。"
     }
   },
   "C": {
@@ -1103,6 +1099,16 @@
       "left_ledger_at": "836（2026-12-14 接入：state/scenegraph/SceneJudge.kt:165 调用；836 之前 scan 判定已有生产引用，不再进 B）",
       "wired_at": "state/scenegraph/SceneJudge.kt:165 CapacityRule.judge(claim)（ENTER_ROOM 分派：CONTRADICTION⇒硬、UNKNOWN⇒软、SUPPORT⇒无）",
       "fact": "真接线，生产可达：836 场景图判定只在 ENTER_ROOM 时查容量四要素，矛盾即判进不去、判不出最多勉强；包外（scenegraph 之外）生产侧仍零引用，跨包的装配单仍未派。"
+    },
+    "FrameGraph": {
+      "left_ledger_at": "919（2026-12-18 重跑；G1 骨盆帧装配单接线，scan 判定已有生产引用，不再进 B）",
+      "wired_at": "state/anatomy/PelvicFrame.kt + RegionFrames.kt：PelvicFrame.edge=FrameEdge(WORLD,PART(pelvis))、RegionFrames.validate→FrameGraph.validate、RegionAnchor→PointRef(frameId,Vec3)；经 PelvicWiring→WorldModel.pelvicFrame()/SimStep.stagePose 可达",
+      "fact": "真接线，生产可达：原 note 写在 B（916 草案，后续装配单），本批 919 即为该装配单——骨盆参考系与区域锚点用 FrameGraph 防环、PointRef 带帧锚点，两者已由生产代码引用"
+    },
+    "PointRef": {
+      "left_ledger_at": "919（2026-12-18 重跑；G1 骨盆帧装配单接线，scan 判定已有生产引用，不再进 B）",
+      "wired_at": "state/anatomy/PelvicFrame.kt + RegionFrames.kt：PelvicFrame.edge=FrameEdge(WORLD,PART(pelvis))、RegionFrames.validate→FrameGraph.validate、RegionAnchor→PointRef(frameId,Vec3)；经 PelvicWiring→WorldModel.pelvicFrame()/SimStep.stagePose 可达",
+      "fact": "真接线，生产可达：原 note 写在 B（916 草案，后续装配单），本批 919 即为该装配单——骨盆参考系与区域锚点用 FrameGraph 防环、PointRef 带帧锚点，两者已由生产代码引用"
     }
   }
 }

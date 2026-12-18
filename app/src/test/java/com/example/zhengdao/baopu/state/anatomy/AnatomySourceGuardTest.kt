@@ -95,12 +95,24 @@ class AnatomySourceGuardTest {
     }
 
     @Test
-    fun `不出现骨盆类型前缀`() {
+    fun `骨盆前缀只许G1帧参考系_仍拦区域实例`() {
+        // 918 立此闸时本批不做骨盆，920/919 解锁 G1 参考系（PelvicFrame）。
+        // 精确化：白名单只放 G1 的单一帧参考系 object；Pelvic* 区域实例（形态 G2/拓扑 G3）仍红。
         val forbidden = "Pel" + "vic"
         val declaration = Regex("\\b(?:class|interface|object|typealias)\\s+$forbidden[A-Za-z0-9_]*")
-        val violations = productionSources().filter { declaration.containsMatchIn(Files.readString(it)) }
+        val allowed = setOf(forbidden + "Frame") // 唯一放行的 G1 帧参考系名
+        val violations = productionSources()
+            .flatMap { file ->
+                declaration.findAll(Files.readString(file)).map { it.value.substringAfterLast(' ').trim() }
+                    .filterNot { it in allowed }.map { file.fileName.toString() + ":" + it }.toList()
+            }
 
-        assertTrue("发现被禁止的区域实例类型：$violations", violations.isEmpty())
+        assertTrue("发现被禁止的骨盆区域实例类型：$violations", violations.isEmpty())
+        // 正例：G1 帧参考系 object 必须放行。
+        assertTrue("G1 参考系名应在白名单", forbidden + "Frame" in allowed)
+        // 负例自检：注入区域实例名必须被咬。
+        assertTrue("PelvicRegion 须被正则捕获且不在白名单",
+            declaration.containsMatchIn("data class PelvicRegion") && ("PelvicRegion" !in allowed))
     }
 
     private fun source(name: String): Path {
