@@ -1,3 +1,5 @@
+DONE · 917 · G-3 统一 SpatialQuery 契约（第一版四件）——DistanceQuery／OverlapQuery／ClosestPointQuery／ContainmentQuery＋SpatialQuery 统一门面；Facts 与 Diagnostics 分离、status/quality 两维；655 内核适配只翻译；WorldModel.spatial()＋SimStep 只读留痕
+
 # 917 · G-3 统一 SpatialQuery 契约（第一版四件）— 交付报告
 
 - 分支 `feat/spatial-query`｜树 `wt-917`｜基线 `origin/main` `272718b30`（开工 fetch 后未前进）
