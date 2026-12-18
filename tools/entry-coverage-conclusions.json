@@ -675,10 +675,6 @@
     "FrameGraph": {
       "verdict": "wired",
       "note": "谁接：**后续装配单**（916 G-1 坐标契约草案，六件全新增；已接生产的是 CoordWiring/WorldModel.coord()/SimStep 只读留痕，本件尚无生产调用）。FrameGraph.validate 迭代 DFS 防环、单根=world（FrameId.kt:69），当前只有 CoordContractTest 在调；谁要用它校验帧图，先在这条欠账上登记。"
-    },
-    "PointRef": {
-      "verdict": "wired",
-      "note": "谁接：**后续装配单**（916 G-1 坐标契约草案；判据② 明写未做全泛型 Point3<TFrame>，用 PointRef(frameId, Vec3)（Pose3.kt:34），热点路径仍 Vec3 + GeometryContext）。当前只有 CoordContractTest 在调；谁要按帧引用坐标点，先在这条欠账上登记。"
     }
   },
   "C": {

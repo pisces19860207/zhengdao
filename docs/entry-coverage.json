@@ -1272,33 +1272,6 @@
    },
    {
     "debug_only_refs": [],
-    "file": "app/src/main/java/com/example/zhengdao/baopu/state/geometry/Pose3.kt",
-    "file_mates_wired": true,
-    "kind": "class",
-    "line": 34,
-    "list": "B",
-    "member_scan": [],
-    "member_scan_more": 0,
-    "note": "谁接：**后续装配单**（916 G-1 坐标契约草案；判据② 明写未做全泛型 Point3<TFrame>，用 PointRef(frameId, Vec3)（Pose3.kt:34），热点路径仍 Vec3 + GeometryContext）。当前只有 CoordContractTest 在调；谁要按帧引用坐标点，先在这条欠账上登记。",
-    "package": "com.example.zhengdao.baopu.state.geometry",
-    "proguard_hits": [],
-    "self_file_refs": 0,
-    "symbol": "PointRef",
-    "test_refs": [
-     {
-      "file": "app/src/test/java/com/example/zhengdao/baopu/state/geometry/CoordContractTest.kt",
-      "line": 38
-     },
-     {
-      "file": "app/src/test/java/com/example/zhengdao/baopu/state/geometry/CoordSourceAssertTest.kt",
-      "line": 83
-     }
-    ],
-    "verdict": "wired",
-    "wrapper_scan": []
-   },
-   {
-    "debug_only_refs": [],
     "file": "app/src/main/java/com/example/zhengdao/baopu/state/geometry/TwoBodyCollision.kt",
     "file_mates_wired": true,
     "kind": "object",
@@ -2604,11 +2577,11 @@
  },
  "summary": {
   "A": 4,
-  "B": 34,
+  "B": 33,
   "C": 3,
   "gates_with_write_path": 6,
-  "not_wired": 32,
-  "production_top_level_public": 1308,
-  "wired": 1270
+  "not_wired": 31,
+  "production_top_level_public": 1324,
+  "wired": 1287
  }
 }
