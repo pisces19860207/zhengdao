@@ -31,6 +31,7 @@ import com.example.zhengdao.baopu.science.bio.circulation.HemodynamicInput
 import com.example.zhengdao.baopu.science.bio.circulation.HemodynamicProvenance
 import com.example.zhengdao.baopu.science.bio.circulation.HemodynamicReading
 import com.example.zhengdao.baopu.state.impact.FractureView
+import com.example.zhengdao.baopu.state.bodyparts.WeightMassView
 import com.example.zhengdao.baopu.state.simulate.SceneState
 import com.example.zhengdao.baopu.state.simulate.SimBeat
 import com.example.zhengdao.baopu.state.simulate.SimClock
@@ -108,4 +109,11 @@ internal object WorldModel {
      * 只读、不改状态、不重写 892 的任何一步；消费方经门面可读 919 帧/锚点契约。
      */
     fun pelvicFrame(): String = PelvicWiring.identityLine()
+
+    /**
+     * weightMassVolume 口（924）：重量·质量·体积三件独立档的只读回显口，
+     * 只转发 SimStep.weightMassVolume()（state/simulate/SimStep.kt:weightMassVolume）。
+     * 不进八阶段、不重写档位表、不做任何推导；消费方经门面可读三件各自的四档闭集。
+     */
+    fun weightMassVolume(): WeightMassView = SimStep.weightMassVolume()
 }

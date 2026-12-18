@@ -24,6 +24,8 @@ package com.example.zhengdao.baopu.state.simulate
 import com.example.zhengdao.baopu.state.anatomy.DeclaredTopologyGraph
 import com.example.zhengdao.baopu.state.anatomy.TopologyRelations
 import com.example.zhengdao.baopu.science.bio.circulation.ErectHemodynamics
+import com.example.zhengdao.baopu.state.bodyparts.WEIGHT_MASS_READ
+import com.example.zhengdao.baopu.state.bodyparts.WeightMassView
 import com.example.zhengdao.baopu.state.carryover.CarryVerdict
 import com.example.zhengdao.baopu.state.carryover.CarryoverChecks
 import com.example.zhengdao.baopu.state.carryover.ResidueItem
@@ -555,6 +557,13 @@ internal object SimStep {
         )
         return StepRun.Ok(state, trace)
     }
+
+    /**
+     * 924 重量·质量·体积三档的只读出口：真读 WEIGHT_MASS_READ
+     * （state/bodyparts/WeightMassTable.kt 的冻结表快照），不自己拼表。
+     * 三件（体积/质量/坠感）各自独立档，这里原样回显，不推导、不进八阶段、不落任何维、不改档。
+     */
+    fun weightMassVolume(): WeightMassView = WEIGHT_MASS_READ
 
     /** 部件读数可能多行；trace 一行一 stage，"读"这一格压成一行。 */
     private fun oneLine(text: String): String = text.replace("\n", "；").trim()
