@@ -80,8 +80,12 @@ internal object TriggerWiring {
         // 运行期调用者。收工即装配一次，**复用 738 那条多贡献者出口**（与神经读数同一条缝，
         // 不另开）——simulate 读一拍、出一行 [世界推演]，trace 同时写审计账。旁路、不参与 ran
         // 计数；读源抛错由 WorldSimRuntime 自己吞成 absent，本行整段再被 safe 兜一层。
+        // 第一千四百零二批：scene 源显式接真源 WorldSimSceneSource——角色卡《生理读数.json》
+        // 六维档经 1369 的 sceneProvider 进来，**不再是 1367 写死的 defaultScene**；无角色/缺档
+        // ⇒ 真源 null ⇒ absent，不冒充 SIM-OK、不造 joint=3/com=3 假姿态。
         safe("世界推演") {
             com.example.zhengdao.baopu.worldmodel.WorldSimRuntime.install(
+                scene = { com.example.zhengdao.baopu.worldmodel.WorldSimSceneSource.scene() },
                 trace = { line -> RunLog.log(line) },
             )
             com.example.zhengdao.baopu.calibration.CalibrationWiring.addBodyLine(

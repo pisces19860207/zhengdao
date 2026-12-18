@@ -3,10 +3,15 @@
 // 第一千三百六十七批 · WorldModel 生产接线 v1：判据 R1–R5。
 // R1 生产调用点（非测试）；R2 端到端真跑一次有 trace；R3 absent 不冒充、缺项照旧；
 // R4 不改 SimEngine 语义；R5 硬规七（新增声明全 internal、公开面零变化）。
+// 第一千四百零二批：默认 scene 源换成真源（WorldSimSceneSource），setUp 补真源夹具；
+// R2 不再依赖写死的 defaultScene()。1402 的新判据在本包 WorldSimSceneInputTest。
 package com.example.zhengdao.baopu.state.worldmodel
 
 import com.example.zhengdao.SrcRoots
+import com.example.zhengdao.baopu.calibration.CalibrationPhysiology
 import com.example.zhengdao.baopu.calibration.CalibrationWiring
+import com.example.zhengdao.baopu.calibration.PhysioScene
+import com.example.zhengdao.baopu.state.physiology.PhysioInputs
 import com.example.zhengdao.baopu.state.simulate.SceneState
 import com.example.zhengdao.baopu.state.simulate.SimBeat
 import com.example.zhengdao.baopu.state.simulate.SimEngine
@@ -39,6 +44,12 @@ internal class WorldSimWiringTest {
     fun setUp() {
         CalibrationWiring.resetForTest()
         WorldSimRuntime.resetForTest()
+        // 1402：install() 默认源是真源 WorldSimSceneSource，它读 CalibrationPhysiology.sceneProvider。
+        // 这里给一份带出处的真源夹具（等价 1369 卡读数），好让"无参 install"仍走完一拍；
+        // 需要测"真源缺 ⇒ absent"的用例在 WorldSimSceneInputTest 里显式清空。
+        CalibrationPhysiology.sceneProvider = {
+            PhysioScene(PhysioInputs.BASELINE, "1367夹具·安静短时", "2026-12-18")
+        }
         // 738 notes() 在读源缺时早退空表（CalibrationWiring.kt:124）——端到端用例必须给它真读源，
         // 否则抓不到尾部注入行（与 BrainReadoutRuntimeTest.setUp 同款）。
         CalibrationWiring.readbackProvider = {
@@ -50,6 +61,7 @@ internal class WorldSimWiringTest {
     fun tearDown() {
         WorldSimRuntime.detach()
         CalibrationWiring.resetForTest()
+        CalibrationPhysiology.sceneProvider = null
     }
 
     // ── R1：生产侧（非测试）调用门面 simulate，且落点在运行期入口 ───────────
@@ -67,6 +79,9 @@ internal class WorldSimWiringTest {
         assertTrue("运行期入口须装配世界推演", stripped(wiring).contains("WorldSimRuntime.install("))
         assertTrue("须复用 738 那条出口", stripped(wiring).contains("WorldSimRuntime.contributor"))
         assertTrue("注册须走 addBodyLine", stripped(wiring).contains("CalibrationWiring.addBodyLine("))
+        // 1402：生产入口须显式接真源，不再靠默认场景。
+        assertTrue("生产入口须接真源 scene",
+            stripped(wiring).contains("WorldSimSceneSource.scene()"))
         // 负例自检：空源码不许假绿。
         assertFalse("负例自检", stripped("").contains("WorldModel.simulate("))
     }
@@ -100,7 +115,9 @@ internal class WorldSimWiringTest {
         assertTrue("回执里能 grep 到 TRACE_TAG", sink.any { it.contains(WorldSimRuntime.TRACE_TAG) })
 
         // 同输入同输出：门面 simulate 与引擎 advance 的 trace 摘要逐字相同（门面只转发）。
-        val input = WorldSimRuntime.defaultScene()
+        // 1402：输入取自真源（不是写死的 defaultScene）。
+        val input = com.example.zhengdao.baopu.worldmodel.WorldSimSceneSource.scene()
+            ?: error("真源夹具在场，须拿到真实 SceneInput")
         val viaFacade = WorldModel.simulate(input.initial, input.beats, input.maxSteps)
         val viaEngine = SimEngine.advance(input.initial, input.beats, input.maxSteps)
         assertEquals("门面与引擎输出逐字相同", viaEngine.toString(), viaFacade.toString())

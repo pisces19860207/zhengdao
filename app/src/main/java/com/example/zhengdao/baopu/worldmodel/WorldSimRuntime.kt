@@ -23,7 +23,6 @@
 // 独立的行头 [世界推演]，不进既有九个 id 表，不动那批行头门禁。
 package com.example.zhengdao.baopu.worldmodel
 
-import com.example.zhengdao.baopu.state.simulate.PoseTick
 import com.example.zhengdao.baopu.state.simulate.SceneState
 import com.example.zhengdao.baopu.state.simulate.SimBeat
 import com.example.zhengdao.baopu.state.simulate.SimClock
@@ -50,9 +49,14 @@ internal object WorldSimRuntime {
 
     private const val TRACE_KEEP = 64
 
-    /** 场景拍源缝。null ⇒ 未装配 ⇒ 不出行；默认给一拍带姿态的最小真实输入（零 IO）。 */
+    /**
+     * 场景拍源缝。null ⇒ 未装配 ⇒ 不出行。
+     *
+     * 1402：默认源不再是写死的 defaultScene，而是 [WorldSimSceneSource.scene]（1369 真源）——
+     * 角色卡 + 《生理读数.json》六维档。真源缺 ⇒ 源回 null ⇒ [lines] 出 absent，不造假。
+     */
     @Volatile
-    private var scene: (() -> SceneInput)? = null
+    private var scene: (() -> SceneInput?)? = null
 
     /** 回执出口：装配方接到日志；null ⇒ 只留内存回执。 */
     @Volatile
@@ -76,14 +80,14 @@ internal object WorldSimRuntime {
 
     /**
      * 一次装配：不改既有缝，只把源与回执口接上；真正的注册由 TriggerWiring 走 addBodyLine。
-     * @param scene 场景拍源；不传 ⇒ [defaultScene]
+     * @param scene 场景拍源；不传 ⇒ [WorldSimSceneSource.scene]（真源，缺则 absent）
      * @param trace 回执接收；不传 ⇒ 只留内存回执
      */
     fun install(
-        scene: (() -> SceneInput)? = null,
+        scene: (() -> SceneInput?)? = null,
         trace: ((String) -> Unit)? = null,
     ) {
-        this.scene = scene ?: { defaultScene() }
+        this.scene = scene ?: { WorldSimSceneSource.scene() }
         traceSink = trace
     }
 
@@ -95,13 +99,6 @@ internal object WorldSimRuntime {
     }
 
     fun resetForTest() = detach()
-
-    /** 默认场景源：首场起点 ＋ 一拍带关节与重心的姿态输入（零 IO、不读时钟、可回放）。 */
-    fun defaultScene(): SceneInput = SceneInput(
-        initial = SceneState.start(),
-        beats = listOf(SimBeat(pose = PoseTick(joint = 3, com = 3))),
-        maxSteps = 1,
-    )
 
     /**
      * 本轮的世界推演行：未装配 ⇒ 空表（与没有本单逐字节一致）；已装配 ⇒ 恰好一行。
