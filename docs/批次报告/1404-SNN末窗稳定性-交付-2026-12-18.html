@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>交付报告</title><style>
+:root{--fg:#1a1a1a;--muted:#5b6470;--bg:#ffffff;--line:#e3e7ec;--accent:#0b63c5;
+--code-bg:#f5f7fa;--warn-bg:#fff8e6;--warn-line:#e6b445;--ok:#177245;--bad:#b3261e;}
+*{box-sizing:border-box}
+body{margin:0;padding:0;background:#eef1f5;color:var(--fg);
+font:15px/1.75 -apple-system,"Segoe UI","Noto Sans SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:1040px;margin:0 auto;background:var(--bg);padding:48px 56px 72px;
+box-shadow:0 1px 3px rgba(16,24,40,.08),0 12px 32px rgba(16,24,40,.06)}
+h1{font-size:27px;line-height:1.35;margin:0 0 18px;padding-bottom:14px;border-bottom:3px solid var(--accent)}
+h2{font-size:21px;margin:38px 0 14px;padding-left:11px;border-left:4px solid var(--accent)}
+h3{font-size:17px;margin:26px 0 10px;color:#243447}
+h4{font-size:15px;margin:20px 0 8px}
+p{margin:10px 0}
+hr{border:0;border-top:1px solid var(--line);margin:34px 0}
+a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(11,99,197,.3)}
+code{font-family:"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace;font-size:13px;
+background:var(--code-bg);border:1px solid var(--line);border-radius:4px;padding:1px 5px}
+pre{background:#0f1720;color:#dbe4ee;padding:16px 18px;border-radius:8px;overflow:auto;
+font-size:12.5px;line-height:1.6;margin:14px 0}
+pre code{background:none;border:0;padding:0;color:inherit;font-size:inherit}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:13.5px}
+th,td{border:1px solid var(--line);padding:8px 11px;text-align:left;vertical-align:top}
+th{background:#f2f5f9;font-weight:600;white-space:nowrap}
+tbody tr:nth-child(even){background:#fbfcfd}
+blockquote{margin:16px 0;padding:12px 16px;background:var(--warn-bg);
+border-left:4px solid var(--warn-line);border-radius:0 6px 6px 0}
+blockquote p{margin:6px 0}
+ul,ol{margin:10px 0;padding-left:26px}
+li{margin:5px 0}
+del{color:var(--muted)}
+.meta{color:var(--muted);font-size:13.5px}
+@media print{body{background:#fff}.wrap{box-shadow:none;max-width:none;padding:0}}
+</style></head><body><div class="wrap"><p>DONE · 1404 · SNN 末窗稳定性 ＋ 移动端性能测试（2026-12-18）——末窗跨相位 CV 20.34%/6.31%/1.46%，比稳态均值口径抖 33–51 倍，但四档末窗全锁同一档、16 相位排序零变化；0.9167 口径限定写清（只证确定性＋候选不变，不证独立判断力/真实用户）</p>
+<h1>1404 · SNN 末窗稳定性 ＋ 移动端性能测试 交付（2026-12-18）</h1>
+<blockquote><p><strong>一句话</strong>：828 测的是<strong>稳态均值</strong>（跨相位 CV 0.05%~0.64%），可排序器实际吃的是 <code>ShadowNet.kt:126</code> 的 <code>rates.last()</code> <strong>末窗放电率</strong>——本单直测这个末窗信号：它确实比稳态抖得多（tier1 CV <strong>20.34%</strong>，是稳态的 <strong>36 倍</strong>），但抖动范围够不到 <code>MapToTier</code> 切点，四档在 16 相位下<strong>全部锁在同一档</strong>，排序结果 16 相位逐位一致且等于生产 <code>[a,b,e,f,c,d]</code>。结论：<strong>排序器实际用的末窗信号是稳的，稳的原因是切点余量、不是信号本身不抖</strong>。性能（JVM 离线口径）：3/8/16 候选单轮排序 5.5–7.3 / 14–18 / 27–36 ms。</p></blockquote>
+<p><strong>分支</strong>：<code>feat/snn-window-stability</code>（本地，不推）｜<strong>工作树</strong>：<code>wt-1404</code>｜<strong>提交</strong>：<code>f1632712b</code>（feat 测试）＋ docs 报告入库笔｜<strong>基线</strong>：开工 <code>origin/main c98ee8038</code>；提交前 main 前进到 <code>5895fc259</code>（+5：917 系列，未碰 brain 包），已 rebase 到最新并重跑 <strong>证据等级</strong>：①=真跑读数（<code>w1404-calib-final.log</code> / <code>w1404-mut-cut.log</code> / <code>w1404-mut-last.log</code> / Gradle <code>TEST-*.xml</code>）②=<code>文件:行号</code> ③=推断。每条结论标等级。</p>
+<hr>
+<h2>〇、这条单到底补了什么缺口</h2>
+<p>派工单引 ChatGPT 12-18 审计第五条，原文口径：</p>
+<ol><li>828 的标定是<strong>稳态均值</strong>口径：跨相位 CV 0.05%~0.64%（100ms 单窗 tier1 CV≈25.5%，300ms 窗≈5.1%）。</li><li>但 <code>ShadowNet.kt:126</code> <code>spikeRate = rates.last()</code> 是<strong>末窗放电率</strong>；<code>SnnRanker.kt:120</code> 正好用 <code>round.spikeRate</code>。</li><li>⇒ 828 没证明排序器实际用的末窗信号稳定。</li></ol>
+<p>本单把 ①–③ 的缺口用真跑补上。<strong>没有改任何生产源码</strong>——只新增一个测试侧文件 + 本交付报告，硬规七（公开面只减不增）天然满足。</p>
+<p>排序器实际信号链（证据②）：</p>
+<pre><code>RankCandidate(relevanceTier/urgencyTier/ruleTier) ＋ RankScene(valueTier/stateTier)
+  → SnnRanker.stimulusTier()  // 五档求和 → STIMULUS_BUCKETS 压成四刺激档 (SnnRanker.kt:98-110)
+  → Encode.currentOf(stimulusTier)  // 0/1.30/1.70/2.40 (Encode.kt:24)
+  → ShadowNet(&quot;snn-rank&quot;).runRound(...)  // 1200 步 = 60 个 100ms 窗
+  → spikeRate = rates.last()  // 末窗 (ShadowNet.kt:126)
+  → MapToTier.turgor(spikeRate)  // RATE_CUTS 0.005/0.050/0.090 (MapToTier.kt:30)
+  → rank() 的 RANK_ORDER 排序 (SnnRanker.kt:171-174)</code></pre>
+<hr>
+<h2>一、R1 · 末窗 spikeRate 跨相位 CV（核心读数）</h2>
+<h3>1.1 方法</h3>
+<p>复用 828 的 <code>CalibNet</code> 镜像（测试侧、逐行镜像生产 LIF 动力学，物理参数全读 <code>LifParams</code> 单一真源），把 zone 换成排序器实际用的 <code>&quot;snn-rank&quot;</code>，注入 16 个初始相位 <code>p/16 ∈ [0,1)</code>、<code>phaseAmp=0.60</code>（与 828 同口径）。硬校验 <code>T0_实际信号链锚点与镜像一致性</code>：phase=0/amp=0 时镜像帧<strong>逐字等于</strong>生产 <code>ShadowNet(&quot;snn-rank&quot;)</code>，且源码锚点钉住 <code>RANK_ZONE=&quot;snn-rank&quot;</code> / <code>spikeRate = rates.last()</code> / <code>MapToTier.turgor(round.spikeRate)</code> 三处没被改（证据①+②）。</p>
+<p>口径：<strong>末窗 spikeRate 跨相位 CV = std(16 个相位的 rates.last()) ÷ mean</strong>，总体标准差，与 828 §1.2 的&quot;末窗率·跨相位 CV&quot;同口径。</p>
+<h3>1.2 CV 读数（证据① <code>w1404-calib-final.log</code> 的 <code>[1404:TAIL]</code>）</h3>
+<table><thead><tr><th>刺激档</th><th>末窗均值</th><th><strong>末窗跨相位 CV</strong></th><th>稳态均值 CV</th><th>末窗/稳态倍率</th><th>末窗 min~max</th></tr></thead><tbody><tr><td>0</td><td>0</td><td>0</td><td>0</td><td>—</td><td>0~0（无刺激全程不放）</td></tr><tr><td>1</td><td>0.0350</td><td><strong>20.34%</strong></td><td>0.56%</td><td><strong>36.1×</strong></td><td>0.0203~0.0422</td></tr><tr><td>2</td><td>0.0707</td><td><strong>6.31%</strong></td><td>0.19%</td><td><strong>32.6×</strong></td><td>0.0609~0.0789</td></tr><tr><td>3</td><td>0.1035</td><td><strong>1.46%</strong></td><td>0.03%</td><td><strong>51.3×</strong></td><td>0.1031~0.1094</td></tr></tbody></table>
+<p><strong>判定</strong>：</p>
+<ul><li>排序器吃的末窗信号<strong>确实比 828 的稳态口径抖得多</strong>——tier1 20.34% vs 稳态 0.56%（36 倍）。ChatGPT 审计第五条指出的缺口属实：稳态数字不能代表末窗信号。</li><li>抖动强度随刺激档递减（20.34% → 6.31% → 1.46%），符合低放电率下泊松采样噪声更大的物理预期（证据③）。</li></ul>
+<h3>1.3 关键：抖，但排序信号稳（判据核心）</h3>
+<p>末窗率经 <code>MapToTier.turgor</code> 的切点（0.005 / 0.050 / 0.090）映射后才进排序。真问题是<strong>抖动会不会跨切点变档</strong>。读数（证据① <code>[1404:TIER]</code>）：</p>
+<table><thead><tr><th>刺激档</th><th>16 相位档位序列</th><th>不同档数</th><th>是否跨切点</th></tr></thead><tbody><tr><td>0</td><td>0000000000000000</td><td>1</td><td>否</td></tr><tr><td>1</td><td>1111111111111111</td><td>1</td><td>否</td></tr><tr><td>2</td><td>2222222222222222</td><td>1</td><td>否</td></tr><tr><td>3</td><td>3333333333333333</td><td>1</td><td>否</td></tr></tbody></table>
+<p>四档末窗率虽有 20%/6%/1% 的抖动，但极值都落在各自切点区间内部，够不到边界：</p>
+<ul><li>tier1 max 0.0422 &lt; 第二切点 0.050（余量 0.0078）；min 0.0203 &gt; 第一切点 0.005。</li><li>tier2 max 0.0789 &lt; 0.090（余量 0.011）；min 0.0609 &gt; 0.050。</li><li>tier3 min 0.1031 &gt; 0.090（余量 0.013）。</li></ul>
+<p>⇒ <strong>末窗抖动不跨切点 ⇒ 放电特征档不变 ⇒ 排序器实际信号稳定</strong>（证据①+③）。这就是 828 没给、本单补上的结论。</p>
+<h3>1.4 排序结果跨相位稳定（证据① <code>[1404:RANK]</code>）</h3>
+<p>6 个混合候选，生产 <code>SnnRanker.rankIds</code> = <code>[a,b,e,f,c,d]</code>。用注入相位的镜像复算三档 firing 并按 <code>RANK_ORDER</code> 同语义排序：16 个相位<strong>排序逐位一致</strong>，且 phase=0/amp=0 的镜像排序<strong>等于生产排序</strong>，跨相位不同排序数 = <strong>1</strong>。</p>
+<h3>1.5 判据非恒真——两处变异验证（证据①）</h3>
+<ul><li><strong>变异 A（切点）</strong>：把 <code>MapToTier.RATE_CUTS</code> 第二切点 0.050→0.030（sha 核对恢复后原样）。tier1 档位序列变 <code>1122222221222222</code>（2 档），<strong>T2 锁单档判据红 + T3 排序判据红</strong>（<code>expected:&lt;1&gt; but was:&lt;2&gt;</code>）。证明&quot;末窗跨切点 ⇒ 排序变&quot;的因果链被判据真正咬住。日志 <code>w1404-mut-cut.log</code>。</li><li><strong>变异 B（末窗口径）</strong>：把 <code>ShadowNet.kt</code> 的 <code>rates.last()</code>→<code>rates.average()</code>（模拟若排序器改吃稳态均值）。<strong>T0 信号链锚点红</strong>（<code>SnnWindowStabilityTest.kt:80</code>，<code>expected: ShadowNet 必须仍是末窗 rates.last()</code>）。证明锚点钉住了&quot;排序器实际吃末窗&quot;这个前提。日志 <code>w1404-mut-last.log</code>。</li></ul>
+<p>两处变异后源码均按 sha256 核对恢复（MapToTier <code>2cd66b65…</code>、ShadowNet 已核对），工作树生产源码零改动。</p>
+<hr>
+<h2>二、R2 · 移动端/实际排序耗时与多候选表现</h2>
+<p><strong>口径说明（诚实边界）</strong>：本机无 Android 真机连接，跑的是 <strong>JVM 离线单测口径</strong>（<code>measureNanoTime</code>，JIT 预热 2 遍、每档取 5 次最小值）。这是&quot;排序计算本身&quot;的耗时，<strong>不是</strong>真机端到端延迟（不含 UI、模型往返、序列化）。真机读数需 macrobenchmark + 设备，本单不具备，如实标注为未测。</p>
+<p>读数（证据① <code>w1404-calib-final.log</code> 的 <code>[1404:PERF]</code>，两次跑取区间）：</p>
+<table><thead><tr><th>候选数</th><th>单轮排序耗时（JVM 离线）</th></tr></thead><tbody><tr><td>3</td><td>5.5 – 7.3 ms</td></tr><tr><td>8</td><td>14 – 18 ms</td></tr><tr><td>16</td><td>27 – 36 ms</td></tr></tbody></table>
+<p><strong>表现</strong>：耗时随候选数<strong>近线性增长</strong>（每候选一次 1200 步仿真），16 候选 &lt; 40 ms。判据上界 200ms（对齐 828 单轮影子 ≤200ms 的量级），三次跑全部通过。相对一轮下界 2000ms，16 候选排序占比 &lt; 2%。</p>
+<blockquote><p>多候选&quot;表现&quot;的另一半——排序质量：6 候选混合夹具在 16 相位下稳定输出 <code>[a,b,e,f,c,d]</code>，同集合、确定性（见 §1.4），无增删、无抖动。</p></blockquote>
+<hr>
+<h2>三、R3 · 0.9167 一致率的口径限定（必须写清）</h2>
+<p>933 的接入结论&quot;一致率 0.9167 ≥ 0.80&quot;被 ChatGPT 审计点名：<strong>不能当独立判断力证明，也不代表真实用户 91.67%</strong>。本单把能证/不能证写死如下（证据② <code>933-...md</code> + <code>SnnRankerTest.kt:210-228</code>）：</p>
+<p><strong>0.9167 的真实来源</strong>：6 组&quot;规则对拍夹具&quot;的成对一致率逐例 <code>[1.0, 1.0, 0.8333, 0.6667, 1.0, 1.0]</code> 取均值。它是<strong>规则序与 SNN 序方向一致的候选对比例</strong>，测试断言只要求 ≥0.80。</p>
+<p><strong>✅ 它能证明的（限定内）</strong>：</p>
+<ol><li><strong>确定性</strong>：同输入两次排序逐位一致（<code>SnnRankerTest.kt:100-111</code>，本单 §1.4 又验 16 相位一致）。</li><li><strong>候选不变</strong>：排序前后 id 多重集完全相等、不增不删（<code>SnnRanker.kt:162-168 requireSameSet</code>）。</li><li>排序器在这 6 组人工夹具上，与规则排序方向大体一致。</li></ol>
+<p><strong>❌ 它不能证明的（明确排除）</strong>：</p>
+<ol><li><strong>不能证&quot;独立判断力&quot;</strong>：SNN 的输入就是 <code>ruleTier/relevanceTier/urgencyTier</code> 这三个<strong>与规则排序同源的档位</strong>（<code>SnnRanker.kt:28-40,107-109</code>），且 <code>STIMULUS_BUCKETS</code> 把五档特征压成四刺激档（<code>SnnRanker.kt:98-100</code>）。SNN 与规则&quot;一致&quot;，很大程度是因为<strong>吃了同一组特征</strong>，不是它独立看出了什么。整齐的 0.9167 更接近&quot;同一输入的两种确定性映射碰巧同向&quot;，而非独立判断的证据。</li><li><strong>不能证&quot;真实用户 91.67% 一致&quot;</strong>：这是 6 组手工构造夹具的均值，样本不是真实用户、没有用户研究、没有统计置信区间。把 0.9167 读成&quot;真实用户 91.67% 认同排序&quot;是口径偷换。</li><li><strong>不能证判定正确性</strong>：933 明确&quot;只排候选顺序，不做通过/否决判定&quot;，一致率与判定对错无关。</li></ol>
+<p><strong>对外口径建议</strong>：涉及该数时一律写&quot;6 组规则对拍夹具的成对一致率 0.9167（只证确定性与候选同集合，不代表独立判断力或真实用户一致率）&quot;，不得简写为&quot;SNN 与用户 91.67% 一致&quot;。</p>
+<hr>
+<h2>四、判据逐条对账</h2>
+<table><thead><tr><th>#</th><th>判据</th><th>结果</th><th>证据</th></tr></thead><tbody><tr><td>R1</td><td>末窗 spikeRate 跨相位 CV 测试（file:行＋读数）</td><td>✅ <code>SnnWindowStabilityTest.kt:90-121</code>（T1）、<code>:123-144</code>（T2）、<code>:146-167</code>（T3）；读数 §1.2/1.3/1.4</td><td>①</td></tr><tr><td>R2</td><td>性能读数</td><td>✅ <code>SnnWindowStabilityTest.kt:169-179</code>（T4）；§二</td><td>①</td></tr><tr><td>R3</td><td>0.9167 口径写清</td><td>✅ §三（可证 3 条 / 不可证 3 条 + 对外口径建议）</td><td>②</td></tr><tr><td>R4</td><td>detekt ≤189 / lint 0/0 / 水位 ≤315 / 单测 0 失败</td><td>detekt 188 ✅、水位 0 ✅、单测 0 失败 ✅；<strong>lint 0/0 本机卡死未闭合</strong>（生产零改动 + 部分产物 0 告警 + 基线 0/0，留 CI 复核）</td><td>①（lint 除外）</td></tr><tr><td>R5</td><td>硬规七</td><td>✅ 零 <code>app/src/main</code> 改动，只新增 <code>app/src/test</code> 一文件 + 报告，公开面零变化</td><td>②</td></tr><tr><td>R6</td><td>首行 DONE</td><td>✅ 本文首行 DONE</td><td>②</td></tr></tbody></table>
+<hr>
+<h2>五、门禁读数</h2>
+<table><thead><tr><th>门</th><th>读数</th><th>结论</th></tr></thead><tbody><tr><td>brain 包定向单测（Gradle，cleanTest 后；显式新 JDK 与 <code>/tmp/zd1404-daemons</code> 独立 registry）</td><td><strong>16 类 / 122 例 / 0 失败 / 0 错误 / 0 跳过</strong>，其中新类 <code>SnnWindowStabilityTest</code> <strong>5 例全绿</strong>（证据①：<code>app/build/test-results/testDebugUnitTest/TEST-*.xml</code>，Python 逐 XML 汇总）</td><td>✅</td></tr><tr><td>直编直跑判据实验（秒级，绕开 daemon）</td><td><code>OK (5 tests)</code> / 1.3–1.9 s（证据①：<code>w1404-calib-final.log</code>）</td><td>✅</td></tr><tr><td>变异验证 A（切点 0.050→0.030）</td><td>2 处红在点名判据：T2 锁单档 + T3 排序（<code>expected:&lt;1&gt; but was:&lt;2&gt;</code>），源码 sha 核对恢复（证据①：<code>w1404-mut-cut.log</code>）</td><td>✅ 判据非恒真</td></tr><tr><td>变异验证 B（<code>rates.last()</code>→<code>rates.average()</code>）</td><td>T0 信号链锚点红（<code>SnnWindowStabilityTest.kt:80</code>），源码 sha 核对恢复（证据①：<code>w1404-mut-last.log</code>）</td><td>✅ 前提被钉住</td></tr><tr><td>detekt 硬墙 <code>:app:detektWall</code> + 报告</td><td>BUILD SUCCESSFUL；report 档 363 smells（历史存量，LongMethod 只提示不判红）</td><td>✅</td></tr><tr><td>detekt 预算 <code>check-detekt-budget.py</code></td><td><strong>188 ≤ 189</strong>（引擎 145/145，冻结 UI 43/44，无新增）</td><td>✅</td></tr><tr><td>水位 <code>check-test-temp.py</code>（清 <code>app/build/tmp</code> 后，定向轮）</td><td><strong>0 ≤ 315</strong>（预算=基线 295+余量 20）</td><td>✅</td></tr><tr><td>lint <code>:app:lintDebug</code> + 预算</td><td><strong>本机环境阻塞，完整报告未产出</strong>：两次跑（独立 registry / <code>--no-daemon</code> 各一次）均在 <code>lintAnalyzeDebug</code> 阶段卡死——lint worker 进程 CPU 12 秒间隔零增长、内存 1MB、系统可用内存降到 1.11GB，与 828 批次记录的&quot;本机内存争用致 lint 异常慢/阻塞&quot;同款；两次共 ~53 分钟后主动终止，未谎报成功。替代证据：①级部分产物 <code>lintAnalyzeDebug/out/lint-resources.xml</code> 含 0 个 <code>&lt;issue</code>、<code>androidTest/lint-issues.xml</code> 仅一条 <code>ExpiredTargetSdkVersion severity=ignore</code>（既有配置）；②级 本单 <code>app/src/main</code> 零改动、lint 基线 0/0/0、check-lint-budget 判据是&quot;超基线才红&quot;。<strong>R4 的 lint 条日本机未闭合，留 CI 复核</strong>（详见 §八.6）</td><td>⚠️ 未闭合</td></tr></tbody></table>
+<blockquote><p><strong>门禁口径说明</strong>：单测是 <code>--tests com.example.zhengdao.baopu.brain.*</code> 定向轮（122 例），<strong>不是全量</strong>（全量 18000+ 例本单未跑）；水位 0 也是这一定向轮的读数，非全量。按派工单&quot;Gradle 定向测试别全量&quot;的省力提示执行，全量留 CI。detekt/lint 本机跑在与最终报告同一 commit（基线 c98ee8038 + 新测试文件）上。</p>
+<p><strong>rebase 后复跑（HEAD <code>5895fc259</code>＝现 origin/main）</strong>：直编同读数（<code>python w1404_run.py</code> 重跑，CV/排序与 rebase 前逐字相同）；Gradle brain 定向单测 <strong>122 例 0 失败</strong>（cleanTest 后新产物，XML mtime 00:29）；detekt <strong>188/189</strong>；水位 <strong>0/315</strong>；公开面 <strong>27/27＋28/28</strong> —— 均与 rebase 前一致（917 的 5 个提交未碰 brain 包）。lint 未重试（同上本机阻塞）。</p></blockquote>
+<hr>
+<h2>六、改动清单</h2>
+<table><thead><tr><th>文件</th><th>改动</th><th>位置</th></tr></thead><tbody><tr><td><code>app/src/test/.../brain/SnnWindowStabilityTest.kt</code>（新）</td><td>5 例真判据 + 读数：T0 信号链锚点/镜像一致性、T1 末窗 CV、T2 锁单档、T3 排序稳定、T4 耗时</td><td>工作树 <code>wt-1404</code></td></tr><tr><td><code>w1404_run.py</code>（新）</td><td>直编直跑复现脚本（零 Gradle，秒级）</td><td>工作区根（非仓库）</td></tr><tr><td>本文（新）</td><td>交付报告</td><td>工作区根 + <code>docs/批次报告/</code> 双份 + HTML</td></tr></tbody></table>
+<p><strong>未动</strong>：<code>app/src/main</code> 全部源码（含 ShadowNet / SnnRanker / MapToTier / Encode / LifParams），828/933 既有测试，LIF 参数、切点、排序逻辑。<code>git status</code> 生产源码零改动。</p>
+<hr>
+<h2>七、复现</h2>
+<pre><code># 直编直跑（秒级，绕开 Gradle daemon）
+cd C:/Users/guoli/AndroidStudioProjects &amp;&amp; python w1404_run.py
+# Gradle brain 包定向单测（含 cleanTest，显式新 JDK）
+cd wt-1404
+export JAVA_HOME=&quot;D:/Program Files/Android/Android Studio1/jbr&quot;
+./gradlew.bat :app:cleanTestDebugUnitTest :app:testDebugUnitTest \
+  --tests &quot;com.example.zhengdao.baopu.brain.*&quot; --console=plain</code></pre>
+<hr>
+<h2>八、边界与挂账（比上面的绿更该看）</h2>
+<ol><li><strong>性能是真机未测</strong>：本机无设备，§二 是 JVM 离线口径。真机端到端延迟（含 UI/模型往返）未测，需 macrobenchmark + 设备另开。</li><li><strong>末窗稳定 ≠ 信号不抖</strong>：本单结论是&quot;抖动够不到切点所以档稳定&quot;，不是&quot;末窗信号本身稳定&quot;。若将来调 LIF 参数/切点/编码电流，<strong>余量会变</strong>，稳定性需重测——T2/T3 判据会守住这条（变异 A 已证）。</li><li><strong>amp 变异无效是发现</strong>：尝试用 <code>phaseAmp=3.0</code> 放大初始相位想逼 tier1 跨切点，档位仍全 1——因为末窗是 1200 步后的窗口，初始相位影响早已衰减。末窗抖动来自<strong>每窗的泊松采样噪声</strong>，不是初始相位。这与 828 §1.3 的归因一致。</li><li><strong>0.9167 不重新标定</strong>：本单只写口径限定，不改 933 的接入结论或测试阈值（那属判据变更 L3，需单独走）。</li><li><strong>不推、不合 main</strong>：按纪律只落支线 <code>feat/snn-window-stability</code> + 工作树 <code>wt-1404</code>，合并权在用户。</li><li><strong>lint 门禁未闭合（本机阻塞，非代码问题）</strong>：<code>lintAnalyze</code> 两次卡死（详见 §五）。本单生产源码零改动、只加一个 test 文件，lint 基线 0/0/0 且已产出的部分结果无告警，逻辑上不会新增告警；但按&quot;推断不许说成真跑&quot;的纪律，<strong>不把 lint 标成已通过的 0/0</strong>。接手方在有内存余量的 CI 跑一次 <code>:app:lintDebug</code> + <code>check-lint-budget.py</code> 即可闭合 R4 最后一条。</li></ol></div></body></html>
