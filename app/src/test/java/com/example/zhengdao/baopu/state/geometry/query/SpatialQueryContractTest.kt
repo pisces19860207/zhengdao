@@ -61,19 +61,24 @@ class SpatialQueryContractTest {
 
     @Test
     fun `判据二_事实类不含诊断字段_诊断类不含事实字段`() {
+        // `$stable` 是 Compose 编译器插的合成字段，不是业务字段（同 EvalFeedChainTest/TriggerRowCodecGuardTest 先例，按名字前缀排掉）。
+        fun fieldNames(k: Class<*>) = k.declaredFields
+            .filterNot { it.isSynthetic || it.name.startsWith("$") }
+            .map { it.name }
+            .toSet()
         val factFields = mapOf(
-            "DistanceFacts" to DistanceFacts::class.java.declaredFields.map { it.name }.toSet(),
-            "OverlapFacts" to OverlapFacts::class.java.declaredFields.map { it.name }.toSet(),
-            "PenetrationFacts" to PenetrationFacts::class.java.declaredFields.map { it.name }.toSet(),
-            "ClosestPointFacts" to ClosestPointFacts::class.java.declaredFields.map { it.name }.toSet(),
-            "ContainmentFacts" to ContainmentFacts::class.java.declaredFields.map { it.name }.toSet(),
+            "DistanceFacts" to fieldNames(DistanceFacts::class.java),
+            "OverlapFacts" to fieldNames(OverlapFacts::class.java),
+            "PenetrationFacts" to fieldNames(PenetrationFacts::class.java),
+            "ClosestPointFacts" to fieldNames(ClosestPointFacts::class.java),
+            "ContainmentFacts" to fieldNames(ContainmentFacts::class.java),
         )
         assertEquals(setOf("distanceCm", "witnessA", "witnessB", "normal"), factFields["DistanceFacts"])
         assertEquals(setOf("overlap", "penetration"), factFields["OverlapFacts"])
         assertEquals(setOf("depthCm", "normal"), factFields["PenetrationFacts"])
         assertEquals(setOf("point", "distanceCm"), factFields["ClosestPointFacts"])
         assertEquals(setOf("region"), factFields["ContainmentFacts"])
-        val diagFields = QueryDiagnostics::class.java.declaredFields.map { it.name }.toSet()
+        val diagFields = fieldNames(QueryDiagnostics::class.java)
         assertEquals(
             setOf("status", "quality", "algorithm", "iterations", "toleranceCm", "assumptions"),
             diagFields,
