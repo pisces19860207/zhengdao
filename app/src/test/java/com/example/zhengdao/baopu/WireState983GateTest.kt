@@ -103,6 +103,12 @@ private val facilityFiles = mapOf(
             FacilityAddition("PremonitionReading.kt", "1022", "射精前兆读数：三征独立三值＋类型维度＋oozeEvent 独立轴"),
             FacilityAddition("PremonitionSheet.kt", "1022", "射精前兆两栏输出（signs＋inference）与整张单"),
             FacilityAddition("PremonitionSource.kt", "1022", "射精前兆口径常量与 730 节拍对齐（BreathCadence730）"),
+            FacilityAddition("AfterglowChecks.kt", "957", "高潮·不应期判据 E1–E12 纯函数；SimStep.afterglow／WorldModel.afterglow 只读出口调用"),
+            FacilityAddition("AfterglowEvent.kt", "957", "高潮后声明输入模型：基础六档＋追加五档＋背景因素闭集＋叙述文本"),
+            FacilityAddition("AfterglowGrades.kt", "957", "高潮·不应期档位枚举：基础六档＋追加五档＋背景因素闭集（零数值）"),
+            FacilityAddition("AfterglowGuard.kt", "957", "高潮·不应期包自有字符串闸（一枪倒／医学／推能力／神化／绝对化／合成恢复度）"),
+            FacilityAddition("AfterglowSheet.kt", "957", "高潮·不应期基础六档冻结表（判据 E1 落点）"),
+            FacilityAddition("AfterglowSource.kt", "957", "高潮·不应期口径常量与未合依赖（784／911）的 absent(pending:<号>) 口径"),
         ),
         "frame" to listOf(
             FacilityAddition("SkeletonCatalog.kt", "900", "骨架三层：点→段→关节目录"),
