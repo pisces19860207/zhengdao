@@ -220,4 +220,11 @@ internal object WorldModel {
      * 合法右手正交 ⇒ true；非正交/反射/非有限旋转 ⇒ false。不进八阶段、不改任何状态。
      */
     fun inversePremiseMet(rotation: Rot3): Boolean = SimStep.inversePremiseMet(rotation)
+
+    /**
+     * spatialPose 口（1428）：真实帧位姿的空间姿态查询，转发
+     * SimStep.spatialPoseVerdict（state/simulate/SimStep.kt → SpatialQueryWiring.poseVerdict）。
+     * 只读查询、不落维、不改档：位姿缺失/图外帧/查询无结论 ⇒ contact=null 拒答。
+     */
+    fun spatialPose(probe: SpatialPoseProbe): SpatialPoseVerdict = SimStep.spatialPoseVerdict(probe)
 }

@@ -68,6 +68,8 @@ import com.example.zhengdao.baopu.worldmodel.CoordWiring
 import com.example.zhengdao.baopu.worldmodel.SpatialQueryWiring
 import com.example.zhengdao.baopu.worldmodel.PelvicWiring
 import com.example.zhengdao.baopu.worldmodel.RankDirection
+import com.example.zhengdao.baopu.worldmodel.SpatialPoseProbe
+import com.example.zhengdao.baopu.worldmodel.SpatialPoseVerdict
 
 /** 一拍的终局：要么推进出一拍，要么当场收口（[Stop.code] 点名是哪一条）。 */
 internal sealed interface StepRun {
@@ -272,6 +274,13 @@ internal object SimStep {
             box.stage(StageTrace("655/686/727 姿态受力", StageStatus.SKIPPED, "本拍没给姿态与受力"))
             return
         }
+        // 1428：真实空间探针 → 916 FrameGraph/Transform3 → 917 SpatialQuery(distance/overlap)。
+        // 先算后写：拒答即收口，不落任何维、不拿单位位姿或默认档顶。
+        val spatialVerdict = tick.spatial?.let { SpatialQueryWiring.poseVerdict(it) }
+        if (spatialRefused(spatialVerdict)) {
+            blockSpatialRefusal(requireNotNull(spatialVerdict), box)
+            return
+        }
         val writes = ArrayList<SimLevel>()
         tick.joint?.let {
             writes.add(SimLevel(SimDim.JOINT_ANGLE, it))
@@ -308,7 +317,7 @@ internal object SimStep {
             writes.add(SimLevel(SimDim.INJURY, heaviest))
             ledger.write("727", SimLevel(SimDim.INJURY, heaviest))
         }
-        box.pose = PoseReading(tick.joint, tick.com, tick.contact, tick.gate, tick.violations)
+        box.pose = PoseReading(tick.joint, tick.com, tick.contact, tick.gate, tick.violations, spatialVerdict)
         val poseText = box.pose?.line() ?: "未给"
         // 916 G-1：坐标契约经推演引擎可达——只读留痕，不落任何维、不改任何档。
         // 经世界模型门面 CoordWiring 取读数（worldmodel/CoordWiring.kt:22）；确定性纯串。
@@ -322,12 +331,14 @@ internal object SimStep {
         // 919 G1：骨盆帧/区域锚点经推演引擎可达——只读留痕，不落任何维、不改任何档。
         // 经世界模型门面 PelvicWiring 取读数（worldmodel/PelvicWiring.kt:37）；确定性纯串。
         val pelvicNote = PelvicWiring.defaultLine()
+        // 1428：探针给了就真算（verdict 已进 read 与 PoseReading.spatial）；没给则说明上列只是诊断。
+        val spatialTail = spatialTailOf(spatialVerdict)
         box.stage(
             StageTrace(
                 "655/686/727 姿态受力", StageStatus.RAN,
                 read = poseText + if (hits.isEmpty()) "" else "｜" + hits.joinToString("、"),
                 wrote = writes,
-                note = coordNote + "｜" + spatialNote + "｜" + pelvicNote + "｜" + epaNote,
+                note = coordNote + "｜" + spatialNote + "｜" + pelvicNote + "｜" + epaNote + spatialTail,
             ),
         )
     }
@@ -337,6 +348,27 @@ internal object SimStep {
         PoseGateState.OK -> 0
         PoseGateState.COLLISION -> 1
         PoseGateState.UNKNOWN -> 2
+    }
+
+    /** 1428：探针拒答（无结论）即整拍收口；判定先于写作，不落任何维。 */
+    private fun spatialRefused(verdict: SpatialPoseVerdict?): Boolean =
+        verdict != null && !verdict.concluded
+
+    private fun blockSpatialRefusal(verdict: SpatialPoseVerdict, box: SimBox) {
+        box.stage(
+            StageTrace(
+                "655/686/727 姿态受力", StageStatus.BLOCKED,
+                read = verdict.line(),
+                note = "1428 空间探针拒答：不拿单位位姿顶，整拍收口",
+            ),
+        )
+        box.stop(SimCodes.PART_RED, "1428 空间姿态判红：" + verdict.line())
+    }
+
+    /** 1428：有 verdict 写「已算」，没给探针如实写「不是计算」。 */
+    private fun spatialTailOf(verdict: SpatialPoseVerdict?): String = when (verdict) {
+        null -> "｜1428 空间探针未给（上列为契约诊断，不是计算）"
+        else -> "｜1428 空间探针已算"
     }
 
     /**
@@ -742,5 +774,15 @@ internal object SimStep {
      */
     fun hemodynamicReadingFrom(drive: SexualDrive?): HemodynamicReading? =
         HemodynamicSource.readingFrom(drive)
+
+    // ── 1428 空间姿态：真实算的只读出口（八阶段内的消费在 stagePose）────────
+    /**
+     * 1428 空间姿态只读出口：转发 SpatialQueryWiring.poseVerdict（真实帧位姿 →
+     * 916 FrameGraph/Transform3 → 917 SpatialQuery.distance/overlap → 判定）。
+     * 只读查询、不新增 stage；八阶段中的真实消费在 stagePose（同一 verdict 进 read 与
+     * PoseReading.spatial，拒答即整拍收口）。
+     */
+    fun spatialPoseVerdict(probe: SpatialPoseProbe): SpatialPoseVerdict =
+        SpatialQueryWiring.poseVerdict(probe)
 }
 

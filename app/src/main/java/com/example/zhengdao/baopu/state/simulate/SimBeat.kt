@@ -35,6 +35,7 @@ import com.example.zhengdao.baopu.state.prepuce.SkinAmount
 import com.example.zhengdao.baopu.state.relation.RelationSheet
 import com.example.zhengdao.baopu.state.surfaceflow.SurfaceFlowClaim
 import com.example.zhengdao.baopu.state.thermo.ThermoInput
+import com.example.zhengdao.baopu.worldmodel.SpatialPoseProbe
 
 /**
  * 一次作用力：七类力之一 ＋ 十三子区之一 ＋ 覆盖位／皮量（可空）。
@@ -65,6 +66,8 @@ internal data class PoseTick(
     val gate: PoseGateState? = null,
     val violations: Int = 0,
     val hits: List<ForceHit> = emptyList(),
+    /** 1428 空间探针：真实帧位姿＋两个局部凸体；null＝本拍没给空间计算输入（不拿单位位姿顶）。 */
+    val spatial: SpatialPoseProbe? = null,
 )
 
 /**

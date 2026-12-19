@@ -20,6 +20,7 @@ import com.example.zhengdao.baopu.state.fluid.FluidBody
 import com.example.zhengdao.baopu.state.geometry.PoseGateState
 import com.example.zhengdao.baopu.state.snapshot.Snapshot
 import com.example.zhengdao.baopu.state.thermo.ThermoReading
+import com.example.zhengdao.baopu.worldmodel.SpatialPoseVerdict
 
 /** 657 的档位投影：只留四档，一个连续量都不带。 */
 internal data class EnvReading(
@@ -38,6 +39,8 @@ internal data class PoseReading(
     val contact: ContactBucket?,
     val gate: PoseGateState?,
     val violations: Int,
+    /** 1428：本拍空间探针的真实判定输出；null＝本拍没给探针（不是已算）。 */
+    val spatial: SpatialPoseVerdict? = null,
 ) {
     fun line(): String = buildString {
         append("关节").append(joint?.toString() ?: "未给")
@@ -45,6 +48,7 @@ internal data class PoseReading(
         append("/接触").append(contact?.name ?: "未给")
         append("/出口").append(gate?.label ?: "未给")
         append("/违规").append(violations)
+        if (spatial != null) append("/空间").append(spatial.line())
     }
 }
 
