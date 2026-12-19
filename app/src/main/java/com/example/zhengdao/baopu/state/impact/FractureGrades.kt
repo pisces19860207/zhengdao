@@ -9,7 +9,9 @@ package com.example.zhengdao.baopu.state.impact
 
 import com.example.zhengdao.baopu.state.erect.ErectionSource
 import com.example.zhengdao.baopu.state.erect.FullnessTier
+import com.example.zhengdao.baopu.state.erect.HardnessState
 import com.example.zhengdao.baopu.state.erect.HardnessTier
+import com.example.zhengdao.baopu.state.erect.ReflexEvent
 
 /** 来源口径（进源码：判据要求"只读既有件"可被机器查到）。 */
 internal const val FRACTURE_SOURCE_IDS: String = "810/926/727/775"
@@ -29,21 +31,58 @@ internal enum class BendDirection(val label: String, val qualifying: Boolean) {
 }
 
 /**
+ * 读数出处批号：只认 810（硬度/疲软档）与 926（勃起来源）两条既有账。
+ * 判据⑥ 拿「出处＝该字段对应批号」做来源证明——不再是「非空即属于 enum entries」的类型恒真。
+ */
+internal enum class ReadingBatch(val id: String) {
+    BATCH_810("810"),
+    BATCH_926("926"),
+}
+
+/**
+ * 带出处的单一读数：值在封装内，[batch] 是读出它的既有账批号。
+ * [batch] 可为 null：那是「只有值、没有出处」，判据⑥ 必须判红（供负例喂到，不再被类型恒真放过）。
+ * 生产装配经 [SourcedRead.from810]／[SourcedRead.from926] 盖章；伪造（批号与字段不符）同样被判红。
+ */
+internal data class SourcedRead<T : Any>(
+    val value: T,
+    val batch: ReadingBatch? = null,
+) {
+    companion object {
+        fun <T : Any> from810(value: T): SourcedRead<T> = SourcedRead(value, ReadingBatch.BATCH_810)
+        fun <T : Any> from926(value: T): SourcedRead<T> = SourcedRead(value, ReadingBatch.BATCH_926)
+    }
+}
+
+/**
  * 勃起见证：直接吃 810 的硬度档／疲软档与 926 的勃起来源，**自己不造硬度刻度**。
- * [hardness] 非空即 810 读出 EHS1..4；[source] 为 926 明确来源（非 UNSPECIFIED）。
+ * 每个读数都必须带出处（[SourcedRead.batch]）：810 的 [HardnessTier]/[FullnessTier]、926 的 [ErectionSource]。
+ * 值在场而出处缺失/伪造 ⇒ 判据⑥ 红；整份见证一条读数都没有 ⇒ 也红（没有来源可证）。
  */
 internal data class ErectionWitness(
-    val hardness: HardnessTier? = null,
-    val fullness: FullnessTier? = null,
-    val source: ErectionSource? = null,
+    val hardness: SourcedRead<HardnessTier>? = null,
+    val fullness: SourcedRead<FullnessTier>? = null,
+    val source: SourcedRead<ErectionSource>? = null,
 ) {
     /** 勃起态：810 硬度档在场，或 926 给出明确勃起来源。 */
     fun isErect(): Boolean =
-        hardness != null || (source != null && source != ErectionSource.UNSPECIFIED)
+        hardness != null || (source != null && source.value != ErectionSource.UNSPECIFIED)
 
     /** 疲软态：810 记 FLACCID，且无硬度档、无勃起来源。 */
     fun isFlaccid(): Boolean =
-        fullness == FullnessTier.FLACCID && hardness == null && source == null
+        fullness?.value == FullnessTier.FLACCID && hardness == null && source == null
+
+    companion object {
+        /** 从 810 的 [HardnessState] 生产读数装配：硬度档＋疲软档的出处都盖 810。 */
+        fun from810(state: HardnessState): ErectionWitness = ErectionWitness(
+            hardness = SourcedRead.from810(state.tier),
+            fullness = state.flaccidness?.let { SourcedRead.from810(it) },
+        )
+
+        /** 从 926 的 [ReflexEvent] 生产事件装配：来源的出处盖 926。 */
+        fun from926(event: ReflexEvent): ErectionWitness =
+            ErectionWitness(source = SourcedRead.from926(event.source))
+    }
 }
 
 /** 声响档：闷响／清脆"啪"，都不是"骨头断"那种脆。 */

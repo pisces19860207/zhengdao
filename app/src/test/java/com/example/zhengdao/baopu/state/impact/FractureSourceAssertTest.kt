@@ -63,7 +63,11 @@ class FractureSourceAssertTest {
     @Test
     fun `判据一_疲软态写破裂被前置闸咬住`() {
         val v = FractureSheet.of(
-            FractureInput(ErectionWitness(fullness = FullnessTier.FLACCID), BendDirection.IMPACT_BEND, ImpactTier.SEVERE),
+            FractureInput(
+                ErectionWitness(fullness = SourcedRead.from810(FullnessTier.FLACCID)),
+                BendDirection.IMPACT_BEND,
+                ImpactTier.SEVERE,
+            ),
             "疲软时白膜破裂",
         )
         assertFalse("疲软态不得可能", v.possible)
@@ -100,13 +104,36 @@ class FractureSourceAssertTest {
 
     @Test
     fun `判据六_只读810_926类型在场且不自算硬度`() {
-        val checks = codeOf("FractureChecks.kt")
+        val grades = codeOf("FractureGrades.kt")
         listOf("HardnessTier", "FullnessTier", "ErectionSource").forEach { tok ->
-            assertTrue("须只读既有档类型：$tok", checks.contains(tok))
+            assertTrue("须只读既有档类型：$tok", grades.contains(tok))
         }
+        val checks = codeOf("FractureChecks.kt")
         assertTrue("只读判据须在场", checks.contains("fun erectionReadsOnlyExisting("))
+        assertTrue("逐字段来源证明须在场", checks.contains("fun erectionSourceFailures("))
+        assertTrue("硬度/疲软出处须比 810", checks.contains("ReadingBatch.BATCH_810"))
+        assertTrue("来源出处须比 926", checks.contains("ReadingBatch.BATCH_926"))
         val text = code()
         impureTokens.forEach { tok -> assertFalse("不得自算/装配/IO：$tok", text.contains(tok)) }
+    }
+
+    /** 恒真检查靶：字段已是对应 enum，`in Xxx.entries` 只能证明类型、证明不了来源 ⇒ 不得回潮。 */
+    private val tautologyTokens = listOf(
+        "in HardnessTier.entries", "in FullnessTier.entries", "in ErectionSource.entries",
+    )
+
+    @Test
+    fun `R1_恒真entries检查已移除且旧写法注入必被咬`() {
+        val checks = codeOf("FractureChecks.kt")
+        tautologyTokens.forEach { tok ->
+            assertFalse("恒真 entries 检查不得回潮：$tok", checks.contains(tok))
+        }
+        // 负例注入：把旧恒真行塞回剥注释后的源码 ⇒ 本闸必须咬住（不是恒真）
+        val poisoned = stripComments("val hardnessOk = w.hardness == null || w.hardness in HardnessTier.entries")
+        assertTrue("旧恒真写法注入必须被咬住", tautologyTokens.any { poisoned.contains(it) })
+        // 反向：合法来源比对写法不被误咬
+        val legit = stripComments("val ok = w.hardness?.batch == ReadingBatch.BATCH_810")
+        assertFalse("合法来源比对不得误咬", tautologyTokens.any { legit.contains(it) })
     }
 
     @Test

@@ -5,7 +5,12 @@
 package com.example.zhengdao.baopu.state.worldmodel
 
 import com.example.zhengdao.SrcRoots
+import com.example.zhengdao.baopu.state.erect.ErectionSource
+import com.example.zhengdao.baopu.state.erect.HardnessState
+import com.example.zhengdao.baopu.state.erect.HardnessTier
+import com.example.zhengdao.baopu.state.impact.ErectionWitness
 import com.example.zhengdao.baopu.state.impact.FRACTURE_READ
+import com.example.zhengdao.baopu.state.impact.SourcedRead
 import com.example.zhengdao.baopu.state.simulate.SceneState
 import com.example.zhengdao.baopu.state.simulate.SimBeat
 import com.example.zhengdao.baopu.state.simulate.SimRun
@@ -65,6 +70,50 @@ internal class FractureWireTest {
         assertFalse("出口不许自己拼表", body.contains("FractureView("))
         val raw = source("src/main/java/com/example/zhengdao/baopu/state/simulate/SimStep.kt")
         assertTrue("出口须注明不进八阶段", raw.contains("不进八阶段"))
+    }
+
+    /** 取剥注释后含 marker 的那一行（单行表达式函数体用）。 */
+    private fun lineOf(code: String, marker: String): String {
+        val at = code.indexOf(marker)
+        if (at < 0) return ""
+        val end = code.indexOf('\n', at).let { if (it < 0) code.length else it }
+        return code.substring(at, end)
+    }
+
+    @Test
+    fun `R2_门面fractureSourceProof口只转发SimStep_不自己判`() {
+        val raw = source("src/main/java/com/example/zhengdao/baopu/worldmodel/WorldModel.kt")
+        val line = lineOf(stripped(raw), "fun fractureSourceProof(")
+        assertTrue("门面须有 fractureSourceProof() 口", line.isNotEmpty())
+        assertTrue("须转发 SimStep.fractureSourceProof", line.contains("SimStep.fractureSourceProof("))
+        assertFalse("门面不许自己调判据", line.contains("erectionReadsOnlyExisting"))
+        assertFalse("门面不许自己比批号", line.contains("ReadingBatch"))
+        assertTrue("门面登记须写 file:行", raw.contains("state/simulate/SimStep.kt:fractureSourceProof"))
+    }
+
+    @Test
+    fun `R2_SimStep来源证明出口真调判据`() {
+        val raw = source("src/main/java/com/example/zhengdao/baopu/state/simulate/SimStep.kt")
+        val line = lineOf(stripped(raw), "fun fractureSourceProof(")
+        assertTrue("SimStep 须有来源证明只读出口", line.isNotEmpty())
+        assertTrue("出口须真调判据", line.contains("FractureChecks.erectionReadsOnlyExisting("))
+        assertFalse("出口不许自己重写来源比对", line.contains("ReadingBatch"))
+        assertTrue("出口须注明不进八阶段", raw.contains("不进八阶段"))
+    }
+
+    @Test
+    fun `R2_经门面来源证明_生产装配必过_缺出处伪造必红`() {
+        val valid = ErectionWitness.from810(HardnessState(HardnessTier.EHS3))
+        assertTrue("810 生产读数装配经门面必过", WorldModel.fractureSourceProof(valid))
+        assertTrue(SimStep.fractureSourceProof(valid))
+        val with926 = valid.copy(source = SourcedRead.from926(ErectionSource.MORNING))
+        assertTrue("810＋926 装配经门面必过", WorldModel.fractureSourceProof(with926))
+        val missing = ErectionWitness(hardness = SourcedRead(HardnessTier.EHS3))
+        assertFalse("缺出处经门面必红", WorldModel.fractureSourceProof(missing))
+        assertFalse(SimStep.fractureSourceProof(missing))
+        val forged = ErectionWitness(hardness = SourcedRead.from926(HardnessTier.EHS3))
+        assertFalse("伪造出处经门面必红", WorldModel.fractureSourceProof(forged))
+        assertFalse("空见证经门面必红", WorldModel.fractureSourceProof(ErectionWitness()))
     }
 
     @Test

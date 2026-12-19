@@ -47,8 +47,10 @@ import com.example.zhengdao.baopu.state.ejaculation.EjaculationChain
 import com.example.zhengdao.baopu.state.ejaculation.EjaculationChainSpec
 import com.example.zhengdao.baopu.state.fluid.FluidBody
 import com.example.zhengdao.baopu.state.geometry.PoseGateState
+import com.example.zhengdao.baopu.state.impact.ErectionWitness
 import com.example.zhengdao.baopu.state.impact.FRACTURE_READ
 import com.example.zhengdao.baopu.state.impact.ForceKind
+import com.example.zhengdao.baopu.state.impact.FractureChecks
 import com.example.zhengdao.baopu.state.impact.FractureView
 import com.example.zhengdao.baopu.state.thermo.ThermoReading
 import com.example.zhengdao.baopu.worldmodel.CoordWiring
@@ -634,6 +636,15 @@ internal object SimStep {
      */
     fun rankDirection(): String = RankDirection.directionLine()
 
+
+    /**
+     * 第九百一十批 · 1425 修复：判据⑥ 的勃起来源证明只读出口（不进八阶段、不落任何维）。
+     *
+     * 只读转发 [FractureChecks.erectionReadsOnlyExisting]：见证里每个读数都必须带 810/926 出处，
+     * 缺出处／伪造出处／空见证 ⇒ false。门面 WorldModel.fractureSourceProof 只转发本出口
+     * （state/simulate/SimStep.kt:fractureSourceProof）。八阶段不因这条只读出口多落一条 stage。
+     */
+    fun fractureSourceProof(w: ErectionWitness): Boolean = FractureChecks.erectionReadsOnlyExisting(w)
     // ── 1419 射精链：只读出口（不进八阶段、不落账）────────────────────────────
     /**
      * 把 1419 射精链规格挂到推演引擎的**只读出口**，供世界模型门面读。

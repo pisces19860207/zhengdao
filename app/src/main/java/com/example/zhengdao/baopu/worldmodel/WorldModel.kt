@@ -13,6 +13,7 @@
 //   simulate → state/simulate/SimEngine.kt:39   SimEngine.advance（892 唯一推演口）
 //   fracture → state/simulate/SimStep.kt:fractureRupture  （910 白膜破裂判定表只读口，第五口）
 //   afterglow → state/simulate/SimStep.kt:afterglow        （957 不应期与风险细则只读口）
+//   fractureSourceProof → state/simulate/SimStep.kt:fractureSourceProof （910 判据⑥来源证明只读口）
 //
 // 边界：本件不写任何判定、不重排阶段、不加减系数；simulate 只转发 892.advance，
 // 1347/1357/835/825 的调度都在 892 的 SimStep 里，门面不重复一遍。
@@ -34,6 +35,7 @@ import com.example.zhengdao.baopu.science.bio.circulation.ErectHemodynamics
 import com.example.zhengdao.baopu.science.bio.circulation.HemodynamicInput
 import com.example.zhengdao.baopu.science.bio.circulation.HemodynamicProvenance
 import com.example.zhengdao.baopu.science.bio.circulation.HemodynamicReading
+import com.example.zhengdao.baopu.state.impact.ErectionWitness
 import com.example.zhengdao.baopu.state.impact.FractureView
 import com.example.zhengdao.baopu.state.bodyparts.WeightMassView
 import com.example.zhengdao.baopu.state.ejaculation.EjaculationChainSpec
@@ -115,6 +117,13 @@ internal object WorldModel {
      * 白膜破裂判定表的只读视图：三条前置、五类现象、命名纠正、775 口径。不进八阶段、不写医疗指引。
      */
     fun fracture(): FractureView = SimStep.fractureRupture()
+
+    /**
+     * fractureSourceProof 口（910 · 1425 修复）：判据⑥ 勃起来源证明的只读口，
+     * 只转发 SimStep.fractureSourceProof（state/simulate/SimStep.kt:fractureSourceProof）。
+     * 见证每个读数须带 810/926 出处；缺出处/伪造/空见证 ⇒ false。不进八阶段、不写医疗指引。
+     */
+    fun fractureSourceProof(w: ErectionWitness): Boolean = SimStep.fractureSourceProof(w)
 
     /**
      * pelvicFrame 口（919 G1）：骨盆参考系与区域锚点的只读回显口，转发 PelvicWiring（worldmodel/PelvicWiring.kt:25）。

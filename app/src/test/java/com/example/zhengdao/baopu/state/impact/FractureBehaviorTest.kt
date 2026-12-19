@@ -5,9 +5,16 @@
 // 775 白膜口径不变；810/926 只读；与 899 分工不越界。
 package com.example.zhengdao.baopu.state.impact
 
+import com.example.zhengdao.baopu.state.erect.DurationTier
 import com.example.zhengdao.baopu.state.erect.ErectionSource
+import com.example.zhengdao.baopu.state.erect.FrequencyTier
 import com.example.zhengdao.baopu.state.erect.FullnessTier
+import com.example.zhengdao.baopu.state.erect.HardnessState
 import com.example.zhengdao.baopu.state.erect.HardnessTier
+import com.example.zhengdao.baopu.state.erect.NoticedTier
+import com.example.zhengdao.baopu.state.erect.ReflexEvent
+import com.example.zhengdao.baopu.state.erect.ReflexKind
+import com.example.zhengdao.baopu.state.erect.ResolutionTier
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -17,7 +24,7 @@ class FractureBehaviorTest {
 
     // 三条前置齐全的基准输入：810 EHS3 勃起 + 侧向弯折 + 727 强档(3)
     private fun fullInput() = FractureInput(
-        erection = ErectionWitness(hardness = HardnessTier.EHS3),
+        erection = ErectionWitness(hardness = SourcedRead.from810(HardnessTier.EHS3)),
         bend = BendDirection.LATERAL_BEND,
         force = ImpactTier.STRONG,
     )
@@ -33,7 +40,7 @@ class FractureBehaviorTest {
     @Test
     fun `判据一_疲软态不成立_即便顶撞加力档`() {
         val flaccid = fullInput().copy(
-            erection = ErectionWitness(fullness = FullnessTier.FLACCID),
+            erection = ErectionWitness(fullness = SourcedRead.from810(FullnessTier.FLACCID)),
             bend = BendDirection.IMPACT_BEND,
             force = ImpactTier.SEVERE,
         )
@@ -58,7 +65,7 @@ class FractureBehaviorTest {
     @Test
     fun `判据一_缺两条也逐条记全`() {
         val both = fullInput().copy(
-            erection = ErectionWitness(fullness = FullnessTier.FLACCID),
+            erection = ErectionWitness(fullness = SourcedRead.from810(FullnessTier.FLACCID)),
             bend = BendDirection.FRONTAL_PRESS,
             force = ImpactTier.CLEAR,
         )
@@ -68,7 +75,7 @@ class FractureBehaviorTest {
     @Test
     fun `判据一_926来源也可满足勃起前置`() {
         val reflex = fullInput().copy(
-            erection = ErectionWitness(source = ErectionSource.NOCTURNAL),
+            erection = ErectionWitness(source = SourcedRead.from926(ErectionSource.NOCTURNAL)),
         )
         assertTrue("926 明确勃起来源须满足第①条", FractureChecks.possible(reflex))
     }
@@ -76,7 +83,7 @@ class FractureBehaviorTest {
     @Test
     fun `判据一_926未指明不算勃起`() {
         val unknown = fullInput().copy(
-            erection = ErectionWitness(source = ErectionSource.UNSPECIFIED),
+            erection = ErectionWitness(source = SourcedRead.from926(ErectionSource.UNSPECIFIED)),
         )
         assertFalse("未指明来源不算勃起态", FractureChecks.possible(unknown))
     }
@@ -151,9 +158,83 @@ class FractureBehaviorTest {
     fun `判据六_只读既有档通过`() {
         assertTrue(
             FractureChecks.erectionReadsOnlyExisting(
-                ErectionWitness(HardnessTier.EHS2, FullnessTier.FLACCID, ErectionSource.MORNING),
+                ErectionWitness(
+                    hardness = SourcedRead.from810(HardnessTier.EHS2),
+                    fullness = SourcedRead.from810(FullnessTier.FLACCID),
+                    source = SourcedRead.from926(ErectionSource.MORNING),
+                ),
             ),
         )
+    }
+
+    @Test
+    fun `判据六_缺出处必红_值在场也无来源`() {
+        val bare = ErectionWitness(hardness = SourcedRead(HardnessTier.EHS3))
+        assertFalse("值在场但无出处不算来源证明", FractureChecks.erectionReadsOnlyExisting(bare))
+        assertEquals(listOf("硬度档缺 810 出处"), FractureChecks.erectionSourceFailures(bare))
+        val v = FractureSheet.of(FractureInput(bare, BendDirection.LATERAL_BEND, ImpactTier.STRONG))
+        assertTrue("① 前置仍成立（问题只落在来源证明）", v.possible)
+        val sixth = v.findings.single { it.code == "⑥勃起只读810/926" }
+        assertEquals("⑥ 缺出处必须红", FindingLevel.RED, sixth.level)
+        assertTrue("红因点名缺出处", sixth.why.contains("硬度档缺 810 出处"))
+        assertEquals(FindingLevel.RED, FractureChecks.worst(v.findings))
+    }
+
+    @Test
+    fun `判据六_伪造出处必红_批号须与字段相符`() {
+        val forgedHardness = ErectionWitness(hardness = SourcedRead.from926(HardnessTier.EHS3))
+        assertFalse("硬度档盖 926 批号＝伪造", FractureChecks.erectionReadsOnlyExisting(forgedHardness))
+        assertEquals(
+            listOf("硬度档出处伪造（926，应为 810）"),
+            FractureChecks.erectionSourceFailures(forgedHardness),
+        )
+        val forgedSource = ErectionWitness(source = SourcedRead.from810(ErectionSource.MORNING))
+        assertFalse("来源盖 810 批号＝伪造", FractureChecks.erectionReadsOnlyExisting(forgedSource))
+        assertEquals(
+            listOf("勃起来源出处伪造（810，应为 926）"),
+            FractureChecks.erectionSourceFailures(forgedSource),
+        )
+        val forgedFullness = ErectionWitness(fullness = SourcedRead.from926(FullnessTier.FLACCID))
+        assertFalse("疲软档盖 926 批号＝伪造", FractureChecks.erectionReadsOnlyExisting(forgedFullness))
+    }
+
+    @Test
+    fun `判据六_空见证无来源必红`() {
+        val empty = ErectionWitness()
+        assertFalse("一条读数都没有＝没有来源", FractureChecks.erectionReadsOnlyExisting(empty))
+        assertEquals(listOf("无 810/926 读数"), FractureChecks.erectionSourceFailures(empty))
+    }
+
+    @Test
+    fun `判据六_合法读数里混一条缺出处也必红`() {
+        val mixed = ErectionWitness(
+            hardness = SourcedRead.from810(HardnessTier.EHS3),
+            source = SourcedRead(ErectionSource.NOCTURNAL, null),
+        )
+        assertFalse(FractureChecks.erectionReadsOnlyExisting(mixed))
+        assertEquals(listOf("勃起来源缺 926 出处"), FractureChecks.erectionSourceFailures(mixed))
+    }
+
+    @Test
+    fun `判据六_810与926生产读数装配带出处且通过`() {
+        val from810 = ErectionWitness.from810(HardnessState(HardnessTier.EHS3, FullnessTier.FLACCID))
+        assertTrue("810 生产读数装配须带 810 出处", FractureChecks.erectionReadsOnlyExisting(from810))
+        assertEquals(ReadingBatch.BATCH_810, from810.hardness?.batch)
+        assertEquals(ReadingBatch.BATCH_810, from810.fullness?.batch)
+        val from926 = ErectionWitness.from926(
+            ReflexEvent(
+                ReflexKind.NOCTURNAL,
+                FrequencyTier.SOMETIMES,
+                DurationTier.BRIEF,
+                NoticedTier.ON_WAKE,
+                ResolutionTier.SPONTANEOUS,
+                ErectionSource.NOCTURNAL,
+            ),
+        )
+        assertTrue("926 生产事件装配须带 926 出处", FractureChecks.erectionReadsOnlyExisting(from926))
+        assertEquals(ReadingBatch.BATCH_926, from926.source?.batch)
+        val assembled = from810.copy(source = from926.source)
+        assertTrue("810＋926 两账合装配须通过", FractureChecks.erectionReadsOnlyExisting(assembled))
     }
 
     // ── 与 899 分工 ─────────────────────────────────────────────────────
@@ -168,7 +249,7 @@ class FractureBehaviorTest {
 
     @Test
     fun `出口_前置不齐不写破裂现象`() {
-        val flaccid = fullInput().copy(erection = ErectionWitness(fullness = FullnessTier.FLACCID))
+        val flaccid = fullInput().copy(erection = ErectionWitness(fullness = SourcedRead.from810(FullnessTier.FLACCID)))
         val v = FractureSheet.of(flaccid)
         assertFalse(v.possible)
         assertTrue(v.lines.single().contains("不成立"))

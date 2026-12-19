@@ -6,10 +6,6 @@
 // 红＝判据破；提示＝命名没纠正（非红）；通过＝守住。不进闸、不落库、不给任何医疗指引。
 package com.example.zhengdao.baopu.state.impact
 
-import com.example.zhengdao.baopu.state.erect.ErectionSource
-import com.example.zhengdao.baopu.state.erect.FullnessTier
-import com.example.zhengdao.baopu.state.erect.HardnessTier
-
 /** 一条判据结论的来源标签（910 与 899 分工的机器落点）。 */
 internal const val FRACTURE_SOURCE: String = "910"
 internal const val INJURY_SPECTRUM_SOURCE: String = "899"
@@ -59,14 +55,33 @@ internal object FractureChecks {
 
     fun tunicaTouchHits(text: String): List<String> = touchRed.filter { text.contains(it) }
 
-    /** 判据⑥：勃起前置只读 810/926——输入见证只由这三类的既有档构造，本包不自算硬度。 */
-    fun erectionReadsOnlyExisting(w: ErectionWitness): Boolean {
-        // 硬度档只能来自 810 的 HardnessTier；疲软档来自 810 的 FullnessTier；来源来自 926 的 ErectionSource。
-        val hardnessOk = w.hardness == null || w.hardness in HardnessTier.entries
-        val fullnessOk = w.fullness == null || w.fullness in FullnessTier.entries
-        val sourceOk = w.source == null || w.source in ErectionSource.entries
-        return hardnessOk && fullnessOk && sourceOk
+    /**
+     * 判据⑥：勃起前置的每个读数都必须带 810/926 出处（来源证明）。
+     * 值在场而出处缺失／批号不符（伪造）／整份见证无任何读数 ⇒ 逐项落字。
+     * 不再使用「非空即 in Enum.entries」的恒真检查——那些只能证明声明类型，证明不了来源。
+     */
+    fun erectionSourceFailures(w: ErectionWitness): List<String> = buildList {
+        if (w.hardness != null) {
+            failureOf("硬度档", w.hardness.batch, ReadingBatch.BATCH_810)?.let { add(it) }
+        }
+        if (w.fullness != null) {
+            failureOf("疲软档", w.fullness.batch, ReadingBatch.BATCH_810)?.let { add(it) }
+        }
+        if (w.source != null) {
+            failureOf("勃起来源", w.source.batch, ReadingBatch.BATCH_926)?.let { add(it) }
+        }
+        if (w.hardness == null && w.fullness == null && w.source == null) add("无 810/926 读数")
     }
+
+    /** 单个读数的来源证明：出处为空＝缺出处；批号不符＝伪造。 */
+    private fun failureOf(name: String, actual: ReadingBatch?, expected: ReadingBatch): String? = when (actual) {
+        expected -> null
+        null -> name + "缺 " + expected.id + " 出处"
+        else -> name + "出处伪造（" + actual.id + "，应为 " + expected.id + "）"
+    }
+
+    /** 判据⑥：来源证明全部成立才 true（空见证或任一读数缺出处/伪造 ⇒ false）。 */
+    fun erectionReadsOnlyExisting(w: ErectionWitness): Boolean = erectionSourceFailures(w).isEmpty()
 
     /**
      * 与 899 分工：899 管"冲突受伤谱"（隐伤/花费），910 管"这一件的机制与判定"。
@@ -97,7 +112,12 @@ internal object FractureChecks {
         out += finding("④无医学处置", procedures.isEmpty(), "医学处置词命中：" + (procedures.joinToString("、").ifEmpty { "无" }))
         val touch = tunicaTouchHits(narrative)
         out += finding("⑤与775白膜口径一致", touch.isEmpty(), "不可触及口径命中：" + (touch.joinToString("、").ifEmpty { "无" }))
-        out += finding("⑥勃起只读810/926", erectionReadsOnlyExisting(input.erection), "不自算硬度/勃起度")
+        val sourceFailures = erectionSourceFailures(input.erection)
+        out += finding(
+            "⑥勃起只读810/926",
+            sourceFailures.isEmpty(),
+            "不自算硬度/勃起度；来源不成立：" + sourceFailures.joinToString("、").ifEmpty { "无" },
+        )
         val leak = divisionLeak(narrative)
         out += finding("与899分工", leak.isEmpty(), "910 只管机制与判定，不写受伤谱（899）")
         // 现象文案自身也不许夹带医疗指引/处置词（出口侧把关）
