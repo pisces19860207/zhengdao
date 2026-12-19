@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>交付报告</title><style>
+:root{--fg:#1a1a1a;--muted:#5b6470;--bg:#ffffff;--line:#e3e7ec;--accent:#0b63c5;
+--code-bg:#f5f7fa;--warn-bg:#fff8e6;--warn-line:#e6b445;--ok:#177245;--bad:#b3261e;}
+*{box-sizing:border-box}
+body{margin:0;padding:0;background:#eef1f5;color:var(--fg);
+font:15px/1.75 -apple-system,"Segoe UI","Noto Sans SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:1040px;margin:0 auto;background:var(--bg);padding:48px 56px 72px;
+box-shadow:0 1px 3px rgba(16,24,40,.08),0 12px 32px rgba(16,24,40,.06)}
+h1{font-size:27px;line-height:1.35;margin:0 0 18px;padding-bottom:14px;border-bottom:3px solid var(--accent)}
+h2{font-size:21px;margin:38px 0 14px;padding-left:11px;border-left:4px solid var(--accent)}
+h3{font-size:17px;margin:26px 0 10px;color:#243447}
+h4{font-size:15px;margin:20px 0 8px}
+p{margin:10px 0}
+hr{border:0;border-top:1px solid var(--line);margin:34px 0}
+a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(11,99,197,.3)}
+code{font-family:"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace;font-size:13px;
+background:var(--code-bg);border:1px solid var(--line);border-radius:4px;padding:1px 5px}
+pre{background:#0f1720;color:#dbe4ee;padding:16px 18px;border-radius:8px;overflow:auto;
+font-size:12.5px;line-height:1.6;margin:14px 0}
+pre code{background:none;border:0;padding:0;color:inherit;font-size:inherit}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:13.5px}
+th,td{border:1px solid var(--line);padding:8px 11px;text-align:left;vertical-align:top}
+th{background:#f2f5f9;font-weight:600;white-space:nowrap}
+tbody tr:nth-child(even){background:#fbfcfd}
+blockquote{margin:16px 0;padding:12px 16px;background:var(--warn-bg);
+border-left:4px solid var(--warn-line);border-radius:0 6px 6px 0}
+blockquote p{margin:6px 0}
+ul,ol{margin:10px 0;padding-left:26px}
+li{margin:5px 0}
+del{color:var(--muted)}
+.meta{color:var(--muted);font-size:13.5px}
+@media print{body{background:#fff}.wrap{box-shadow:none;max-width:none;padding:0}}
+</style></head><body><div class="wrap"><p>DONE · 1423 · 917 EPA 异常语义——OverlapQuery 的 EPA 结果分五态（正常无穿透体/退化/不支持/执行异常＋有效穿透），执行异常单列 NonConverged 失败态不再吞成 null 落 contactBand，故障原因保留在诊断；R1/R2/R3 判据＋变异咬住还原；经 WorldModel.spatialEpa 门面可读＋SimStep 只读可达（接线 file:行）</p>
+<h1>1423 交付 · 917 EPA 异常语义（P1 · 917 修复）</h1>
+<blockquote><p>分支 <code>feat/epa-exception-semantics</code>｜树 <code>wt-1423</code>｜基线 <code>origin/main 5c2c2fb8f</code>（开工与交付前各 fetch 核对，未前进）｜代码提交 <code>bef24fcc9</code>（未推） 由来：ChatGPT 2026-12-19 审计（至 b71b9ae52 快照）——<code>OverlapQuery.intersecting()</code> 里 EPA 异常被 <code>runCatching{}.getOrNull()</code> 吞掉，退到 <code>contactBand</code>，可能给出 <code>Success + Approximate + overlap=true + penetration=null</code>，故障原因丢失。 证据等级：① 真跑（直编直跑 47 例＋Gradle detekt 日志＋预算闸＋变异脚本）／② <code>文件:行</code>／③ 设计说明。</p></blockquote>
+<h2>一、结论一句话</h2>
+<p>病根堵住了：EPA 的<strong>执行异常</strong>不再被吞成 null 误判成普通接触档，而是单独走 <code>NonConverged</code>（facts=null，质量档空），异常类名写进诊断；消费者据此把「数值求解失败」和「几何接触」分开看。相交真的相交（<code>overlap=true</code> 有 GJK 依据）这点没动，动的是<strong>求解失败被伪装成接触</strong>这件事。</p>
+<h2>二、病根与修法（打比方）</h2>
+<ul><li><strong>病根</strong>：原代码像「体检仪器报错了，却当成『指标正常』写进报告」。EPA 是算穿透深度的仪器，<code>runCatching{}.getOrNull()</code> 把仪器崩溃吞成「没读数」，而「没读数」在 917 里恰好等于「接触、没穿透」——于是崩溃被写成一次正常接触，谁也看不出仪器坏过。</li><li>为什么吞得掉：内核 <code>Epa.penetration</code> 内部只 <code>catch(Exception)</code>（<code>Epa.kt:106</code>），<code>Error</code> 类异常（AssertionError/栈溢出/内存溢出）会逃到适配层，被那行 <code>getOrNull()</code> 接住变 null。</li><li><strong>修法</strong>：给 EPA 结果立五个清楚的档位，崩溃单列一档，绝不并进「接触」档。</li></ul>
+<table><thead><tr><th>档位（<code>EpaOutcome</code>，<code>QueryContract.kt:37</code>）</th><th>含义</th><th>对外结果</th></tr></thead><tbody><tr><td><code>ValidPenetration</code></td><td>EPA 给出有效穿透体</td><td>Success＋penetration 非空（917 原义）</td></tr><tr><td><code>NoValidPenetration</code></td><td>正常返回、无有效穿透体</td><td>Success＋Approximate＋overlap=true＋penetration=null（接触档，917 原义）</td></tr><tr><td><code>Degenerate</code></td><td>内核判退化</td><td>既有接触档翻译（不回归）</td></tr><tr><td><code>Unsupported</code></td><td>内核判超出支持域</td><td>既有 <code>Unsupported/OutOfRange</code> 失败翻译（不回归）</td></tr><tr><td><strong><code>ExecutionError</code></strong></td><td><strong>执行异常（新单核心）</strong></td><td><strong><code>NonConverged</code>＋quality=null＋facts=null，原因写进 assumptions</strong></td></tr></tbody></table>
+<h2>三、落在哪（file:行，测试逐条核验）</h2>
+<table><thead><tr><th>件</th><th>落点</th><th>说明</th></tr></thead><tbody><tr><td><code>EpaOutcome</code> 五态枚举</td><td><code>state/geometry/query/QueryContract.kt:37</code></td><td>四态＋有效穿透，顶层 internal</td></tr><tr><td><code>EpaVerdict</code> 结果</td><td><code>state/geometry/query/QueryContract.kt:51</code></td><td><code>outcome</code>＋<code>reason</code>，<code>isGeometricContact</code> 仅接触档为真</td></tr><tr><td><code>classify(thrown, epa)</code> 纯函数</td><td><code>state/geometry/query/GjkEpaAdapter.kt:155</code></td><td>五态集中翻译；异常优先于任何 epa 结果</td></tr><tr><td><code>executionFailure(...)</code> 失败诊断</td><td><code>state/geometry/query/GjkEpaAdapter.kt:177</code></td><td>NonConverged＋quality=null</td></tr><tr><td><code>intersecting()</code> 五态分派</td><td><code>state/geometry/query/OverlapQuery.kt:50</code>（<code>ExecutionError</code> 臂 <code>:55</code>）</td><td>不再 <code>getOrNull()</code> 吞异常</td></tr><tr><td>测试注入点 <code>epaForTest</code></td><td><code>state/geometry/query/GjkEpaAdapter.kt:25</code></td><td>默认 null＝生产直调 655；仅单测临时置入复现异常</td></tr><tr><td>门面口 <code>WorldModel.spatialEpa()</code></td><td><code>worldmodel/WorldModel.kt:87</code></td><td>转发 <code>SpatialQueryWiring.epaLine()</code>（登记 <code>:62</code>）</td></tr><tr><td>EPA 契约行 <code>epaLine()</code></td><td><code>worldmodel/SpatialQueryWiring.kt:62</code></td><td>登记 <code>classify=...:155</code>、<code>enum=...:37</code></td></tr><tr><td>SimStep 可达</td><td><code>state/simulate/SimStep.kt:296</code>（写档 <code>:305</code>）</td><td><code>epaNote</code> 写进 <code>StageTrace.note</code>，步序/写档不变</td></tr></tbody></table>
+<h2>四、判据 R1–R6</h2>
+<table><thead><tr><th>#</th><th>判据</th><th>结果</th><th>证据</th></tr></thead><tbody><tr><td>R1</td><td>四态各有枚举/结果（file:行）</td><td>PASS</td><td><code>EpaOutcome</code> 五态枚举＋<code>EpaVerdict</code> 结果＋<code>classify</code> 五态归类测试（§三 file:行逐条核验）</td></tr><tr><td>R2</td><td>异常路径不落 Success 普通接触（测试＋变异）</td><td>PASS</td><td>完整 <code>SpatialQuery.overlap</code> 链路注入 EPA 异常 → <code>NonConverged</code>+facts=null；变异退回 contactBand 被咬住（§五）</td></tr><tr><td>R3</td><td>既有 Success 行为不回归</td><td>PASS</td><td>相交/接触/分离三构型仍 Success 且形态不变；退化/不支持翻译不变；47 例全绿含 917 既有 3 类回归</td></tr><tr><td>R4</td><td>detekt ≤189；lint 0/0；水位 ≤315；单测 0 失败</td><td>见 §六</td><td>detekt 188/188、水位 0/315、单测 47/47 真跑；lint 环境阻塞如实标</td></tr><tr><td>R5</td><td>硬规七</td><td>PASS</td><td>零新增生产文件（仅既有文件内改）、顶层新增声明全 internal；<code>check-public-surface.py</code> policy 27/27｜core 28/28</td></tr><tr><td>R6</td><td>首行 DONE</td><td>PASS</td><td>本报告首行</td></tr></tbody></table>
+<h2>五、变异验证（R2 咬合）</h2>
+<p>用 <code>w1423_mut.py</code> 把修复臂 <code>EpaOutcome.ExecutionError -&gt; executionFailure(...)</code> 换成原 bug 形态 <code>-&gt; contactBand(gjk, epa)</code>，重编译直跑：</p>
+<ul><li>变异结果：<strong>1 例失败</strong>，红在 <code>R2_异常注入路径经query不返回Success接触</code>，报 <code>expected:&lt;NonConverged&gt; but was:&lt;Success&gt;</code>——正是被修的故障形态。</li><li>变异判据核到具体断言（不是只核「有红」），源码已恢复，恢复后基线复跑 47/47 绿。</li></ul>
+<h2>六、门禁读数（证据等级：真跑／环境阻塞）</h2>
+<table><thead><tr><th>门禁</th><th>判据</th><th>读数</th><th>证据等级</th></tr></thead><tbody><tr><td>精准单测（新 8 例＋既有 917 两类＋worldmodel 三接线类）</td><td>0 失败</td><td><strong>47/47 OK（0 失败）</strong>，<code>w1423_run_junit.py</code> K2JVMCompiler 直编 63 源文件＋JUnitCore</td><td>① 真跑</td></tr><tr><td>detekt 预算</td><td>≤189</td><td><strong>188 条在预算内（预算 188，判据 ≤189，无新增）</strong>；分区引擎 145/145、冻结 UI 43/44；<code>detektReport</code> BUILD SUCCESSFUL，<code>check-detekt-budget.py</code>（<code>ZHENGDAO_ROOT=wt-1423</code>）通过</td><td>① 真跑</td></tr><tr><td>水位</td><td>≤315</td><td><strong>0 ≤ 315</strong>，<code>python tools/check-test-temp.py</code> PASS</td><td>① 真跑</td></tr><tr><td>公开面</td><td>硬规七</td><td><strong>policy 27/27｜core 28/28</strong>，<code>check-public-surface.py</code> 无未登记新面</td><td>① 真跑</td></tr><tr><td>Android Lint</td><td>0/0</td><td>⚠️ <strong>未真跑出 0/0 报告</strong>：<code>lintDebug</code> 推进 14 分钟无产出，本机可用内存从 1.0GB 跌至 0.28GB，<code>lintAnalyze</code> 子进程无进展，主动终止。改动为纯 Kotlin 逻辑文件（无 Android API/资源/manifest、无 <code>@Suppress</code>/<code>noinspection</code>），新增声明全 internal，按 lint 预算闸口径不构成新增告警源；<strong>但此项不是本轮真跑 0/0</strong>，待内存充足环境复跑</td><td>③ 环境阻塞（如实标注）</td></tr></tbody></table>
+<blockquote><p>说明：全仓 Gradle 全量单测未跑（本机内存限制）；采用受影响范围直编 47 例（新判据类＋917 既有两类＋worldmodel 三接线类）替代，并如实标注范围。<code>WorldModel</code>/<code>SimStep</code> 未参与直编（仅源码断言＋<code>SpatialQueryWiring</code> 直编行为测试，同 917 先例）。</p></blockquote>
+<h2>七、不做（本单边界）</h2>
+<ul><li>不改 <code>Epa.kt</code> / <code>Gjk.kt</code> / <code>Shapes.kt</code>（655 内核 SHA256 锁死）。</li><li>不改 <code>QueryStatus</code> 值域（被 <code>SpatialQueryContractTest</code>/<code>SpatialQuerySourceAssertTest</code> 两处钉死）——执行异常复用预留失败态 <code>NonConverged</code>，不新增枚举值。</li><li>退化/正常无穿透体仍走既有 contactBand（917 语义，不回归）；只把执行异常单列。</li><li>不改 <code>overlap</code> 布尔（GJK 相交是唯一相交判据，本单不碰）。</li></ul>
+<h2>八、文件清单</h2>
+<ul><li>生产改动（既有文件内）：<code>QueryContract.kt</code>（＋<code>EpaOutcome</code>/<code>EpaVerdict</code>）、<code>GjkEpaAdapter.kt</code>（＋<code>epaForTest</code>/<code>classify</code>/<code>executionFailure</code>）、<code>OverlapQuery.kt</code>（<code>intersecting</code> 五态分派）、<code>SpatialQueryWiring.kt</code>（＋<code>epaLine</code>/<code>overlapEpaLine</code>）、<code>WorldModel.kt</code>（＋<code>spatialEpa</code> 口）、<code>SimStep.kt</code>（＋<code>epaNote</code> 留痕）。</li><li>测试：新增 <code>EpaExceptionSemanticsTest.kt</code>（8 例）、改 <code>SpatialQueryWiringTest.kt</code>（＋2 例接线）。</li><li>文档：新增 <code>docs/派工单-第1423批-917EPA异常语义.md</code>；本报告。</li></ul></div></body></html>
