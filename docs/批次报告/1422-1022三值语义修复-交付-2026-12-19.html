@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>交付报告</title><style>
+:root{--fg:#1a1a1a;--muted:#5b6470;--bg:#ffffff;--line:#e3e7ec;--accent:#0b63c5;
+--code-bg:#f5f7fa;--warn-bg:#fff8e6;--warn-line:#e6b445;--ok:#177245;--bad:#b3261e;}
+*{box-sizing:border-box}
+body{margin:0;padding:0;background:#eef1f5;color:var(--fg);
+font:15px/1.75 -apple-system,"Segoe UI","Noto Sans SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:1040px;margin:0 auto;background:var(--bg);padding:48px 56px 72px;
+box-shadow:0 1px 3px rgba(16,24,40,.08),0 12px 32px rgba(16,24,40,.06)}
+h1{font-size:27px;line-height:1.35;margin:0 0 18px;padding-bottom:14px;border-bottom:3px solid var(--accent)}
+h2{font-size:21px;margin:38px 0 14px;padding-left:11px;border-left:4px solid var(--accent)}
+h3{font-size:17px;margin:26px 0 10px;color:#243447}
+h4{font-size:15px;margin:20px 0 8px}
+p{margin:10px 0}
+hr{border:0;border-top:1px solid var(--line);margin:34px 0}
+a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(11,99,197,.3)}
+code{font-family:"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace;font-size:13px;
+background:var(--code-bg);border:1px solid var(--line);border-radius:4px;padding:1px 5px}
+pre{background:#0f1720;color:#dbe4ee;padding:16px 18px;border-radius:8px;overflow:auto;
+font-size:12.5px;line-height:1.6;margin:14px 0}
+pre code{background:none;border:0;padding:0;color:inherit;font-size:inherit}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:13.5px}
+th,td{border:1px solid var(--line);padding:8px 11px;text-align:left;vertical-align:top}
+th{background:#f2f5f9;font-weight:600;white-space:nowrap}
+tbody tr:nth-child(even){background:#fbfcfd}
+blockquote{margin:16px 0;padding:12px 16px;background:var(--warn-bg);
+border-left:4px solid var(--warn-line);border-radius:0 6px 6px 0}
+blockquote p{margin:6px 0}
+ul,ol{margin:10px 0;padding-left:26px}
+li{margin:5px 0}
+del{color:var(--muted)}
+.meta{color:var(--muted);font-size:13.5px}
+@media print{body{background:#fff}.wrap{box-shadow:none;max-width:none;padding:0}}
+</style></head><body><div class="wrap"><p>DONE · 1422 · 1022 三值语义修复——allNotPresent 只在全「未见」时为真 ＋ TensionSign 分区聚合（三区松＋一区未知判未知）＋ inference 有未知不写「可射但无前兆」；R1/R2/R3 判据＋3 变异咬住还原；经 WorldModel 门面可读＋SimStep 只读可达（接线 file:行）</p>
+<h1>1422 交付 · 1022 三值语义修复（P0）</h1>
+<blockquote><p>分支 <code>feat/premonition-three-value-fix</code>｜树 <code>wt-1422</code>｜基线 <code>origin/main b71b9ae52</code>（开工 fetch 核对）；跑测期间 main 两次前进：① <code>d004c56c9</code>（924 重量体积质量三件，未触本单文件）→ rebase 后全闸重跑；② 交付前 <code>5c2c2fb8f</code>（docs(1022) README 补另两处表，docs-only 不触生产/测试）→ 二次 rebase（README 冲突合并：1022 行＋1422 行并存；代码 diff 仍只两文件）｜代码提交 <code>12d9e256d</code>（二次 rebase 后；原 <code>fd5d4e22b</code>） 由来：ChatGPT 2026-12-19 审计（至 b71b9ae52）——「1022 的『未知』会被推理层误当成『没有』」，违反 1022 自己的 P1′（未知≠没有）。 证据等级：① 真跑（直编直跑＋Gradle 日志＋<code>test-results/*.xml</code>＋变异脚本＋预算闸）／② <code>文件:行</code>／③ 设计说明。</p></blockquote>
+<h2>一、结论一句话</h2>
+<ul><li>修复了 1022 三值语义的三处回归：① <code>allNotPresent()</code> 不再把全未知／部分未知误判成「全无」；② <code>TensionSign.value</code> 不再把「三区松＋一区未知」压成「未见」；③ <code>inference()</code> 有未知时不再写「可射但无前兆」。</li><li>改动只在既有两文件：<code>PremonitionReading.kt</code>（三处生产逻辑）＋ <code>PremonitionReadingTest.kt</code>（新增 3 例 R1/R2/R3）；零新增生产文件、零公开面变化、零接线变化。</li><li>接线保持：<code>WorldModel.kt:98</code> 门面可读 → <code>SimStep.kt:579</code> 只读可达 → <code>PremonitionChecks.sceneLine(c)</code>（满足 12-17 定的接入推演引擎＋世界模型要求）。</li></ul>
+<h2>二、三处 bug 与修复（file:行）</h2>
+<table><thead><tr><th>#</th><th>位置</th><th>旧写法（bug）</th><th>新写法（修复）</th></tr></thead><tbody><tr><td>①</td><td><code>PremonitionReading.kt:157</code> <code>PremonitionSigns.allNotPresent()</code></td><td><code>!anyPresent()</code>：只查有没有 PRESENT，全 UNKNOWN／部分 UNKNOWN 也被判 true</td><td><code>values().all { it == SignValue.NOT_SEEN }</code>：只有三征全部明确「未见」才 true</td></tr><tr><td>②</td><td><code>PremonitionReading.kt:64-68</code> <code>TensionSign.value</code>（KDoc <code>:59-63</code>）</td><td><code>described.isEmpty()→UNKNOWN; any!=LOOSE→PRESENT; else→NOT_SEEN</code>：三区松＋手区没描述 ⇒ described 非空、无「非松」⇒ 落 else＝NOT_SEEN（把局部未知压成未见）</td><td>任一已描述区非松→PRESENT；四区全明确为松→NOT_SEEN；否则（含任一区缺描述／全缺）→UNKNOWN（<code>:66</code>）</td></tr><tr><td>③</td><td><code>PremonitionReading.kt:212</code> <code>PremonitionReading.inference()</code></td><td><code>nonePresent = signs.allNotPresent()</code>：全未知时 nonePresent 仍可能 true ⇒ 写「可射但无前兆」</td><td><code>nonePresent = signs.allNotPresent() &amp;&amp; !signs.hasUnknown()</code>：有未知绝不写这类话（<code>:210-212</code>）</td></tr></tbody></table>
+<h3>联动点核对（为何不破坏既有行为）</h3>
+<ul><li><code>allNotPresent()</code> 还被 <code>PremonitionChecks.typeDimension():176</code> 复用。修复后全未知场景 <code>signless=false</code> → 走 else「三征各自独立」分支，仍是 PASS；F7／allUnknown 的 <code>green()</code> 断言不受影响。</li><li><code>TensionSign.value</code> 修复不改变 <code>cell()</code>：value=UNKNOWN 时 cell 仍只输出「未知」（<code>PremonitionReading.kt:73-75</code>），F7 的「呼吸=未知／肌肉绷=未知／渗液=未知」断言保持。</li><li>F9／nocturnal／reflex 的「可射但无前兆（软射／睡眠／反射）」由 <code>signlessReading</code>（四区全松＋呼吸匀＋渗液无＝全 NOT_SEEN）产生，修复后仍全未见 ⇒ 仍写该话，未被误伤（测试已覆盖）。</li><li><code>PremonitionSourceAssertTest</code> 未钉住这三处实现文本，源码门禁不破。</li></ul>
+<h2>三、判据 R1–R6</h2>
+<table><thead><tr><th>判据</th><th>要求</th><th>结果</th><th>证据</th></tr></thead><tbody><tr><td>R1</td><td>allNotPresent 只在全 NOT_SEEN 时 true</td><td>PASS</td><td>测试 <code>PremonitionReadingTest.kt:209 R1_allNotPresent只有全未见才真</code>（全未知／部分未知／全未见／有 PRESENT 五例）</td></tr><tr><td>R2</td><td>TensionSign 三区松＋一区未知 ⇒ UNKNOWN</td><td>PASS</td><td><code>PremonitionReading.kt:66</code>；测试 <code>:188 R2_三分区松一区未知推未知不压未见</code></td></tr><tr><td>R3</td><td>inference 有未知不写「无前兆」</td><td>PASS</td><td><code>PremonitionReading.kt:212</code>；测试 <code>:227 R3_有未知不写可射但无前兆</code>（核心 bug 场景＋全未知＋全未见反向不误伤）</td></tr><tr><td>R4</td><td>detekt ≤189；lint 0/0；水位 ≤315；单测 0 失败</td><td>PASS</td><td>见第五节真跑读数</td></tr><tr><td>R5</td><td>硬规七</td><td>PASS</td><td>零新增生产文件、顶层声明全 internal；<code>check-public-surface.py</code> policy 27/27｜core 28/28；<code>PremonitionSourceAssertTest</code> 8 例绿</td></tr><tr><td>R6</td><td>首行 DONE</td><td>PASS</td><td>本文件首行</td></tr></tbody></table>
+<h2>四、接线（用户 12-17 定：WorldModel 门面可读 ＋ SimStep 可达）</h2>
+<ul><li><strong>WorldModel 门面可读</strong>：<code>app/src/main/java/com/example/zhengdao/baopu/worldmodel/WorldModel.kt:98</code> <code>fun semenPremonition(c: PremonitionCase): String = SimStep.semenPremonition(c)</code>（只读转发，不自造）。</li><li><strong>SimStep 可达</strong>：<code>app/src/main/java/com/example/zhengdao/baopu/state/simulate/SimStep.kt:579</code> <code>fun semenPremonition(c: PremonitionCase): String = PremonitionChecks.sceneLine(c)</code>（只读出口，不进八阶段、不写 SimLevel）。</li><li>判据输出同源：<code>PremonitionChecks.sceneLine(c)</code>（<code>PremonitionChecks.kt:389</code>）。本次三处修复改的是 <code>PremonitionReading</code>（读数层），门面与 SimStep 只读转发链不变，接线行为随修复自动生效。</li><li>接线测试 <code>PremonitionWireTest</code> 6 例（门面只转发／SimStep 真调／三者同结果／坏单报红／八阶段不回退／绕过负例）全绿。</li></ul>
+<h2>五、真跑读数（rebase 后）</h2>
+<p>环境：Windows；<code>JAVA_HOME=D:\Program Files\Android\Android Studio1\jbr</code>（Android Studio Rabbit 3，Java 25.0.4.1）；Gradle daemon 隔离 <code>-Dorg.gradle.daemon.registry.base=C:/tmp/1422-daemons</code>。</p>
+<ul><li><strong>直编直跑</strong>：<code>python w1422_run.py</code>（46 源文件）→ <code>OK (60 tests)</code>（原 57＋新增 3）。</li><li><strong>Gradle 定向</strong>：<code>:app:testDebugUnitTest --tests &quot;Premonition*&quot; --tests &quot;PremonitionWireTest&quot; --tests &quot;WireState983GateTest&quot;</code> → <code>BUILD SUCCESSFUL</code>，<code>test-results/testDebugUnitTest/TEST-*.xml</code> 六套件 66 例 0 失败 0 错误 0 跳过：</li><li><code>PremonitionChecksTest 22</code>／<code>PremonitionGradesTest 9</code>／<code>PremonitionReadingTest 12</code>（原 9＋3）／<code>PremonitionSourceAssertTest 8</code>／<code>PremonitionWireTest 6</code>／<code>WireState983GateTest 9</code>。</li><li><strong>detekt</strong>：<code>detektReport</code> → <code>check-detekt-budget.py</code> → <code>188 条在预算内（预算 188，判据 ≤189，无新增）</code>；分区 引擎 145/145、冻结 UI 43/44。</li><li><strong>lint</strong>：<code>lintDebug</code>（rebase 后 33min；rebase 前 27min）→ <code>check-lint-budget.py</code> → <code>total=0 errors=0 warnings=0 infos=0（9 条网络/版本类不计预算）</code>，未超基线 0/0，无压制。</li><li><strong>水位</strong>：<code>check-test-temp.py</code> → <code>0 ≤ 315</code>（PASS）。</li><li><strong>静态闸</strong>：<code>check-public-surface.py</code> → policy 27/27｜core 28/28；<code>check-wiring.py</code> → GREEN；<code>check-entry-coverage.py --strict</code> → 绿（顶层公开面 1324／生产可达 1288，计数锁 4/4）。</li></ul>
+<h2>六、变异 V1–V3（rebase 后，改回旧逻辑 → 直编直跑必红 → 逐字节还原核 sha256）</h2>
+<table><thead><tr><th>变异</th><th>改动</th><th>结果</th><th>直跑读数</th><th>还原核验</th></tr></thead><tbody><tr><td>V1</td><td><code>allNotPresent</code> 回退 <code>!anyPresent()</code></td><td>RED 咬住</td><td><code>Tests run: 60, Failures: 1</code></td><td><code>PremonitionReading.kt</code> sha256=<code>7dba6b8e81d0…</code> 一致</td></tr><tr><td>V2</td><td><code>TensionSign.value</code> 回退旧逻辑（三区松＋一区未知压成未见）</td><td>RED 咬住</td><td><code>Tests run: 60, Failures: 2</code></td><td>同上一致</td></tr><tr><td>V3</td><td><code>inference</code> 回退（有未知也写可射但无前兆）</td><td>RED 咬住</td><td><code>Tests run: 60, Failures: 1</code></td><td>同上一致</td></tr></tbody></table>
+<p>三例还原后源码回到修复态，直编复跑 <code>OK (60 tests)</code>（<code>PremonitionReading.kt</code> 三处修复逐行确认在位）。</p>
+<h2>七、改动清单</h2>
+<h3>修改既有（2）</h3>
+<table><thead><tr><th>文件</th><th>改动</th></tr></thead><tbody><tr><td><code>app/src/main/java/com/example/zhengdao/baopu/state/erect/PremonitionReading.kt</code></td><td><code>allNotPresent()</code> <code>:157</code>；<code>TensionSign.value</code> <code>:64-68</code>（含 <code>:66</code> 四区全松判定）；<code>inference()</code> <code>:210-212</code>（<code>!hasUnknown()</code> 守卫）</td></tr><tr><td><code>app/src/test/java/com/example/zhengdao/baopu/state/erect/PremonitionReadingTest.kt</code></td><td>新增 3 例：<code>:188 R2</code>／<code>:209 R1</code>／<code>:227 R3</code></td></tr></tbody></table>
+<h3>未改（明确边界）</h3>
+<ul><li>未改 <code>WorldModel.kt</code>／<code>SimStep.kt</code>／<code>PremonitionChecks.kt</code>／<code>PremonitionGrades.kt</code>／<code>PremonitionGuard.kt</code>／<code>PremonitionSheet.kt</code>／<code>PremonitionSource.kt</code>。</li><li>未改 780／868／730；未改 1022 其余夹具与判据；未新增生产文件（公开面零变化）。</li></ul>
+<h2>八、限制与未跑</h2>
+<ul><li>未跑全量测试（按派工单省力提示只跑定向）；Gradle 定向只覆盖 Premonition 相关六套件。</li><li>detekt 冻结区 UI 43/44（有人拆过，低于预算，非本单引入）。</li><li>不写医学结论／医疗建议；不把「前兆」写成「即将射」的确定结论（沿用 1022 边界）。</li></ul></div></body></html>
