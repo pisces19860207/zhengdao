@@ -23,7 +23,14 @@ package com.example.zhengdao.baopu.state.simulate
 
 import com.example.zhengdao.baopu.state.activity.ACTIVITY_READ
 import com.example.zhengdao.baopu.state.activity.ActivityView
+import com.example.zhengdao.baopu.state.anatomy.AdmittedParameters
+import com.example.zhengdao.baopu.state.anatomy.ConstraintFinding
+import com.example.zhengdao.baopu.state.anatomy.ConstraintInput
+import com.example.zhengdao.baopu.state.anatomy.DeclaredConstraintEngine
+import com.example.zhengdao.baopu.state.anatomy.DeclaredShapeAdapter
 import com.example.zhengdao.baopu.state.anatomy.DeclaredTopologyGraph
+import com.example.zhengdao.baopu.state.anatomy.Resolution
+import com.example.zhengdao.baopu.state.anatomy.ShapePrimitive
 import com.example.zhengdao.baopu.state.anatomy.TopologyRelations
 import com.example.zhengdao.baopu.science.bio.circulation.ErectHemodynamics
 import com.example.zhengdao.baopu.science.bio.circulation.HemodynamicReading
@@ -599,6 +606,26 @@ internal object SimStep {
      * 拓扑 ≠ 碰撞、形态 ≠ 状态，拓扑不参与档位判定，仅作为可查询的世界模型信息带出。
      */
     fun anatomyTopology(): TopologyRelations = DeclaredTopologyGraph.relations
+
+    // ── 918 余两件：ShapeAdapter / ConstraintEngine 只读出口（不进八阶段、不落账）──────────
+    /**
+     * 1427 · 把 918 的 ShapeAdapter 实现（DeclaredShapeAdapter.adapt）挂到推演引擎的**只读出口**，
+     * 供世界模型门面读（WorldModel.kt:anatomyShape 转发本函数）。
+     *
+     * 只转一次适配调用，不改变八阶段、不新增 stage、不写任何 SimLevel；
+     * 适配层只换形，不做坐标（归 FrameResolver）与拓扑推断。
+     */
+    fun anatomyShape(parameters: AdmittedParameters): Resolution<List<ShapePrimitive>> =
+        DeclaredShapeAdapter.adapt(parameters)
+
+    /**
+     * 1427 · 把 918 的 ConstraintEngine 实现（DeclaredConstraintEngine.evaluate）挂到推演引擎的
+     * **只读出口**，供世界模型门面读（WorldModel.kt:anatomyConstraints 转发本函数）。
+     *
+     * 只转一次约束评估，不改变八阶段、不新增 stage、不写任何 SimLevel；拓扑 ≠ 碰撞。
+     */
+    fun anatomyConstraints(input: ConstraintInput): Resolution<List<ConstraintFinding>> =
+        DeclaredConstraintEngine.evaluate(input)
 
     // ── 1022 射精前兆三征：只读出口（不进八阶段、不落账）────────────────────
     /**

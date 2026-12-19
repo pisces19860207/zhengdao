@@ -86,6 +86,8 @@ private val facilityFiles = mapOf(
     private val facilityAdditions: Map<String, List<FacilityAddition>> = mapOf(
         "anatomy" to listOf(
             FacilityAddition("DeclaredTopologyGraph.kt", "1376", "918 TopologyGraph 实现；WorldModel.anatomy／SimStep.anatomyTopology 只读出口"),
+            FacilityAddition("DeclaredShapeAdapter.kt", "1427", "918 ShapeAdapter 实现；WorldModel.anatomyShape／SimStep.anatomyShape 只读出口"),
+            FacilityAddition("DeclaredConstraintEngine.kt", "1427", "918 ConstraintEngine 实现；WorldModel.anatomyConstraints／SimStep.anatomyConstraints 只读出口"),
             FacilityAddition("PelvicFrame.kt", "919", "G1 骨盆参考系：唯一 FrameId.PART(pelvis) 父系 WORLD＋一条 FrameEdge＋单位位姿；WorldModel.pelvicFrame／SimStep 只读留痕"),
             FacilityAddition("RegionFrames.kt", "919", "G1 区域 LocalFrame 表（pelvis←perineum←penis←glans）；防环走 916 FrameGraph.validate、变换只走 Transform3"),
             FacilityAddition("RegionAnchor.kt", "919", "G1 区域锚点（ROOT@part:pelvis／DISTAL@part:glans），用 916 PointRef 带帧锚点"),

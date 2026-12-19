@@ -30,6 +30,11 @@ import com.example.zhengdao.baopu.agent.RehearsalRunner
 import com.example.zhengdao.baopu.calc.CalcAnswer
 import com.example.zhengdao.baopu.calc.CalcEngine
 import com.example.zhengdao.baopu.state.activity.ActivityView
+import com.example.zhengdao.baopu.state.anatomy.AdmittedParameters
+import com.example.zhengdao.baopu.state.anatomy.ConstraintFinding
+import com.example.zhengdao.baopu.state.anatomy.ConstraintInput
+import com.example.zhengdao.baopu.state.anatomy.Resolution
+import com.example.zhengdao.baopu.state.anatomy.ShapePrimitive
 import com.example.zhengdao.baopu.state.anatomy.TopologyRelations
 import com.example.zhengdao.baopu.state.climax.ClimaxCase
 import com.example.zhengdao.baopu.state.erect.AfterglowCase
@@ -103,6 +108,23 @@ internal object WorldModel {
      * state/anatomy/DeclaredTopologyGraph.kt）。不改四口门面语义，只是世界模型多一条只读查询。
      */
     fun anatomy(): TopologyRelations = SimStep.anatomyTopology()
+
+    /**
+     * anatomyShape 口（1427）：918 ShapeAdapter 的只读转发口，
+     * 转发 SimStep.anatomyShape（state/simulate/SimStep.kt:anatomyShape →
+     * state/anatomy/DeclaredShapeAdapter.kt）。只读、不改状态、不重写 892 的任何一步；
+     * 不做坐标与拓扑推断。
+     */
+    fun anatomyShape(parameters: AdmittedParameters): Resolution<List<ShapePrimitive>> =
+        SimStep.anatomyShape(parameters)
+
+    /**
+     * anatomyConstraints 口（1427）：918 ConstraintEngine 的只读转发口，
+     * 转发 SimStep.anatomyConstraints（state/simulate/SimStep.kt:anatomyConstraints →
+     * state/anatomy/DeclaredConstraintEngine.kt）。只读查询，不进八阶段、不写状态；拓扑 ≠ 碰撞。
+     */
+    fun anatomyConstraints(input: ConstraintInput): Resolution<List<ConstraintFinding>> =
+        SimStep.anatomyConstraints(input)
 
     /** 血流动力学口（1378）：只转发 ErectHemodynamics.evaluate（science/bio/circulation/ErectHemodynamics.kt）。 */
     fun hemodynamics(input: HemodynamicInput): HemodynamicReading = ErectHemodynamics.evaluate(input)
