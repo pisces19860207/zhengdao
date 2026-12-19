@@ -12,6 +12,7 @@
 //   rehearse → agent/RehearsalRunner.kt:63      RehearsalRunner.run
 //   simulate → state/simulate/SimEngine.kt:39   SimEngine.advance（892 唯一推演口）
 //   fracture → state/simulate/SimStep.kt:fractureRupture  （910 白膜破裂判定表只读口，第五口）
+//   afterglow → state/simulate/SimStep.kt:afterglow        （957 不应期与风险细则只读口）
 //
 // 边界：本件不写任何判定、不重排阶段、不加减系数；simulate 只转发 892.advance，
 // 1347/1357/835/825 的调度都在 892 的 SimStep 里，门面不重复一遍。
@@ -26,6 +27,7 @@ import com.example.zhengdao.baopu.calc.CalcAnswer
 import com.example.zhengdao.baopu.calc.CalcEngine
 import com.example.zhengdao.baopu.state.anatomy.TopologyRelations
 import com.example.zhengdao.baopu.state.climax.ClimaxCase
+import com.example.zhengdao.baopu.state.erect.AfterglowCase
 import com.example.zhengdao.baopu.state.erect.PremonitionCase
 import com.example.zhengdao.baopu.science.bio.circulation.ErectHemodynamics
 import com.example.zhengdao.baopu.science.bio.circulation.HemodynamicInput
@@ -131,4 +133,15 @@ internal object WorldModel {
      * 输出只给 likely／possible／unlikely 三态＋依据链（≥2 条）＋固定标注「个体差异优先于规则」。
      */
     fun climaxVerdict(c: ClimaxCase): String = SimStep.climaxVerdict(c)
+
+    /**
+     * afterglow 口（957）：高潮·不应期与风险细则只读转发，
+     * 转发 SimStep.afterglow（state/simulate/SimStep.kt:afterglow → AfterglowChecks.sceneLine）。
+     * 只读判定，不进八阶段、不写 SimLevel；档位由 AfterglowSheet 保六档齐，
+     * E2 禁一枪倒／E3 不做医学／E5 只给信号不给处置。未合依赖走 absent(pending:<号>)。
+     */
+    fun afterglow(c: AfterglowCase): String = SimStep.afterglow(c)
+
+    /** afterglowPending 口（957）：未合依赖（784/911）的缺席口径，只读回显。 */
+    fun afterglowPending(): String = SimStep.afterglowPending()
 }

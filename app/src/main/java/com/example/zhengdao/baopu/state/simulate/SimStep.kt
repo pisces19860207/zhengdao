@@ -34,6 +34,11 @@ import com.example.zhengdao.baopu.state.causal.CausalLog
 import com.example.zhengdao.baopu.state.causal.CausalReplay
 import com.example.zhengdao.baopu.state.climax.ClimaxCase
 import com.example.zhengdao.baopu.state.climax.ClimaxChecks
+import com.example.zhengdao.baopu.state.erect.AFTERGLOW_PENDING_CLIMAX
+import com.example.zhengdao.baopu.state.erect.AFTERGLOW_PENDING_FREQUENCY
+import com.example.zhengdao.baopu.state.erect.AfterglowCase
+import com.example.zhengdao.baopu.state.erect.AfterglowChecks
+import com.example.zhengdao.baopu.state.erect.AfterglowSheet
 import com.example.zhengdao.baopu.state.erect.PremonitionCase
 import com.example.zhengdao.baopu.state.erect.PremonitionChecks
 import com.example.zhengdao.baopu.state.ejaculation.EjaculationChain
@@ -621,5 +626,25 @@ internal object SimStep {
      * 真源：state/ejaculation/EjaculationChain.kt。
      */
     fun ejaculationChain(): EjaculationChainSpec = EjaculationChain.spec()
+
+    // ── 957 高潮·不应期与风险细则：只读出口（不进八阶段、不落账） ──────────
+    /**
+     * 第九百五十七批 · 不应期/恢复/二次/胀痛/干涸/安全边界＋追加五档的只读判据出口。
+     *
+     * 真调 [AfterglowChecks.sceneLine]（六档表由 [afterglowSheet] 构造，缺档当场抛错），
+     * 门面 WorldModel.afterglow 只转发本出口（state/simulate/SimStep.kt:afterglow）。
+     * 只做一次只读判定，不改变 [run] 的八段次序、不新增 stage、不写任何 SimLevel；
+     * 不应期只给档、不做医学、不给处置（E2/E3/E5）。未合依赖走 absent(pending:<号>)。
+     */
+    fun afterglow(c: AfterglowCase): String = AfterglowChecks.sceneLine(afterglowSheet(c), c)
+
+    /** 957 基础六档表（E1）：档字段非空由类型保证，缺档/表外档在 AfterglowSheet 构造期拒绝。 */
+    fun afterglowSheet(c: AfterglowCase): AfterglowSheet = AfterglowSheet.of(
+        c.refractory, c.recovery, c.secondRound, c.pressureAche, c.dryness, c.safety,
+    )
+
+    /** 957 缺席依赖口径（未合单走 absent(pending:<号>)，不另造）：供门面与世界模型只读回显。 */
+    fun afterglowPending(): String =
+        listOf(AFTERGLOW_PENDING_CLIMAX, AFTERGLOW_PENDING_FREQUENCY).joinToString("｜")
 }
 
