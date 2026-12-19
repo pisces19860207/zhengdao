@@ -22,6 +22,23 @@ package com.example.zhengdao.baopu.state.geometry
  */
 data class Transform3(val offset: Vec3, val rotation: Rot3) {
 
+    /**
+     * 构造期不变量（1424）：[rotation] 必须是右手正交旋转。
+     *
+     * [inverse] 用转置当逆，只在正交旋转下成立；这里用 [RotationValidator.isOrthonormal]
+     * （委托 [Rot3.isOrthonormal] 的既有默认档）在构造期拦住非正交/反射/非有限旋转，
+     * 让它不能无声进入需要逆变换的计算链。拒绝方式：IllegalArgumentException（不静默修复）。
+     */
+    init {
+        require(RotationValidator.isOrthonormal(rotation)) {
+            val d = RotationValidator.inspect(rotation)
+            "Transform3.rotation 须为右手正交旋转（inverse 用转置当逆的前提）：" +
+                "finite=" + d.finite + ",unitColumns=" + d.unitColumns +
+                ",orthogonal=" + d.orthogonal + ",rightHanded=" + d.rightHanded +
+                ",drift=" + d.drift
+        }
+    }
+
     /** 唯一的方向语义入口：把子系点 [childPoint] 搬到父系。 */
     fun parentFromChild(childPoint: Vec3): Vec3 = offset + rotation.times(childPoint)
 
@@ -29,6 +46,7 @@ data class Transform3(val offset: Vec3, val rotation: Rot3) {
      * 逆变换：返回一个新的 parentFromChild 变换 T⁻¹，使得
      * `T⁻¹.parentFromChild(T.parentFromChild(p)) ≈ p`（往返，误差在容差内）。
      * 正交旋转的逆＝转置；平移反向为 `−Rᵀ·offset`。
+     * 前提（1424）：[rotation] 正交由构造期不变量保证，非正交转置不是逆。
      */
     fun inverse(): Transform3 {
         val rt = transposeOf(rotation)

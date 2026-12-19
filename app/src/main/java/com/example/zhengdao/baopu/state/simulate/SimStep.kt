@@ -48,6 +48,8 @@ import com.example.zhengdao.baopu.state.ejaculation.EjaculationChainSpec
 import com.example.zhengdao.baopu.state.fluid.FluidBody
 import com.example.zhengdao.baopu.state.geometry.PoseGateState
 import com.example.zhengdao.baopu.state.impact.ErectionWitness
+import com.example.zhengdao.baopu.state.geometry.RotationValidator
+import com.example.zhengdao.baopu.state.geometry.Rot3
 import com.example.zhengdao.baopu.state.impact.FRACTURE_READ
 import com.example.zhengdao.baopu.state.impact.ForceKind
 import com.example.zhengdao.baopu.state.impact.FractureChecks
@@ -686,5 +688,16 @@ internal object SimStep {
      * 三处取同一份引用。推演八阶段不因这条只读出口多落一条 stage。
      */
     fun activityFrequency(): ActivityView = ACTIVITY_READ
+
+    // ── 916/1424 逆变换正交前提：只读出口（不进八阶段、不落维）────────────────
+    /**
+     * Transform3.inverse 的正交前提只读探针（不进八阶段、不落任何维）。
+     *
+     * 逆变换用转置当逆只在正交旋转下成立：构造期已由
+     * [RotationValidator.isOrthonormal] 拦非正交/反射/非有限旋转；本出口把同一判定
+     * 挂到推演引擎只读面，供世界模型门面 WorldModel.inversePremiseMet 只读查询。
+     * 合法右手正交 ⇒ true；非正交/反射/非有限 ⇒ false。八阶段不因这条出口多落 stage。
+     */
+    fun inversePremiseMet(rotation: Rot3): Boolean = RotationValidator.isOrthonormal(rotation)
 }
 

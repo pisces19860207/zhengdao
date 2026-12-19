@@ -200,6 +200,33 @@ class CoordSourceAssertTest {
         assertTrue("class FrameCatalog { val x: FrameId? = null }".contains("FrameId"))
     }
 
+    // ── 1424：inverse 的正交前提是构造期不变量 ─────────────────────────
+
+    private fun hasOrthoGuard(code: String): Boolean =
+        code.contains("init {") &&
+            code.contains("require(RotationValidator.isOrthonormal(rotation))")
+
+    @Test
+    fun `判据八_Transform3构造期用RotationValidator拦非正交`() {
+        val code = strip(src("Transform3.kt"))
+        assertTrue("须有构造期不变量（用 RotationValidator）", hasOrthoGuard(code))
+        val initAt = code.indexOf("init {")
+        val inverseAt = code.indexOf("fun inverse(")
+        assertTrue("不变量须位于 inverse 之前", initAt in 0 until inverseAt)
+        assertTrue("拒绝文案须点名 inverse 的前提", code.contains("inverse 用转置当逆的前提"))
+        assertTrue("inverse 仍用转置", code.contains("transposeOf(rotation)"))
+    }
+
+    @Test
+    fun `判据八自检_去掉或掏空构造期不变量必被咬`() {
+        val removed = "data class Transform3(val offset: Vec3, val rotation: Rot3) {\n" +
+            "    fun inverse(): Transform3 = this\n}"
+        assertFalse("没有 init 的要求不能通过", hasOrthoGuard(removed))
+        val weakened = "data class Transform3(val offset: Vec3, val rotation: Rot3) {\n" +
+            "    init { require(true) }\n}"
+        assertFalse("恒真 require 不能通过", hasOrthoGuard(weakened))
+    }
+
     // ── 源码只依赖 kotlin（GeometrySourceAssertTest 同口径）──────────
 
     @Test

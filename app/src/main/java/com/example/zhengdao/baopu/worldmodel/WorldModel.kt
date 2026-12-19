@@ -14,6 +14,7 @@
 //   fracture → state/simulate/SimStep.kt:fractureRupture  （910 白膜破裂判定表只读口，第五口）
 //   afterglow → state/simulate/SimStep.kt:afterglow        （957 不应期与风险细则只读口）
 //   fractureSourceProof → state/simulate/SimStep.kt:fractureSourceProof （910 判据⑥来源证明只读口）
+//   inversePremiseMet → state/simulate/SimStep.kt:inversePremiseMet （916/1424 逆变换正交前提只读口）
 //
 // 边界：本件不写任何判定、不重排阶段、不加减系数；simulate 只转发 892.advance，
 // 1347/1357/835/825 的调度都在 892 的 SimStep 里，门面不重复一遍。
@@ -39,6 +40,7 @@ import com.example.zhengdao.baopu.state.impact.ErectionWitness
 import com.example.zhengdao.baopu.state.impact.FractureView
 import com.example.zhengdao.baopu.state.bodyparts.WeightMassView
 import com.example.zhengdao.baopu.state.ejaculation.EjaculationChainSpec
+import com.example.zhengdao.baopu.state.geometry.Rot3
 import com.example.zhengdao.baopu.state.simulate.SceneState
 import com.example.zhengdao.baopu.state.simulate.SimBeat
 import com.example.zhengdao.baopu.state.simulate.SimClock
@@ -178,4 +180,11 @@ internal object WorldModel {
      * 不推出 libido（907 分离）。门面只转发不自造视图。
      */
     fun activityFrequency(): ActivityView = SimStep.activityFrequency()
+
+    /**
+     * inversePremiseMet 口（916 · 1424 修复）：Transform3.inverse 的正交前提只读探针，
+     * 只转发 SimStep.inversePremiseMet（state/simulate/SimStep.kt:inversePremiseMet）。
+     * 合法右手正交 ⇒ true；非正交/反射/非有限旋转 ⇒ false。不进八阶段、不改任何状态。
+     */
+    fun inversePremiseMet(rotation: Rot3): Boolean = SimStep.inversePremiseMet(rotation)
 }

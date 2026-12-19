@@ -9,6 +9,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.PI
@@ -132,6 +133,60 @@ class CoordContractTest {
         val nextRot = chain.rootRot * jr
         val oldP = chain.rootPosCm + nextRot.times(Vec3(joint.lengthCm, 0.0, 0.0))
         assertEquals("JointChain 逐位一致", oldP, pose.joints[0].worldPosCm)
+    }
+
+    // ── 1424：正交是 inverse 的前提（构造期不变量）───────────────────
+
+    @Test
+    fun `非正交旋转构造期被拒_不能进逆变换链`() {
+        val skewed = Rot3(Vec3(1.0, 0.0, 0.0), Vec3(0.1, 1.0, 0.0), Vec3(0.0, 0.0, 1.0))
+        assertFalse("负例前置：该旋转确实非正交", RotationValidator.isOrthonormal(skewed))
+        val err = assertThrows(IllegalArgumentException::class.java) {
+            Transform3(Vec3(1.0, 2.0, 3.0), skewed).inverse()
+        }
+        assertTrue("拒绝理由须点名正交", err.message?.contains("正交") == true)
+        assertTrue("拒绝理由须点名 inverse 前提", err.message?.contains("inverse") == true)
+        // 旧适配器与 copy 同走主构造器，不得绕过不变量。
+        assertThrows(IllegalArgumentException::class.java) {
+            Transform3.fromLocal(Vec3.ZERO, skewed)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            Transform3.IDENTITY.copy(rotation = skewed)
+        }
+    }
+
+    @Test
+    fun `反射缩放与NaN旋转同样被拒`() {
+        val reflection = Rot3(Vec3.UNIT_X, Vec3.UNIT_Y, -Vec3.UNIT_Z)
+        val scaled = Rot3(Vec3(2.0, 0.0, 0.0), Vec3.UNIT_Y, Vec3.UNIT_Z)
+        val nan = Rot3(Vec3(Double.NaN, 0.0, 0.0), Vec3.UNIT_Y, Vec3.UNIT_Z)
+        listOf(reflection, scaled, nan).forEach { bad ->
+            assertFalse("负例前置：$bad 不是合法旋转", RotationValidator.isOrthonormal(bad))
+            assertThrows(IllegalArgumentException::class.java) {
+                Transform3(Vec3.ZERO, bad)
+            }
+        }
+    }
+
+    @Test
+    fun `合法正交逆变换逐位一致_旧公式未变`() {
+        val r = rotation()
+        val offset = Vec3(7.0, -2.0, 1.5)
+        val tf = Transform3(offset, r)
+        val rt = Rot3(
+            Vec3(r.ax.x, r.ay.x, r.az.x),
+            Vec3(r.ax.y, r.ay.y, r.az.y),
+            Vec3(r.ax.z, r.ay.z, r.az.z),
+        )
+        val expected = Transform3(rt.times(-offset), rt)
+        val inv = tf.inverse()
+        assertEquals("offset.x 逐位一致", expected.offset.x, inv.offset.x, 0.0)
+        assertEquals("offset.y 逐位一致", expected.offset.y, inv.offset.y, 0.0)
+        assertEquals("offset.z 逐位一致", expected.offset.z, inv.offset.z, 0.0)
+        assertEquals("rotation.ax 逐位一致", expected.rotation.ax, inv.rotation.ax)
+        assertEquals("rotation.ay 逐位一致", expected.rotation.ay, inv.rotation.ay)
+        assertEquals("rotation.az 逐位一致", expected.rotation.az, inv.rotation.az)
+        assertTrue("合法正交构造须通过", RotationValidator.isOrthonormal(tf.rotation))
     }
 
     // ── ⑤ 默认不静默修复 ──────────────────────────────────────────────

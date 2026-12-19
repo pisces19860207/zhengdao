@@ -12,6 +12,7 @@ import com.example.zhengdao.baopu.state.geometry.Rot3
 import com.example.zhengdao.baopu.state.geometry.Transform3
 import com.example.zhengdao.baopu.state.geometry.Vec3
 import com.example.zhengdao.baopu.worldmodel.CoordWiring
+import com.example.zhengdao.baopu.worldmodel.WorldModel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -86,5 +87,42 @@ class CoordContractWiringTest {
     fun `R3_默认读数与语境行稳定`() {
         assertEquals(CoordWiring.defaultLine(), CoordWiring.defaultLine())
         assertTrue(CoordWiring.contextLine().contains("unit=CM"))
+    }
+
+    // ── ④ 1424：逆变换正交前提经门面可读、SimStep 可达 ──────────────────
+
+    @Test
+    fun `R4_门面inversePremiseMet只转发SimStep`() {
+        val raw = SrcRoots.find("src/main/java/com/example/zhengdao/baopu/worldmodel/WorldModel.kt").readText()
+        val code = stripped(raw)
+        assertTrue("门面须有 inversePremiseMet 口",
+            code.contains("fun inversePremiseMet(rotation: Rot3): Boolean"))
+        assertTrue("口须真转 SimStep.inversePremiseMet",
+            code.contains("SimStep.inversePremiseMet(rotation)"))
+        assertTrue("登记 file:行", raw.contains("state/simulate/SimStep.kt:inversePremiseMet"))
+        val at = code.indexOf("fun inversePremiseMet(")
+        val body = code.substring(at, minOf(code.length, at + 180))
+        assertFalse("口不许自判阈值或重写", body.contains("isOrthonormal") || body.contains("RotationValidator"))
+    }
+
+    @Test
+    fun `R4_SimStep逆变换前提可达_委托RotationValidator`() {
+        val step = mainSrc("state/simulate/SimStep.kt")
+        assertTrue("SimStep 须有只读出口",
+            step.contains("fun inversePremiseMet(rotation: Rot3): Boolean = RotationValidator.isOrthonormal(rotation)"))
+        assertTrue("SimStep 须依赖 916 的 RotationValidator",
+            step.contains("import com.example.zhengdao.baopu.state.geometry.RotationValidator"))
+    }
+
+    @Test
+    fun `R4_经门面合法正交为真_非正交反射非有限为假`() {
+        val valid = checkNotNull(Rot3.fromAxisAngle(Vec3(1.0, 2.0, 3.0), 0.37))
+        assertTrue("合法正交须 true", WorldModel.inversePremiseMet(valid))
+        val skewed = Rot3(Vec3(1.0, 0.0, 0.0), Vec3(0.1, 1.0, 0.0), Vec3(0.0, 0.0, 1.0))
+        val reflection = Rot3(Vec3.UNIT_X, Vec3.UNIT_Y, -Vec3.UNIT_Z)
+        val nonFinite = Rot3(Vec3(Double.NaN, 0.0, 0.0), Vec3.UNIT_Y, Vec3.UNIT_Z)
+        assertFalse("非正交须 false", WorldModel.inversePremiseMet(skewed))
+        assertFalse("反射须 false", WorldModel.inversePremiseMet(reflection))
+        assertFalse("非有限须 false", WorldModel.inversePremiseMet(nonFinite))
     }
 }
