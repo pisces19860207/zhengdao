@@ -180,4 +180,84 @@ internal class PremonitionReadingTest {
         BodyPartGuard.rejectAbsoluteColor(text)
         PremonitionGuard.rejectAll(text)
     }
+
+    // ══ 1422 · 1022 三值语义修复（R1／R2／R3）═══════════════════════
+
+    /** R2：三分区松＋一区未知 ⇒ 未知（不得把局部未知压成未见）。 */
+    @Test
+    fun R2_三分区松一区未知推未知不压未见() {
+        val threeLooseOneUnknown = TensionSign.fromRaw(
+            mapOf(
+                TensionZone.ABDOMEN to TensionTier.LOOSE,
+                TensionZone.GLUTES to TensionTier.LOOSE,
+                TensionZone.LEG to TensionTier.LOOSE,
+                TensionZone.HAND to null,
+            ),
+        )
+        assertEquals(SignValue.UNKNOWN, threeLooseOneUnknown.value)
+        assertEquals(3, threeLooseOneUnknown.described.size)
+        // 反向一：四区全松才未见
+        assertEquals(SignValue.NOT_SEEN, TensionSign.fromRaw(PremonitionFixtures.looseZones).value)
+        // 反向二：任一已描述区不是松就存在
+        assertEquals(SignValue.PRESENT, TensionSign.fromRaw(PremonitionFixtures.tenseZones).value)
+        // 反向三：全缺描述仍未知
+        assertEquals(SignValue.UNKNOWN, TensionSign.fromRaw(emptyMap()).value)
+    }
+
+    /** R1：allNotPresent 只有三征全部明确「未见」才真；全未知／部分未知／有存在都假。 */
+    @Test
+    fun R1_allNotPresent只有全未见才真() {
+        fun signs(breath: BreathSign, tension: TensionSign, seep: SeepSign) =
+            PremonitionSigns(breath, tension, seep)
+
+        // 全未知
+        assertFalse(signs(BreathSign.fromRaw(null), TensionSign.fromRaw(emptyMap()), SeepSign.fromRaw(null)).allNotPresent())
+        // 部分未知：呼吸存在＋肌肉绷未知＋渗液未见
+        assertFalse(signs(BreathSign.fromRaw(BreathTier.CHAOTIC), TensionSign.fromRaw(emptyMap()), SeepSign.fromRaw(SeepTier.NONE)).allNotPresent())
+        // 部分未知：三征里只有一征未知
+        assertFalse(signs(BreathSign.fromRaw(BreathTier.EVEN), TensionSign.fromRaw(emptyMap()), SeepSign.fromRaw(SeepTier.NONE)).allNotPresent())
+        // 全未见才真
+        assertTrue(signs(BreathSign.fromRaw(BreathTier.EVEN), TensionSign.fromRaw(PremonitionFixtures.looseZones), SeepSign.fromRaw(SeepTier.NONE)).allNotPresent())
+        // 有存在 ⇒ 假
+        assertFalse(signs(BreathSign.fromRaw(BreathTier.CHAOTIC), TensionSign.fromRaw(PremonitionFixtures.looseZones), SeepSign.fromRaw(SeepTier.NONE)).allNotPresent())
+    }
+
+    /** R3：有未知时 inference 不得输出「可射但无前兆」一类把未知当没有的话。 */
+    @Test
+    fun R3_有未知不写可射但无前兆() {
+        // 核心 bug 场景：腹臀腿三区全松、手区没描述，呼吸匀＋渗液无（旧口径会误写「可射但无前兆」）
+        val partial = PremonitionReading.fromRaw(
+            type = EjaculationType.FLACCID,
+            breathTier = BreathTier.EVEN,
+            tensionZones = mapOf(
+                TensionZone.ABDOMEN to TensionTier.LOOSE,
+                TensionZone.GLUTES to TensionTier.LOOSE,
+                TensionZone.LEG to TensionTier.LOOSE,
+            ),
+            seepTier = SeepTier.NONE,
+        )
+        assertEquals(SignValue.UNKNOWN, partial.signs.tension.value)
+        val partialInf = partial.inference()
+        assertFalse("有未知不得写可射但无前兆：$partialInf", partialInf.contains("可射但无前兆"))
+        assertTrue(partialInf.contains("未知项仍是未知，不当作没有"))
+
+        // 全未知
+        val allUnknown = PremonitionReading.fromRaw(
+            type = EjaculationType.FLACCID,
+            breathTier = null,
+            tensionZones = emptyMap(),
+            seepTier = null,
+        )
+        val unknownInf = allUnknown.inference()
+        assertFalse("全未知不得写可射但无前兆：$unknownInf", unknownInf.contains("可射但无前兆"))
+
+        // 反向：四区全松＋呼吸匀＋渗液无 ⇒ 全未见，仍写「可射但无前兆」（合法，不得误伤）
+        val allNotSeen = PremonitionReading.fromRaw(
+            type = EjaculationType.FLACCID,
+            breathTier = BreathTier.EVEN,
+            tensionZones = PremonitionFixtures.looseZones,
+            seepTier = SeepTier.NONE,
+        )
+        assertTrue("全未见才写可射但无前兆：$allNotSeen", allNotSeen.inference().contains("可射但无前兆（软射）"))
+    }
 }

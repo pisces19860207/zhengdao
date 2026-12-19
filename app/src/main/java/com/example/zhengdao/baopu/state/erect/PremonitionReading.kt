@@ -55,11 +55,17 @@ internal data class TensionSign(private val byZone: Map<TensionZone, TensionTier
     val described: Map<TensionZone, TensionTier> =
         TensionZone.entries.mapNotNull { zone -> byZone[zone]?.let { zone to it } }.toMap()
 
-    /** 三值由分区推出：全缺描述→未知；有任一分区不是松→存在；全是松→未见。 */
+    /**
+     * 三值由分区推出（三值语义修复 1422）：
+     *   有任一已描述区不是松 → 存在；
+     *   四个区全部明确为松 → 未见；
+     *   否则（含任一区缺描述／全缺描述）→ 未知，绝不把局部未知压成未见。
+     */
     val value: SignValue = when {
-        described.isEmpty() -> SignValue.UNKNOWN
         described.values.any { it != TensionTier.LOOSE } -> SignValue.PRESENT
-        else -> SignValue.NOT_SEEN
+        described.size == TensionZone.COUNT && described.values.all { it == TensionTier.LOOSE } ->
+            SignValue.NOT_SEEN
+        else -> SignValue.UNKNOWN
     }
 
     fun tierOf(zone: TensionZone): TensionTier? = byZone[zone]
@@ -144,7 +150,11 @@ internal data class PremonitionSigns(
 
     fun hasUnknown(): Boolean = values().any { it == SignValue.UNKNOWN }
 
-    fun allNotPresent(): Boolean = !anyPresent()
+    /**
+     * 三值语义修复 1422：只有三征全部明确为「未见」才叫 allNotPresent。
+     * 旧写法 `!anyPresent()` 会把全未知／部分未知误判成「全无」，违反 1022 的 P1'。
+     */
+    fun allNotPresent(): Boolean = values().all { it == SignValue.NOT_SEEN }
 
     /** 内部标签（用于与 868 四维对表，不出门）。 */
     fun keys(): List<String> = KEYS
@@ -197,7 +207,9 @@ internal data class PremonitionReading(
     /** 第二栏 inference：能推什么／不能推什么，人话一句。两条不可推断写死。 */
     fun inference(): String {
         val parts = mutableListOf<String>()
-        val nonePresent = signs.allNotPresent()
+        // 三值语义修复 1422：只有三征全部明确「未见」且无未知时，才写「可射但无前兆」。
+        // 有未知项时绝不写这类把未知当没有的话（R3）。
+        val nonePresent = signs.allNotPresent() && !signs.hasUnknown()
         if (nonePresent) {
             when (type) {
                 EjaculationType.CONSCIOUS -> parts += "清醒渐近也可以三征全无（个体差异）"
