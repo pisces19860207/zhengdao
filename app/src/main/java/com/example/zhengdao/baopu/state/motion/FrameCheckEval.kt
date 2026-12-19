@@ -36,7 +36,9 @@ internal object FrameCheckEval {
      * 与 1353 的 concaveParts 同一取向：名单/结论由生产侧给，不在闸里硬编。
      *
      * [concaveParts] 是凹形部位名单，默认取 [RigGeometry.CONCAVE_PARTS]（生产既有段名，
-     * 不硬编在闸里）；[compounds] 是已装配的复合代理，默认空＝凹形部位未注册。
+     * 不硬编在闸里）；[compounds] 是已装配的复合代理，默认取 [ConcaveCoverage.compoundsFor]
+     * ——与凹形名单同档位配套注册，1403 扩盘后默认生产骨架下凹形保护真正生效。调用方传
+     * `compounds = emptyMap()` 可表达「凹形段缺代理」的 fail-closed 场景（见 1353 R2）。
      * 两者都显式送进 [PoseGateScene]，由闸统一出三态——缺复合体的凹形段 ⇒ UNKNOWN，
      * unknown 不算通过（901 fail-closed）；不改 901 的闸结构。
      */
@@ -45,7 +47,7 @@ internal object FrameCheckEval {
         action: MotionAction,
         selfContact: List<SelfContactOutcome> = emptyList(),
         concaveParts: Set<String> = RigGeometry.CONCAVE_PARTS,
-        compounds: Map<String, CompoundProxy> = emptyMap(),
+        compounds: Map<String, CompoundProxy> = ConcaveCoverage.compoundsFor(intensity),
     ): FrameChecks {
         val gate = PoseOutputGate.emit(
             PoseGateScene(

@@ -33,20 +33,22 @@ internal object RigGeometry {
     )
 
     /**
-     * 凹形部位名单（生产真相源，1353）。
+     * 凹形部位名单（生产真相源，1353 立、1403 扩盘）。
      *
      * 901 的姿态出口闸对「凹形段没注册复合代理」降级 UNKNOWN，但名单此前只活在闸的形参
      * 默认值里，生产侧从没传——保护等于没有。这里按 1359 selfContact 同一取向把名单放到
      * 生产侧：元素用本文件既有段集 [segments] 的段名，不从测试传入、不另造部位 id
      * （闸内 coarseMiss 按段名匹配，另造的 id 永远不命中，只会又是纸面保护）。
      *
-     * 当前骨架里躯干 [core] 段承载腋下/胯/颈侧这类凹形交界；core 与四肢段在 [ADJACENT] 里
-     * 天然相邻，按 901 口径相邻对跳过，故默认名单不会把正常姿态误判成 UNKNOWN（15 帧基线不变）。
-     * 调用方要判某处凹形交界时，把对应段名列入名单并给出复合体，降级规则即在生产路径生效。
+     * 1353 只放 [core]；但 core 与四肢段在 [ADJACENT] 里天然相邻，coarseMiss 逐对跳过，
+     * 默认骨架下凹形降级是死代码。1403 扩盘：并上 [ConcaveCoverage.PARTS] —— 胯部/腹股沟
+     * 的真实承载段 thigh_l / thigh_r（骨架里唯一有几何对应的凹形交界），配套复合代理由
+     * [ConcaveCoverage.compoundsFor] 在同档位注册。注册后 coarseMiss 因「已注册」跳过、
+     * 碰撞改走复合代理，合法凹口穿越与真实穿模由此分得开；腋下/颈侧无承载段，见未接清单。
      *
      * 只读集合；元素必须与 [segments] 的段名同源（源码闸钉住）。
      */
-    val CONCAVE_PARTS: Set<String> = setOf("core")
+    val CONCAVE_PARTS: Set<String> = setOf("core") + ConcaveCoverage.PARTS
 
     /** 髋高：档 1=100，档 5=56；core 胶囊最低 = hipY-60，故档 5 最低点 = -4 ⇒ 穿地。 */
     fun hipY(intensity: Int): Double = 100.0 - 11.0 * (intensity - 1)

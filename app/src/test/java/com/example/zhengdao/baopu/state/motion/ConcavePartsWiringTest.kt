@@ -70,7 +70,10 @@ class ConcavePartsWiringTest {
     @Test
     fun `R2_生产路径凹形段缺复合代理降UNKNOWN且不算通过`() {
         // 注入一个非相邻的既有段名作凹形部位（core 全相邻会被 coarseMiss 跳过，测不出降级）。
-        val checks = FrameCheckEval.evaluate(1, MotionAction.WALK, concaveParts = setOf("thigh_l"))
+        // 1403：默认 compounds 已带生产复合代理，测「缺代理」须显式清空，保留原判据语义。
+        val checks = FrameCheckEval.evaluate(
+            1, MotionAction.WALK, concaveParts = setOf("thigh_l"), compounds = emptyMap(),
+        )
         assertFalse("凹形段缺复合代理 ⇒ 自碰撞判不了 ⇒ 不算通过（fail-closed）", checks.noSelfCollision)
         assertTrue("只影响自碰一项；限位/可达/穿地仍按 901 另算",
             checks.limitOk && checks.reachOk && checks.noGroundPenetration)
