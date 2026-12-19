@@ -145,6 +145,8 @@ internal object WorldModel {
 
     /** afterglowPending 口（957）：未合依赖（784/911）的缺席口径，只读回显。 */
     fun afterglowPending(): String = SimStep.afterglowPending()
+
+    /**
      * activityFrequency 口（911）：活动频率档与全身差异只读转发，
      * 转发 SimStep.activityFrequency（state/simulate/SimStep.kt:activityFrequency →
      * state/activity/ActivitySheet.kt:ACTIVITY_READ）。
