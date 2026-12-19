@@ -28,6 +28,35 @@ enum class QueryQuality {
 }
 
 /**
+ * EPA 求解结果分类（1423 · 917 异常语义）。
+ *
+ * [ValidPenetration] 之外四态互不混淆：
+ * [NoValidPenetration] 是几何接触（正常无穿透体），[Degenerate] / [Unsupported] 是内核返回的
+ * 无结论态，[ExecutionError] 是**执行异常**——绝不可静默退到 [NoValidPenetration] 的普通接触档。
+ */
+internal enum class EpaOutcome {
+    ValidPenetration,
+    NoValidPenetration,
+    Degenerate,
+    Unsupported,
+    ExecutionError,
+}
+
+/**
+ * EPA 判定结果（1423）：携带本态与用于诊断的细节（异常类名/原因）。
+ *
+ * 顶层 internal，不进公开面。执行异常在 [reason] 保留故障原因，供诊断与消费者区分
+ * 「数值求解失败」与「几何接触」。
+ */
+internal data class EpaVerdict(
+    val outcome: EpaOutcome,
+    val reason: String? = null,
+) {
+    /** 是否可作为几何接触事实发布（仅 [EpaOutcome.NoValidPenetration] 为真）。 */
+    val isGeometricContact: Boolean get() = outcome == EpaOutcome.NoValidPenetration
+}
+
+/**
  * 诊断：只描述求解过程与可信度，不带任何几何事实字段。
  *
  * @param status 结论状态

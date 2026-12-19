@@ -9,8 +9,8 @@ import com.example.zhengdao.baopu.state.geometry.ConvexShape
 import com.example.zhengdao.baopu.state.geometry.EpaResult
 import com.example.zhengdao.baopu.state.geometry.GeometryNotes
 import com.example.zhengdao.baopu.state.geometry.GjkResult
-import com.example.zhengdao.baopu.state.geometry.KernelStatus
 
+// 1423 · EPA 异常语义：intersecting() 经 classify 五态分派，执行异常单列失败态、不落接触档。
 /** 相交查询（适配 655 Gjk.distance + Epa.penetration）。 */
 object OverlapQuery {
 
@@ -47,13 +47,24 @@ object OverlapQuery {
         b: ConvexShape,
         gjk: com.example.zhengdao.baopu.state.geometry.GjkResult,
     ): SpatialQueryResult<OverlapFacts> {
-        val epa = runCatching { QueryKernelAdapter.epaPenetration(a, b) }.getOrNull()
-        if (epa != null && epa.status == KernelStatus.Unsupported) {
-            val failure = QueryKernelAdapter.epaFailure(epa, ALGORITHM, gjk)
-            if (failure != null) return SpatialQueryResult(null, failure)
+        val attempt = runCatching { QueryKernelAdapter.epaPenetration(a, b) }
+        val epa = attempt.getOrNull()
+        // 1423：异常不再吞成 null 退到接触档——执行异常单独走失败态，保留故障原因。
+        val verdict = QueryKernelAdapter.classify(attempt.exceptionOrNull(), epa)
+        return when (verdict.outcome) {
+            EpaOutcome.ExecutionError ->
+                SpatialQueryResult(
+                    null,
+                    QueryKernelAdapter.executionFailure(verdict.reason ?: "EPA 执行异常", ALGORITHM, gjk),
+                )
+            EpaOutcome.Unsupported -> {
+                val failure = QueryKernelAdapter.epaFailure(epa, ALGORITHM, gjk)
+                if (failure != null) SpatialQueryResult(null, failure) else contactBand(gjk, epa)
+            }
+            // 917 既有行为：退化/正常无穿透体均落到接触档（Success+Approximate），不回归。
+            EpaOutcome.Degenerate, EpaOutcome.NoValidPenetration -> contactBand(gjk, epa)
+            EpaOutcome.ValidPenetration -> penetrated(gjk, epa!!)
         }
-        val valid = QueryKernelAdapter.hasValidPenetration(epa)
-        return if (valid) penetrated(gjk, epa!!) else contactBand(gjk, epa)
     }
 
     private fun penetrated(

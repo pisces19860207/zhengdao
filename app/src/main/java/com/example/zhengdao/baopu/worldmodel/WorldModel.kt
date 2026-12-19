@@ -85,6 +85,13 @@ internal object WorldModel {
     fun spatial(): String = SpatialQueryWiring.identityLine()
 
     /**
+     * spatialEpa 口（1423 · 917 异常语义）：EPA 四态＋执行异常态的只读契约行，
+     * 转发 SpatialQueryWiring（worldmodel/SpatialQueryWiring.kt:62），不改既有口语义。
+     * 消费者据此区分「数值求解失败（NonConverged）」与「几何接触（Success）」。
+     */
+    fun spatialEpa(): String = SpatialQueryWiring.epaLine()
+
+    /**
      * anatomy 口：只读转发 918 拓扑（state/simulate/SimStep.kt:anatomyTopology →
      * state/anatomy/DeclaredTopologyGraph.kt）。不改四口门面语义，只是世界模型多一条只读查询。
      */

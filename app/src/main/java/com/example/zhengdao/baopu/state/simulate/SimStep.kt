@@ -302,6 +302,9 @@ internal object SimStep {
         // 917 G-3：经世界模型 SpatialQueryWiring 取只读契约行（worldmodel/SpatialQueryWiring.kt:23），
         // 只留痕、不落维、不改档。
         val spatialNote = SpatialQueryWiring.defaultLine()
+        // 1423（917 异常语义）：EPA 四态＋执行异常态的只读契约行经推演引擎可达；
+        // 只留痕、不落维、不改档——数值求解失败（NonConverged）与几何接触（Success）分列。
+        val epaNote = SpatialQueryWiring.epaLine()
         // 919 G1：骨盆帧/区域锚点经推演引擎可达——只读留痕，不落任何维、不改任何档。
         // 经世界模型门面 PelvicWiring 取读数（worldmodel/PelvicWiring.kt:37）；确定性纯串。
         val pelvicNote = PelvicWiring.defaultLine()
@@ -310,7 +313,7 @@ internal object SimStep {
                 "655/686/727 姿态受力", StageStatus.RAN,
                 read = poseText + if (hits.isEmpty()) "" else "｜" + hits.joinToString("、"),
                 wrote = writes,
-                note = coordNote + "｜" + spatialNote + "｜" + pelvicNote,
+                note = coordNote + "｜" + spatialNote + "｜" + pelvicNote + "｜" + epaNote,
             ),
         )
     }

@@ -19,10 +19,16 @@ import com.example.zhengdao.baopu.state.geometry.vec3IsFinite
 
 internal object QueryKernelAdapter {
 
+    // 1423 测试注入点：默认 null ⇒ 生产永远直调 655；仅单测临时置入以复现「EPA 执行异常」。
+    // 用 @Volatile 保证跨线程可见；测试在 finally 复位，不改变任何生产行为与公开面。
+    @Volatile
+    internal var epaForTest: ((ConvexShape, ConvexShape) -> EpaResult?)? = null
+
     // 唯一的内核调用点：四个查询只经这里调 655，不在别处直接触内核。
     fun gjkDistance(a: ConvexShape, b: ConvexShape): GjkResult = Gjk.distance(a, b)
 
-    fun epaPenetration(a: ConvexShape, b: ConvexShape): EpaResult? = Epa.penetration(a, b)
+    fun epaPenetration(a: ConvexShape, b: ConvexShape): EpaResult? =
+        epaForTest?.invoke(a, b) ?: Epa.penetration(a, b)
 
     // 镜像 655 的性能参数与容差口径（Gjk.kt:57 MAX_ITER=64、Gjk.kt:67 ZERO_NORM_SQ=1e-16
     // ⇒ 线性 1e-8 cm、Epa.kt:54 EPA_MAX_ITER=96、Epa.kt:55 EPA_EPS_ABS=1e-9、
@@ -138,6 +144,42 @@ internal object QueryKernelAdapter {
         toleranceCm = toleranceCm,
         assumptions = assumptions + note,
     )
+
+    /**
+     * 1423：把一次 EPA 尝试（可能抛异常）分成五态，集中翻译，调用方不得再吞异常。
+     *
+     * [thrown] 非空 ⇒ [EpaOutcome.ExecutionError]（保留异常类名，绝不落接触档）；
+     * 否则按 [epa] 的内核状态分派：无有效穿透体／退化／不支持／有效穿透体。
+     * 纯函数：同输入同输出，不触内核、不含时钟随机。
+     */
+    fun classify(thrown: Throwable?, epa: EpaResult?): EpaVerdict = when {
+        thrown != null -> EpaVerdict(
+            EpaOutcome.ExecutionError,
+            "EPA 执行异常：${thrown.javaClass.simpleName}",
+        )
+        epa == null -> EpaVerdict(EpaOutcome.NoValidPenetration, "EPA 未返回穿透读数")
+        epa.status == KernelStatus.Unsupported -> EpaVerdict(
+            EpaOutcome.Unsupported,
+            epa.reason ?: "EPA 输入超出支持域",
+        )
+        epa.status == KernelStatus.Degenerate -> EpaVerdict(
+            EpaOutcome.Degenerate,
+            epa.reason ?: "EPA 退化",
+        )
+        hasValidPenetration(epa) -> EpaVerdict(EpaOutcome.ValidPenetration, null)
+        else -> EpaVerdict(EpaOutcome.NoValidPenetration, "接触档：无有效穿透体")
+    }
+
+    /**
+     * 1423：执行异常专用的失败诊断——NonConverged 且 quality=null（facts 由 result 守卫强制为 null）。
+     * 与几何接触（Success + Approximate）分属不同 status，消费者据此区分数值求解失败与几何接触。
+     */
+    fun executionFailure(reason: String, algorithm: String, gjk: GjkResult): QueryDiagnostics =
+        failure(
+            QueryStatus.NonConverged, null, algorithm, gjk.iterations, EPA_TOLERANCE_CM,
+            listOf(gjk.assumption, reason, GeometryNotes.NOT_MEASUREMENT),
+            "EPA 求解失败，不发布几何事实",
+        )
 
     private fun isScaleRange(reason: String?): Boolean = reason?.contains("尺度比") == true
 }

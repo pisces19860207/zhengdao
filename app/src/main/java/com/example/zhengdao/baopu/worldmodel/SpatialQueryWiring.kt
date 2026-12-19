@@ -54,4 +54,35 @@ internal object SpatialQueryWiring {
                 ",quality=" + result.diagnostics.quality
         }
     }
+
+    /**
+     * 1423 · EPA 异常语义契约行：五态分类 + 执行异常→NonConverged 失败态的映射。
+     * 纯串、确定性，只描述契约不跑内核；消费者据此区分数值求解失败与几何接触。
+     */
+    fun epaLine(): String =
+        "空间查询EPA[1423]:outcomes=" +
+            "validPenetration/noValidPenetration/degenerate/unsupported/executionError," +
+            "executionFailureStatus=NonConverged," +
+            "executionFailureFacts=none," +
+            "classify=GjkEpaAdapter.kt:155," +
+            "enum=QueryContract.kt:37"
+
+    /**
+     * 1423 · 相交 EPA 态只读回显：执行异常（NonConverged）与几何接触（Success）分列，
+     * 故障原因写在 cause 段，绝不把求解失败伪装成 overlap 接触档。
+     */
+    fun overlapEpaLine(a: ConvexShape, b: ConvexShape): String {
+        val result = SpatialQuery.overlap(a, b)
+        val diag = result.diagnostics
+        val facts = result.facts
+        return if (result.hasConclusion && facts != null) {
+            "空间查询EPA[1423]:overlap=" + facts.overlap +
+                ",penetration=" + (facts.penetration != null) +
+                ",status=" + diag.status + ",quality=" + diag.quality
+        } else {
+            "空间查询EPA[1423]:refused,status=" + diag.status +
+                ",quality=" + diag.quality +
+                ",cause=" + (diag.assumptions.firstOrNull { it.contains("EPA") } ?: "无")
+        }
+    }
 }

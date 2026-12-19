@@ -83,4 +83,39 @@ internal class SpatialQueryWiringTest {
         assertTrue("退化必须拒绝回显数值", deg.contains("refused,status=Degenerate"))
         assertFalse(deg.contains("distanceCm="))
     }
+
+    // ── 1423 · EPA 异常语义接线 ────────────────────────────────────────
+
+    @Test
+    fun `1423门面可读_WorldModel暴露spatialEpa口并登记file行`() {
+        val wm = src("src/main/java/com/example/zhengdao/baopu/worldmodel/WorldModel.kt")
+        assertTrue(
+            "WorldModel 须有 spatialEpa 口",
+            wm.contains("fun spatialEpa(): String = SpatialQueryWiring.epaLine()"),
+        )
+        assertTrue("须登记 SpatialQueryWiring.epaLine file:行", wm.contains("worldmodel/SpatialQueryWiring.kt:62"))
+        // 门面转发目标 epaLine 的内容由 SpatialQueryWiring 直接验收（见 EpaExceptionSemanticsTest）。
+        val line = SpatialQueryWiring.epaLine()
+        assertTrue(line.contains("executionFailureStatus=NonConverged"))
+        assertTrue(line.contains("outcomes="))
+    }
+
+    @Test
+    fun `1423SimStep可达_stagePose留痕epaNote且不改步序`() {
+        val step = src("src/main/java/com/example/zhengdao/baopu/state/simulate/SimStep.kt")
+        assertTrue(step.contains("val epaNote = SpatialQueryWiring.epaLine()"))
+        assertTrue(step.contains("note = coordNote + \"｜\" + spatialNote + \"｜\" + pelvicNote + \"｜\" + epaNote"))
+        val poseStart = step.indexOf("private fun stagePose(")
+        val poseEnd = step.indexOf("private fun gateLevel(")
+        val poseBody = step.substring(poseStart, poseEnd)
+        assertTrue("epaNote 留痕必须在 stagePose 内", poseBody.contains("val epaNote = SpatialQueryWiring.epaLine()"))
+        // 八段顺序不变
+        val names = listOf(
+            "stageEnv(", "stageThermo(", "stageFluid(", "stagePose(",
+            "stagePenile(", "stageSurface(", "stageCausal(", "stageCarry(",
+        )
+        val order = names.map { it to step.indexOf(it) }.filter { it.second >= 0 }
+            .sortedBy { it.second }.map { it.first }
+        assertEquals(names, order)
+    }
 }
