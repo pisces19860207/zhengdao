@@ -5,6 +5,8 @@
 // 全是查表，不计算、不推导、不给次数、不出医学结论。红线词在此只作靶，拼接写避免被本包门禁咬住。
 package com.example.zhengdao.baopu.state.activity
 
+import com.example.zhengdao.baopu.state.subzone.SubzoneId
+
 /** 一条派生方向：方向档＋一条依据（判据④：basis 必须非空）。 */
 internal data class Derivation(
     val key: String,
@@ -28,19 +30,16 @@ internal val DERIVATIONS: List<Derivation> = listOf(
 )
 
 /** 子区级冻结 code（775 已合的十四个，只许引用不许改名）。 */
-internal val SUBZONE_CODES: List<String> = listOf(
-    "apex", "glansbody", "corona", "sulcus", "frenulum", "meatusRim", "meatusSlit",
-    "shaftProximal", "shaftMid", "shaftDistal", "radix", "prepuceInner", "prepuceOuter", "prepuceOrifice",
-)
+internal val SUBZONE_CODES: List<String> = SubzoneId.entries.map { it.code }
 
 /** 龟头系 code（黏膜为主），变化档须 ≥ 柱身。 */
-internal val GLANS_CODES: Set<String> = setOf("apex", "glansbody", "corona", "sulcus", "frenulum", "meatusRim", "meatusSlit")
+internal val GLANS_CODES: Set<String> = setOf(SubzoneId.APEX.code, SubzoneId.GLANS_BODY.code, SubzoneId.GLANS_CROWN.code, SubzoneId.SULCUS.code, SubzoneId.FRENULUM.code, SubzoneId.MEATUS_RIM.code, SubzoneId.MEATUS_SLIT.code)
 
 /** 柱身 code（判据补②的比较基准）。 */
-internal val SHAFT_CODES: Set<String> = setOf("shaftProximal", "shaftMid", "shaftDistal")
+internal val SHAFT_CODES: Set<String> = setOf(SubzoneId.SHAFT_PROXIMAL.code, SubzoneId.SHAFT_MID.code, SubzoneId.SHAFT_DISTAL.code)
 
 /** 冠沟/内板 code（判据补③：残留与清洁需求随频率上升）。 */
-internal val RESIDUE_CODES: Set<String> = setOf("corona", "sulcus", "prepuceInner")
+internal val RESIDUE_CODES: Set<String> = setOf(SubzoneId.GLANS_CROWN.code, SubzoneId.SULCUS.code, SubzoneId.PREPUCE_INNER.code)
 
 /**
  * 子区行：code 引用 775；changeTier 是"同一频率下该区变化明显度"档（不是活动次数档）。
@@ -58,20 +57,20 @@ internal data class SubzoneRow(
 
 /** 十四子区映射（用 775 的 code，逐区分档，不许整根一个档）。 */
 internal val SUBZONE_ROWS: List<SubzoneRow> = listOf(
-    SubzoneRow("apex", SubzoneFamily.GLANS_SYSTEM, 3, "尖端更易一触即敏（频繁时耐受上升或更敏感两向均见）", BASIS_GLANS_BODY),
-    SubzoneRow("glansbody", SubzoneFamily.GLANS_SYSTEM, 3, "体部黏膜薄神经密：摩擦耐受上升或更敏感两向均见", BASIS_GLANS_BODY),
-    SubzoneRow("corona", SubzoneFamily.GLANS_SYSTEM, 3, "冠部残留积聚增多、清洁需求上升、可见摩痕", BASIS_CORONA_SULCUS, residueClean = true),
-    SubzoneRow("sulcus", SubzoneFamily.GLANS_SYSTEM, 3, "冠状沟残留最多、清洁需求上升、摩痕最常见", BASIS_CORONA_SULCUS, residueClean = true),
-    SubzoneRow("frenulum", SubzoneFamily.GLANS_SYSTEM, 3, "系带牵拉最频繁：可见微裂或一扯就疼", BASIS_FRENULUM),
-    SubzoneRow("meatusRim", SubzoneFamily.GLANS_SYSTEM, 2, "尿道口缘频繁后短暂刺痛或发紧", BASIS_MEATUS),
-    SubzoneRow("meatusSlit", SubzoneFamily.GLANS_SYSTEM, 2, "尿道口裂隙频繁后短暂发紧（只记现象）", BASIS_MEATUS),
-    SubzoneRow("shaftProximal", SubzoneFamily.SHAFT_SYSTEM, 1, "柱身近端摩痕更浅更慢", BASIS_SHAFT),
-    SubzoneRow("shaftMid", SubzoneFamily.SHAFT_SYSTEM, 1, "柱身中段摩痕更浅更慢、血管可见度随充血", BASIS_SHAFT),
-    SubzoneRow("shaftDistal", SubzoneFamily.SHAFT_SYSTEM, 1, "柱身远端摩痕更浅更慢", BASIS_SHAFT),
-    SubzoneRow("radix", SubzoneFamily.SHAFT_SYSTEM, 1, "根部摩擦少：可见压痕或束带痕", BASIS_RADIX),
-    SubzoneRow("prepuceInner", SubzoneFamily.SHAFT_SYSTEM, 3, "内板黏膜＋残留：气味湿感清洁受影响最明显", BASIS_PREPUCE_INNER, residueClean = true),
-    SubzoneRow("prepuceOuter", SubzoneFamily.SHAFT_SYSTEM, 1, "外板类皮肤：与柱身同族变化更浅更慢", BASIS_PREPUCE_OUTER),
-    SubzoneRow("prepuceOrifice", SubzoneFamily.SHAFT_SYSTEM, 1, "包皮口缘变化浅、随外板族", BASIS_PREPUCE_OUTER),
+    SubzoneRow(SubzoneId.APEX.code, SubzoneFamily.GLANS_SYSTEM, 3, "尖端更易一触即敏（频繁时耐受上升或更敏感两向均见）", BASIS_GLANS_BODY),
+    SubzoneRow(SubzoneId.GLANS_BODY.code, SubzoneFamily.GLANS_SYSTEM, 3, "体部黏膜薄神经密：摩擦耐受上升或更敏感两向均见", BASIS_GLANS_BODY),
+    SubzoneRow(SubzoneId.GLANS_CROWN.code, SubzoneFamily.GLANS_SYSTEM, 3, "冠部残留积聚增多、清洁需求上升、可见摩痕", BASIS_CORONA_SULCUS, residueClean = true),
+    SubzoneRow(SubzoneId.SULCUS.code, SubzoneFamily.GLANS_SYSTEM, 3, "冠状沟残留最多、清洁需求上升、摩痕最常见", BASIS_CORONA_SULCUS, residueClean = true),
+    SubzoneRow(SubzoneId.FRENULUM.code, SubzoneFamily.GLANS_SYSTEM, 3, "系带牵拉最频繁：可见微裂或一扯就疼", BASIS_FRENULUM),
+    SubzoneRow(SubzoneId.MEATUS_RIM.code, SubzoneFamily.GLANS_SYSTEM, 2, "尿道口缘频繁后短暂刺痛或发紧", BASIS_MEATUS),
+    SubzoneRow(SubzoneId.MEATUS_SLIT.code, SubzoneFamily.GLANS_SYSTEM, 2, "尿道口裂隙频繁后短暂发紧（只记现象）", BASIS_MEATUS),
+    SubzoneRow(SubzoneId.SHAFT_PROXIMAL.code, SubzoneFamily.SHAFT_SYSTEM, 1, "柱身近端摩痕更浅更慢", BASIS_SHAFT),
+    SubzoneRow(SubzoneId.SHAFT_MID.code, SubzoneFamily.SHAFT_SYSTEM, 1, "柱身中段摩痕更浅更慢、血管可见度随充血", BASIS_SHAFT),
+    SubzoneRow(SubzoneId.SHAFT_DISTAL.code, SubzoneFamily.SHAFT_SYSTEM, 1, "柱身远端摩痕更浅更慢", BASIS_SHAFT),
+    SubzoneRow(SubzoneId.RADIX.code, SubzoneFamily.SHAFT_SYSTEM, 1, "根部摩擦少：可见压痕或束带痕", BASIS_RADIX),
+    SubzoneRow(SubzoneId.PREPUCE_INNER.code, SubzoneFamily.SHAFT_SYSTEM, 3, "内板黏膜＋残留：气味湿感清洁受影响最明显", BASIS_PREPUCE_INNER, residueClean = true),
+    SubzoneRow(SubzoneId.PREPUCE_OUTER.code, SubzoneFamily.SHAFT_SYSTEM, 1, "外板类皮肤：与柱身同族变化更浅更慢", BASIS_PREPUCE_OUTER),
+    SubzoneRow(SubzoneId.PREPUCE_ORIFICE.code, SubzoneFamily.SHAFT_SYSTEM, 1, "包皮口缘变化浅、随外板族", BASIS_PREPUCE_OUTER),
 )
 
 /** 阴囊单列弱相关行（775 十四 code 不含阴囊）。changeTier=0：垂度不随活动频率走。 */
