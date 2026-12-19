@@ -25,6 +25,7 @@ import com.example.zhengdao.baopu.agent.RehearsalReport
 import com.example.zhengdao.baopu.agent.RehearsalRunner
 import com.example.zhengdao.baopu.calc.CalcAnswer
 import com.example.zhengdao.baopu.calc.CalcEngine
+import com.example.zhengdao.baopu.state.activity.ActivityView
 import com.example.zhengdao.baopu.state.anatomy.TopologyRelations
 import com.example.zhengdao.baopu.state.climax.ClimaxCase
 import com.example.zhengdao.baopu.state.erect.AfterglowCase
@@ -144,4 +145,11 @@ internal object WorldModel {
 
     /** afterglowPending 口（957）：未合依赖（784/911）的缺席口径，只读回显。 */
     fun afterglowPending(): String = SimStep.afterglowPending()
+     * activityFrequency 口（911）：活动频率档与全身差异只读转发，
+     * 转发 SimStep.activityFrequency（state/simulate/SimStep.kt:activityFrequency →
+     * state/activity/ActivitySheet.kt:ACTIVITY_READ）。
+     * 只读查询：五档、八类派生方向、775 十四子区映射、阴囊弱相关；不进八阶段、不写次数、
+     * 不推出 libido（907 分离）。门面只转发不自造视图。
+     */
+    fun activityFrequency(): ActivityView = SimStep.activityFrequency()
 }

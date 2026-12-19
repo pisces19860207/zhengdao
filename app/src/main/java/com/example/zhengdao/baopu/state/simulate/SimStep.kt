@@ -21,6 +21,8 @@
 //   · 任何一步判红（部件判红／步长不对／同维冲突）**当场收口**，不带着红往下推。
 package com.example.zhengdao.baopu.state.simulate
 
+import com.example.zhengdao.baopu.state.activity.ACTIVITY_READ
+import com.example.zhengdao.baopu.state.activity.ActivityView
 import com.example.zhengdao.baopu.state.anatomy.DeclaredTopologyGraph
 import com.example.zhengdao.baopu.state.anatomy.TopologyRelations
 import com.example.zhengdao.baopu.science.bio.circulation.ErectHemodynamics
@@ -646,5 +648,17 @@ internal object SimStep {
     /** 957 缺席依赖口径（未合单走 absent(pending:<号>)，不另造）：供门面与世界模型只读回显。 */
     fun afterglowPending(): String =
         listOf(AFTERGLOW_PENDING_CLIMAX, AFTERGLOW_PENDING_FREQUENCY).joinToString("｜")
+
+    // ── 只读出口（911，不进八阶段） ──────────────────────────────────────
+
+    /**
+     * 第九百一十一批 · 活动频率档与全身差异的只读出口（不进八阶段、不落任何维）。
+     *
+     * 真读 [ACTIVITY_READ] 那一份表快照：五档、八类派生方向、775 十四子区映射、阴囊弱相关。
+     * 不自己拼方向、不写次数、不推出 libido（907 分离）、不做医学与行为建议。
+     * 门面 WorldModel.activityFrequency() 只转发本出口（state/simulate/SimStep.kt:activityFrequency），
+     * 三处取同一份引用。推演八阶段不因这条只读出口多落一条 stage。
+     */
+    fun activityFrequency(): ActivityView = ACTIVITY_READ
 }
 
