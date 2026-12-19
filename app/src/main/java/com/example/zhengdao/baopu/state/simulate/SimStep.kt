@@ -26,6 +26,7 @@ import com.example.zhengdao.baopu.state.activity.ActivityView
 import com.example.zhengdao.baopu.state.anatomy.DeclaredTopologyGraph
 import com.example.zhengdao.baopu.state.anatomy.TopologyRelations
 import com.example.zhengdao.baopu.science.bio.circulation.ErectHemodynamics
+import com.example.zhengdao.baopu.science.bio.circulation.HemodynamicReading
 import com.example.zhengdao.baopu.state.bodyparts.WEIGHT_MASS_READ
 import com.example.zhengdao.baopu.state.bodyparts.WeightMassView
 import com.example.zhengdao.baopu.state.carryover.CarryVerdict
@@ -43,6 +44,7 @@ import com.example.zhengdao.baopu.state.erect.AfterglowChecks
 import com.example.zhengdao.baopu.state.erect.AfterglowSheet
 import com.example.zhengdao.baopu.state.erect.PremonitionCase
 import com.example.zhengdao.baopu.state.erect.PremonitionChecks
+import com.example.zhengdao.baopu.state.erect.SexualDrive
 import com.example.zhengdao.baopu.state.ejaculation.EjaculationChain
 import com.example.zhengdao.baopu.state.ejaculation.EjaculationChainSpec
 import com.example.zhengdao.baopu.state.fluid.FluidBody
@@ -353,7 +355,9 @@ internal object SimStep {
      */
     private fun stagePenile(beat: SimBeat, box: SimBox, ledger: SimLedger) {
         val tick = beat.penile
+        // 1426：显式 hemodynamics 优先；未给时由 868 性刺激驱动经 HemodynamicSource 产输入；两者都缺 ⇒ 不入读数。
         val hemo = beat.hemodynamics?.let { HEMO_PREFIX + ErectHemodynamics.evaluate(it).line() }
+            ?: HemodynamicSource.inputFrom(beat.sexualDrive)?.let { HEMO_PREFIX + ErectHemodynamics.evaluate(it).line() }
         if (tick == null) {
             if (hemo != null) {
                 box.stage(StageTrace("810/926/731/734/1009 阴茎状态", StageStatus.RAN, "本拍没给阴茎状态｜" + hemo, note = HEMO_NOTE))
@@ -699,5 +703,17 @@ internal object SimStep {
      * 合法右手正交 ⇒ true；非正交/反射/非有限 ⇒ false。八阶段不因这条出口多落 stage。
      */
     fun inversePremiseMet(rotation: Rot3): Boolean = RotationValidator.isOrthonormal(rotation)
+
+    // ── 1426 血流动力学给源：只读出口（不进八阶段、不落账）────────────────────
+
+    /**
+     * 把 1426 的血流动力学生产给源挂到推演引擎的**只读出口**，供世界模型门面读。
+     *
+     * 868 性刺激驱动（SexualDrive）→ [HemodynamicSource.inputFrom]（HemodynamicInput）→
+     * ErectHemodynamics.evaluate → HemodynamicReading；drive 缺 ⇒ null（absent，不造默认档）。
+     * 只做一次只读转发，不改变 [run] 的八段次序、不新增 stage、不写任何 SimLevel。
+     */
+    fun hemodynamicReadingFrom(drive: SexualDrive?): HemodynamicReading? =
+        HemodynamicSource.readingFrom(drive)
 }
 

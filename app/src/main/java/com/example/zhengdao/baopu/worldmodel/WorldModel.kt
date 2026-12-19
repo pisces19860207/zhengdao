@@ -15,6 +15,8 @@
 //   afterglow → state/simulate/SimStep.kt:afterglow        （957 不应期与风险细则只读口）
 //   fractureSourceProof → state/simulate/SimStep.kt:fractureSourceProof （910 判据⑥来源证明只读口）
 //   inversePremiseMet → state/simulate/SimStep.kt:inversePremiseMet （916/1424 逆变换正交前提只读口）
+//   hemodynamicsFrom → state/simulate/SimStep.kt:hemodynamicReadingFrom
+//                      （1426 血流给源口；生产构造点 state/simulate/HemodynamicSource.kt:inputFrom）
 //
 // 边界：本件不写任何判定、不重排阶段、不加减系数；simulate 只转发 892.advance，
 // 1347/1357/835/825 的调度都在 892 的 SimStep 里，门面不重复一遍。
@@ -32,6 +34,7 @@ import com.example.zhengdao.baopu.state.anatomy.TopologyRelations
 import com.example.zhengdao.baopu.state.climax.ClimaxCase
 import com.example.zhengdao.baopu.state.erect.AfterglowCase
 import com.example.zhengdao.baopu.state.erect.PremonitionCase
+import com.example.zhengdao.baopu.state.erect.SexualDrive
 import com.example.zhengdao.baopu.science.bio.circulation.ErectHemodynamics
 import com.example.zhengdao.baopu.science.bio.circulation.HemodynamicInput
 import com.example.zhengdao.baopu.science.bio.circulation.HemodynamicProvenance
@@ -106,6 +109,14 @@ internal object WorldModel {
 
     /** 血流动力学来源与适用范围：只转发 ErectHemodynamics.PROVENANCE（1378 R3）。 */
     fun hemodynamicProvenance(): HemodynamicProvenance = ErectHemodynamics.PROVENANCE
+
+    /**
+     * 血流动力学给源口（1426）：868 性刺激驱动（SexualDrive）→ 1378 动脉流入档 → 机制读数。
+     * 只转发 SimStep.hemodynamicReadingFrom（state/simulate/SimStep.kt:hemodynamicReadingFrom；
+     * 生产构造点 HemodynamicSource.inputFrom，state/simulate/HemodynamicSource.kt）；
+     * drive 缺 ⇒ null（absent，不造默认档）。
+     */
+    fun hemodynamicsFrom(drive: SexualDrive?): HemodynamicReading? = SimStep.hemodynamicReadingFrom(drive)
 
     /**
      * semenPremonition 口（1022）：射精前兆三征只读转发，

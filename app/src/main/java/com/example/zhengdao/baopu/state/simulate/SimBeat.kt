@@ -12,6 +12,7 @@
 //   ④ [SimBeat.pose] 给 725 的档、686 的接触档、901 的出口三态、727 的作用力清单
 //   ⑤ [SimBeat.penile] 给 810 的五行表、926 的一次反射、731 的一个区级现值（阴茎状态步）
 //      1378 的 [SimBeat.hemodynamics] 只作机制输入（流入→回流受阻→内压→硬度），不改 810 判定
+//      1426 的 [SimBeat.sexualDrive] 是 1378 的生产给源（868 性刺激驱动 → 动脉流入档；缺驱动 absent）
 //   ⑥ [SimBeat.surface] 给 827/883/728/929/658（1072 仅嵌顿路径触发）的体表与整体输入（1357 新补）
 //   ⑦ [SimBeat.events] 给 835 的事件（本拍新发生的）
 //   ⑧ [SimBeat.carry] 给 825 的一次跳跃（跨场时才有）
@@ -24,6 +25,7 @@ import com.example.zhengdao.baopu.state.carryover.ResidueItem
 import com.example.zhengdao.baopu.state.cavity.ContactBucket
 import com.example.zhengdao.baopu.state.causal.CausalEvent
 import com.example.zhengdao.baopu.state.environment.EnvironmentState
+import com.example.zhengdao.baopu.state.erect.SexualDrive
 import com.example.zhengdao.baopu.state.fluid.FluidStep
 import com.example.zhengdao.baopu.state.geometry.PoseGateState
 import com.example.zhengdao.baopu.state.impact.ForceKind
@@ -93,6 +95,11 @@ internal data class SimBeat(
     val penile: PenileTick? = null,
     /** 1378 血流动力学 v0 机制输入；只进读数/note，不写 810 的 PENILE_EHS，也不改 868 的时间进程。 */
     val hemodynamics: HemodynamicInput? = null,
+    /**
+     * 1426 生产给源：868 性刺激驱动（SexualDrive，四档）。
+     * 缺省 null＝本拍没给 ⇒ 1378 整条链 absent，**不造 BASAL 默认档**；显式 [hemodynamics] 优先。
+     */
+    val sexualDrive: SexualDrive? = null,
     val surface: SurfaceTick? = null,
     val events: List<CausalEvent> = emptyList(),
     val carry: CarryoverBeat? = null,
