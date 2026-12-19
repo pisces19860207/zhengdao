@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>交付报告</title><style>
+:root{--fg:#1a1a1a;--muted:#5b6470;--bg:#ffffff;--line:#e3e7ec;--accent:#0b63c5;
+--code-bg:#f5f7fa;--warn-bg:#fff8e6;--warn-line:#e6b445;--ok:#177245;--bad:#b3261e;}
+*{box-sizing:border-box}
+body{margin:0;padding:0;background:#eef1f5;color:var(--fg);
+font:15px/1.75 -apple-system,"Segoe UI","Noto Sans SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:1040px;margin:0 auto;background:var(--bg);padding:48px 56px 72px;
+box-shadow:0 1px 3px rgba(16,24,40,.08),0 12px 32px rgba(16,24,40,.06)}
+h1{font-size:27px;line-height:1.35;margin:0 0 18px;padding-bottom:14px;border-bottom:3px solid var(--accent)}
+h2{font-size:21px;margin:38px 0 14px;padding-left:11px;border-left:4px solid var(--accent)}
+h3{font-size:17px;margin:26px 0 10px;color:#243447}
+h4{font-size:15px;margin:20px 0 8px}
+p{margin:10px 0}
+hr{border:0;border-top:1px solid var(--line);margin:34px 0}
+a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(11,99,197,.3)}
+code{font-family:"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace;font-size:13px;
+background:var(--code-bg);border:1px solid var(--line);border-radius:4px;padding:1px 5px}
+pre{background:#0f1720;color:#dbe4ee;padding:16px 18px;border-radius:8px;overflow:auto;
+font-size:12.5px;line-height:1.6;margin:14px 0}
+pre code{background:none;border:0;padding:0;color:inherit;font-size:inherit}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:13.5px}
+th,td{border:1px solid var(--line);padding:8px 11px;text-align:left;vertical-align:top}
+th{background:#f2f5f9;font-weight:600;white-space:nowrap}
+tbody tr:nth-child(even){background:#fbfcfd}
+blockquote{margin:16px 0;padding:12px 16px;background:var(--warn-bg);
+border-left:4px solid var(--warn-line);border-radius:0 6px 6px 0}
+blockquote p{margin:6px 0}
+ul,ol{margin:10px 0;padding-left:26px}
+li{margin:5px 0}
+del{color:var(--muted)}
+.meta{color:var(--muted);font-size:13.5px}
+@media print{body{background:#fff}.wrap{box-shadow:none;max-width:none;padding:0}}
+</style></head><body><div class="wrap"><p>DONE · feat <code>fa82bbc2b</code> · docs <code>3bc15dc47</code>（rebase 到 <code>origin/main</code> <code>08e31c3cb</code> 后全闸重跑）</p>
+<h1>924 · 重量·质量·体积（三件分开建模，禁互相推导）— 交付报告</h1>
+<ul><li>分支 <code>feat/weight-mass-volume</code>｜树 <code>wt-924</code>｜基线 <code>origin/main</code> <code>08e31c3cb</code>（开工 <code>5895fc259</code>；交付后 main 前进 3 笔＝1376 解剖 918 拓扑，碰同两接线文件 <code>SimStep.kt</code>/<code>WorldModel.kt</code> ⇒ 交付复核时 rebase 解冲突、两出口并存、全闸重跑；读数均为 rebased 后）</li><li>落点 <code>app/src/main/java/com/example/zhengdao/baopu/state/bodyparts/</code>（新增 5 个生产文件，全 <code>internal</code>；不改 815/866/660/805/807/810/730）</li><li>接线 <code>SimStep.weightMassVolume()</code>（<code>SimStep.kt:548</code>）＋<code>WorldModel.weightMassVolume()</code>（<code>WorldModel.kt:85</code>）——用户 2026-12-17「门面可读＋SimStep 可达」</li><li>状态：<strong>四件显式档齐、三件互不推导（三层证据）、合法组合全开、变异必红；单测 43/43 绿（0 失败）、detekt 188/188 预算内、水位 0/315；Android lint 本机跑了 31 分钟未出报告，如实标注为未实测</strong></li><li>开工/交付 JDK：<code>D:/Program Files/Android/Android Studio1/jbr</code>（Rabbit 3 · JDK 25.0.4.1）；旧路径已卸，全程显式 <code>export JAVA_HOME</code></li></ul>
+<hr>
+<h2>1. 为什么三件必须分开（事实层）</h2>
+<p>2026-11-25 用户问「下体有重量吗」，实核<strong>没有</strong>：866 给的是「厚度/凸凹」，815 给的是「三轴档」，都不是质量；<code>state/bodyparts/</code> 下原本没有 mass/volume 字段。本单把三件各立一档，写死三条边界（<code>WeightMassGrades.kt:1-15</code>）：</p>
+<table><thead><tr><th>件</th><th>是什么</th><th>谁决定</th><th>档位</th></tr></thead><tbody><tr><td>体积 <code>VolumeTier</code> <code>:34</code></td><td>占空间多少</td><td>660 尺寸＋805/807 形态</td><td>小/中/大/很大（0–3）</td></tr><tr><td>质量 <code>MassTier</code> <code>:54</code></td><td>组织的&quot;实沉&quot;</td><td>密度＋体积（两者都显式给）</td><td>轻/中/沉/很沉（0–3）</td></tr><tr><td>重量感 <code>PendulousLoad</code> <code>:90</code></td><td>主观&quot;坠/沉/晃&quot;</td><td>质量＋悬韧带＋体位＋支撑（组合语境）</td><td>无坠感/略坠/明显坠/坠得难受（0–3）</td></tr></tbody></table>
+<p>还有三件配套：<code>DensityTier</code>（脂肪者/肌实者/充血者，<code>:73</code>）必须与三档同时给；<code>WeightPosture</code>（立/坐/卧）与 <code>Support</code>（内裤/衣物）只作重量感的组合语境。注意 <code>WeightPosture</code> 不是 805 的 <code>Posture</code>——后者是「放松/收紧/屈曲用力」的<strong>肌肉姿态</strong>，前者是<strong>身体体位</strong>，维度不同，不复用、不互推。</p>
+<p><strong>关键口径：「依据」不是「推导」。</strong>坠感&quot;依据&quot;质量×体位×支撑，是把三件当组合语境供判据核对合法性，不是从质量算出一个坠感值。三件全部由调用方显式给档，本包一个档都不从别的档算出来——出口逐字回显输入（<code>WeightMassSheet.kt:17</code>），这是变异必红的落点。</p>
+<h2>2. 做了什么（判据 ①–⑦逐条对应）</h2>
+<table><thead><tr><th>判据</th><th>件（file:行）</th><th>落地</th></tr></thead><tbody><tr><td>① 四件齐</td><td><code>WeightMassChecks.missing()</code> <code>:35</code></td><td>体积/质量/坠感/密度缺任一即红，缺哪件逐条点名（1–4）；全缺记 <code>1,2,3,4</code></td></tr><tr><td>② 互不推导</td><td>行为 <code>massNotFromVolume()</code> <code>:58</code>／<code>loadNotFromMass()</code> <code>:68</code>；源码 <code>WeightMassSourceAssertTest</code>；变异实测 §5</td><td>三层证据，见 §3</td></tr><tr><td>③ 合法组合全开</td><td><code>WeightMassBehaviorTest</code> 三条组合夹具</td><td>小体积×沉（肌实）、大体积×轻（脂肪多）、同质量立位坠感高与卧位坠感无——四份组合全 PASS</td></tr><tr><td>④ 充血只经 810/730</td><td><code>congestionLeak()</code> + <code>WM_CONGESTION_RED</code></td><td><code>DensityTier.CONGESTED</code> 只是&quot;读到充血态&quot;的来源标签；叙述出现&quot;充血后重多少/变重&quot;即红</td></tr><tr><td>⑤ 与 866/815 分工</td><td><code>divisionLeak()</code> + <code>WM_DIVISION_NOTE</code></td><td>866 管厚度与凸凹、815 管三轴、924 管质量与坠感；邻单档名成为本单档名即红</td></tr><tr><td>⑥ 不做医学/法医判断</td><td><code>medicalLeak()</code> + <code>WM_MEDICAL_RED</code></td><td>重量异常判断、法医式结论、病理性定性命中即红</td></tr><tr><td>⑦ 门禁</td><td>见 §6</td><td>detekt ≤189、lint 0/0（本机未实测）、水位 ≤315、单测 0 失败</td></tr></tbody></table>
+<p><strong>禁数值</strong>：不写克/毫升/牛顿，一律档（对齐 912 内外分层）。红线词在 <code>WeightMassTable.kt</code> 里以 <code>\uXXXX</code> 转义存在——运行时是真词（供判据扫叙述），剥注释后的源码里不成词（否则源码门禁会咬住靶表自己）。44 处转义已用 Python 逐个解码核验（曾把「睾」的码点写成 <code>7f51</code>＝&quot;网&quot;，实测抓出并改为 <code>777e</code>）。</p>
+<h2>3. 互不推导的三层机器证据（本单核心）</h2>
+<ol><li><strong>行为层</strong>：<code>massNotFromVolume(a,b)</code> 只在&quot;两份输入体积不同且质量不同&quot;时返回真；<code>loadNotFromMass(a,b)</code> 只在&quot;同质量、不同体位、坠感不同&quot;时返回真。同体位或同质量都不算证据——那只是在重复同一语境，不能证伪硬映射。三条合法组合夹具把这些反例全部跑通。</li><li><strong>源码层</strong>：<code>WeightMassSourceAssertTest</code> 剥注释后扫 5 份生产源码，禁止出现 <code>massFromVolume</code>／<code>volumeFromMass</code>／<code>pendulousFromMass</code>／<code>massTier = volumeTier</code>／<code>pendulousLoad = massTier</code> 等推导边；每条闸配负例注入自检（注入成词必被咬住），并核&quot;剥注释后注释里的词不算数&quot;&quot;嵌套块注释与字符串分别处理&quot;，不是&quot;文件含某字面量&quot;的恒真判据。</li><li><strong>变异层</strong>：见 §5——真把推导边注入生产代码，行为测试必须红。</li></ol>
+<h2>4. 接入推演引擎与世界模型（用户 12-17 硬要求）</h2>
+<p>沿用 910 范式：冻结表单例 → <code>SimStep</code> 只读出口 → 门面只转发 → <code>assertSame</code> 三处同引用 → 八阶段不回退 → 负例自检闸。</p>
+<ul><li><code>SimStep.weightMassVolume(): WeightMassView</code>（<code>SimStep.kt:548</code>）：真读 <code>WEIGHT_MASS_READ</code>（<code>WeightMassTable.kt:69</code>）这一份表快照，不自己拼表；不进八阶段、不落任何维、不改档。</li><li><code>WorldModel.weightMassVolume(): WeightMassView</code>（<code>WorldModel.kt:85</code>）：门面新口，只转发 <code>SimStep.weightMassVolume()</code>；file:行登记 <code>state/simulate/SimStep.kt:weightMassVolume</code>（<code>WorldModel.kt:82</code>），用 <code>ContentAnchor</code> 唯一子串锚核过（恰一次，缺/重复都红）。rebase 后与 1376 新增的 <code>WorldModel.anatomy()</code>（<code>:78</code>）并存，两出口互不干扰。</li><li>三处（表／SimStep／门面）取同一份引用（<code>assertSame</code>）；表快照给出四档闭集 4/4/4/3 与三单分工文案。</li><li>接线闸 <code>WeightMassWireTest</code>（8 例）：门面绕过 SimStep 自造表 ⇒ 负例自检红；一拍仍落 9 条 stage（八阶段不回退）。</li></ul>
+<h2>5. 变异必红（判据④的实测）</h2>
+<p>脚本 <code>w924_mutate.py</code> 用 Python <code>subprocess</code> 直调 <code>gradlew.bat</code>（不经 PowerShell），变异期间不并发 Gradle；untracked 文件用原始字节还原、归一换行后核 sha（<code>0639a7b67826e4c4</code>），两条变异还原后 sha 一致。</p>
+<table><thead><tr><th>变异</th><th>注入</th><th>结果</th><th>红在哪条</th></tr></thead><tbody><tr><td>M1</td><td><code>质量档 = MassTier.of(volumeTier.level)</code></td><td>21 例 <strong>2 红</strong>，rc=1</td><td><code>组合_小体积乘沉肌实_合法且逐字回显</code>、<code>组合_大体积乘轻脂肪_合法且逐字回显</code></td></tr><tr><td>M2</td><td><code>重量感档 = PendulousLoad.of(massTier.level)</code></td><td>21 例 <strong>1 红</strong>，rc=1</td><td><code>组合_同质量立位坠感高与卧位无坠_同时合法</code></td></tr><tr><td>还原</td><td>原始字节写回</td><td>21 例 <strong>0 红</strong>，rc=0</td><td>—</td></tr></tbody></table>
+<p>脚本最终判定 <code>MUTATION-RESULT: PASS</code>；逐条日志在 <code>wt-924/924-mutation/</code>。注意脚本初版末尾把循环变量覆盖了还原读数、误报过一次 FAIL——那是<strong>脚本自身</strong>的 bug，不是测试没红；已修正判定变量后复跑取到干净 PASS。</p>
+<h2>6. 门禁读数（证据分级：①真跑 ②file:行 ③推断）</h2>
+<table><thead><tr><th>门禁</th><th>口径</th><th>读数</th><th>证据等级</th></tr></thead><tbody><tr><td>定向单测</td><td><code>:app:testDebugUnitTest --tests</code> 三组（<strong>rebase 到 08e31c3cb 后重跑</strong>）</td><td><code>TEST-*.xml</code>：Behavior 21 + SourceAssert 14 + Wire 8 = <strong>43 tests / 0 failures / 0 errors / 0 skipped</strong></td><td>① 真跑（读 XML，非只看 EXIT）；跑前 <code>cleanTestDebugUnitTest</code></td></tr><tr><td>detekt 预算</td><td><code>check-detekt-budget.py --xml</code>（rebase 后重跑）</td><td><strong>188/188</strong>（CyclomaticComplexMethod=188；UI 侧 43/44）；未超派工单上限 189</td><td>① 真跑</td></tr><tr><td>水位</td><td><code>check-test-temp.py</code>（清 <code>app/build/tmp</code> 后单轮，rebase 后重跑）</td><td><strong>0/315</strong></td><td>① 真跑</td></tr><tr><td>Android lint</td><td><code>:app:lintDebug</code> → <code>check-lint-budget.py</code>（基线 0/0）</td><td><strong>未出报告</strong>：本机 <code>lintAnalyzeDebug</code> 阶段 31 分钟无产物，按&quot;跑不动如实标&quot;停掉；详见下</td><td>③ 未实测</td></tr></tbody></table>
+<p><strong>关于 lint 的如实说明</strong>：本批新增全是纯 Kotlin 逻辑文件（无 XML 资源、无 manifest、无 UI/Compose、无 deprecated API 调用），只改了 <code>SimStep.kt</code>/<code>WorldModel.kt</code> 各两行 import ＋ 一个转发函数；按改动性质推断不会引入 Android lint 告警，lint 基线为 0/0。<strong>但本机没有真正跑出 lint 报告，不能把&quot;推断不会新增&quot;写成&quot;实测 0/0&quot;</strong>。CI 环境（内存充足）会正常出报告；若 CI 出现任何新增告警，按&quot;新增即红&quot;处理。这与 910/917 交付遇到的同类本机限制一致。</p>
+<h2>7. 未改／M 阳性核对</h2>
+<ul><li><code>git status</code>：改 <code>SimStep.kt</code>(+9)、<code>WorldModel.kt</code>(+9)；新增 5 生产 + 3 测试 + 派工单 1；<strong>815/866/660/805/807/810/730 的文件一字未改</strong>；全 <code>internal</code> ⇒ 公开面零变化（硬规七免登记）。</li><li>生产源码剥注释后：推导边、计量单位、医学/法医词、邻单越界词、充血自算词全部<strong>不成词</strong>（只以转义/拼接靶存在）——<code>WeightMassSourceAssertTest</code> + 负例注入双向确认。</li><li><code>origin/main</code> 开工 <code>5895fc259</code> → 交付后复核前进 3 笔到 <code>08e31c3cb</code>（1376 解剖 918 拓扑，改同两接线文件）⇒ <code>git rebase origin/main</code> 解冲突（两边 import/出口全留、删重复 <code>SimStep</code> import）、<code>ahead 2 / behind 0</code>；<strong>rebase 后全闸重跑</strong>：43/43 绿（读新 XML）、detekt 188/188、水位 0/315、变异 <code>MUTATION-RESULT: PASS</code>。lint 仍本机阻塞，未重试。</li></ul>
+<h2>8. 贡献者声明</h2>
+<p>本批全部文件为本项目原创，不含对第三方源码的拷贝。事实层（三件概念区分）属本项目工程假设与公开常识，只用于档位建模，不构成任何医学判断或计量结论。</p></div></body></html>
