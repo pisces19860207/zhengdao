@@ -33,5 +33,5 @@ internal object PelvicFrame {
     val pose: Pose3 = Pose3.atOrigin(frameId)
 
     /** 只读诊断行（供门面与推演留痕），确定性纯串。 */
-    fun line(): String = "骨盆Frame[919]:frame=" + frameId.text() + ",parent=" + parent.text()
+    fun line(): String = "骨盆Frame·919:frame=" + frameId.text() + ",parent=" + parent.text()
 }

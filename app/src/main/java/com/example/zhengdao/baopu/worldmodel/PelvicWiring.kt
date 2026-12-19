@@ -24,7 +24,7 @@ internal object PelvicWiring {
     /** 帧图校验行：委托 616→916 的 FrameGraph（本单只回显，不另判）。 */
     fun graphLine(): String {
         val report = RegionFrames.validate()
-        return "骨盆Frame[919]:graphOk=" + report.ok + ",roots=" + report.roots.size
+        return "骨盆Frame·919:graphOk=" + report.ok + ",roots=" + report.roots.size
     }
 
     /** 默认读数（无输入时用）：身份行；确定性纯串。 */
