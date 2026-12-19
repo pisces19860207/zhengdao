@@ -54,6 +54,7 @@ import com.example.zhengdao.baopu.state.thermo.ThermoReading
 import com.example.zhengdao.baopu.worldmodel.CoordWiring
 import com.example.zhengdao.baopu.worldmodel.SpatialQueryWiring
 import com.example.zhengdao.baopu.worldmodel.PelvicWiring
+import com.example.zhengdao.baopu.worldmodel.RankDirection
 
 /** 一拍的终局：要么推进出一拍，要么当场收口（[Stop.code] 点名是哪一条）。 */
 internal sealed interface StepRun {
@@ -622,6 +623,17 @@ internal object SimStep {
      * 三处取同一份引用。推演八阶段不因这条只读出口多落一条 stage。
      */
     fun fractureRupture(): FractureView = FRACTURE_READ
+    // ── 1418 排序方向裁定：只读出口（不进八阶段、不落账）────────────────────
+    /**
+     * 把 1418 的排序方向裁定（effortTier 短=高、下标干扰已去除）挂到推演引擎的
+     * **只读出口**，供世界模型门面读（WorldModel.kt:rankDirection 转发本函数）。
+     *
+     * 只做一次只读调用 [RankDirection.directionLine]，不改变 [run] 的八段次序、
+     * 不新增 stage、不写任何 SimLevel；方向口径是排序层的只读信息，不参与任何
+     * 推演档位判定，也不 import 画像包（R8：profile 不入推演）。
+     */
+    fun rankDirection(): String = RankDirection.directionLine()
+
     // ── 1419 射精链：只读出口（不进八阶段、不落账）────────────────────────────
     /**
      * 把 1419 射精链规格挂到推演引擎的**只读出口**，供世界模型门面读。

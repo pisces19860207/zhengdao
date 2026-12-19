@@ -172,7 +172,7 @@ class ProfileAskBridgeWiringTest {
 
     private fun opt(id: String, label: String) = AskUserOption(id = id, label = label, detail = "d-$id")
 
-    /** 真读数在场时**确实会换序**的一组选项（档位来自 933 的 effort 档：长文案档高）。 */
+    /** 真读数在场时**确实会换序**的一组选项（档位来自 1418 裁定后的 effort 档：短文案档高）。 */
     private fun card(): AskUserRequest = AskUserRequest(
         question = "这次往哪走",
         options = emptyList(),
@@ -223,8 +223,9 @@ class ProfileAskBridgeWiringTest {
         val q1After = out.request.questions[0].options.map { it.id }
         assertNotEquals("q1 没换序", q1Before, q1After)
         println("W1401 换序实测：$q1Before -> $q1After")
-        // 实测锁一次：这条卡上被提到最前的是「档位最高」的那一项（933 排序器的读数，非本批新判据）。
-        assertEquals("q1 换序结果", listOf("b", "a", "c"), q1After)
+        // 1418 方向裁定实测：短文案（a="都行"、c="算了"）被提前，长文案 b 退到最后。
+        // 旧判据（933 effortTier 长=高）是 [b,a,c]；方向取反＋去下标后为 [a,c,b]。
+        assertEquals("q1 换序结果（短在前、长退后）", listOf("a", "c", "b"), q1After)
         // 没有选项的一问（TEXT）原样。
         assertEquals("q3 不该动", src.questions[2], out.request.questions[2])
     }

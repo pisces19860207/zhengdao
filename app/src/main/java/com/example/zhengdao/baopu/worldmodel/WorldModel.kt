@@ -129,6 +129,14 @@ internal object WorldModel {
      */
     fun weightMassVolume(): WeightMassView = SimStep.weightMassVolume()
     /**
+     * rankDirection 口（1418）：SNN 排序方向裁定的只读回显口，
+     * 只转发 SimStep.rankDirection()（state/simulate/SimStep.kt:rankDirection →
+     * worldmodel/RankDirection.kt:directionLine）。
+     * 不进八阶段、不重写档位表；消费方经门面可读「短=高、下标干扰已去除」。
+     */
+    fun rankDirection(): String = SimStep.rankDirection()
+
+    /**
      * ejaculation 口：只读转发 1419 射精链（state/simulate/SimStep.kt:ejaculationChain →
      * state/ejaculation/EjaculationChain.kt）。不改四口门面语义，只是世界模型多一条只读查询。
      */

@@ -17,6 +17,7 @@ import com.example.zhengdao.baopu.brain.RankCandidate
 import com.example.zhengdao.baopu.brain.RankScene
 import com.example.zhengdao.baopu.brain.SnnRankSwitch
 import com.example.zhengdao.baopu.brain.SnnRanker
+import com.example.zhengdao.baopu.worldmodel.RankDirection
 
 /** 左相输入的最小形状（只读，无画像）。 */
 internal interface LeftPhaseShape
@@ -68,23 +69,18 @@ internal object LeftPhaseBridge {
                 state.timeBudget.ordinal,
             ),
         )
+        // 1418 方向裁定：三个特征档全部去掉原始下标的干扰——
+        // relevanceTier/ruleTier 改为不随 index 变化的中性档，urgencyTier 取单一真源
+        // RankDirection.effortTier（短=高）。同集合/确定性/只排序不判定/候选不变原样。
         val candidates = options.mapIndexed { index, option ->
             RankCandidate(
                 id = "left:$index",
-                relevanceTier = if (index < 2) 2 else 1,
-                urgencyTier = effortTier(option),
-                ruleTier = if (index < 3) 3 - index else 0,
+                relevanceTier = RankDirection.NEUTRAL_RELEVANCE,
+                urgencyTier = RankDirection.effortTier(option),
+                ruleTier = RankDirection.NEUTRAL_RULE,
             )
         }
         val result = SnnRanker.rank(candidates, scene, enabled = true)
         return result.ordered.map { options[it.originalIndex] }
-    }
-
-    /** 选项长度 → 省力档（档位，不是连续值）。 */
-    private fun effortTier(option: String): Int = when {
-        option.length <= 2 -> 0
-        option.length <= 4 -> 1
-        option.length <= 8 -> 2
-        else -> 3
     }
 }

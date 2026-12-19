@@ -15,6 +15,7 @@ import com.example.zhengdao.baopu.brain.RankCandidate
 import com.example.zhengdao.baopu.brain.RankScene
 import com.example.zhengdao.baopu.brain.SnnRankSwitch
 import com.example.zhengdao.baopu.brain.SnnRanker
+import com.example.zhengdao.baopu.worldmodel.RankDirection
 
 /** 调解器给出的选项表＋一句依据（依据必须指到显式权重项）。 */
 internal data class MediatorOptions(
@@ -82,23 +83,18 @@ internal object MediatorProfileBridge {
                 state.timeBudget.ordinal,
             ),
         )
+        // 1418 方向裁定：urgencyTier 取单一真源 RankDirection.effortTier（短=高）；
+        // ruleTier 的 index 编码去掉改中性档。relevanceTier 保留「是否在 base 里」的
+        // 业务语义（那不是下标，是让用户原本要的选项优先于兜底退路）。
         val candidates = options.mapIndexed { index, option ->
             RankCandidate(
                 id = "opt:$index",
                 relevanceTier = if (option in baseSet) 2 else 1,
-                urgencyTier = effortTier(option),
-                ruleTier = if (index < 3) 3 - index else 0,
+                urgencyTier = RankDirection.effortTier(option),
+                ruleTier = RankDirection.NEUTRAL_RULE,
             )
         }
         val result = SnnRanker.rank(candidates, scene, enabled = true)
         return result.ordered.map { options[it.originalIndex] }
-    }
-
-    /** 选项长度 → 省力档（0 最短 … 3 最长）；只是档位，不是连续值。 */
-    private fun effortTier(option: String): Int = when {
-        option.length <= 2 -> 0
-        option.length <= 4 -> 1
-        option.length <= 8 -> 2
-        else -> 3
     }
 }
