@@ -25,6 +25,7 @@ import com.example.zhengdao.baopu.agent.RehearsalRunner
 import com.example.zhengdao.baopu.calc.CalcAnswer
 import com.example.zhengdao.baopu.calc.CalcEngine
 import com.example.zhengdao.baopu.state.anatomy.TopologyRelations
+import com.example.zhengdao.baopu.state.climax.ClimaxCase
 import com.example.zhengdao.baopu.state.erect.PremonitionCase
 import com.example.zhengdao.baopu.science.bio.circulation.ErectHemodynamics
 import com.example.zhengdao.baopu.science.bio.circulation.HemodynamicInput
@@ -122,4 +123,12 @@ internal object WorldModel {
      * state/ejaculation/EjaculationChain.kt）。不改四口门面语义，只是世界模型多一条只读查询。
      */
     fun ejaculation(): EjaculationChainSpec = SimStep.ejaculationChain()
+
+    /**
+     * climaxVerdict 口（784）：高潮与射出判定三因子只读转发，
+     * 转发 SimStep.climaxVerdict（state/simulate/SimStep.kt:climaxVerdict → ClimaxChecks.sceneLine）。
+     * 只读查询，不改四口门面语义，不进八阶段；三因子缺一即拒绝出结论，
+     * 输出只给 likely／possible／unlikely 三态＋依据链（≥2 条）＋固定标注「个体差异优先于规则」。
+     */
+    fun climaxVerdict(c: ClimaxCase): String = SimStep.climaxVerdict(c)
 }

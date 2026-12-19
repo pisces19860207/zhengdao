@@ -32,6 +32,8 @@ import com.example.zhengdao.baopu.state.carryover.ResidueItem
 import com.example.zhengdao.baopu.state.causal.CausalDim
 import com.example.zhengdao.baopu.state.causal.CausalLog
 import com.example.zhengdao.baopu.state.causal.CausalReplay
+import com.example.zhengdao.baopu.state.climax.ClimaxCase
+import com.example.zhengdao.baopu.state.climax.ClimaxChecks
 import com.example.zhengdao.baopu.state.erect.PremonitionCase
 import com.example.zhengdao.baopu.state.erect.PremonitionChecks
 import com.example.zhengdao.baopu.state.ejaculation.EjaculationChain
@@ -588,6 +590,17 @@ internal object SimStep {
      * 不新增 stage、不写任何 SimLevel；前兆三征是可选征象，不参与射精是否发生的判定。
      */
     fun semenPremonition(c: PremonitionCase): String = PremonitionChecks.sceneLine(c)
+
+    // ── 784 高潮与射出判定：只读出口（不进八阶段、不落账）────────────────────
+
+    /**
+     * 把 784 的高潮与射出判定（个体差异 × 偏好匹配 × 情境调制 → likely／possible／unlikely）
+     * 挂到推演引擎的**只读出口**，供世界模型门面读（WorldModel.kt:climaxVerdict 转发本函数）。
+     *
+     * 只做一次只读调用 [ClimaxChecks.sceneLine]，不改变 [run] 的八段次序、
+     * 不新增 stage、不写任何 SimLevel；不做医学判断、不预测时间与次数、不做行为指导。
+     */
+    fun climaxVerdict(c: ClimaxCase): String = ClimaxChecks.sceneLine(c)
 
     // ── 只读出口（910，不进八阶段） ──────────────────────────────────────
 
