@@ -10,17 +10,17 @@ import org.junit.Test
 
 class ExistingAnatomyMappingTest {
     @Test
-    fun `十四个子区code与775冻结账逐字相同`() {
+    fun `十五个子区code与775冻结账逐字相同`() {
         val actual = ExistingAnatomyMapping.entries.map { it.subzoneId.code }.toSet()
         println("OUTPUT=mapping $ExistingAnatomyMapping")
         println("OUTPUT=subzones $actual")
 
         assertEquals(SubzoneRefs.Codes, actual)
-        assertEquals(14, SubzoneId.entries.size)
+        assertEquals(15, SubzoneId.entries.size)
     }
 
     @Test
-    fun `十三个区与660真源逐字相同且五区无子区仍登记`() {
+    fun `十三个区与660真源逐字相同且四区无子区仍登记`() {
         val actual = valueOf(ExistingAnatomyMapping.zoneIdsForRegion(RegionId("genital"))).map { it.value }
         val sourceIds = Regex(""""zone_id"\s*:\s*"([^"]+)"""").findAll(jsonSource()).map { it.groupValues[1] }.toList()
         println("OUTPUT=zones $actual")
@@ -28,7 +28,7 @@ class ExistingAnatomyMappingTest {
 
         assertEquals(sourceIds, actual)
         assertEquals(13, actual.size)
-        val noSubzone = listOf("raphe", "scrotum", "testis", "cord", "mons")
+        val noSubzone = listOf("raphe", "testis", "cord", "mons")
         for (zone in noSubzone) {
             assertTrue(valueOf(ExistingAnatomyMapping.forZone(ZoneId(zone))).isEmpty())
             assertEquals(listOf(RegionId("genital")), valueOf(ExistingAnatomyMapping.regionsForZone(ZoneId(zone))))

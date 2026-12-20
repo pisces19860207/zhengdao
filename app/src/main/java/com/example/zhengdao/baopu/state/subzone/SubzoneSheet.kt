@@ -3,7 +3,7 @@
 //
 // 第七百七十五批 · 龟头体与柱身静态形态（子区层）：子区单与**唯一出口**。
 //
-// 一张子区单＝14 行全齐（判据②：缺一行就不成单，造不出来）。常态单由静态表直接生成
+// 一张子区单＝15 行全齐（775 十四 + 1429 阴囊；判据②：缺一行就不成单，造不出来）。常态单由静态表直接生成
 // （[SubzoneSheet.static]）；某个角色偏离常态时，只许改**档**，不许改**轴**——
 // 每行用哪几条形态轴由 [SubzoneTable] 定死，改轴就是换问题，不叫覆盖。
 //
@@ -73,7 +73,7 @@ class SubzoneSheet private constructor(private val readings: Map<SubzoneId, Subz
     }
 
     companion object {
-        /** 常态单：14 行全用静态表的值。 */
+        /** 常态单：15 行全用静态表的值。 */
         fun static(): SubzoneSheet = SubzoneSheet(autoMap().values.associateBy { it.id })
 
         /** 由若干读数成单；没给的行保持常态（不在没给的地方编数）。 */

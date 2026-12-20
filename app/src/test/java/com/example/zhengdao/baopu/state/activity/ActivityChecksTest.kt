@@ -3,6 +3,7 @@
 // 第九百一十一批 · 判据行为测试：主①–⑧＋追加①–⑥，逐条正反例；重点是不许道德化/能力化、907 分离、分部位。
 package com.example.zhengdao.baopu.state.activity
 
+import com.example.zhengdao.baopu.state.subzone.SubzoneId
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -96,9 +97,12 @@ class ActivityChecksTest {
     // ── 追加判据（分部位） ──────────────────────────────────────────────
 
     @Test
-    fun `补一_输出必须到子区十四码_整根一个档红`() {
-        assertTrue(ActivityChecks.subzoneCoverage(SUBZONE_ROWS.map { it.code }))
-        assertEquals(14, SUBZONE_ROWS.map { it.code }.distinct().size)
+    fun `补一_输出必须到子区十五码_整根一个档红`() {
+        val allCodes = SUBZONE_ROWS.map { it.code } + SCROTUM_ROW.code
+        assertTrue(ActivityChecks.subzoneCoverage(allCodes))
+        assertEquals(15, allCodes.distinct().size)
+        assertEquals("阴囊单列用 775 正式 code", SubzoneId.SCROTUM.code, SCROTUM_ROW.code)
+        assertFalse("缺阴囊码不得过", ActivityChecks.subzoneCoverage(SUBZONE_ROWS.map { it.code }))
         assertFalse("整根一个档（单码）不得过", ActivityChecks.subzoneCoverage(listOf("shaftMid")))
         assertEquals(FindingLevel.RED, ActivityChecks.worst(ActivityChecks.findings(ActivityCase(freq = ActivityFreq.REGULAR), listOf(SubzoneRow("shaftMid", SubzoneFamily.SHAFT_SYSTEM, 1, "一根总档", "")))))
     }

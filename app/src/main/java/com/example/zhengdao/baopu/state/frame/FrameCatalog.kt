@@ -137,7 +137,7 @@ object FrameCatalog {
         require(POINTS.all { point ->
             point.subzoneId == null || runCatching { SubzoneId.ofCode(point.subzoneId!!) }.isSuccess
         }) {
-            "补丁六：subzoneId 非空时必须能被 775 的十四个 code 解析，不许改名或新增"
+            "补丁六：subzoneId 非空时必须能被 775 的十五个 code 解析，不许改名"
         }
         require(Octant.SIZE == 8) { "八向闭集被改了：方位档不再是八向" }
         require(ANCHOR_EXAMPLES.size >= 3) { "锚示例不足三条：下游不会照着用" }
@@ -157,7 +157,7 @@ object FrameCatalog {
 
     fun pointsOf(region: FrameRegion): List<FramePoint> = POINTS.filter { it.region == region }
 
-    /** 775 冻结的十四个 code，表驱动取，不另抄一份（888 的冻结断言在测试侧核字面）。 */
+    /** 775 冻结的十五个 code（含 1429 阴囊），表驱动取，不另抄一份（888 的冻结断言在测试侧核字面）。 */
     fun subzoneCodes(): List<String> = SubzoneId.entries.map { it.code }
 
     /**

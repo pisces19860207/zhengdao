@@ -2,6 +2,7 @@
 // 可参考的官方资料清单见仓库根目录 PROVENANCE.md。
 //
 // 第七百七十五批 · 龟头体与柱身静态形态（子区层）：静态形态表（每子区三项齐：质地／色档／形态档）。
+// 第一千四百二十九批 · 775 增补：表加阴囊一行（15 行），既有 14 行逐字不动。
 //
 // 这张表回答的是「常态下这块地方长什么样、摸起来怎样、颜色比柱身深还是浅」，**不是**某个角色的读数：
 // 角色偏离常态时走 [SubzoneReading] 覆盖，档域仍是这三张闭集。
@@ -55,7 +56,7 @@ data class SubzoneRow(
 }
 
 /**
- * 静态形态表：14 行，一行一个子区。
+ * 静态形态表：15 行，一行一个子区（775 十四 + 1429 阴囊）。
  *
  * 默认值的出身写死在 [DEFAULTS_SOURCE]：**常态（疲软、静置）**下的形态常识，不是某个角色的样子，
  * 也不是医学描述。三处有明确依据的，单测现读事实底盘核（系带腹侧、尿道口偏腹侧纵裂、龟头更光滑更深）；
@@ -143,6 +144,14 @@ object SubzoneTable {
             "口缘一圈圆整，厚薄居中",
             FormValue(FormAxis.RIM, FormAxis.RIM.tierOf("中")),
         ),
+        // 1429 · 阴囊：皮肤薄、有皱褶与中缝（669 事实底盘）；色深一档取 804 的 scrotum=-1 口径；
+        // 囊袋挂在体表外，故 VISIBLE=可见（与根部「不可见」相反）。松紧随温湿的动态归 730，不在静态表。
+        row(
+            SubzoneId.SCROTUM, Texture.PLAIN to ColorShift.DEEPER_1,
+            "囊袋皮肤薄，带皱褶与中缝，常态松紧随温湿变",
+            FormValue(FormAxis.FOLD, FormAxis.FOLD.tierOf("细褶")),
+            FormValue(FormAxis.VISIBLE, FormAxis.VISIBLE.tierOf("可见")),
+        ),
     )
 
     private val byId: Map<SubzoneId, SubzoneRow> = rows.associateBy { it.id }
@@ -160,7 +169,7 @@ object SubzoneTable {
 
     fun rowsOfGroup(group: SubzoneGroup): List<SubzoneRow> = rows.filter { it.id.group == group }
 
-    /** 宿主区 → 子区行。13 区里本单元没登记的（睾丸／阴囊／精索／耻骨区／阴茎缝）返回空表。 */
+    /** 宿主区 → 子区行。13 区里本单元没登记的（睾丸／精索／耻骨区／阴茎缝）返回空表；阴囊自 1429 起在册。 */
     fun rowsOfZone(zoneId: String): List<SubzoneRow> = rows.filter { it.id.zoneId == zoneId }
 
     /** 整表快照，一行一个子区（顺序＝表内声明序）。 */

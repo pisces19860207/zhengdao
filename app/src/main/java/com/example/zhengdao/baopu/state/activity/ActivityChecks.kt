@@ -57,9 +57,14 @@ internal object ActivityChecks {
 
     // ── 追加判据（分部位） ──────────────────────────────────────────────
 
-    /** 补①输出必须到子区：code 恰好 14 个、与 775 冻结表一致、无重复。 */
+    /**
+     * 补①输出必须到子区：code 与 775 冻结表全集一致、无重复。
+     * 1429 起全集是 15 码（775 十四 + 阴囊）；阴囊在 911 里是单列弱相关行，
+     * [findings] 传入时把 [SCROTUM_ROW] 一并计入，逐区 rows 仍是 14 行。
+     * 判据取表驱动 size（SUBZONE_CODES.size），不写死 14/15——冻结表变了这里自动跟上。
+     */
     fun subzoneCoverage(codes: List<String>): Boolean =
-        codes.size == 14 && codes.toSet() == SUBZONE_CODES.toSet()
+        codes.size == SUBZONE_CODES.size && codes.toSet() == SUBZONE_CODES.toSet()
 
     /** 补②龟头系与柱身不得同档：龟头系最低档 > 柱身最高档（严格强，非单调评价）。 */
     fun glansAboveShaft(rows: List<SubzoneRow>): Boolean {
@@ -106,7 +111,7 @@ internal object ActivityChecks {
         out += finding("⑥无医学无行为建议", medicalHits(narrative).isEmpty() && adviceHits(narrative).isEmpty())
         out += finding("⑦不评关系人格", personalityHits(narrative).isEmpty())
         out += finding("给档不给次数", freqCountHits(narrative).isEmpty())
-        out += finding("补①到子区14码", subzoneCoverage(rows.map { it.code }))
+        out += finding("补①到子区15码", subzoneCoverage(rows.map { it.code } + SCROTUM_ROW.code))
         out += finding("补②龟头强于柱身", glansAboveShaft(rows))
         out += finding("补③冠沟内板残留清洁", residueCleanPresent(rows))
         out += finding("补④系带只写现象", frenulumMarkInTable() && frenulumPhenomenonOnly(narrative))

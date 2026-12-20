@@ -100,6 +100,7 @@ object SubzoneRefs {
         "shaftProximal", "shaftMid", "shaftDistal", "radix",
         "meatusRim", "meatusSlit",
         "prepuceInner", "prepuceOuter", "prepuceOrifice",
+        "scrotum", // 1429：阴囊正式 code（只追加，既有 14 码逐字不动）
     )
 
     val downstreamRefs: List<DownstreamReference> = listOf(
@@ -123,7 +124,8 @@ object SubzoneRefs {
                 prepuceInner → ImpactSite.PREPUCE_INNER：$IMPACT_MATRIX:62 `SubzoneId.PREPUCE_INNER to ImpactSite.PREPUCE_INNER,`
                 prepuceOuter → ImpactSite.PREPUCE_OUTER：$IMPACT_MATRIX:63 `SubzoneId.PREPUCE_OUTER to ImpactSite.PREPUCE_OUTER,`
                 prepuceOrifice → ImpactSite.PREPUCE_INNER：$IMPACT_MATRIX:65 `SubzoneId.PREPUCE_ORIFICE to ImpactSite.PREPUCE_INNER,`
-                全表完整性：$IMPACT_MATRIX:107 `require(SUBZONE_SITE.keys == SubzoneId.entries.toSet()) { "775 真 id 必须恰好映射十四个" }`
+                scrotum → ImpactSite.SCROTUM：$IMPACT_MATRIX:67 `SubzoneId.SCROTUM to ImpactSite.SCROTUM,`
+                全表完整性：$IMPACT_MATRIX:107 `require(SUBZONE_SITE.keys == SubzoneId.entries.toSet()) { "775 真 id 必须恰好映射十五个" }`
                 真 id 敏感/稳健分离：$IMPACT_MATRIX:174 `fun sensitivitySeparated(): Boolean = ForceKind.entries.all { force ->`
             """.trimIndent(),
         ),
@@ -147,7 +149,7 @@ object SubzoneRefs {
             form = ReferenceForm.FULL_TABLE,
             codes = Codes,
             evidence = """
-                完整真 id 映射：$IMPACT_MATRIX:107 `require(SUBZONE_SITE.keys == SubzoneId.entries.toSet()) { "775 真 id 必须恰好映射十四个" }`
+                完整真 id 映射：$IMPACT_MATRIX:107 `require(SUBZONE_SITE.keys == SubzoneId.entries.toSet()) { "775 真 id 必须恰好映射十五个" }`
                 出口保留真地址：$IMPACT_SHEET:45 `subzone = input.subzone,`
             """.trimIndent(),
         ),
@@ -158,7 +160,7 @@ object SubzoneRefs {
     private val P867 = Consumer.P867
 
     /**
-     * 十四个 id 的引用账。每条 note 写「拿它干什么」，不写「很重要」。
+     * 十五个 id 的引用账（775 十四 + 1429 阴囊）。每条 note 写「拿它干什么」，不写「很重要」。
      *
      * 804 的引用是按**组**对的：它的 `SubRegion.group`（GLANS／CORONA／SULCUS／FRENULUM／
      * MEATUS／SHAFT）与本表的 `zoneId` 同名对上，所以它按面记、本表按段记，两边在区一级能 join。
@@ -224,6 +226,12 @@ object SubzoneRefs {
         SubzoneId.PREPUCE_ORIFICE to listOf(
             SubzoneRef(P867, "口缘形状与冠部、与柱身近端的组合"),
             SubzoneRef(P804, "覆盖位图：口缘是那圈边，覆盖从多到少都绕它转"),
+        ),
+        // 1429 · 阴囊：三个消费方各给一条真实用途，不挂空名。
+        SubzoneId.SCROTUM to listOf(
+            SubzoneRef(P727, "撞击落在阴囊：囊袋与内容物分开记档，冲击档取阴囊那一列"),
+            SubzoneRef(P804, "覆盖位图：阴囊是独立于包皮的覆盖区，不与内外板合并"),
+            SubzoneRef(P867, "阴囊松紧与温度的组合：冷缩热弛两向都可能，不预设单一态"),
         ),
     )
 

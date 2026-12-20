@@ -2,6 +2,7 @@
 // 可参考的官方资料清单见仓库根目录 PROVENANCE.md。
 //
 // 第九百一十一批 · 表驱动目录：派生方向表（逐项带依据）、775 十四子区映射、阴囊弱相关、红线词靶。
+// 第一千四百二十九批 · 775 增补：阴囊行 code 由自造邻区名改为正式 SubzoneId.SCROTUM.code。
 // 全是查表，不计算、不推导、不给次数、不出医学结论。红线词在此只作靶，拼接写避免被本包门禁咬住。
 package com.example.zhengdao.baopu.state.activity
 
@@ -29,7 +30,7 @@ internal val DERIVATIONS: List<Derivation> = listOf(
     Derivation("作息/疲劳", DirectionTier.HIGHER, BASIS_SLEEP),
 )
 
-/** 子区级冻结 code（775 已合的十四个，只许引用不许改名）。 */
+/** 子区级冻结 code（775 十四 + 1429 阴囊＝十五个，只许引用不许改名）。 */
 internal val SUBZONE_CODES: List<String> = SubzoneId.entries.map { it.code }
 
 /** 龟头系 code（黏膜为主），变化档须 ≥ 柱身。 */
@@ -73,9 +74,9 @@ internal val SUBZONE_ROWS: List<SubzoneRow> = listOf(
     SubzoneRow(SubzoneId.PREPUCE_ORIFICE.code, SubzoneFamily.SHAFT_SYSTEM, 1, "包皮口缘变化浅、随外板族", BASIS_PREPUCE_OUTER),
 )
 
-/** 阴囊单列弱相关行（775 十四 code 不含阴囊）。changeTier=0：垂度不随活动频率走。 */
+/** 阴囊单列弱相关行（1429 起用 775 正式 code，不再自造邻区名）。changeTier=0：垂度不随活动频率走。 */
 internal val SCROTUM_ROW: SubzoneRow = SubzoneRow(
-    code = "scrotum-neighbor",
+    code = SubzoneId.SCROTUM.code,
     family = SubzoneFamily.SCROTUM_WEAK,
     changeTier = 0,
     mark = "弱相关：主要随温湿变化，垂度不随活动频率变动",

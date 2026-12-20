@@ -43,5 +43,5 @@ internal const val BASIS_SCROTUM: String = "阴囊只标弱相关，主要随温
  */
 internal val DIVISION_NOTE: String = "826 管欲望与能力；907 管分离清单；" + "本单只管活动频率档与其派生方向，不推出 libido"
 
-/** 阴囊弱相关的来源标签：775 无阴囊独立 code，单列为邻区引用。 */
-internal const val SCROTUM_REF: String = "阴囊为邻区弱相关引用（775 十四 code 不含阴囊，730 hang/rugosity 为主）"
+/** 阴囊弱相关的来源标签：1429 起用 775 正式 scrotum code，仍单列为弱相关（不并入逐区变化档）。 */
+internal const val SCROTUM_REF: String = "阴囊为弱相关引用（775 十五 code 已含阴囊，730 hang/rugosity 为主）"

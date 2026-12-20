@@ -46,7 +46,7 @@ internal val BUFFERED_SITES: Set<ImpactSite> = setOf(
     ImpactSite.PREPUCE_INNER, ImpactSite.PREPUCE_OUTER, ImpactSite.SHAFT,
 )
 
-/** 775 十四个真 id → 727 十三个粗行为桶；显式列举，不按枚举序号猜。 */
+/** 775 十四 + 1429 阴囊＝十五个真 id → 727 十三个粗行为桶；显式列举，不按枚举序号猜。 */
 internal val SUBZONE_SITE: Map<SubzoneId, ImpactSite> = mapOf(
     SubzoneId.APEX to ImpactSite.GLANS,
     SubzoneId.GLANS_BODY to ImpactSite.GLANS,
@@ -63,6 +63,8 @@ internal val SUBZONE_SITE: Map<SubzoneId, ImpactSite> = mapOf(
     SubzoneId.PREPUCE_OUTER to ImpactSite.PREPUCE_OUTER,
     // 粗桶不区分内板与口缘；真地址仍由 prepuceOrifice 保留。
     SubzoneId.PREPUCE_ORIFICE to ImpactSite.PREPUCE_INNER,
+    // 1429：阴囊正式 code 走 727 已存在的阴囊粗桶（ImpactSite.SCROTUM），不新造桶。
+    SubzoneId.SCROTUM to ImpactSite.SCROTUM,
 )
 
 internal val SENSITIVE_SUBZONE_IDS: Set<SubzoneId> = setOf(
@@ -104,7 +106,7 @@ internal data class MatrixCell(
 internal object ImpactMatrix {
 
     init {
-        require(SUBZONE_SITE.keys == SubzoneId.entries.toSet()) { "775 真 id 必须恰好映射十四个" }
+        require(SUBZONE_SITE.keys == SubzoneId.entries.toSet()) { "775 真 id 必须恰好映射十五个" }
     }
 
     fun siteOf(subzone: SubzoneId): ImpactSite = SUBZONE_SITE.getValue(subzone)

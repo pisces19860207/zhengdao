@@ -49,7 +49,7 @@ object SubzoneRules {
     /**
      * 判据②：给定的 id 清单里，凡没有对应行的就报红，点名缺哪个。
      *
-     * 生产侧 [SubzoneTable] 构造时已要求 14 行齐全，所以这条函数在正常路径上恒空——
+     * 生产侧 [SubzoneTable] 构造时已要求 15 行齐全，所以这条函数在正常路径上恒空——
      * 它存在的意义是**能被负例打中**：传一份少一行的清单，必须点名那一行。
      */
     fun completeness(ids: List<SubzoneId>, rows: List<SubzoneRow>): List<SubzoneFinding> {

@@ -183,14 +183,15 @@ class FrameCatalogTest {
     }
 
     @Test
-    fun `补丁六_zoneId与subzoneId分字段_775十四code冻结`() {
+    fun `补丁六_zoneId与subzoneId分字段_775十五code冻结`() {
         val frozen = listOf(
             "apex", "glansbody", "corona", "sulcus", "frenulum",
             "shaftProximal", "shaftMid", "shaftDistal", "radix",
             "meatusRim", "meatusSlit", "prepuceInner", "prepuceOuter", "prepuceOrifice",
+            "scrotum", // 1429 增补
         )
         assertEquals(frozen, FrameCatalog.subzoneCodes())
-        assertEquals(14, SubzoneId.entries.size)
+        assertEquals(15, SubzoneId.entries.size)
         FrameCatalog.POINTS.forEach { point ->
             val code = point.subzoneId
             if (code != null) {

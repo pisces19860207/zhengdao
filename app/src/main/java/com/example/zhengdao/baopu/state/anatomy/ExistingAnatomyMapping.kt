@@ -20,6 +20,8 @@ internal val ExistingAnatomyMapping: AnatomyMapping = AnatomyMapping.of(
         AnatomyMappingEntry(GENITAL_REGION, SubzoneId.PREPUCE_INNER, ZoneId("prepuce")),
         AnatomyMappingEntry(GENITAL_REGION, SubzoneId.PREPUCE_OUTER, ZoneId("prepuce")),
         AnatomyMappingEntry(GENITAL_REGION, SubzoneId.PREPUCE_ORIFICE, ZoneId("prepuce")),
+        // 1429：阴囊正式 code 接入既有解剖映射（宿主 scrotum 区早已在 regionZones 里）。
+        AnatomyMappingEntry(GENITAL_REGION, SubzoneId.SCROTUM, ZoneId("scrotum")),
     ),
     regionZones = listOf(
         RegionZoneLink(GENITAL_REGION, ZoneId("radix")),

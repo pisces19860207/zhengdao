@@ -17,8 +17,8 @@ class SubzoneTableTest {
     // ── 判据②：每区三项齐 ────────────────────────────────────────────────
 
     @Test
-    fun 判据二_十四个子区每区三项齐() {
-        assertEquals("派工单 §① 的子区数是 14（龟头3＋沟1＋系带1＋柱身3＋根1＋尿口2＋包皮3）", 14, SubzoneId.COUNT)
+    fun 判据二_十五个子区每区三项齐() {
+        assertEquals("775 十四（龟头3＋沟1＋系带1＋柱身3＋根1＋尿口2＋包皮3）＋1429 阴囊1＝15", 15, SubzoneId.COUNT)
         assertEquals("表必须一行一个子区", SubzoneId.entries.size, SubzoneTable.rows.size)
         for (row in SubzoneTable.rows) {
             assertTrue("${row.id.label}：形态档要在 1–3 条轴之间，实际 ${row.forms.size}", row.forms.size in 1..SubzoneRow.MAX_FORMS)
@@ -63,6 +63,18 @@ class SubzoneTableTest {
     }
 
     @Test
+    fun 静态值_1429阴囊三项齐_宿主scrotum_组阴囊_环周() {
+        val row = SubzoneTable.row(SubzoneId.SCROTUM)
+        assertEquals("阴囊 code 逐字冻结", "scrotum", row.id.code)
+        assertEquals("宿主接 13 区 scrotum，不新划区", ZoneIdRef.SCROTUM, row.id.zoneId)
+        assertEquals("解剖归类自成阴囊组", SubzoneGroup.SCROTUM, row.id.group)
+        assertEquals("囊袋无背腹带之分，记环周", SubzoneSide.RING, row.id.side)
+        assertEquals("皮肤薄、有皱褶（669 事实底盘）", FormAxis.FOLD.tierOf("细褶"), row.formOf(FormAxis.FOLD)?.tier)
+        assertEquals("囊袋体表可见（与根部不可见相反）", FormAxis.VISIBLE.tierOf("可见"), row.formOf(FormAxis.VISIBLE)?.tier)
+        assertTrue("色深一档取 804 的 scrotum=-1 口径", row.forms.size in 1..SubzoneRow.MAX_FORMS)
+    }
+
+    @Test
     fun 形态档_每条读数都落在闭集档名表内() {
         for (row in SubzoneTable.rows) {
             for (form in row.forms) {
@@ -86,7 +98,7 @@ class SubzoneTableTest {
             assertFalse("${row.id.label}：说明里出现色号", BodyPartGuard.hasColorHex(row.note))
         }
         val sheet = SubzoneSheet.static().line()
-        assertEquals("快照必须一行一个子区", 14, sheet.lines().size)
+        assertEquals("快照必须一行一个子区", 15, sheet.lines().size)
         assertFalse("出口快照里出现长度单位", BodyPartGuard.measureHit(sheet) != null)
         assertTrue("出口快照里出现判定词", BodyPartGuard.diagnosisHits(sheet).isEmpty())
     }
@@ -103,16 +115,17 @@ class SubzoneTableTest {
     }
 
     @Test
-    fun 宿主区_八个区各有子区_区外返回空表() {
+    fun 宿主区_九个区各有子区_区外返回空表() {
         val zones = setOf(ZoneIdRef.GLANS, ZoneIdRef.CORONA, ZoneIdRef.SULCUS, ZoneIdRef.FRENULUM,
-            ZoneIdRef.SHAFT, ZoneIdRef.RADIX, ZoneIdRef.MEATUS, ZoneIdRef.PREPUCE)
+            ZoneIdRef.SHAFT, ZoneIdRef.RADIX, ZoneIdRef.MEATUS, ZoneIdRef.PREPUCE, ZoneIdRef.SCROTUM)
         for (zone in zones) {
             assertTrue("区 $zone 没有子区行", SubzoneTable.rowsOfZone(zone).isNotEmpty())
             assertTrue("区 $zone 未登记为有子区", SubzoneId.hasZone(zone))
         }
         assertTrue("睾丸不在本单元范围（不许凭空造子区）", !SubzoneId.hasZone("testis"))
         assertTrue(SubzoneTable.rowsOfZone("testis").isEmpty())
-        assertTrue(SubzoneId.ofZone("scrotum").isEmpty())
+        assertEquals("1429 阴囊正式 code 落在 scrotum 宿主区", 1, SubzoneId.ofZone(ZoneIdRef.SCROTUM).size)
+        assertEquals("阴囊宿主就是 scrotum", SubzoneId.SCROTUM, SubzoneId.ofZone(ZoneIdRef.SCROTUM).single())
         assertEquals("龟头宿主两行（体部／尖端）", 2, SubzoneId.ofZone(ZoneIdRef.GLANS).size)
         assertEquals("冠部宿主是 corona 自成一区", 1, SubzoneId.ofZone(ZoneIdRef.CORONA).size)
         assertEquals("柱身三段", 3, SubzoneId.ofZone(ZoneIdRef.SHAFT).size)
@@ -129,16 +142,16 @@ class SubzoneTableTest {
     // ── 子区单：只许改档，不许改轴 ────────────────────────────────────────
 
     @Test
-    fun 子区单_默认十四行全齐且等于静态表() {
+    fun 子区单_默认十五行全齐且等于静态表() {
         val sheet = SubzoneSheet.static()
-        assertEquals(14, sheet.size)
+        assertEquals(15, sheet.size)
         for (id in SubzoneId.entries) {
             assertEquals(SubzoneTable.row(id).line(), sheet.reading(id).line())
         }
     }
 
     @Test
-    fun 子区单_角色偏离常态只改档_改完仍是十四行() {
+    fun 子区单_角色偏离常态只改档_改完仍是十五行() {
         val changed = SubzoneSheet.of(
             listOf(
                 SubzoneReading(
@@ -147,7 +160,7 @@ class SubzoneTableTest {
                 ),
             ),
         )
-        assertEquals(14, changed.size)
+        assertEquals(15, changed.size)
         assertEquals("只改这一行", ColorShift.DEEPER_2, changed.reading(SubzoneId.GLANS_BODY).color)
         assertEquals("没给的子区保持常态", SubzoneTable.row(SubzoneId.APEX).color, changed.reading(SubzoneId.APEX).color)
     }

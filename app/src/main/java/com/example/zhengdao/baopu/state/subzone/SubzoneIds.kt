@@ -15,7 +15,9 @@
 // 第八百八十七批 · 三层归口（887 定死，规范页 `docs/区域总表-下体.md` §一）：
 // · **区（zone，13 个）**＝判定与状态机的单位（731 只按区算；790 的几何也只到区代理体）；
 // · **组（group）**＝解剖归类与呈现分组（「龟头」含冠部）——不参与任何对象级判定；
-// · **子区（subzone，14 个 code）**＝力／敏感／质地的落点（727／804／867／875 按 code 取）。
+// · **子区（subzone，15 个 code）**＝力／敏感／质地的落点（727／804／867／875 按 code 取）。
+// 第一千四百二十九批 · 阴囊正式 code：775 原 14 码只许加不许改名，本单只加 `scrotum` 一码
+// （宿主接 13 区的 scrotum，不新划区），既有 14 码逐字不动；911 的 scrotum-neighbor 随之退役。
 // ⇒ 判定读 [SubzoneId.zoneId]，呈现读 [SubzoneId.group]，施力／敏感读 [SubzoneId.code]；
 //   三者永不互相顶替。三层是三种投影、不是父子继承：龟头组横跨 glans 与 corona 两个区。
 package com.example.zhengdao.baopu.state.subzone
@@ -35,6 +37,8 @@ object ZoneIdRef {
     const val RADIX = "radix"
     const val MEATUS = "meatus"
     const val PREPUCE = "prepuce"
+    // 1429：阴囊宿主——13 区里本就单列的一区，取值与 anatomy-zones.json 的 zone_id 逐字一致。
+    const val SCROTUM = "scrotum"
 }
 
 /**
@@ -54,6 +58,8 @@ enum class SubzoneGroup(val label: String) {
     RADIX("根部"),
     MEATUS("尿道口"),
     PREPUCE("包皮"),
+    // 1429：阴囊自成一个解剖归类组（不并入根部／柱身——它不是柱身的一段）。
+    SCROTUM("阴囊"),
 }
 
 /**
@@ -70,7 +76,7 @@ enum class SubzoneSide(val label: String) {
 }
 
 /**
- * 十四个子区。code 是机读 id（下游引用它），label 是入文用词。
+ * 十五个子区（775 十四码 + 1429 阴囊一码）。code 是机读 id（下游引用它），label 是入文用词。
  *
  * 分组与依据：
  * · 龟头三子区＝派工单 §① 的冠部／体部／尖端。这三段与 731 顺序链的 `corona`／`glansbody`／`apex`
@@ -117,10 +123,15 @@ enum class SubzoneId(
     PREPUCE_INNER("prepuceInner", "包皮·内板", SubzoneGroup.PREPUCE, ZoneIdRef.PREPUCE, SubzoneSide.RING),
     PREPUCE_OUTER("prepuceOuter", "包皮·外板", SubzoneGroup.PREPUCE, ZoneIdRef.PREPUCE, SubzoneSide.RING),
     PREPUCE_ORIFICE("prepuceOrifice", "包皮·口缘", SubzoneGroup.PREPUCE, ZoneIdRef.PREPUCE, SubzoneSide.RING),
+
+    // 1429 · 775 增补：阴囊正式 code。宿主接 13 区单列的 scrotum（不新划区），
+    // group 自成「阴囊」一类（不并入根部／柱身），side 用环周（囊袋无背腹带之分）。
+    // 既有 14 码逐字不动——本行是**追加**，不是改名。
+    SCROTUM("scrotum", "阴囊", SubzoneGroup.SCROTUM, ZoneIdRef.SCROTUM, SubzoneSide.RING),
     ;
 
     companion object {
-        /** 十四个，表驱动不手数（表坏了单测先红）。 */
+        /** 十五个（775 十四 + 1429 阴囊），表驱动不手数（表坏了单测先红）。 */
         val COUNT: Int get() = entries.size
 
         /** 按 code 取；对不上即抛，不猜近义词（下游拼字符串时当场炸，别静默返回 null）。 */

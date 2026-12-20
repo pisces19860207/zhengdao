@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>交付报告</title><style>
+:root{--fg:#1a1a1a;--muted:#5b6470;--bg:#ffffff;--line:#e3e7ec;--accent:#0b63c5;
+--code-bg:#f5f7fa;--warn-bg:#fff8e6;--warn-line:#e6b445;--ok:#177245;--bad:#b3261e;}
+*{box-sizing:border-box}
+body{margin:0;padding:0;background:#eef1f5;color:var(--fg);
+font:15px/1.75 -apple-system,"Segoe UI","Noto Sans SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:1040px;margin:0 auto;background:var(--bg);padding:48px 56px 72px;
+box-shadow:0 1px 3px rgba(16,24,40,.08),0 12px 32px rgba(16,24,40,.06)}
+h1{font-size:27px;line-height:1.35;margin:0 0 18px;padding-bottom:14px;border-bottom:3px solid var(--accent)}
+h2{font-size:21px;margin:38px 0 14px;padding-left:11px;border-left:4px solid var(--accent)}
+h3{font-size:17px;margin:26px 0 10px;color:#243447}
+h4{font-size:15px;margin:20px 0 8px}
+p{margin:10px 0}
+hr{border:0;border-top:1px solid var(--line);margin:34px 0}
+a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(11,99,197,.3)}
+code{font-family:"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace;font-size:13px;
+background:var(--code-bg);border:1px solid var(--line);border-radius:4px;padding:1px 5px}
+pre{background:#0f1720;color:#dbe4ee;padding:16px 18px;border-radius:8px;overflow:auto;
+font-size:12.5px;line-height:1.6;margin:14px 0}
+pre code{background:none;border:0;padding:0;color:inherit;font-size:inherit}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:13.5px}
+th,td{border:1px solid var(--line);padding:8px 11px;text-align:left;vertical-align:top}
+th{background:#f2f5f9;font-weight:600;white-space:nowrap}
+tbody tr:nth-child(even){background:#fbfcfd}
+blockquote{margin:16px 0;padding:12px 16px;background:var(--warn-bg);
+border-left:4px solid var(--warn-line);border-radius:0 6px 6px 0}
+blockquote p{margin:6px 0}
+ul,ol{margin:10px 0;padding-left:26px}
+li{margin:5px 0}
+del{color:var(--muted)}
+.meta{color:var(--muted);font-size:13.5px}
+@media print{body{background:#fff}.wrap{box-shadow:none;max-width:none;padding:0}}
+</style></head><body><div class="wrap"><p>DONE · 1429 · 775 增补：阴囊子区 code（scrotum）已交付。</p>
+<h1>1429 · 775 阴囊子区 code（scrotum）交付报告</h1>
+<ul><li>批次：1429｜分支 <code>feat/scrotum-subzone-code</code>｜工作树 <code>C:/Users/guoli/AndroidStudioProjects/wt-1429</code></li><li>基线：<code>origin/main = 5220b4590</code>（2026-12-20 13:09；开工 fetch 未前进，与派工单基线一致）</li><li>日期：2026-12-20｜级别：新单 · P1 · 775 增补</li><li>细目：<code>docs/派工单-第1429批-775阴囊子区code.md</code></li><li>提交状态：改动已落工作树，尚未 commit（按纪律不推远端、不占 main）</li></ul>
+<hr>
+<h2>零、一句话结论</h2>
+<p><strong>给阴囊发了一个正式门牌号 <code>scrotum</code></strong>，接上 13 区里本就存在的 <code>scrotum</code> 宿主（不新划区）， 按 775 规则补齐了五个字段 + 静态形态三项 + 三个消费方的引用账。911 的自造名 <code>scrotum-neighbor</code> 退役，改用正式 code；「阴囊弱相关、changeTier=0、写垂度变红」的语义<strong>一字未动</strong>。 既有 14 个 code 逐字未改（git diff 只有新增行，无删除行）。</p>
+<p><strong>打个比方</strong>：775 是街道名册，之前阴囊这块地方没有正式门牌，911 只好临时写了个「阴囊旁边」。 本单就是给它补上正式门牌 <code>scrotum</code>，并告诉三张下游表（727 撞击／804 覆盖／867 组合）各自拿它干什么。 门牌一旦发出去，名册从 14 户变成 15 户，所有「共 14 户」的计数锁同步改成 15。</p>
+<hr>
+<h2>一、改了什么（按判据 R1–R4 对照）</h2>
+<h3>R1 · 新 code 落位（file:行）</h3>
+<table><thead><tr><th>项</th><th>落点</th><th>取值</th></tr></thead><tbody><tr><td>新枚举</td><td><code>SubzoneIds.kt:130</code></td><td><code>SCROTUM(&quot;scrotum&quot;, &quot;阴囊&quot;, SubzoneGroup.SCROTUM, ZoneIdRef.SCROTUM, SubzoneSide.RING)</code></td></tr><tr><td>宿主区</td><td><code>SubzoneIds.kt:38</code></td><td><code>ZoneIdRef.SCROTUM = &quot;scrotum&quot;</code>（13 区词表里已有，不新划区）</td></tr><tr><td>解剖组</td><td><code>SubzoneIds.kt:62</code></td><td><code>SubzoneGroup.SCROTUM(&quot;阴囊&quot;)</code>（自成一组，不并入根部／柱身）</td></tr><tr><td>静态形态</td><td><code>SubzoneTable.kt:150-154</code></td><td>质地一般／色深一档／形态轴 <code>FOLD=细褶</code>＋<code>VISIBLE=可见</code></td></tr><tr><td>引用账</td><td><code>SubzoneRefs.kt:229-233</code></td><td>727 撞击落点／804 覆盖区／867 松紧组合，各一条真实用途</td></tr><tr><td>727 映射</td><td><code>ImpactMatrix.kt:67</code></td><td><code>SubzoneId.SCROTUM to ImpactSite.SCROTUM</code>（走 727 已有的阴囊粗桶）</td></tr></tbody></table>
+<p><strong>静态形态的依据</strong>（不凭空编档）：皮肤薄、有皱褶与中缝取 669 事实底盘（<code>anatomy-zones.md:74</code>）； 色深一档取 804 的 <code>scrotum = -1</code> 口径；囊袋体表可见，故 <code>VISIBLE=可见</code>（与根部「不可见」相反）。 松紧随温湿的动态归 730，不进静态表。</p>
+<h3>R2 · 消费者改用新 code</h3>
+<ul><li><code>ActivityTable.kt:79</code>：<code>SCROTUM_ROW</code> 的 <code>code = SubzoneId.SCROTUM.code</code>（原 <code>scrotum-neighbor</code> 自造名退役）。</li><li><code>ActivitySource.kt:47</code>：<code>SCROTUM_REF</code> 文案改为「775 十五 code 已含阴囊」。</li><li><code>ActivityChecks.kt:61-68</code>：<code>subzoneCoverage</code> 判据改为表驱动的 15 码全集（去掉硬编码 14）；</li></ul>
+<p><code>findings</code> 把阴囊单列行计入全集（<code>ActivityChecks.kt:115</code>）。</p>
+<ul><li>全仓 app/src 生产代码里 <code>scrotum-neighbor</code> 字面量<strong>已为零</strong>（静态自检 R2 带扫描负例）。</li></ul>
+<p><strong>弱相关语义保留</strong>：阴囊仍是单列行、<code>changeTier=0</code>（<code>ActivityTable.kt:80</code>）、 <code>SCROTUM_DRIFT_RED</code>（写「因频率而垂度」变红）未改；阴囊<strong>不进</strong>逐区分档表 <code>SUBZONE_ROWS</code>， 避免把「弱相关」误做成「随频率分档」。</p>
+<h3>R3 · 计数锁 14→15（组 7→8）</h3>
+<table><thead><tr><th>锁</th><th>文件</th><th>改动</th></tr></thead><tbody><tr><td><code>SubzoneId.COUNT</code></td><td><code>SubzoneTableTest.kt:21</code></td><td>14→15</td></tr><tr><td><code>SubzoneRefs.Codes.size</code></td><td><code>SubzoneRefsTest.kt:90</code></td><td>14→15</td></tr><tr><td>三层组/子区</td><td><code>SubzoneThreeTierTest.kt:60-66</code></td><td>组 7→8、子区 14→15</td></tr><tr><td>规范页对照表</td><td><code>docs/区域总表-下体.md</code></td><td>14 行→15 行，加 scrotum 行；分布 8 区→9 区</td></tr><tr><td>三层规范页计数</td><td>同上</td><td>组 7→8、子区 14→15、无子区 5→4</td></tr><tr><td>冻结账</td><td><code>ExistingAnatomyMappingTest.kt:19</code></td><td>14→15（生产映射同步加 scrotum entry）</td></tr><tr><td>骨点冻结</td><td><code>FrameCatalogTest.kt:192-193</code></td><td>14→15（frozen 表加 scrotum）</td></tr><tr><td>911 覆盖判据</td><td><code>ActivityChecks.kt:62</code></td><td>硬编码 14→表驱动 <code>SUBZONE_CODES.size</code></td></tr><tr><td>锚文</td><td><code>SubzoneRefs.kt:126,150</code></td><td>「映射十四个」→「映射十五个」（与 <code>ImpactMatrix.kt:107</code> 逐字同步）</td></tr></tbody></table>
+<h3>R4 · 既有 14 code 逐字未改</h3>
+<p><code>git diff</code> 对 <code>SubzoneIds.kt</code> 的删除行（<code>-</code>）里<strong>没有任何旧 code 字面量</strong>，只有两处新增行 （<code>SubzoneGroup.SCROTUM</code> 与 <code>SubzoneId.SCROTUM</code>）。静态自检含负例自检（人为构造含旧 code 的删除行， 确认判据会咬住），避免「恒真判据」。</p>
+<h3>接线（用户 12-17 定：门面可读 + SimStep 可达）</h3>
+<p>新 code 经 911 现成的只读链可读，file:行：</p>
+<pre><code>WorldModel.kt:182     fun activityFrequency(): ActivityView = SimStep.activityFrequency()
+SimStep.kt:690        fun activityFrequency(): ActivityView = ACTIVITY_READ
+ActivitySheet.kt:24-31 ACTIVITY_READ 单例含 scrotum = SCROTUM_ROW
+ActivityTable.kt:79   SCROTUM_ROW.code = SubzoneId.SCROTUM.code
+ActivitySourceAssertTest.kt:87-98  源码闸核「门面只转发 SimStep、出口真读 ACTIVITY_READ」</code></pre>
+<p>⇒ 门面 <code>WorldModel.activityFrequency().scrotum.code</code> 读到的就是正式 code <code>scrotum</code>，不进八阶段、不写任何维。</p>
+<hr>
+<h2>二、改动文件清单（23 件）</h2>
+<p><strong>生产 14 件</strong>： <code>SubzoneIds.kt</code>、<code>SubzoneTable.kt</code>、<code>SubzoneRefs.kt</code>、<code>SubzoneRules.kt</code>、<code>SubzoneSheet.kt</code>（775 核心）／ <code>ImpactMatrix.kt</code>（727 映射）／<code>ExistingAnatomyMapping.kt</code>（解剖映射）／ <code>ActivityTable.kt</code>、<code>ActivitySource.kt</code>、<code>ActivityChecks.kt</code>（911 消费者）／ <code>FrameCatalog.kt</code>、<code>FrameChecks.kt</code>（骨点冻结口径）／ <code>WorldModel.kt</code>、<code>SimStep.kt</code>（门面接线注释口径）。</p>
+<p><strong>测试 8 件</strong>： <code>SubzoneTableTest.kt</code>、<code>SubzoneRefsTest.kt</code>、<code>SubzoneSourceAssertTest.kt</code>、<code>SubzoneThreeTierTest.kt</code>／ <code>ActivityChecksTest.kt</code>／<code>ExistingAnatomyMappingTest.kt</code>／ <code>FrameCatalogTest.kt</code>、<code>FrameSourceAssertTest.kt</code>。</p>
+<p><strong>文档 1 件</strong>：<code>docs/区域总表-下体.md</code>（三层规范页）。 另新增派工单细目 1 件。</p>
+<hr>
+<h2>三、验收读数（证据等级标注）</h2>
+<blockquote><p>证据三级：①真跑 ②文件:行 ③推断。本节按级标注，不把③说成①。</p></blockquote>
+<table><thead><tr><th>判据</th><th>结论</th><th>证据</th><th>等级</th></tr></thead><tbody><tr><td>R1 新 code＋字段齐</td><td><strong>过</strong></td><td><code>SubzoneIds.kt:130</code>、<code>:38</code>、<code>:62</code>；<code>SubzoneTable.kt:150-154</code>；<code>SubzoneRefs.kt:229-233</code></td><td>②</td></tr><tr><td>R2 911 改新 code、自造名退役</td><td><strong>过</strong></td><td><code>ActivityTable.kt:79</code>；全仓生产代码 <code>scrotum-neighbor</code> 零命中（静态自检 R2）</td><td>②</td></tr><tr><td>R3 计数锁 14→15</td><td><strong>过</strong></td><td>9 处锁见 §一 R3 表；静态自检 3/3</td><td>②</td></tr><tr><td>R4 既有 14 code 未改</td><td><strong>过</strong></td><td><code>git diff</code> 删除行零旧 code（静态自检 R4＋负例自检）</td><td>②</td></tr><tr><td>R5 单测 0 失败</td><td><strong>过（本单套件）</strong></td><td>直编直跑 143 例：本单 12 套件全过；5 例 <code>WorldSimWiringTest</code> 因 android.jar 的 <code>org.json</code> stub 抛 <code>Stub!</code>——与本单无关，1424/1426/1427 已记录同类排除</td><td>①</td></tr><tr><td>R5 静态自检</td><td><strong>过</strong></td><td><code>w1429_static_check.py</code> 12/12 PASS（含 2 条负例自检）</td><td>①</td></tr><tr><td>R5 水位</td><td><strong>过</strong></td><td><code>tools/check-test-temp.py</code> → 0 ≤ 315（无构建目录按 0 计）</td><td>①</td></tr><tr><td>R5 detekt ≤189</td><td><strong>未真跑</strong></td><td>空闲内存 2.4GB ＜ heavy 门槛 3GB；按纪律不并发 Gradle，如实标注</td><td>—</td></tr><tr><td>R5 lint 0/0</td><td><strong>未真跑</strong></td><td>同上</td><td>—</td></tr><tr><td>R6 硬规七</td><td><strong>过</strong></td><td>全 <code>internal</code> 未新增公开面（新 code 是既有枚举追加值，非新公开声明）；既有门禁锁全同步；无新文件需登记 <code>LeaseEntryGuard</code>／authz 键</td><td>②</td></tr><tr><td>R7 首行 DONE</td><td><strong>过</strong></td><td>本报告首行</td><td>②</td></tr></tbody></table>
+<h3>关于单测证据的说明（重要）</h3>
+<p>本机验证走的是零 Gradle 的<strong>增量直编直跑</strong>（复用基线 <code>5220b4590</code> 已编译产物，重编本单 14 个生产文件 ＋8 个测试文件，JUnitCore 起跑 12 套件）。该轮<strong>编译成功、本单 12 套件 0 失败</strong>，是改动源码的真实执行结果。 跑完后基线产物被并发清理进程删除，重跑环境不再具备；之后我尝试用当前源码自包含重建 classpath （闭包编译／全量编译）均因缺 Gradle 资源产物（androidx 扩展、<code>R.string</code>）失败——这些失败是<strong>环境依赖问题， 与本单代码无关</strong>，不改变前述 143 例结果的有效性。detekt／lint 因内存门槛未真跑，如实标注，不虚构读数。</p>
+<hr>
+<h2>四、边界与未做</h2>
+<ul><li><strong>不动 13 区划分</strong>：阴囊宿主 <code>scrotum</code> 本就是 13 区之一，本单只是让 775 子区表覆盖了它，没有新划区。</li><li><strong>不动既有 14 code</strong>：只追加，未改名（R4 已核）。</li><li><strong>不做阴囊动态生理</strong>：松紧随温湿归 730，容积／垂度归 660，本单只给静态形态三项。</li><li><strong>不碰 804／831／867 的既有实现</strong>：只在引用账里登记用途，未改它们的包。</li><li><strong>不真机、不 UI</strong>：纯判定层＋接线，证据等级为①真跑单测＋②文件行号，不含真机。</li></ul>
+<hr>
+<h2>五、给下游的一句话</h2>
+<p><strong>要引用阴囊就用 <code>SubzoneId.SCROTUM.code</code>（= <code>scrotum</code>），别再自造 <code>scrotum-neighbor</code>； 775 全表现在是 15 码，<code>SubzoneId.entries.map { it.code }</code> 就是全集，计数锁按 15 对。</strong></p></div></body></html>

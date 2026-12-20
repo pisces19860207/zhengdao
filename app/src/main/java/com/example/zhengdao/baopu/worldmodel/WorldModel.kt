@@ -209,7 +209,7 @@ internal object WorldModel {
      * activityFrequency 口（911）：活动频率档与全身差异只读转发，
      * 转发 SimStep.activityFrequency（state/simulate/SimStep.kt:activityFrequency →
      * state/activity/ActivitySheet.kt:ACTIVITY_READ）。
-     * 只读查询：五档、八类派生方向、775 十四子区映射、阴囊弱相关；不进八阶段、不写次数、
+     * 只读查询：五档、八类派生方向、775 十五子区映射（含 1429 阴囊正式 code）、阴囊弱相关；不进八阶段、不写次数、
      * 不推出 libido（907 分离）。门面只转发不自造视图。
      */
     fun activityFrequency(): ActivityView = SimStep.activityFrequency()

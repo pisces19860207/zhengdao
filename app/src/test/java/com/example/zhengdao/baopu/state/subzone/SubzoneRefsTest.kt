@@ -21,14 +21,14 @@ class SubzoneRefsTest {
     // 三条按语义点名的证据锚：原来写死 ImpactMatrix.kt:107 / :174、ImpactSheet.kt:45，
     // 上游加一行注释就假红；现在只认锚文，行号一个都不读。
     private val fullTableEvidenceAnchor =
-        "require(SUBZONE_SITE.keys == SubzoneId.entries.toSet()) { \"775 真 id 必须恰好映射十四个\" }"
+        "require(SUBZONE_SITE.keys == SubzoneId.entries.toSet()) { \"775 真 id 必须恰好映射十五个\" }"
     private val separationEvidenceAnchor = "fun sensitivitySeparated(): Boolean = ForceKind.entries.all { force ->"
     private val sheetExitEvidenceAnchor = "subzone = input.subzone,"
 
     // ── 判据①：每个 id 都有下游引用 ──────────────────────────────────────
 
     @Test
-    fun 判据一_十四个id个个都有下游引用() {
+    fun 判据一_十五个id个个都有下游引用() {
         val missing = SubzoneRefs.missingRefs()
         assertTrue("有 id 没有下游引用：${missing.map { it.why }}", missing.isEmpty())
         for (id in SubzoneId.entries) {
@@ -37,7 +37,7 @@ class SubzoneRefsTest {
     }
 
     @Test
-    fun 判据一_空账即十四个全红并点名() {
+    fun 判据一_空账即十五个全红并点名() {
         val findings = SubzoneRefs.missingRefs(refs = emptyMap())
         assertEquals("空账必须逐条点名", SubzoneId.entries.size, findings.size)
         assertTrue("一律红", findings.all { it.verdict == Verdict.DENY })
@@ -87,7 +87,7 @@ class SubzoneRefsTest {
 
     @Test
     fun code冻结_枚举集合必须与Codes逐字相同() {
-        assertEquals("冻结表只能有十四个 code", 14, SubzoneRefs.Codes.size)
+        assertEquals("冻结表只能有十五个 code（775 十四 + 1429 阴囊）", 15, SubzoneRefs.Codes.size)
         assertEquals(
             "改任一 code 字面值都必须红；新增子区先看到红，再同单更新 Codes 与账本",
             SubzoneRefs.Codes,
@@ -128,7 +128,7 @@ class SubzoneRefsTest {
     }
 
     @Test
-    fun 已引用727_十四个code逐个对应枚举名且证据行可复现() {
+    fun 已引用727_十五个code逐个对应枚举名且证据行可复现() {
         val ref = SubzoneRefs.downstreamRefs.single { it.consumer == "727" }
         assertEquals(ReferenceStatus.REFERENCED, ref.status)
         assertEquals(ReferenceForm.INDIRECT, ref.form)
@@ -148,11 +148,12 @@ class SubzoneRefsTest {
             "prepuceInner" to "ImpactSite.PREPUCE_INNER",
             "prepuceOuter" to "ImpactSite.PREPUCE_OUTER",
             "prepuceOrifice" to "ImpactSite.PREPUCE_INNER",
+            "scrotum" to "ImpactSite.SCROTUM",
         )
         for ((code, site) in mappings) {
             assertTrue("$code 未逐 code 指向 $site", ref.evidence.contains("$code → $site"))
         }
-        assertEvidenceLines(ref.evidence, 16)
+        assertEvidenceLines(ref.evidence, 17)
         assertTrue("全表完整性证据锚须重贴", hasEvidenceAnchor(ref.evidence, fullTableEvidenceAnchor))
         assertTrue("真 id 分离证据锚须重贴", hasEvidenceAnchor(ref.evidence, separationEvidenceAnchor))
     }

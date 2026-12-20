@@ -5,7 +5,7 @@
 //
 // 补丁一/七：骨段与关节归 900；补丁二：815 真枚举不自造；
 // 补丁三：高体脂分明必红（判据测试另有命名用例）；
-// 补丁五/六：区名只许真名/none，子区只认 775 十四 code；补丁八：引用示例进报告。
+// 补丁五/六：区名只许真名/none，子区只认 775 十五 code（含 1429 阴囊）；补丁八：引用示例进报告。
 package com.example.zhengdao.baopu.state.frame
 
 import com.example.zhengdao.SrcRoots

@@ -745,7 +745,7 @@ internal object SimStep {
     /**
      * 第九百一十一批 · 活动频率档与全身差异的只读出口（不进八阶段、不落任何维）。
      *
-     * 真读 [ACTIVITY_READ] 那一份表快照：五档、八类派生方向、775 十四子区映射、阴囊弱相关。
+     * 真读 [ACTIVITY_READ] 那一份表快照：五档、八类派生方向、775 十五子区映射（含 1429 阴囊）、阴囊弱相关。
      * 不自己拼方向、不写次数、不推出 libido（907 分离）、不做医学与行为建议。
      * 门面 WorldModel.activityFrequency() 只转发本出口（state/simulate/SimStep.kt:activityFrequency），
      * 三处取同一份引用。推演八阶段不因这条只读出口多落一条 stage。
