@@ -41,16 +41,36 @@ internal enum class ReadingBatch(val id: String) {
 
 /**
  * 带出处的单一读数：值在封装内，[batch] 是读出它的既有账批号。
- * [batch] 可为 null：那是「只有值、没有出处」，判据⑥ 必须判红（供负例喂到，不再被类型恒真放过）。
- * 生产装配经 [SourcedRead.from810]／[SourcedRead.from926] 盖章；伪造（批号与字段不符）同样被判红。
+ *
+ * 第一千四百三十五批收紧：主构造 **private**——调用方不能自己 new 一个 SourcedRead 冒称来源，
+ * 批号不再由调用方填。生产唯一盖章路径是 [readHardness]／[readFullness]／[readReflex]：
+ * 只接受 810 的 [HardnessState] / 926 的 [ReflexEvent] 生产类型，从字段读值并写死批号，
+ * 调用方选不了章。[batch] 可为 null＝「只有值、没有出处」，判据⑥ 判红；
+ * [forTest] 仅供判据负例夹具（friend module 可见），生产源码门禁禁止调用。
  */
-internal data class SourcedRead<T : Any>(
+internal data class SourcedRead<T : Any> private constructor(
     val value: T,
-    val batch: ReadingBatch? = null,
+    val batch: ReadingBatch?,
 ) {
     companion object {
-        fun <T : Any> from810(value: T): SourcedRead<T> = SourcedRead(value, ReadingBatch.BATCH_810)
-        fun <T : Any> from926(value: T): SourcedRead<T> = SourcedRead(value, ReadingBatch.BATCH_926)
+        /** 810 生产读口：从 HardnessState.tier 读硬度档并盖章。 */
+        internal fun readHardness(state: HardnessState): SourcedRead<HardnessTier> =
+            SourcedRead(state.tier, ReadingBatch.BATCH_810)
+
+        /** 810 生产读口：从 HardnessState.flaccidness 读疲软档并盖章；无档则不装配。 */
+        internal fun readFullness(state: HardnessState): SourcedRead<FullnessTier>? =
+            state.flaccidness?.let { SourcedRead(it, ReadingBatch.BATCH_810) }
+
+        /** 926 生产读口：从 ReflexEvent.source 读来源并盖章。 */
+        internal fun readReflex(event: ReflexEvent): SourcedRead<ErectionSource> =
+            SourcedRead(event.source, ReadingBatch.BATCH_926)
+
+        /**
+         * 判据负例夹具（friend module 可见）：造缺出处／伪造批号的坏样本。
+         * 生产源码不得调用（源码门禁咬）；生产盖章一律走上面三个读口。
+         */
+        internal fun <T : Any> forTest(value: T, batch: ReadingBatch? = null): SourcedRead<T> =
+            SourcedRead(value, batch)
     }
 }
 
@@ -73,15 +93,15 @@ internal data class ErectionWitness(
         fullness?.value == FullnessTier.FLACCID && hardness == null && source == null
 
     companion object {
-        /** 从 810 的 [HardnessState] 生产读数装配：硬度档＋疲软档的出处都盖 810。 */
+        /** 从 810 的 [HardnessState] 生产读数装配：走生产读口，硬度档＋疲软档的出处都盖 810。 */
         fun from810(state: HardnessState): ErectionWitness = ErectionWitness(
-            hardness = SourcedRead.from810(state.tier),
-            fullness = state.flaccidness?.let { SourcedRead.from810(it) },
+            hardness = SourcedRead.readHardness(state),
+            fullness = SourcedRead.readFullness(state),
         )
 
-        /** 从 926 的 [ReflexEvent] 生产事件装配：来源的出处盖 926。 */
+        /** 从 926 的 [ReflexEvent] 生产事件装配：走生产读口，来源的出处盖 926。 */
         fun from926(event: ReflexEvent): ErectionWitness =
-            ErectionWitness(source = SourcedRead.from926(event.source))
+            ErectionWitness(source = SourcedRead.readReflex(event))
     }
 }
 

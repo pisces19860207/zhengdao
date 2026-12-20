@@ -57,6 +57,8 @@ import com.example.zhengdao.baopu.state.ejaculation.EjaculationChain
 import com.example.zhengdao.baopu.state.ejaculation.EjaculationChainSpec
 import com.example.zhengdao.baopu.state.fluid.FluidBody
 import com.example.zhengdao.baopu.state.geometry.PoseGateState
+import com.example.zhengdao.baopu.state.erect.HardnessState
+import com.example.zhengdao.baopu.state.erect.ReflexEvent
 import com.example.zhengdao.baopu.state.impact.ErectionWitness
 import com.example.zhengdao.baopu.state.geometry.RotationValidator
 import com.example.zhengdao.baopu.state.geometry.Rot3
@@ -723,6 +725,28 @@ internal object SimStep {
      * （state/simulate/SimStep.kt:fractureSourceProof）。八阶段不因这条只读出口多落一条 stage。
      */
     fun fractureSourceProof(w: ErectionWitness): Boolean = FractureChecks.erectionReadsOnlyExisting(w)
+
+    /**
+     * 第九百一十批 · 1435 生产读口：从真实生产对象装配带出处见证（不进八阶段、不落任何维）。
+     *
+     * 这是 SourcedRead 盖章在**生产链路**的真实调用点：接收 810 的 [HardnessState] 与
+     * 926 的 [ReflexEvent]（推演引擎从 810/926 读出的生产对象），经 [ErectionWitness.from810]/
+     * [ErectionWitness.from926] 走只读盖章口——批号由读口按字段写死，调用方选不了章。
+     * 只做只读装配、不判据、不写医疗指引；门面 WorldModel.fractureErectionWitness 只转发本出口
+     * （state/simulate/SimStep.kt:fractureErectionWitness）。八阶段不因这条只读出口多落一条 stage。
+     */
+    fun fractureErectionWitness(
+        hardness: HardnessState? = null,
+        reflex: ReflexEvent? = null,
+    ): ErectionWitness {
+        val a = hardness?.let { ErectionWitness.from810(it) }
+        val b = reflex?.let { ErectionWitness.from926(it) }
+        return ErectionWitness(
+            hardness = a?.hardness,
+            fullness = a?.fullness,
+            source = b?.source,
+        )
+    }
     // ── 1419 射精链：只读出口（不进八阶段、不落账）────────────────────────────
     /**
      * 把 1419 射精链规格挂到推演引擎的**只读出口**，供世界模型门面读。

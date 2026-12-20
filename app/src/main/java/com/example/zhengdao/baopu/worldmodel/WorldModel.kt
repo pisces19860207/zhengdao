@@ -14,6 +14,8 @@
 //   fracture → state/simulate/SimStep.kt:fractureRupture  （910 白膜破裂判定表只读口，第五口）
 //   afterglow → state/simulate/SimStep.kt:afterglow        （957 不应期与风险细则只读口）
 //   fractureSourceProof → state/simulate/SimStep.kt:fractureSourceProof （910 判据⑥来源证明只读口）
+//   fractureErectionWitness → state/simulate/SimStep.kt:fractureErectionWitness
+//                      （910/1435 生产读口：810/926 生产对象经只读盖章口装配带出处见证）
 //   inversePremiseMet → state/simulate/SimStep.kt:inversePremiseMet （916/1424 逆变换正交前提只读口）
 //   hemodynamicsFrom → state/simulate/SimStep.kt:hemodynamicReadingFrom
 //                      （1426 血流给源口；生产构造点 state/simulate/HemodynamicSource.kt:inputFrom）
@@ -38,7 +40,9 @@ import com.example.zhengdao.baopu.state.anatomy.ShapePrimitive
 import com.example.zhengdao.baopu.state.anatomy.TopologyRelations
 import com.example.zhengdao.baopu.state.climax.ClimaxCase
 import com.example.zhengdao.baopu.state.erect.AfterglowCase
+import com.example.zhengdao.baopu.state.erect.HardnessState
 import com.example.zhengdao.baopu.state.erect.PremonitionCase
+import com.example.zhengdao.baopu.state.erect.ReflexEvent
 import com.example.zhengdao.baopu.state.erect.SexualDrive
 import com.example.zhengdao.baopu.science.bio.circulation.ErectHemodynamics
 import com.example.zhengdao.baopu.science.bio.circulation.HemodynamicInput
@@ -159,6 +163,17 @@ internal object WorldModel {
      * 见证每个读数须带 810/926 出处；缺出处/伪造/空见证 ⇒ false。不进八阶段、不写医疗指引。
      */
     fun fractureSourceProof(w: ErectionWitness): Boolean = SimStep.fractureSourceProof(w)
+
+    /**
+     * fractureErectionWitness 口（910 · 1435）：810/926 生产读数的真实装配口，
+     * 只转发 SimStep.fractureErectionWitness（state/simulate/SimStep.kt:fractureErectionWitness）。
+     * 接收 810 的 [HardnessState]/926 的 [ReflexEvent] 生产对象，走只读盖章口装配带出处见证；
+     * 批号由读口写死、调用方选不了章。不进八阶段、不写医疗指引。
+     */
+    fun fractureErectionWitness(
+        hardness: HardnessState? = null,
+        reflex: ReflexEvent? = null,
+    ): ErectionWitness = SimStep.fractureErectionWitness(hardness, reflex)
 
     /**
      * pelvicFrame 口（919 G1）：骨盆参考系与区域锚点的只读回显口，转发 PelvicWiring（worldmodel/PelvicWiring.kt:25）。

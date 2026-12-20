@@ -8,8 +8,10 @@ import com.example.zhengdao.SrcRoots
 import com.example.zhengdao.baopu.state.erect.ErectionSource
 import com.example.zhengdao.baopu.state.erect.HardnessState
 import com.example.zhengdao.baopu.state.erect.HardnessTier
+import com.example.zhengdao.baopu.state.erect.ReflexEvent
 import com.example.zhengdao.baopu.state.impact.ErectionWitness
 import com.example.zhengdao.baopu.state.impact.FRACTURE_READ
+import com.example.zhengdao.baopu.state.impact.ReadingBatch
 import com.example.zhengdao.baopu.state.impact.SourcedRead
 import com.example.zhengdao.baopu.state.simulate.SceneState
 import com.example.zhengdao.baopu.state.simulate.SimBeat
@@ -106,15 +108,55 @@ internal class FractureWireTest {
         val valid = ErectionWitness.from810(HardnessState(HardnessTier.EHS3))
         assertTrue("810 生产读数装配经门面必过", WorldModel.fractureSourceProof(valid))
         assertTrue(SimStep.fractureSourceProof(valid))
-        val with926 = valid.copy(source = SourcedRead.from926(ErectionSource.MORNING))
+        val with926 = valid.copy(source = SourcedRead.forTest(ErectionSource.MORNING, ReadingBatch.BATCH_926))
         assertTrue("810＋926 装配经门面必过", WorldModel.fractureSourceProof(with926))
-        val missing = ErectionWitness(hardness = SourcedRead(HardnessTier.EHS3))
+        val missing = ErectionWitness(hardness = SourcedRead.forTest(HardnessTier.EHS3))
         assertFalse("缺出处经门面必红", WorldModel.fractureSourceProof(missing))
         assertFalse(SimStep.fractureSourceProof(missing))
-        val forged = ErectionWitness(hardness = SourcedRead.from926(HardnessTier.EHS3))
+        val forged = ErectionWitness(hardness = SourcedRead.forTest(HardnessTier.EHS3, ReadingBatch.BATCH_926))
         assertFalse("伪造出处经门面必红", WorldModel.fractureSourceProof(forged))
         assertFalse("空见证经门面必红", WorldModel.fractureSourceProof(ErectionWitness()))
     }
+
+    @Test
+    fun `1435_门面生产读口只转发SimStep_不自己盖章`() {
+        val raw = source("src/main/java/com/example/zhengdao/baopu/worldmodel/WorldModel.kt")
+        val code = stripped(raw)
+        // 门面是多行签名：取函数块窗口（含末行 = 转发），不取单行声明行。
+        val at = code.indexOf("fun fractureErectionWitness(")
+        assertTrue("门面须有生产读口", at >= 0)
+        val body = code.substring(at, minOf(code.length, at + 260))
+        assertTrue("须转发 SimStep.fractureErectionWitness", body.contains("SimStep.fractureErectionWitness("))
+        assertFalse("门面不许自己造批号", body.contains("ReadingBatch"))
+        assertFalse("门面不许自己 new SourcedRead", body.contains("SourcedRead("))
+        assertTrue("门面登记须写 file:行", raw.contains("state/simulate/SimStep.kt:fractureErectionWitness"))
+    }
+
+    @Test
+    fun `1435_经门面从生产对象装配必过_自报批号伪造必红`() {
+        // 生产对象 → 门面生产读口 → 盖章见证 → 来源证明（全链路绿）
+        val w = WorldModel.fractureErectionWitness(HardnessState(HardnessTier.EHS3))
+        assertTrue("810 生产对象经门面装配须带出处", WorldModel.fractureSourceProof(w))
+        assertEquals(ReadingBatch.BATCH_810, w.hardness?.batch)
+        val both = WorldModel.fractureErectionWitness(
+            HardnessState(HardnessTier.EHS3),
+            reflexOf(ErectionSource.MORNING),
+        )
+        assertTrue("810＋926 生产对象经门面装配须带出处", WorldModel.fractureSourceProof(both))
+        assertEquals(ReadingBatch.BATCH_926, both.source?.batch)
+        // 空生产对象（无 810/926 读数）⇒ 门面来源证明红
+        assertFalse("空生产对象经门面装配必红", WorldModel.fractureSourceProof(WorldModel.fractureErectionWitness()))
+    }
+
+    /** 造一条 926 生产事件（字段齐，来源可换）。 */
+    private fun reflexOf(source: ErectionSource) = ReflexEvent(
+        com.example.zhengdao.baopu.state.erect.ReflexKind.NOCTURNAL,
+        com.example.zhengdao.baopu.state.erect.FrequencyTier.SOMETIMES,
+        com.example.zhengdao.baopu.state.erect.DurationTier.BRIEF,
+        com.example.zhengdao.baopu.state.erect.NoticedTier.ON_WAKE,
+        com.example.zhengdao.baopu.state.erect.ResolutionTier.SPONTANEOUS,
+        source,
+    )
 
     @Test
     fun `R2_门面推演实现三处同一张表`() {

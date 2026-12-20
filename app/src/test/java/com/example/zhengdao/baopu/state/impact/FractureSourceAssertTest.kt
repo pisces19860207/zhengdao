@@ -64,7 +64,7 @@ class FractureSourceAssertTest {
     fun `判据一_疲软态写破裂被前置闸咬住`() {
         val v = FractureSheet.of(
             FractureInput(
-                ErectionWitness(fullness = SourcedRead.from810(FullnessTier.FLACCID)),
+                ErectionWitness(fullness = SourcedRead.forTest(FullnessTier.FLACCID, ReadingBatch.BATCH_810)),
                 BendDirection.IMPACT_BEND,
                 ImpactTier.SEVERE,
             ),
@@ -134,6 +134,64 @@ class FractureSourceAssertTest {
         // 反向：合法来源比对写法不被误咬
         val legit = stripComments("val ok = w.hardness?.batch == ReadingBatch.BATCH_810")
         assertFalse("合法来源比对不得误咬", tautologyTokens.any { legit.contains(it) })
+    }
+
+    // ── 1435：来源盖章只能经生产读口，构造私有、伪造口不得进生产 ─────────────
+
+    /** 生产读口：只有这三个函数能 new SourcedRead（读真实生产对象时盖章）。 */
+    private val productionSeals = listOf("readHardness", "readFullness", "readReflex")
+
+    /** 调用方自报批号的老口子：必须全部下架。 */
+    private val selfStampTokens = listOf(
+        "SourcedRead.from810", "SourcedRead.from926",
+    )
+
+    @Test
+    fun `1435_构造私有且生产读口齐_调用方自报批号口已下架`() {
+        val grades = codeOf("FractureGrades.kt")
+        assertTrue("SourcedRead 构造必须 private（调用方不能自己 new）", grades.contains("private constructor"))
+        productionSeals.forEach { seal ->
+            assertTrue("生产读口 $seal 须在场", grades.contains("fun $seal("))
+        }
+        // 三条读口分别从 810 的 tier/flaccidness 与 926 的 source 读值
+        assertTrue("810 读口读 tier", grades.contains("state.tier"))
+        assertTrue("810 读口读 flaccidness", grades.contains("state.flaccidness"))
+        assertTrue("926 读口读 source", grades.contains("event.source"))
+        val text = code()
+        selfStampTokens.forEach { tok ->
+            assertFalse("调用方自报批号口必须下架：$tok", text.contains(tok))
+        }
+    }
+
+    @Test
+    fun `1435_伪造夹具forTest不得在生产被调用_负例注入必被咬`() {
+        val text = code()
+        // 定义处写作 `fun forTest(`，调用处写作 `SourcedRead.forTest(`；只咬后者。
+        assertFalse("forTest 夹具只许测试侧调用，生产源码不得出现调用式", text.contains("SourcedRead.forTest("))
+        // 负例注入：把 forTest 自报批号的调用塞回剥注释后源码 ⇒ 本闸必须咬住
+        val poisoned = stripComments("val forged = SourcedRead.forTest(HardnessTier.EHS3, ReadingBatch.BATCH_926)")
+        assertTrue("伪造夹具注入必须被咬住", poisoned.contains("SourcedRead.forTest("))
+        // 反向：生产读口写法不被误咬
+        val legit = stripComments("val ok = SourcedRead.readHardness(state)")
+        assertFalse("生产读口不得误咬", legit.contains("SourcedRead.forTest("))
+    }
+
+    @Test
+    fun `1435_真实生产装配点在SimStep且门面只转发`() {
+        val step = stripComments(SrcRoots.find("src/main/java/com/example/zhengdao/baopu/state/simulate/SimStep.kt").readText())
+        val line = step.lines().firstOrNull { it.contains("fun fractureErectionWitness(") } ?: ""
+        assertTrue("SimStep 须有生产装配出口", line.contains("fun fractureErectionWitness("))
+        val bodyAt = step.indexOf("fun fractureErectionWitness(")
+        val body = step.substring(bodyAt, minOf(step.length, bodyAt + 500))
+        assertTrue("装配点须真调 810 生产读口", body.contains("ErectionWitness.from810("))
+        assertTrue("装配点须真调 926 生产读口", body.contains("ErectionWitness.from926("))
+        val facade = stripComments(SrcRoots.find("src/main/java/com/example/zhengdao/baopu/worldmodel/WorldModel.kt").readText())
+        // 门面是多行签名：取函数块窗口（含末行 = 转发），不取单行声明行。
+        val fat = facade.indexOf("fun fractureErectionWitness(")
+        val fbody = facade.substring(fat, minOf(facade.length, fat + 260))
+        assertTrue("门面须转发 SimStep.fractureErectionWitness", fbody.contains("SimStep.fractureErectionWitness("))
+        val facadeRaw = SrcRoots.find("src/main/java/com/example/zhengdao/baopu/worldmodel/WorldModel.kt").readText()
+        assertTrue("门面登记须写 file:行", facadeRaw.contains("state/simulate/SimStep.kt:fractureErectionWitness"))
     }
 
     @Test
