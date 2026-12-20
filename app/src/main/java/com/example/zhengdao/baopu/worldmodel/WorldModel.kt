@@ -20,6 +20,8 @@
 //   hemodynamicsFrom → state/simulate/SimStep.kt:hemodynamicReadingFrom
 //                      （1426 血流给源口；生产构造点 state/simulate/HemodynamicSource.kt:inputFrom）
 //   simulatedUser → state/simulate/SimStep.kt:simulatedUserReading （950 左右相拟真用户只读口）
+//   sexualDriveFrom → state/simulate/SimStep.kt:sexualDriveFrom / sexualDriveReadingFrom
+//                      （1436 868 性刺激驱动生产给源口；生产构造点 state/simulate/SexualDriveSource.kt:driveFrom）
 //
 // 边界：本件不写任何判定、不重排阶段、不加减系数；simulate 只转发 892.advance，
 // 1347/1357/835/825 的调度都在 892 的 SimStep 里，门面不重复一遍。
@@ -55,6 +57,7 @@ import com.example.zhengdao.baopu.state.bodyparts.WeightMassView
 import com.example.zhengdao.baopu.state.ejaculation.EjaculationChainSpec
 import com.example.zhengdao.baopu.state.geometry.Rot3
 import com.example.zhengdao.baopu.state.simulate.SceneState
+import com.example.zhengdao.baopu.state.simulate.StimulusReading
 import com.example.zhengdao.baopu.state.simulate.SimBeat
 import com.example.zhengdao.baopu.state.simulate.SimClock
 import com.example.zhengdao.baopu.state.simulate.SimEngine
@@ -145,6 +148,22 @@ internal object WorldModel {
      * drive 缺 ⇒ null（absent，不造默认档）。
      */
     fun hemodynamicsFrom(drive: SexualDrive?): HemodynamicReading? = SimStep.hemodynamicReadingFrom(drive)
+
+    /**
+     * 868 性刺激驱动生产给源口（1436）：上游已落刺激强度档 → 868 SexualDrive。
+     *
+     * 只转发 SimStep.sexualDriveFrom（state/simulate/SimStep.kt:sexualDriveFrom；生产构造点
+     * SexualDriveSource.driveFrom，state/simulate/SexualDriveSource.kt）；
+     * reading 缺 ⇒ null（absent，不造默认档）。与 1426 的 hemodynamicsFrom 同链、不并 1432 运动给源。
+     */
+    fun sexualDriveFrom(reading: StimulusReading?): SexualDrive? = SimStep.sexualDriveFrom(reading)
+
+    /**
+     * 868 性刺激驱动生产给源 → 1378 读数的门面口（1436）：转发 SimStep.sexualDriveReadingFrom。
+     * reading 缺 ⇒ null（absent）。
+     */
+    fun sexualDriveHemodynamicsFrom(reading: StimulusReading?): HemodynamicReading? =
+        SimStep.sexualDriveReadingFrom(reading)
 
     /**
      * semenPremonition 口（1022）：射精前兆三征只读转发，

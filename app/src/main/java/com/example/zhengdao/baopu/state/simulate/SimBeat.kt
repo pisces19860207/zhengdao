@@ -103,6 +103,12 @@ internal data class SimBeat(
      * 缺省 null＝本拍没给 ⇒ 1378 整条链 absent，**不造 BASAL 默认档**；显式 [hemodynamics] 优先。
      */
     val sexualDrive: SexualDrive? = null,
+    /**
+     * 1436 生产给源：上游（场景/刺激事件/人物卡）已落好的刺激强度档（level 0..3 + 依据 + 载体）。
+     * 缺省 null＝本拍没给 ⇒ 不生产 SexualDrive；显式 [sexualDrive] 与 [hemodynamics] 均优先。
+     * 只在两者都缺时由 [SexualDriveSource.driveFrom] 生产；仍缺 ⇒ absent。
+     */
+    val stimulusReading: StimulusReading? = null,
     val surface: SurfaceTick? = null,
     val events: List<CausalEvent> = emptyList(),
     val carry: CarryoverBeat? = null,

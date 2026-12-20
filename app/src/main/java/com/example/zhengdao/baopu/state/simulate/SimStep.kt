@@ -402,8 +402,9 @@ internal object SimStep {
     private fun stagePenile(beat: SimBeat, box: SimBox, ledger: SimLedger) {
         val tick = beat.penile
         // 1426：显式 hemodynamics 优先；未给时由 868 性刺激驱动经 HemodynamicSource 产输入；两者都缺 ⇒ 不入读数。
+        // 1436：drive 也由上游刺激强度档生产（收进 hemoFromDrive，⑤ 段圈复杂度守在 15 内）。
         val hemo = beat.hemodynamics?.let { HEMO_PREFIX + ErectHemodynamics.evaluate(it).line() }
-            ?: HemodynamicSource.inputFrom(beat.sexualDrive)?.let { HEMO_PREFIX + ErectHemodynamics.evaluate(it).line() }
+            ?: hemoFromDrive(beat)
         if (tick == null) {
             if (hemo != null) {
                 box.stage(StageTrace("810/926/731/734/1009 阴茎状态", StageStatus.RAN, "本拍没给阴茎状态｜" + hemo, note = HEMO_NOTE))
@@ -434,6 +435,24 @@ internal object SimStep {
                 note = joinNote(joinNote(read.note, probeNote(tick, read, ledger)), hemo ?: ""),
             ),
         )
+    }
+
+    /**
+     * ⑤ 段 drive 侧血流机制读数行（1426 + 1436）：两档优先，全缺 ⇒ null（absent，不造默认档）。
+     *
+     * ① 显式 [SimBeat.sexualDrive]（1426 原样，经 HemodynamicSource 产输入）；
+     * ② 上游已落刺激强度档 [SimBeat.stimulusReading]（1436，经 SexualDriveSource 生产 SexualDrive 再走 1426 通路）。
+     * 抽出本函数是为把 stagePenile 的圈复杂度守在 15 以内（1436 不新增 detekt 预算），
+     * 同时保留 stagePenile 里 1426 的 `val hemo = beat.hemodynamics?.let` 门禁字面串。
+     */
+    private fun hemoFromDrive(beat: SimBeat): String? {
+        HemodynamicSource.inputFrom(beat.sexualDrive)?.let {
+            return HEMO_PREFIX + ErectHemodynamics.evaluate(it).line()
+        }
+        HemodynamicSource.inputFrom(SexualDriveSource.driveFrom(beat.stimulusReading))?.let {
+            return HEMO_PREFIX + ErectHemodynamics.evaluate(it).line()
+        }
+        return null
     }
 
     private const val HEMO_PREFIX = "血流机制(1378)｜"
@@ -814,6 +833,22 @@ internal object SimStep {
      */
     fun hemodynamicReadingFrom(drive: SexualDrive?): HemodynamicReading? =
         HemodynamicSource.readingFrom(drive)
+
+    // ── 1436 868 性刺激驱动生产给源：只读出口（不进八阶段、不落账）──────────────
+
+    /**
+     * 把 1436 的生产给源挂到推演引擎的**只读出口**，供世界模型门面读。
+     *
+     * 上游已落刺激强度档（[StimulusReading]）→ [SexualDriveSource.driveFrom] → 868 [SexualDrive]
+     * → [HemodynamicSource.inputFrom] → 1378 机制读数；reading 缺 ⇒ null（absent，不造默认档）。
+     * 只做一次只读转发，不改变 [run] 的八段次序、不新增 stage、不写任何 SimLevel。
+     */
+    fun sexualDriveReadingFrom(reading: StimulusReading?): HemodynamicReading? =
+        HemodynamicSource.readingFrom(SexualDriveSource.driveFrom(reading))
+
+    /** 1436 生产给源的 868 SexualDrive 本体只读出口（供门面/测试核对逐档映射）。 */
+    fun sexualDriveFrom(reading: StimulusReading?): SexualDrive? =
+        SexualDriveSource.driveFrom(reading)
 
     // ── 1428 空间姿态：真实算的只读出口（八阶段内的消费在 stagePose）────────
     /**
