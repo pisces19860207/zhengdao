@@ -48,7 +48,7 @@ internal enum class EpaOutcome {
  * 顶层 internal，不进公开面。执行异常在 [reason] 保留故障原因，供诊断与消费者区分
  * 「数值求解失败」与「几何接触」。
  */
-internal data class EpaVerdict(
+internal data class EpaClassification(
     val outcome: EpaOutcome,
     val reason: String? = null,
 ) {

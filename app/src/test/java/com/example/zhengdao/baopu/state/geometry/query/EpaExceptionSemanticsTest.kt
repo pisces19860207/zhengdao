@@ -35,11 +35,11 @@ class EpaExceptionSemanticsTest {
             EpaOutcome.entries.map { it.name },
         )
         // 只有 NoValidPenetration 是几何接触；执行异常绝不冒充。
-        assertTrue(EpaVerdict(EpaOutcome.NoValidPenetration).isGeometricContact)
-        assertFalse(EpaVerdict(EpaOutcome.ExecutionError, "EPA 执行异常：X").isGeometricContact)
-        assertFalse(EpaVerdict(EpaOutcome.Degenerate).isGeometricContact)
-        assertFalse(EpaVerdict(EpaOutcome.Unsupported).isGeometricContact)
-        assertFalse(EpaVerdict(EpaOutcome.ValidPenetration).isGeometricContact)
+        assertTrue(EpaClassification(EpaOutcome.NoValidPenetration).isGeometricContact)
+        assertFalse(EpaClassification(EpaOutcome.ExecutionError, "EPA 执行异常：X").isGeometricContact)
+        assertFalse(EpaClassification(EpaOutcome.Degenerate).isGeometricContact)
+        assertFalse(EpaClassification(EpaOutcome.Unsupported).isGeometricContact)
+        assertFalse(EpaClassification(EpaOutcome.ValidPenetration).isGeometricContact)
     }
 
     @Test

@@ -152,22 +152,22 @@ internal object QueryKernelAdapter {
      * 否则按 [epa] 的内核状态分派：无有效穿透体／退化／不支持／有效穿透体。
      * 纯函数：同输入同输出，不触内核、不含时钟随机。
      */
-    fun classify(thrown: Throwable?, epa: EpaResult?): EpaVerdict = when {
-        thrown != null -> EpaVerdict(
+    fun classify(thrown: Throwable?, epa: EpaResult?): EpaClassification = when {
+        thrown != null -> EpaClassification(
             EpaOutcome.ExecutionError,
             "EPA 执行异常：${thrown.javaClass.simpleName}",
         )
-        epa == null -> EpaVerdict(EpaOutcome.NoValidPenetration, "EPA 未返回穿透读数")
-        epa.status == KernelStatus.Unsupported -> EpaVerdict(
+        epa == null -> EpaClassification(EpaOutcome.NoValidPenetration, "EPA 未返回穿透读数")
+        epa.status == KernelStatus.Unsupported -> EpaClassification(
             EpaOutcome.Unsupported,
             epa.reason ?: "EPA 输入超出支持域",
         )
-        epa.status == KernelStatus.Degenerate -> EpaVerdict(
+        epa.status == KernelStatus.Degenerate -> EpaClassification(
             EpaOutcome.Degenerate,
             epa.reason ?: "EPA 退化",
         )
-        hasValidPenetration(epa) -> EpaVerdict(EpaOutcome.ValidPenetration, null)
-        else -> EpaVerdict(EpaOutcome.NoValidPenetration, "接触档：无有效穿透体")
+        hasValidPenetration(epa) -> EpaClassification(EpaOutcome.ValidPenetration, null)
+        else -> EpaClassification(EpaOutcome.NoValidPenetration, "接触档：无有效穿透体")
     }
 
     /**
