@@ -108,17 +108,52 @@ class WeightMassBehaviorTest {
     }
 
     @Test
-    fun `判据二_质量不随体积推导的正反证据`() {
+    fun `判据二R1_同体积不同质量构成反例`() {
+        val smallHeavy = full(volume = VolumeTier.SMALL, mass = MassTier.HEAVY)
+        val smallLight = smallHeavy.copy(massTier = MassTier.LIGHT)
+        assertTrue(
+            "同体积(V=小)不同质量(沉/轻) ⇒ 证伪质量是体积的确定函数，反例成立",
+            WeightMassChecks.massNotFromVolume(smallHeavy, smallLight),
+        )
+    }
+
+    @Test
+    fun `判据二R2_不同体积不同质量不构成反例`() {
         val smallHeavy = full(volume = VolumeTier.SMALL, mass = MassTier.HEAVY)
         val largeLight = full(volume = VolumeTier.VERY_LARGE, mass = MassTier.LIGHT)
-        assertTrue("体积不同且质量不同 ⇒ 反例成立", WeightMassChecks.massNotFromVolume(smallHeavy, largeLight))
         assertFalse(
-            "体积相同 ⇒ 不构成反例",
-            WeightMassChecks.massNotFromVolume(smallHeavy, smallHeavy.copy(massTier = MassTier.LIGHT)),
+            "体积不同且质量不同只是函数在不同输入处取不同值，不能证伪，故不构成反例",
+            WeightMassChecks.massNotFromVolume(smallHeavy, largeLight),
+        )
+    }
+
+    @Test
+    fun `判据二R3_反例对照组`() {
+        val smallHeavy = full(volume = VolumeTier.SMALL, mass = MassTier.HEAVY)
+        val sameVolumeLight = smallHeavy.copy(massTier = MassTier.LIGHT)
+        // 同体积同质量
+        assertFalse("同体积同质量 ⇒ 不构成反例", WeightMassChecks.massNotFromVolume(smallHeavy, smallHeavy.copy()))
+        // 不同体积同质量
+        val largeHeavy = full(volume = VolumeTier.VERY_LARGE, mass = MassTier.HEAVY)
+        assertFalse("不同体积同质量 ⇒ 不构成反例", WeightMassChecks.massNotFromVolume(smallHeavy, largeHeavy))
+        // 缺数（null）：本应成立的"同体积不同质量"只要有一件缺数就不算证据
+        assertFalse(
+            "缺密度 ⇒ 不构成反例",
+            WeightMassChecks.massNotFromVolume(
+                smallHeavy.copy(densityTier = null),
+                sameVolumeLight.copy(densityTier = null),
+            ),
         )
         assertFalse(
-            "质量相同 ⇒ 不构成反例",
-            WeightMassChecks.massNotFromVolume(smallHeavy, largeLight.copy(massTier = MassTier.HEAVY)),
+            "缺体积 ⇒ 不构成反例",
+            WeightMassChecks.massNotFromVolume(
+                smallHeavy.copy(volumeTier = null),
+                sameVolumeLight.copy(volumeTier = null),
+            ),
+        )
+        assertFalse(
+            "缺质量 ⇒ 不构成反例",
+            WeightMassChecks.massNotFromVolume(smallHeavy, sameVolumeLight.copy(massTier = null)),
         )
     }
 

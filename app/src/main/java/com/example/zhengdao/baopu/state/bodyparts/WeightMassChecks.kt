@@ -54,12 +54,17 @@ internal object WeightMassChecks {
         add("支撑=" + input.support.label)
     }.joinToString("｜")
 
-    /** 判据②证据判定：两份输入体积不同且质量不同 ⇒ 构成"质量不随体积推导"的反例。 */
+    /**
+     * 判据②证据判定：同体积、不同质量 ⇒ 构成"质量不随体积推导"的反例。
+     * 证伪逻辑：若质量是体积的确定函数 M=f(V)，则 V1=V2 必 M1=M2；因此"同体积异质量"
+     * 才能证伪该命题。"体积不同且质量不同"只是 f 在不同输入处取不同值，不能证伪。
+     * 四件缺任一（null）⇒ false：证据不完整，不构成反例。
+     */
     fun massNotFromVolume(a: WeightMassInput, b: WeightMassInput): Boolean =
         a.volumeTier != null && b.volumeTier != null &&
             a.massTier != null && b.massTier != null &&
             a.densityTier != null && b.densityTier != null &&
-            a.volumeTier != b.volumeTier && a.massTier != b.massTier
+            a.volumeTier == b.volumeTier && a.massTier != b.massTier
 
     /**
      * 判据②证据判定：同质量、不同体位、坠感不同 ⇒ 构成"坠感不随质量推导"的反例。
