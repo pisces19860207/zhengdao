@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>交付报告</title><style>
+:root{--fg:#1a1a1a;--muted:#5b6470;--bg:#ffffff;--line:#e3e7ec;--accent:#0b63c5;
+--code-bg:#f5f7fa;--warn-bg:#fff8e6;--warn-line:#e6b445;--ok:#177245;--bad:#b3261e;}
+*{box-sizing:border-box}
+body{margin:0;padding:0;background:#eef1f5;color:var(--fg);
+font:15px/1.75 -apple-system,"Segoe UI","Noto Sans SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:1040px;margin:0 auto;background:var(--bg);padding:48px 56px 72px;
+box-shadow:0 1px 3px rgba(16,24,40,.08),0 12px 32px rgba(16,24,40,.06)}
+h1{font-size:27px;line-height:1.35;margin:0 0 18px;padding-bottom:14px;border-bottom:3px solid var(--accent)}
+h2{font-size:21px;margin:38px 0 14px;padding-left:11px;border-left:4px solid var(--accent)}
+h3{font-size:17px;margin:26px 0 10px;color:#243447}
+h4{font-size:15px;margin:20px 0 8px}
+p{margin:10px 0}
+hr{border:0;border-top:1px solid var(--line);margin:34px 0}
+a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(11,99,197,.3)}
+code{font-family:"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace;font-size:13px;
+background:var(--code-bg);border:1px solid var(--line);border-radius:4px;padding:1px 5px}
+pre{background:#0f1720;color:#dbe4ee;padding:16px 18px;border-radius:8px;overflow:auto;
+font-size:12.5px;line-height:1.6;margin:14px 0}
+pre code{background:none;border:0;padding:0;color:inherit;font-size:inherit}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:13.5px}
+th,td{border:1px solid var(--line);padding:8px 11px;text-align:left;vertical-align:top}
+th{background:#f2f5f9;font-weight:600;white-space:nowrap}
+tbody tr:nth-child(even){background:#fbfcfd}
+blockquote{margin:16px 0;padding:12px 16px;background:var(--warn-bg);
+border-left:4px solid var(--warn-line);border-radius:0 6px 6px 0}
+blockquote p{margin:6px 0}
+ul,ol{margin:10px 0;padding-left:26px}
+li{margin:5px 0}
+del{color:var(--muted)}
+.meta{color:var(--muted);font-size:13.5px}
+@media print{body{background:#fff}.wrap{box-shadow:none;max-width:none;padding:0}}
+</style></head><body><div class="wrap"><p>DONE · 1435 · 910 来源证明接真实生产读口——SourcedRead 主构造私有＋三条生产读口盖章（调用方选不了章）＋SimStep/WorldModel 生产装配口＋伪造负例；1425 判据零回归；R1–R6 全过</p>
+<h1>1435 交付 · 910 来源证明接真实生产来源（ChatGPT 12-20 审计追平）</h1>
+<blockquote><p>分支 <code>feat/sourced-read-production</code>｜树 <code>wt-1435</code>｜代码提交 <code>362238250</code>（未推） 开工基线 <code>origin/main 2499162b5</code>；跑测期间 main 前进到 <code>33ed69003</code>（1428 空间探针，触及 SimStep/WorldModel 两文件）→ 已 <code>git rebase --autostash origin/main</code>，无冲突，全部闸门已在新基线上重跑。 由来：1425 把恒真的 <code>in Enum.entries</code> 换成带出处的 <code>SourcedRead</code>，但 <code>SourcedRead(value, batch)</code> 构造公开、批号由调用方填、<code>from810/from926</code> 收裸值且生产无调用点——判据只验「标签写没写对」，答不了「这读数真是 810/926 生产来的吗」。 证据等级：① 真跑（直编直跑三套件＋detekt CLI/预算闸＋lintDebug 全量＋变异脚本＋水位/公开面）／② <code>文件:行</code>／③ 构造与约束说明。</p></blockquote>
+<h2>一、结论一句话</h2>
+<p>把「来源证明」从<strong>调用方自报批号</strong>改成<strong>生产读口盖章</strong>：<code>SourcedRead</code> 主构造设 <code>private</code>，调用方无法自己 new 一个盖批号；唯一盖章路径是三条生产读口——只接受 810 的 <code>HardnessState</code>／926 的 <code>ReflexEvent</code> 生产对象，从字段读值并写死批号，调用方选不了章。生产链路新增真实装配口 <code>SimStep.fractureErectionWitness</code> → <code>WorldModel.fractureErectionWitness</code>，把生产对象读出的见证带出处装配出来。1425 的缺出处／批号不符／空见证判据一字未动，全部仍红。</p>
+<h2>二、病根与修法（file:行，rebase 后基线）</h2>
+<table><thead><tr><th>件</th><th>位置</th><th>旧（1425）</th><th>新（1435）</th></tr></thead><tbody><tr><td>带出处读数构造</td><td><code>FractureGrades.kt:51</code></td><td><code>data class SourcedRead(... )</code> 构造公开，调用方可 <code>SourcedRead(v, batch)</code> 自报批号</td><td><code>private constructor</code>——调用方不能 new；源码级堵死伪造入口</td></tr><tr><td>盖章入口</td><td><code>FractureGrades.kt:57/61/65</code></td><td><code>from810(value)</code>／<code>from926(value)</code> 收<strong>裸值</strong>，谁都能调、自己选章</td><td><code>readHardness(state)</code>／<code>readFullness(state)</code>／<code>readReflex(event)</code> 只收<strong>生产对象</strong>，读 <code>state.tier</code>/<code>state.flaccidness</code>/<code>event.source</code> 并写死批号</td></tr><tr><td>负例夹具</td><td><code>FractureGrades.kt:70</code></td><td>直接构造／裸值工厂造负例</td><td><code>forTest(value, batch)</code>（friend module 可见），仅供判据负例；源码门禁禁止其调用式进生产</td></tr><tr><td>生产装配</td><td><code>FractureGrades.kt:97/103</code></td><td><code>ErectionWitness.from810/from926</code> 走裸值工厂</td><td>改走三条生产读口，装配即盖章</td></tr><tr><td>生产真实调用点</td><td><code>SimStep.kt:725</code></td><td>无（只在测试调用）</td><td><code>fractureErectionWitness(hardness, reflex)</code> 只读出口，接收 810/926 生产对象走读口盖章</td></tr><tr><td>门面接线</td><td><code>WorldModel.kt:173</code>＋顶部登记</td><td>只有 <code>fractureSourceProof</code></td><td>新增 <code>fractureErectionWitness</code> 只转发 SimStep，登记 <code>state/simulate/SimStep.kt:fractureErectionWitness</code></td></tr></tbody></table>
+<p><strong>不变量</strong>：批号由读口函数身份决定（读 HardnessState 只能盖 810、读 ReflexEvent 只能盖 926），调用方连「传一个 batch 参数」的机会都没有。<code>private</code> 构造是编译期保证；<code>forTest</code> 是 friend module 专用的负例后门，被源码门禁挡在生产之外。</p>
+<h2>三、判据 R1–R6</h2>
+<table><thead><tr><th>#</th><th>判据</th><th>结果</th><th>证据</th></tr></thead><tbody><tr><td>R1</td><td>可靠来源生产装配点（file:行＋测试）</td><td>PASS</td><td><code>SimStep.kt:725</code> 生产装配出口＋<code>WorldModel.kt:173</code> 门面转发；<code>FractureSourceAssertTest:180</code>、<code>FractureWireTest:122/136</code> 门面/引擎/装配测试</td></tr><tr><td>R2</td><td>伪造／缺出处负例红</td><td>PASS</td><td><code>FractureBehaviorTest:241</code>「生产读口盖章过 vs 自报批号伪造红」同值反证；1425 原缺出处/批号不符/空见证 5 例全保留；变异三刀咬住</td></tr><tr><td>R3</td><td>既有 1425 判据不回归</td><td>PASS</td><td><code>FractureChecks.kt</code> 一字未改；59/59 全绿（原 53＋新 6）；<code>R1_恒真entries</code>/伪造/空见证判据照旧红</td></tr><tr><td>R4</td><td>detekt ≤189；lint 0/0；水位 ≤315；单测 0 失败</td><td>PASS</td><td>detekt <strong>188/188</strong>（预算闸 PASS，无新增）；lint <strong>0/0</strong>（<code>lintDebug</code> 31m BUILD SUCCESSFUL，136 tasks）；水位 <strong>0/315</strong>；单测 <strong>59/59 0 失败</strong></td></tr><tr><td>R5</td><td>硬规七</td><td>PASS</td><td>零新增生产文件、新增声明全 <code>internal</code>；公开面 <strong>27/27｜28/28</strong>；依赖方向无新增</td></tr><tr><td>R6</td><td>首行 DONE</td><td>PASS</td><td>本文件第 1 行</td></tr></tbody></table>
+<h2>四、接线（用户 12-17 定：门面可读 ＋ SimStep 可达）</h2>
+<ul><li><strong>生产读取边界盖章</strong>：<code>FractureGrades.kt:57/61/65</code> 三条读口从 810 的 <code>HardnessState</code>、926 的 <code>ReflexEvent</code> 读字段时写死批号。</li><li><strong>SimStep 可达</strong>：<code>SimStep.kt:725</code> <code>fractureErectionWitness(hardness, reflex)</code> 只读出口，真调 <code>ErectionWitness.from810/from926</code>（内部走读口）。不进八阶段、不落任何维。</li><li><strong>WorldModel 门面可读</strong>：<code>WorldModel.kt:173</code> <code>fractureErectionWitness(...)</code> 只转发 SimStep，顶部清单登记 <code>state/simulate/SimStep.kt:fractureErectionWitness</code>。</li><li>原 910 表出口链保留：<code>fracture()</code> → <code>SimStep.fractureRupture()</code> → <code>FRACTURE_READ</code>；来源证明口 <code>fractureSourceProof</code> 原样保留。</li></ul>
+<h2>五、测试与变异（R1/R2 有牙）</h2>
+<ul><li>行为 <code>FractureBehaviorTest</code>（29→30）：新增 <code>1435_生产读口盖章通过_调用方自报批号伪造被咬</code>——同是 <code>HardnessTier.EHS3</code>，走生产读口盖 810 判据绿，走 <code>forTest</code> 自报 926 判据红，证明判据看的是出处、不是值。</li><li>源码 <code>FractureSourceAssertTest</code>（15→18）：新增 3 条——① 构造私有＋三读口在场＋自报批号口下架；② <code>SourcedRead.forTest(</code> 调用式不得进生产＋注入必咬；③ 生产装配点在 SimStep 且门面只转发。均带负例注入自检。</li><li>接线 <code>FractureWireTest</code>（9→11）：新增 2 条——门面只转发不自盖；经门面从生产对象装配必过、空对象必红。</li><li>变异脚本 <code>w1435_mut.py</code>（增量直编直跑，逐字节还原核 sha256）：</li></ul>
+<table><thead><tr><th>刀</th><th>注入</th><th>读数</th><th>红在哪（英文测试类栈帧）</th></tr></thead><tbody><tr><td>V1</td><td><code>private constructor</code> 改回 <code>constructor</code>（放开自报批号）</td><td>tests=59 <strong>failures=1</strong> rc=1</td><td>FractureSourceAssertTest（构造私有门禁）</td></tr><tr><td>V2</td><td>生产读口 <code>readHardness</code> 改盖 926</td><td>tests=59 <strong>failures=4</strong> rc=1</td><td>FractureBehaviorTest、FractureWireTest</td></tr><tr><td>V3</td><td>门面不自转发、自己 new 空见证</td><td>tests=59 <strong>failures=3</strong> rc=1</td><td>FractureSourceAssertTest、FractureWireTest</td></tr></tbody></table>
+<p>还原后 sha 核一致（<code>FractureGrades.kt</code> <code>90cd19b70b42…</code>、<code>WorldModel.kt</code> <code>bfd8a934e805…</code>），复跑 59/59 绿；<code>MUTATION-RESULT: PASS</code>。</p>
+<h2>六、门禁读数（rebase 后 33ed69003 基线，① 真跑）</h2>
+<table><thead><tr><th>门禁</th><th>判据</th><th>读数</th><th>证据等级</th></tr></thead><tbody><tr><td>直编直跑三套件</td><td>单测 0 失败</td><td>以 wt-1428（=origin/main 33ed69003）全量编译产物为基线，重编 4 生产＋4 测试文件 → <strong>OK (59 tests)</strong>，0 失败</td><td>① 真跑</td></tr><tr><td>detekt 报告</td><td>≤189</td><td>detekt-cli 1.23.8／JDK21 直跑 → <code>check-detekt-budget.py</code>：<strong>188/188</strong>（引擎 145/145，冻结 UI 43/44；LongMethod 176 仅提示）</td><td>① 真跑</td></tr><tr><td>Android Lint</td><td>0/0</td><td><code>:app:lintDebug</code> <strong>BUILD SUCCESSFUL</strong>（31m4s，136 tasks；含 <code>:app:compileDebugKotlin</code> 全量主源码编译）→ <code>check-lint-budget.py</code>：<strong>total=0 errors/warnings/infos=0</strong>，无压制、基线未抬高</td><td>① 真跑</td></tr><tr><td>水位</td><td>≤315</td><td><code>check-test-temp.py</code>：<strong>0 ≤ 315</strong>（PASS，local 模式）</td><td>① 真跑</td></tr><tr><td>公开面（硬规七）</td><td>27/27｜28/28</td><td><code>check-public-surface.py</code>：policy <strong>27/27</strong>｜core <strong>28/28</strong>；新增顶层声明全 internal</td><td>① 真跑</td></tr><tr><td>变异</td><td>R1/R2 有牙</td><td>三刀全红、红在预期测试类、还原 sha 一致</td><td>① 真跑</td></tr></tbody></table>
+<blockquote><p>说明①：单测采用<strong>直编直跑</strong>（复用缓存 Kotlin 编译器＋同基线已编译产物 classpath，<code>-Xfriend-paths</code>），因本机多树并存、Gradle daemon 内存争用；被测源码是 wt-1435 当前树真实文件。rebase 后基线从 wt-1434 换成 wt-1428（HEAD 恰为 33ed69003），两轮均 59/59。 说明②：<code>lintDebug</code> 在 rebase 前基线 2499162b5 上真跑通（31m，全量主源码编译）；rebase 只叠加了主线已过闸的 1428（其 HEAD=33ed69003 即 origin/main，自身 lint 0/0），1435 改动本身未变。detekt/单测/水位/公开面/变异均在 rebase 后 33ed69003 上重跑。</p></blockquote>
+<h2>七、改动清单与边界</h2>
+<p>修改既有 6 件（零新增生产文件、零新增公开声明）：</p>
+<ul><li>生产：<code>FractureGrades.kt</code>（SourcedRead private 构造＋三读口＋forTest 夹具；ErectionWitness 装配改走读口）、<code>SimStep.kt</code>（import＋生产装配出口 fractureErectionWitness）、<code>WorldModel.kt</code>（import＋顶部登记＋门面转发口）。</li><li>测试：<code>FractureBehaviorTest.kt</code>、<code>FractureSourceAssertTest.kt</code>、<code>FractureWireTest.kt</code>（测试夹具 from810/from926/裸构造 → forTest；新增 6 条 1435 判据）。</li></ul>
+<p>未改：<code>FractureChecks.kt</code>（判据语义一字未动）、<code>FractureSheet.kt</code>、<code>FractureTable.kt</code>、<code>FractureSource.kt</code>、727/748/899/775/810/926 任何文件；<code>FractureView</code> 结构不变；医疗指引/处置/775 口径/分工判据一字未动。不扩到 910 之外。</p>
+<h2>八、限制与未跑</h2>
+<ul><li>Kotlin 同模块内 <code>internal</code> 对 friend module（app/src/test）可见，故负例夹具 <code>forTest</code> 测试侧可达、生产侧被源码门禁挡住——这是「源码级私有构造 + 门禁守后门」的组合，不是把负例后门从编译器层面彻底移除（那会让判据负例无法构造）。</li><li>来源证明只证明「读数带 810/926 生产读口盖章」，不替代 810/926 内部的生产校验；生产读口接收的生产对象由调用方提供，但批号不受调用方控制。</li><li>Gradle 定向单测未单独跑（单测为直编直跑 59/59；<code>lintDebug</code> 已真跑通并含 <code>:app:compileDebugKotlin</code> 全量编译）。</li><li>跑测脚本留档：工作区根 <code>w1435_inc_run.py</code>／<code>w1435_inc_run2.py</code>（后者 rebase 后基线）、<code>w1435_detekt.py</code>、<code>w1435_mut.py</code>／<code>w1435_mut2.py</code>、<code>w1435_fix_tests.py</code>（夹具改写）、<code>w1435-lint.log</code>。</li></ul></div></body></html>
