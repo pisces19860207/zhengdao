@@ -819,7 +819,8 @@ def g1_ok(prod_root: Path = PROD_ROOT, repo_root: Path = None):
                     )
                 except subprocess.CalledProcessError:
                     continue
-                if f.read_bytes() != orig:
+                # 跨平台：Windows core.autocrlf 会把工作区 LF 检出成 CRLF；按 LF 归一后逐字节比较
+                if f.read_bytes().replace(b"\r\n", b"\n") != orig.replace(b"\r\n", b"\n"):
                     errs.append(f"受保护生产文件被改动：{rel}")
     return (not errs), errs
 
