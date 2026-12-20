@@ -1,0 +1,2 @@
+# 旧表按原件保存（CRLF 不归一化），改一字节 sha 即变
+880-agreement.md -text

@@ -68,6 +68,8 @@ import com.example.zhengdao.baopu.state.impact.FractureChecks
 import com.example.zhengdao.baopu.state.impact.FractureView
 import com.example.zhengdao.baopu.state.thermo.ThermoReading
 import com.example.zhengdao.baopu.userprofile.SimulatedUserReadPort
+import com.example.zhengdao.baopu.shadow.ProxyTierProducer
+import com.example.zhengdao.baopu.state.zone.ZoneState
 import com.example.zhengdao.baopu.worldmodel.CoordWiring
 import com.example.zhengdao.baopu.worldmodel.SpatialQueryWiring
 import com.example.zhengdao.baopu.worldmodel.PelvicWiring
@@ -844,5 +846,18 @@ internal object SimStep {
      * 门面 WorldModel.simulatedUser() 只转发本出口（state/simulate/SimStep.kt:simulatedUserReading）。
      */
     fun simulatedUserReading(): String = SimulatedUserReadPort.line()
+
+    // ── 969 影子代理档：只读出口（不进八阶段、不落账）────────────────────────
+
+    /**
+     * 第九百六十九批 · 代理档的只读出口（不进八阶段、不落 SimLevel、不改任何档）。
+     *
+     * 只转发影子旁路生产者 [ProxyTierProducer.fromZone]（shadow/ProxyTierProducer.kt:
+     * 读 731 ZoneState.shape.radius）；缺档返回 null，越界当场抛。
+     * 门面 WorldModel.shadowProxyTier 只转发本出口
+     * （state/simulate/SimStep.kt:shadowProxyTier），三处取同一份引用。
+     * 推演八阶段不因这条只读出口多落一条 stage。
+     */
+    fun shadowProxyTier(zone: ZoneState): Int? = ProxyTierProducer.fromZone(zone)
 }
 

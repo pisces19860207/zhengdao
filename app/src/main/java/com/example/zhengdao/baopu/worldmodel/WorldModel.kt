@@ -60,6 +60,7 @@ import com.example.zhengdao.baopu.state.simulate.SimClock
 import com.example.zhengdao.baopu.state.simulate.SimEngine
 import com.example.zhengdao.baopu.state.simulate.SimStep
 import com.example.zhengdao.baopu.state.simulate.SimRun
+import com.example.zhengdao.baopu.state.zone.ZoneState
 import com.example.zhengdao.baopu.verify.ArtifactVerifier
 import com.example.zhengdao.baopu.verify.Finding
 import java.io.File
@@ -267,4 +268,12 @@ internal object WorldModel {
      * 只读回显、不落账、不进八阶段；画像是提示，不是裁决，不替用户拍板。
      */
     fun simulatedUser(): String = SimStep.simulatedUserReading()
+
+    /**
+     * shadowProxyTier 口（969）：影子代理档的只读回显口，只转发
+     * SimStep.shadowProxyTier（state/simulate/SimStep.kt:shadowProxyTier →
+     * shadow/ProxyTierProducer.kt:fromZone → 731 ZoneState.shape.radius）。
+     * 只读、不进八阶段、不写 SimLevel；消费方与 969 跑批经门面可读代理档 0–3（缺档 null）。
+     */
+    fun shadowProxyTier(zone: ZoneState): Int? = SimStep.shadowProxyTier(zone)
 }

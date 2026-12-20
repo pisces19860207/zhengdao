@@ -1,0 +1,12 @@
+{
+  "base_main_at_start": "03bfc8602",
+  "baseline": "03bfc860258f30d99df5499f00955d4b87af15f4",
+  "hashes": {
+    "880-agreement.md": "587f66d6ca9a27a7d92865a10622d935159a927c75c6878c08d44f28d316c43d",
+    "fixture.tsv": "3d092bc43c2ad7e0c731660dc706457a5d4a514908d2e365a9ef50db90fa8728",
+    "shadow-969.jsonl": "efda234deb3dea6dc8673ea3944d896571a74cadde659e7d9832f774fbee719f",
+    "shadow-lines.txt": "efdca272d32889ed953af48540b79cfcee10794fc22c1985d04ca97c85fdf3e8",
+    "unstable.tsv": "ef5fa4f1d96c5c6bdb371e8a915ea929bf53e9b13b48b8be8b44060c9c90808c"
+  },
+  "rounds": 1000
+}
