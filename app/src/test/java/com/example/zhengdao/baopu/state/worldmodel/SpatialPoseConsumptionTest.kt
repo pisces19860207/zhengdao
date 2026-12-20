@@ -28,6 +28,7 @@ import com.example.zhengdao.baopu.state.simulate.StageStatus
 import com.example.zhengdao.baopu.worldmodel.SpatialPoseProbe
 import com.example.zhengdao.baopu.worldmodel.WorldModel
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
@@ -191,11 +192,12 @@ internal class SpatialPoseConsumptionTest {
         assertFalse(outsideVerdict.concluded)
         assertEquals("frame-not-in-region-graph", outsideVerdict.reason)
 
-        val badRot = realPose().toMutableMap()
-        badRot[pelvis] = Transform3(Vec3(2.0, 0.0, 0.0), Rot3(Vec3(2.0, 0.0, 0.0), Vec3.UNIT_Y, Vec3.UNIT_Z))
-        val badRotVerdict = WorldModel.spatialPose(probeOf(badRot))
-        assertFalse(badRotVerdict.concluded)
-        assertEquals("pose-not-orthonormal", badRotVerdict.reason)
+        // 1424（已合）起：非正交旋转在 Transform3 构造期即被 IllegalArgumentException 拒
+        //（inverse 用转置当逆的前提：finite=true,unitColumns=false,orthogonal=false）；到不了 poseVerdict。
+        // 同样是 fail-closed（不拿单位位姿顶）；poseVerdict 的 pose-not-orthonormal 分支保留作防御。
+        assertThrows(IllegalArgumentException::class.java) {
+            Transform3(Vec3(2.0, 0.0, 0.0), Rot3(Vec3(2.0, 0.0, 0.0), Vec3.UNIT_Y, Vec3.UNIT_Z))
+        }
     }
 
     @Test
