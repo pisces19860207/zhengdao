@@ -181,6 +181,14 @@ internal object WorldModel {
     fun rankDirection(): String = SimStep.rankDirection()
 
     /**
+     * snnReservoir 口（1444）：共享 SNN 时序 reservoir 影子读数的只读回显口，
+     * 只转发 SimStep.snnReservoir()（state/simulate/SimStep.kt:snnReservoir →
+     * reservoir/ReservoirShadow.kt:snapshotLine）。
+     * 不进八阶段、不改档；无 feeds/未装 ⇒ `[SNN时序] absent`。
+     */
+    fun snnReservoir(): String = SimStep.snnReservoir()
+
+    /**
      * ejaculation 口：只读转发 1419 射精链（state/simulate/SimStep.kt:ejaculationChain →
      * state/ejaculation/EjaculationChain.kt）。不改四口门面语义，只是世界模型多一条只读查询。
      */

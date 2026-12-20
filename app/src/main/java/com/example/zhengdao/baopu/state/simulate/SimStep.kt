@@ -34,6 +34,7 @@ import com.example.zhengdao.baopu.state.anatomy.ShapePrimitive
 import com.example.zhengdao.baopu.state.anatomy.TopologyRelations
 import com.example.zhengdao.baopu.science.bio.circulation.ErectHemodynamics
 import com.example.zhengdao.baopu.science.bio.circulation.HemodynamicReading
+import com.example.zhengdao.baopu.reservoir.ReservoirShadow
 import com.example.zhengdao.baopu.state.bodyparts.WEIGHT_MASS_READ
 import com.example.zhengdao.baopu.state.bodyparts.WeightMassView
 import com.example.zhengdao.baopu.state.carryover.CarryVerdict
@@ -701,6 +702,17 @@ internal object SimStep {
      * 推演档位判定，也不 import 画像包（R8：profile 不入推演）。
      */
     fun rankDirection(): String = RankDirection.directionLine()
+
+    // ── 1444 SNN 时序 reservoir：只读影子出口（不进八阶段、不落账、不改档）──────────
+    /**
+     * 把 1444 的共享 SNN 时序 reservoir 影子读数挂到推演引擎的**只读出口**，
+     * 供世界模型门面读（WorldModel.kt:snnReservoir 转发本函数）。
+     *
+     * 只做一次只读调用 [ReservoirShadow.snapshotLine]：未装/无 feeds/安静轮恒为
+     * `[SNN时序] absent`；有活跃轮只给排序分/惊异预测/异常分/门控建议，不裁决、不改档、
+     * 不写任何 SimLevel、不进八阶段。
+     */
+    fun snnReservoir(): String = ReservoirShadow.snapshotLine()
 
 
     /**
