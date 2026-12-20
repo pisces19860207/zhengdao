@@ -227,4 +227,12 @@ internal object WorldModel {
      * 只读查询、不落维、不改档：位姿缺失/图外帧/查询无结论 ⇒ contact=null 拒答。
      */
     fun spatialPose(probe: SpatialPoseProbe): SpatialPoseReading = SimStep.spatialPoseVerdict(probe)
+
+    /**
+     * userValues 口（1430 · 931 用户画像真源）：只转发 SimStep.userValuesLine
+     * （state/simulate/SimStep.kt:userValuesLine → userprofile 包中性只读口 → 真源）。
+     * 八轴画像只从用户实际表达（自述／回话）取，缺轴 ⇒ absent 行（不造默认档、不借 persona／280）。
+     * 只读回显一行逐轴档位与观测时刻；不进八阶段、不写状态、不改四口门面语义。
+     */
+    fun userValues(rootPath: String?, nowMs: Long): String = SimStep.userValuesLine(rootPath, nowMs)
 }

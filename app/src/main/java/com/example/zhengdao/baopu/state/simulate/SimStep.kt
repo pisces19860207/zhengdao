@@ -70,6 +70,7 @@ import com.example.zhengdao.baopu.worldmodel.PelvicWiring
 import com.example.zhengdao.baopu.worldmodel.RankDirection
 import com.example.zhengdao.baopu.worldmodel.SpatialPoseProbe
 import com.example.zhengdao.baopu.worldmodel.SpatialPoseReading
+import com.example.zhengdao.baopu.userprofile.ProfileReadPort
 
 /** 一拍的终局：要么推进出一拍，要么当场收口（[Stop.code] 点名是哪一条）。 */
 internal sealed interface StepRun {
@@ -784,5 +785,17 @@ internal object SimStep {
      */
     fun spatialPoseVerdict(probe: SpatialPoseProbe): SpatialPoseReading =
         SpatialQueryWiring.poseVerdict(probe)
+
+    // ── 1430 用户画像真源：只读出口（不进八阶段、不落账）────────────────────
+
+    /**
+     * 把 1430 的 931 用户画像生产真源挂到推演引擎的**只读出口**，供世界模型门面读。
+     *
+     * 只从用户实际表达（自述／回话）取的八轴画像；缺轴 ⇒ absent 行（不造默认档）。
+     * 这里只做一次只读转发，不改变 [run] 的八段次序、不新增 stage、不写任何 SimLevel。
+     * 经中性口 [ProfileReadPort] 只读转发：不 import 画像类型、不碰文件类型
+     * （B1 方向闸、Sim 禁字闸、R8「profile 不入推演」闸），只回显一行可核对的字样。
+     */
+    fun userValuesLine(rootPath: String?, nowMs: Long): String = ProfileReadPort.line(rootPath, nowMs)
 }
 
