@@ -13,12 +13,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import com.example.zhengdao.baopu.science.time.RealClock
 import java.io.File
 
 /**
  * 记忆质量环的**落盘层**用例（第八十九批）。
  *
- * 时钟口径：[NOW] 取类加载时的系统时刻（`System.currentTimeMillis()`），于是
+ * 时钟口径：[NOW] 取类加载时的生产钟（`RealClock.nowMillis()`），于是
  * `store.write()` 内部按真表算出来的入库分必定是满分 100——衰减只在我明确喂进 `now`
  * 的那些用例里发生（要钉边界就得给常量时刻，不能让真表决定第几档）。
  *
@@ -33,7 +34,7 @@ class MemoryQualityStoreTest {
     val tmp: TemporaryFolder = TemporaryFolder()
 
     private companion object {
-        val NOW: Long = System.currentTimeMillis()
+        val NOW: Long = RealClock.nowMillis()
         const val DAY = MemoryQuality.DAY_MILLIS
     }
 
