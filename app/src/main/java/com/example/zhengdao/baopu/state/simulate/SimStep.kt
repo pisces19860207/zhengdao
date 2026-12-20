@@ -22,6 +22,7 @@
 package com.example.zhengdao.baopu.state.simulate
 
 import com.example.zhengdao.baopu.state.activity.ACTIVITY_READ
+import com.example.zhengdao.baopu.state.activity.ActivityFreq
 import com.example.zhengdao.baopu.state.activity.ActivityView
 import com.example.zhengdao.baopu.state.anatomy.AdmittedParameters
 import com.example.zhengdao.baopu.state.anatomy.ConstraintFinding
@@ -36,6 +37,7 @@ import com.example.zhengdao.baopu.science.bio.circulation.ErectHemodynamics
 import com.example.zhengdao.baopu.science.bio.circulation.HemodynamicReading
 import com.example.zhengdao.baopu.reservoir.ReservoirShadow
 import com.example.zhengdao.baopu.state.bodyparts.WEIGHT_MASS_READ
+import com.example.zhengdao.baopu.state.bodyparts.WeightMassInput
 import com.example.zhengdao.baopu.state.bodyparts.WeightMassView
 import com.example.zhengdao.baopu.state.carryover.CarryVerdict
 import com.example.zhengdao.baopu.state.carryover.CarryoverChecks
@@ -55,6 +57,7 @@ import com.example.zhengdao.baopu.state.erect.PremonitionChecks
 import com.example.zhengdao.baopu.state.erect.SexualDrive
 import com.example.zhengdao.baopu.state.ejaculation.EjaculationChain
 import com.example.zhengdao.baopu.state.ejaculation.EjaculationChainSpec
+import com.example.zhengdao.baopu.state.ejaculation.EjaculationReading
 import com.example.zhengdao.baopu.state.fluid.FluidBody
 import com.example.zhengdao.baopu.state.geometry.PoseGateState
 import com.example.zhengdao.baopu.state.erect.HardnessState
@@ -432,7 +435,10 @@ internal object SimStep {
             StageTrace(
                 "810/926/731/734/1009 阴茎状态", StageStatus.RAN, read.line,
                 wrote = read.writes.map { it.level },
-                note = joinNote(joinNote(read.note, probeNote(tick, read, ledger)), hemo ?: ""),
+                note = joinNote(
+                    joinNote(joinNote(read.note, probeNote(tick, read, ledger)), hemo ?: ""),
+                    ejacNote(beat),
+                ),
             ),
         )
     }
@@ -454,6 +460,13 @@ internal object SimStep {
         }
         return null
     }
+
+    /**
+     * 1437 · ⑤ 段射精链读数行：本拍真实读数（810 硬度＋868 刺激＋731 充血＋735 排出）经
+     * [EjaculationSource] 生产 [EjaculationReading]（生产构造点），缺任一链路读数 ⇒ 空串（absent）。
+     * 只进 note、不新增 stage、不写任何 SimLevel、不改既有判据。
+     */
+    private fun ejacNote(beat: SimBeat): String = EjaculationSource.lineFrom(beat) ?: ""
 
     private const val HEMO_PREFIX = "血流机制(1378)｜"
     private const val HEMO_NOTE = "1378 血流动力学只作机制输入，不改 810 判定"
@@ -894,5 +907,25 @@ internal object SimStep {
      * 推演八阶段不因这条只读出口多落一条 stage。
      */
     fun shadowProxyTier(zone: ZoneState): Int? = ProxyTierProducer.fromZone(zone)
+
+    // ── 1437 真实场景装配：生产装配入口（只读出口 ×5；其中 1419 已由 ⑤ 段真消费）──────────
+    /**
+     * 1419 射精链的生产构造出口：转发 [EjaculationSource.readingFrom]（⑤ 段真调同一入口）。
+     * 本拍真实读数（810 硬度＋868 刺激＋731 充血＋735 排出）→ [EjaculationReading]；
+     * 缺任一链路读数 ⇒ null（absent，不造默认档）。只读查询，不新增 stage、不写任何 SimLevel。
+     */
+    fun ejaculationReadingFrom(beat: SimBeat): EjaculationReading? = EjaculationSource.readingFrom(beat)
+
+    /** 911 装配入口：场景活动历史 → 活动频率档；history 缺 ⇒ null（只读查询，不进八阶段）。 */
+    fun activityFreqFrom(history: SceneActivityHistory?): ActivityFreq? = SceneActivitySource.freqFrom(history)
+
+    /** 924 装配入口：角色卡／体格读数 → WeightMassInput；缺项留空（只读查询，不进八阶段）。 */
+    fun weightMassInputFrom(facts: BodySceneFacts?): WeightMassInput? = SceneWeightMassSource.inputFrom(facts)
+
+    /** 784 装配入口：场景事实（658 疲劳＋735 排出/触发＋显式情境档）→ ClimaxCase（只读查询）。 */
+    fun climaxCaseFrom(facts: ClimaxSceneFacts): ClimaxCase = SceneClimaxSource.caseFrom(facts)
+
+    /** 957 装配入口：场景全量显式十一档 → AfterglowCase；缺任一档 ⇒ null（只读查询）。 */
+    fun afterglowCaseFrom(facts: AfterglowSceneFacts?): AfterglowCase? = SceneAfterglowSource.caseFrom(facts)
 }
 

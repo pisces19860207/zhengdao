@@ -22,6 +22,10 @@
 //   simulatedUser → state/simulate/SimStep.kt:simulatedUserReading （950 左右相拟真用户只读口）
 //   sexualDriveFrom → state/simulate/SimStep.kt:sexualDriveFrom / sexualDriveReadingFrom
 //                      （1436 868 性刺激驱动生产给源口；生产构造点 state/simulate/SexualDriveSource.kt:driveFrom）
+//   ejaculationReadingFrom → state/simulate/SimStep.kt:ejaculationReadingFrom
+//                      （1437 真实场景装配：1419 生产构造点 state/simulate/SceneAssembly.kt:EjaculationSource.readingFrom）
+//   activityFrequencyFrom / weightMassInputFrom / climaxCaseFrom / afterglowCaseFrom
+//                      → state/simulate/SimStep.kt:activityFreqFrom 等（1437 装配入口，源 state/simulate/SceneAssembly.kt）
 //
 // 边界：本件不写任何判定、不重排阶段、不加减系数；simulate 只转发 892.advance，
 // 1347/1357/835/825 的调度都在 892 的 SimStep 里，门面不重复一遍。
@@ -34,6 +38,7 @@ import com.example.zhengdao.baopu.agent.RehearsalReport
 import com.example.zhengdao.baopu.agent.RehearsalRunner
 import com.example.zhengdao.baopu.calc.CalcAnswer
 import com.example.zhengdao.baopu.calc.CalcEngine
+import com.example.zhengdao.baopu.state.activity.ActivityFreq
 import com.example.zhengdao.baopu.state.activity.ActivityView
 import com.example.zhengdao.baopu.state.anatomy.AdmittedParameters
 import com.example.zhengdao.baopu.state.anatomy.ConstraintFinding
@@ -53,9 +58,15 @@ import com.example.zhengdao.baopu.science.bio.circulation.HemodynamicProvenance
 import com.example.zhengdao.baopu.science.bio.circulation.HemodynamicReading
 import com.example.zhengdao.baopu.state.impact.ErectionWitness
 import com.example.zhengdao.baopu.state.impact.FractureView
+import com.example.zhengdao.baopu.state.bodyparts.WeightMassInput
 import com.example.zhengdao.baopu.state.bodyparts.WeightMassView
+import com.example.zhengdao.baopu.state.ejaculation.EjaculationReading
 import com.example.zhengdao.baopu.state.ejaculation.EjaculationChainSpec
 import com.example.zhengdao.baopu.state.geometry.Rot3
+import com.example.zhengdao.baopu.state.simulate.AfterglowSceneFacts
+import com.example.zhengdao.baopu.state.simulate.BodySceneFacts
+import com.example.zhengdao.baopu.state.simulate.ClimaxSceneFacts
+import com.example.zhengdao.baopu.state.simulate.SceneActivityHistory
 import com.example.zhengdao.baopu.state.simulate.SceneState
 import com.example.zhengdao.baopu.state.simulate.StimulusReading
 import com.example.zhengdao.baopu.state.simulate.SimBeat
@@ -295,4 +306,26 @@ internal object WorldModel {
      * 只读、不进八阶段、不写 SimLevel；消费方与 969 跑批经门面可读代理档 0–3（缺档 null）。
      */
     fun shadowProxyTier(zone: ZoneState): Int? = SimStep.shadowProxyTier(zone)
+
+    // ── 1437 真实场景装配入口（只转发 SimStep，不自己拼输入、不改既有只读出口）──────
+
+    /**
+     * 1419 射精链生产构造口（1437）：转发 SimStep.ejaculationReadingFrom
+     * （state/simulate/SimStep.kt:ejaculationReadingFrom → SceneAssembly.kt:EjaculationSource.readingFrom）。
+     * 真实场景拍 → EjaculationReading；链路读数缺 ⇒ null（absent）。与既有 ejaculation() 只读规格口分开。
+     */
+    fun ejaculationReadingFrom(beat: SimBeat): EjaculationReading? = SimStep.ejaculationReadingFrom(beat)
+
+    /** 911 装配入口（1437）：场景活动历史 → 活动频率档；转发 SimStep.activityFreqFrom，history 缺 ⇒ null。 */
+    fun activityFrequencyFrom(history: SceneActivityHistory?): ActivityFreq? =
+        SimStep.activityFreqFrom(history)
+
+    /** 924 装配入口（1437）：角色卡／体格读数 → WeightMassInput；转发 SimStep.weightMassInputFrom。 */
+    fun weightMassInputFrom(facts: BodySceneFacts?): WeightMassInput? = SimStep.weightMassInputFrom(facts)
+
+    /** 784 装配入口（1437）：场景事实 → ClimaxCase；转发 SimStep.climaxCaseFrom。 */
+    fun climaxCaseFrom(facts: ClimaxSceneFacts): ClimaxCase = SimStep.climaxCaseFrom(facts)
+
+    /** 957 装配入口（1437）：场景全量显式十一档 → AfterglowCase；转发 SimStep.afterglowCaseFrom。 */
+    fun afterglowCaseFrom(facts: AfterglowSceneFacts?): AfterglowCase? = SimStep.afterglowCaseFrom(facts)
 }
