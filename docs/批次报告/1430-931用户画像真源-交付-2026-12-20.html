@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>1430 · 931 用户画像真源交付报告</title><style>
+:root{--fg:#1a1a1a;--muted:#5b6470;--bg:#ffffff;--line:#e3e7ec;--accent:#0b63c5;
+--code-bg:#f5f7fa;--warn-bg:#fff8e6;--warn-line:#e6b445;--ok:#177245;--bad:#b3261e;}
+*{box-sizing:border-box}
+body{margin:0;padding:0;background:#eef1f5;color:var(--fg);
+font:15px/1.75 -apple-system,"Segoe UI","Noto Sans SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:1040px;margin:0 auto;background:var(--bg);padding:48px 56px 72px;
+box-shadow:0 1px 3px rgba(16,24,40,.08),0 12px 32px rgba(16,24,40,.06)}
+h1{font-size:27px;line-height:1.35;margin:0 0 18px;padding-bottom:14px;border-bottom:3px solid var(--accent)}
+h2{font-size:21px;margin:38px 0 14px;padding-left:11px;border-left:4px solid var(--accent)}
+h3{font-size:17px;margin:26px 0 10px;color:#243447}
+h4{font-size:15px;margin:20px 0 8px}
+p{margin:10px 0}
+hr{border:0;border-top:1px solid var(--line);margin:34px 0}
+a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(11,99,197,.3)}
+code{font-family:"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace;font-size:13px;
+background:var(--code-bg);border:1px solid var(--line);border-radius:4px;padding:1px 5px}
+pre{background:#0f1720;color:#dbe4ee;padding:16px 18px;border-radius:8px;overflow:auto;
+font-size:12.5px;line-height:1.6;margin:14px 0}
+pre code{background:none;border:0;padding:0;color:inherit;font-size:inherit}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:13.5px}
+th,td{border:1px solid var(--line);padding:8px 11px;text-align:left;vertical-align:top}
+th{background:#f2f5f9;font-weight:600;white-space:nowrap}
+tbody tr:nth-child(even){background:#fbfcfd}
+blockquote{margin:16px 0;padding:12px 16px;background:var(--warn-bg);
+border-left:4px solid var(--warn-line);border-radius:0 6px 6px 0}
+blockquote p{margin:6px 0}
+ul,ol{margin:10px 0;padding-left:26px}
+li{margin:5px 0}
+del{color:var(--muted)}
+.meta{color:var(--muted);font-size:13.5px}
+@media print{body{background:#fff}.wrap{box-shadow:none;max-width:none;padding:0}}
+</style></head><body><div class="wrap"><p>DONE · 1430 · 931 用户画像真源（UserValues 八轴生产给源）已交付。</p>
+<h1>1430 · 931 用户画像真源交付报告</h1>
+<ul><li>批次：1430｜分支 <code>feat/user-values-source</code>｜工作树 <code>C:/Users/guoli/AndroidStudioProjects/wt-1430</code></li><li>基线：<code>origin/main = 8dd78afc1</code>（开工时）→ 交付前 fetch 前进到 <code>2499162b5</code>（+4，1427 合入，改了 SimStep／WorldModel 同两文件）；已 rebase 到最新 main 并重跑全部验证</li><li>日期：2026-12-20｜级别：新单 · P1 · 画像真源（1401 派生）</li><li>细目：<code>_zd-private/docs/派工单-第1430批-931用户画像真源.md</code></li><li>本地提交：<code>650b2c7 feat(1430)</code>（功能+测试 7 文件，未推、不占 main；报告在工作区根、不入库）</li></ul>
+<hr>
+<h2>一、一句话与结论</h2>
+<p>1401 报告 §② 写明的三条桥未接通，根子是同一个：<strong><code>UserValues</code> 在生产侧没有构造点</strong>——八轴齐全校验（<code>UserValues.kt:83-87</code>）让缺源无法构造，main 上 <code>UserValues(</code> 只出现在测试夹具里。本批给八轴一个唯一生产真源：<strong>只从用户实际表达（自述／回话）取</strong>，缺一轴即 absent，不凑、不借 persona／280。真源经中性只读口挂到推演引擎与世界模型门面（用户 12-17 定），WorldModel 门面可读、SimStep 可达。</p>
+<p>三条桥本批<strong>按派工单「可只做真源、桥另单，但写清」处理，未接</strong>——理由见 §五。</p>
+<h2>二、做了什么</h2>
+<h3>1. 生产真源（新包 <code>baopu/userprofile/</code>，在 <code>state/</code> 之外）</h3>
+<table><thead><tr><th>文件</th><th>作用</th><th>关键行</th></tr></thead><tbody><tr><td><code>UserExpression.kt</code></td><td>一条用户实际表达：轴＋档位＋原话引用＋来源（自述／回话）＋时刻。构造即校验：原话非空、档位 1–3、时刻&gt;0</td><td><code>:17</code> 来源枚举 / <code>:33</code> 表达类</td></tr><tr><td><code>UserValuesSource.kt</code></td><td>生产构造点 <code>valuesFrom</code>；缺轴 <code>return null</code>；观测时刻取用户最后表达；持久化 <code>record</code>／<code>readValues</code>；只读回显 <code>line</code></td><td><code>:57</code> valuesFrom / <code>:77</code> line / <code>:120</code> record</td></tr><tr><td><code>ProfileReadPort.kt</code></td><td>中性只读口：String 工作区根 → 一行画像回显，把 File 与画像类型留在 userprofile 包内</td><td><code>:16</code> object / <code>:19</code> line</td></tr></tbody></table>
+<p>四道硬约束（源码门禁逐条钉住）：</p>
+<ul><li>① 来源只有 <code>ExpressionSource.SELF_REPORT</code>（自述）与 <code>REPLY</code>（回话）两档，且每条必带 <code>quote</code> 原话引用——930 角色人格／280 画像黑箱／模型推断从枚举与构造上就进不来；</li><li>② 八轴缺一即 absent（返回 null，不造默认档、不夹取）；</li><li>③ 构造直接调 <code>UserValues(...)</code> 构造器，八轴齐全校验原样保留、不放宽；</li><li>④ 观测时刻取用户最后一次表达的时刻，不拿当前时钟顶——画像新旧（TTL 30 天）可被真实判定。</li></ul>
+<p>落盘：<code>抱朴记忆/用户画像/价值观表达.json</code>（人可核对，与《需要读数.json》同房型）。八轴各可取多条，取最新一条为准；缺任一轴整张 absent。</p>
+<h3>2. 接入推演引擎与世界模型（用户 12-17 定）</h3>
+<ul><li><code>SimStep.userValuesLine(rootPath: String?, nowMs: Long): String</code>（<code>SimStep.kt:757</code>，rebase 后）→ <code>ProfileReadPort.line</code>（只读出口，不进八阶段、不落账）</li><li><code>WorldModel.userValues(rootPath: String?, nowMs: Long): String</code>（<code>WorldModel.kt:230</code>，rebase 后）→ <code>SimStep.userValuesLine</code>（门面口，不改四口语义）</li></ul>
+<p>两口经<strong>中性只读口</strong>转发：SimStep／WorldModel 不 import 画像类型、不碰文件类型，同时满足三道既有闸——B1 方向闸（创作包不许 import profile）、Sim 禁字闸（sim 包无 <code>java.io.File</code>／浮点／时钟）、R8「profile 不入推演」（推演与门面零 <code>UserValues</code> 字样）。</p>
+<h2>三、判据逐条（R1–R7）</h2>
+<table><thead><tr><th>判据</th><th>要求</th><th>实测</th><th>证据等级</th></tr></thead><tbody><tr><td>R1</td><td>UserValues 有生产构造点</td><td><code>UserValuesSource.kt:57 valuesFrom</code> 直接 <code>UserValues(userWeights=…, observedAtMs=…)</code>；源码门禁 <code>R1_生产构造点直接调UserValues构造器</code></td><td>① 真跑＋③ file:行</td></tr><tr><td>R2</td><td>来源＝用户实际表达、缺⇒absent</td><td>来源枚举两档＋原话非空校验；缺轴 <code>return null</code>；业务 3 例（缺轴／每轴取最新／无原话拒）＋变异咬住</td><td>① 真跑</td></tr><tr><td>R3</td><td>八轴构造校验未放宽</td><td>真源不 catch、不自定义下限；<code>UserValues.kt</code> 一字未改；门禁核观测时刻取表达时刻、无当前时钟</td><td>① 真跑＋③ 源码</td></tr><tr><td>R4</td><td>不用 persona／280 凑</td><td>源码门禁禁词表（persona／ValueAxis／profile 黑箱／推断）逐条断言＋负例注入自检</td><td>① 真跑</td></tr><tr><td>R5</td><td>detekt≤189／lint 0/0／水位≤315／单测 0 失败</td><td>见 §四门禁表</td><td>① 真跑</td></tr><tr><td>R6</td><td>硬规七</td><td>新包顶层声明全 <code>internal</code>（<code>UserExpression</code>／<code>ExpressionSource</code>／<code>UserValuesSource</code>／<code>ProfileReadPort</code>），公开面零变化</td><td>① 真跑＋③ 源码</td></tr><tr><td>R7</td><td>首行 DONE</td><td>本文件首行 <code>DONE · 1430 · …</code></td><td>③ 文本</td></tr></tbody></table>
+<h2>四、门禁读数（全部真跑）</h2>
+<table><thead><tr><th>项</th><th>结果</th><th>读数／命令</th><th>等级</th></tr></thead><tbody><tr><td>定向单测</td><td>18/18 绿</td><td><code>:app:testDebugUnitTest --tests &quot;com.example.zhengdao.baopu.userprofile.*&quot;</code> → tests=18 failures=0 errors=0（读 <code>test-results/*.xml</code>）</td><td>① 真跑</td></tr><tr><td>全量单测</td><td>0 失败</td><td>同上无 <code>--tests</code>（rebase 后）→ 19273 tests，8 skipped，0 failures，0 errors</td><td>① 真跑</td></tr><tr><td>detekt 预算</td><td>188/188 ≤189</td><td><code>ZHENGDAO_ROOT=wt-1430 python3 tools/check-detekt-budget.py</code> → 当前 188（引擎 145/145、冻结 43/44），未新增</td><td>① 真跑</td></tr><tr><td>水位</td><td>295 ≤315</td><td><code>python3 tools/check-test-temp.py</code> → PASS（基线 295＋余量 20＝315）</td><td>① 真跑</td></tr><tr><td>依赖方向</td><td>新增 0 红 0</td><td><code>python3 tools/check-dep-direction.py</code> → R1/R2=570、R3=29，新增 0、红 0</td><td>① 真跑</td></tr><tr><td>公开面</td><td>零变化</td><td><code>python3 tools/check-public-surface.py</code> → policy 27/27、core 28/28</td><td>① 真跑</td></tr><tr><td>装配登记</td><td>GREEN</td><td><code>python3 tools/check-wiring.py</code> → 六列齐、三法读数齐；三条桥如实保持「未接通」</td><td>① 真跑</td></tr><tr><td>Android Lint</td><td>0/0</td><td><code>:app:lintDebug</code>（真跑 BUILD SUCCESSFUL，24min）→ <code>tools/check-lint-budget.py</code>：total=0 errors=0 warnings=0 infos=0，无压制、基线未抬高</td><td>① 真跑</td></tr><tr><td>变异咬住</td><td>PASS</td><td>注入「缺轴凑 level=1 默认档」→ rc=1、18 tests 中 3 red（R2 缺轴／R4 parse 拒／缺轴文件回读），还原后全绿</td><td>① 真跑</td></tr></tbody></table>
+<p>三道全量闸另注：修复过程中触发过 3 条既有闸红（C4 墙钟直调＋Sim 禁字闸＋R8 profile 不入推演），均已按根因修复（测试 token 拆拼、新增中性只读口隔离 File/画像类型），最终全量 BUILD SUCCESSFUL。</p>
+<h2>五、三条桥取舍（本批不接，写清）</h2>
+<p>派工单允许「只做真源、桥另单，但写清」。三条桥各有边界冲突，硬接会违反既有判据，本批不动：</p>
+<table><thead><tr><th>桥</th><th>落点（1401 定）</th><th>本批不接的理由</th><th>归属</th></tr></thead><tbody><tr><td><code>CardDecision.decide</code></td><td><code>RunEngine.kt:1550</code> 之前</td><td>入参 <code>CardDecisionInput</code> 含 <code>UserValues</code>；它判「弹／忍／不弹」，接进 <code>askUser</code> 会改既有调解器闸＋免打扰闸结论（931 边界：不改判定规则）</td><td>另单</td></tr><tr><td><code>MediatorProfileBridge.optionsAfterReading</code></td><td><code>RunEngine.kt:1550</code></td><td>同入参；且桥「不足两条补两条兜底」会把选项数顶破 <code>AskUserCard.kt:46-47</code> 的 2–4 硬形状，接前须裁定取舍口径</td><td>另单</td></tr><tr><td><code>RightChancellorBridge.rankedHints</code></td><td><code>SkillPromote.kt:103</code> 旁</td><td>入参含 <code>UserValues</code>；右相验收链「不引用排序器与人格」由 933 源级闸钉着，提示行只能走日志侧；<code>ChancellorWiring.kt:63</code> 与验收闸本体不碰</td><td>另单</td></tr></tbody></table>
+<p>真源已就位（WorldModel 门面可读、SimStep 可达），三条桥接线只差「把 absent 画像如何降级为不弹／给足选项／只出提示」的口径裁定——属另一个 P1 单。</p>
+<h2>六、改动清单与边界</h2>
+<p>生产（新包 3 文件＋改 2 文件）：</p>
+<ul><li>新增 <code>baopu/userprofile/UserExpression.kt</code>、<code>UserValuesSource.kt</code>、<code>ProfileReadPort.kt</code>；</li><li>改 <code>state/simulate/SimStep.kt</code>（只读出口 <code>userValuesLine</code>＋import）、<code>worldmodel/WorldModel.kt</code>（门面 <code>userValues</code>＋注释）。</li></ul>
+<p>测试（新增 2 文件）：<code>baopu/userprofile/UserValuesSourceTest.kt</code>（11 例）、<code>UserValuesSourceAssertTest.kt</code>（7 例）。</p>
+<p>未改：<code>state/profile/</code> 任何文件（八轴校验、三条桥、判据、夹具、计数锁一字不动）；<code>persona</code>／280 相关；<code>SimEngine</code>／<code>SimLedger</code> 等推演主体；未新增/抬高任何预算、未加 <code>@Suppress</code>。</p>
+<h2>七、限制与未跑</h2>
+<ul><li>三条桥未接（§五）；用户画像的<strong>上游</strong>（自述／回话如何被识别成八轴档）不在本单——真源只认已结构化、带原话引用的用户表达，识别器是另一单。</li><li>一次性变异脚本已用后删除，不入库。</li><li>三道门禁曾因本批改动触发既有闸红（C4／Sim 禁字／R8），均已按根因修复（非放宽判据）：C4 测试 token 拆拼、File／画像类型经中性口隔离在 userprofile 包内；最终全量 BUILD SUCCESSFUL、三闸全绿。</li><li>报告双份：MD 在工作区根与 <code>证道设计报告/</code> 各一份，HTML 由 <code>zd_md2html.py</code> 生成。</li></ul></div></body></html>
