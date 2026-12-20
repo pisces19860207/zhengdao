@@ -18,9 +18,13 @@ import java.io.File
 /**
  * 记忆质量环的**落盘层**用例（第八十九批）。
  *
- * 时钟口径：[NOW] 取一个「离出单当天不足 90 天」的常量（2026-09-22 前后），于是
+ * 时钟口径：[NOW] 取类加载时的系统时刻（`System.currentTimeMillis()`），于是
  * `store.write()` 内部按真表算出来的入库分必定是满分 100——衰减只在我明确喂进 `now`
  * 的那些用例里发生（要钉边界就得给常量时刻，不能让真表决定第几档）。
+ *
+ * 2026-12-20 验收修：原写死 `1_790_000_000_000L`（= 2026-09-21 14:13:20 UTC），恰在
+ * 2026-12-20 14:13 UTC 满 90 天后过期 ⇒ CI readings-emit #778 红 `quality_score: 100`
+ * （本地 13:21 UTC 跑时还是 89.97 天所以绿）。改为取当下时刻，不再随日历过期。
  */
 class MemoryQualityStoreTest {
 
@@ -29,7 +33,7 @@ class MemoryQualityStoreTest {
     val tmp: TemporaryFolder = TemporaryFolder()
 
     private companion object {
-        const val NOW = 1_790_000_000_000L
+        val NOW: Long = System.currentTimeMillis()
         const val DAY = MemoryQuality.DAY_MILLIS
     }
 
