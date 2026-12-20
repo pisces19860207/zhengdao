@@ -123,4 +123,7 @@
     <string name="gc_tag_adjustable">Adjustable</string>
     <string name="gc_legend_tags">A card tagged Read-only does not expand when you tap its title; Adjustable means it holds switches inside; To-do and Ledger expand/collapse on tap.</string>
     <string name="gc_legend_decisions">Decisions are made in Decision Center (shield in the Baopu top bar): Royal desk / To authorize / Suggestions / Proposals / History</string>
+    <!-- Batch 776 segment A (2026-12-20): "Smart loop" read-only block (in-screen only, no new entry, no switches). -->
+    <string name="gc_loop_title">Smart loop</string>
+    <string name="gc_loop_hint">Runs in the background after each settled round: events · pending candidates · unresolved conflicts · wrong/gap queues · escalation thresholds. Read-only here; decisions go to Decision Center.</string>
 </resources>

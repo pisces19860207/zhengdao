@@ -92,6 +92,12 @@ internal object TriggerWiring {
                 com.example.zhengdao.baopu.worldmodel.WorldSimRuntime.contributor,
             )
         }
+        // 第七百七十六批 · 智能闭环段A：收工即把本轮关键事件落账（事件/世界状态只读/推演冲突
+        // 判定/错题与缺口两队列/上浮门槛），零新增入口、不走 ran 计数；失败由本行 safe 与内部
+        // runCatching 兜住，收工链与"没有它"一致。
+        safe("智能闭环") {
+            com.example.zhengdao.baopu.loop.LoopWiring.onRunSettled(ctx, nowMs, sessionId)
+        }
         return ran
     }
 

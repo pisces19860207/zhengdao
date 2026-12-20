@@ -26,6 +26,7 @@ package com.example.zhengdao.baopu.worldmodel
 import com.example.zhengdao.baopu.state.simulate.SceneState
 import com.example.zhengdao.baopu.state.simulate.SimBeat
 import com.example.zhengdao.baopu.state.simulate.SimClock
+import com.example.zhengdao.baopu.state.simulate.SimConflict
 import com.example.zhengdao.baopu.state.simulate.SimRun
 import com.example.zhengdao.baopu.state.simulate.SimTrace
 import com.example.zhengdao.baopu.state.simulate.StageStatus
@@ -73,6 +74,25 @@ internal object WorldSimRuntime {
     )
 
     /**
+     * 一次推演 trace 的只读读数（776 段A 智能闭环事件账用）：逐字来自 [SimTrace] 既有字段，
+     * 不改判定、不重算任何档；冲突保留 [SimConflict] 原样供事件账带两边证据。
+     */
+    internal data class SimReading(
+        val code: String,
+        val beats: Int,
+        val called: Int,
+        val conflicts: List<SimConflict>,
+        val absent: Int,
+        val pending: Int,
+    )
+
+    /** 最近一次真跑出/真拒绝的 trace 读数；未装配、本轮 absent、detach ⇒ null。只读。 */
+    @Volatile
+    private var reading: SimReading? = null
+
+    fun lastReading(): SimReading? = reading
+
+    /**
      * 738 尾部要的 0..1 行贡献者。存成字段而不是每次现取函数引用：
      * 摘缝要按同一性把它从表里去掉，bound callable reference 每次求值都是新对象（照 1185）。
      */
@@ -95,6 +115,7 @@ internal object WorldSimRuntime {
     fun detach() {
         scene = null
         traceSink = null
+        reading = null
         receipts.clear()
     }
 
@@ -119,10 +140,25 @@ internal object WorldSimRuntime {
 
     /** 只读 trace 里已有的事实渲染一行，不新造判定、不重算任何档。 */
     private fun render(run: SimRun): String = when (run) {
-        is SimRun.Done -> LINE_HEAD + " " + summary(run.trace) + "｜终态拍" + run.state.beat
-        is SimRun.Refused ->
+        is SimRun.Done -> {
+            reading = readingOf(run.trace)
+            LINE_HEAD + " " + summary(run.trace) + "｜终态拍" + run.state.beat
+        }
+        is SimRun.Refused -> {
+            reading = readingOf(run.trace)
             LINE_HEAD + " 拒绝｜" + run.code + "｜" + run.detail + "｜已走" + run.trace.steps.size + "拍"
+        }
     }
+
+    /** 只读摘要：逐项取 [SimTrace] 既有读数（776 段A 事件账/冲突检测的唯一来路）。 */
+    private fun readingOf(t: SimTrace): SimReading = SimReading(
+        code = t.code,
+        beats = t.steps.size,
+        called = t.calledTotal(),
+        conflicts = t.conflicts,
+        absent = t.steps.sumOf { s -> s.stages.count { it.status == StageStatus.ABSENT } },
+        pending = t.pendingTotal(),
+    )
 
     /** trace 摘要：终局码 / 走拍 / 调部件 / 冲突 / 缺席 / 未合层——都取自 [SimTrace] 既有读数。 */
     private fun summary(t: SimTrace): String {
@@ -137,8 +173,11 @@ internal object WorldSimRuntime {
         }
     }
 
-    /** 明确缺输入：不冒充实跑，也不造默认档。 */
-    private fun absent(reason: String): String = "$LINE_HEAD absent｜$reason"
+    /** 明确缺输入：不冒充实跑，也不造默认档；本轮没有读数（不沿用上一轮）。 */
+    private fun absent(reason: String): String {
+        reading = null
+        return "$LINE_HEAD absent｜$reason"
+    }
 
     /** 一行既进内存回执，也送回执口；异常不外带。 */
     private fun emit(line: String): List<String> {

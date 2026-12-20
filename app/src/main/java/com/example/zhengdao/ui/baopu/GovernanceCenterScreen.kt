@@ -102,6 +102,7 @@ import com.example.zhengdao.baopu.agent.BoardRules
 import com.example.zhengdao.baopu.agent.BoardStore
 import com.example.zhengdao.baopu.agent.GovernanceStateTool
 import com.example.zhengdao.baopu.calibration.CalibrationGovernance
+import com.example.zhengdao.baopu.loop.LoopGovernance
 import com.example.zhengdao.baopu.consequence.CredentialStore
 import com.example.zhengdao.baopu.consequence.IdentityStore
 import com.example.zhengdao.baopu.ledger.LedgerCounts
@@ -172,6 +173,11 @@ private data class GovSnapshot(
      * 拼装只在 `CalibrationGovernance.snapshot()`（治理层），本屏只照着画；里面没有身体数值。
      */
     val calibration: String? = null,
+    /**
+     * 「智能闭环」块那一行（776 段A）：事件入账 · 待审候选 · 未消解冲突 · 错题与缺口 · 上浮门槛。
+     * 拼装只在 `LoopGovernance.snapshot(wsRoot)`（数据层只读），本屏只照着画；无开关、无入口。
+     */
+    val loop: String? = null,
 )
 
 /**
@@ -343,6 +349,9 @@ private fun GovFrame(
                     // 「校准注入」（774 追加三）：屏内只读块、无抽屉入口（同 561 的取舍）。
                     item { CalibrationSection(summary = snapshot.calibration) }
                     item { Spacer(Modifier.height(14.dp)) }
+                    // 「智能闭环」（776 段A）：屏内只读块、无抽屉入口（同 561/774 的取舍）。
+                    item { LoopSection(summary = snapshot.loop) }
+                    item { Spacer(Modifier.height(14.dp)) }
                     // 624 阶段一：学习板块（单一入口，总则①）——观察开关/摘要/清空两口/未学会清单。
                     // 状态与动作全走 ObserveCenter（与未学会胶囊件同一个真相源），本屏不另立取数路。
                     item { LearnBoardSection() }
@@ -434,6 +443,8 @@ private fun readSnapshot(
     // ⑦ 校准注入（774 追加三）：治理层自己那一行（模式＋条数＋话题类别），读不出 ⇒ null 占位。
     //    这不是第二条读数路——527 那四率/弹卡/灰度一律没动，这里只问治理自己记了什么。
     val calibration = runCatching { CalibrationGovernance.snapshot() }.getOrNull()
+    // ⑧ 智能闭环（776 段A）：只读快照（事件入账／待审候选／未消解冲突／两队列／上浮门槛），读不出 ⇒ null 占位。
+    val loop = runCatching { LoopGovernance.snapshot(wsRoot) }.getOrNull()
     return GovSnapshot(
         root = root,
         credentialCount = creds,
@@ -454,6 +465,7 @@ private fun readSnapshot(
         ledgerRows = LedgerBoardRules.rows(ledgerItems, resolveJump),
         ledgerCounts = LedgerRules.counts(ledgerItems),
         calibration = calibration,
+        loop = loop,
         ready = true,
     )
 }

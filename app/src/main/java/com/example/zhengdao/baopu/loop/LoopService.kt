@@ -1,0 +1,215 @@
+// 独立开发声明：本文件为本项目原创，不含对第三方源码的拷贝。
+//
+// 第七百七十六批 · 智能闭环段A · 收工入账编排（后台旁路，不参与 ran 计数，零新增入口）。
+//
+// 输入只有三样：工作区根、本轮时刻、会话号；世界状态默认经 [LoopWorldState] 只读。
+// 输出全部落 <工作区>/记忆/智能闭环/ 的账本与两队列，外加（未消解冲突 ≥1 时）
+// 经 537 既有通道把冲突送进决策中心「御案·冲突组」。本文件不做推演、不写正式事实、
+// 不做自进化、不改判据/拓扑（段B/C 不碰）。
+package com.example.zhengdao.baopu.loop
+
+import com.example.zhengdao.baopu.MemoryLayout
+import com.example.zhengdao.baopu.agent.OpinionWiring
+import com.example.zhengdao.baopu.agent.RoyalDecisionLedger
+import com.example.zhengdao.baopu.inspect.OpinionConflict
+import com.example.zhengdao.baopu.worldmodel.WorldSimRuntime
+import java.io.File
+
+/** 一次收工入账的结局（测试与日志用；不参与注入/拓扑）。 */
+internal data class SettleOutcome(
+    val verdict: ConflictVerdict,
+    val eventsAdded: Int,
+    val conflictsAdded: Int,
+    val wrongAdded: Int,
+    val gapAdded: Int,
+    val surfaced: Int,
+    val escalation: List<EscalationThreshold>,
+)
+
+/** 智能闭环段A 的全部生产动作都从这两个函数进出（收工入账 / 候选提议）。 */
+internal object LoopService {
+
+    /** 每轮收工：事件入账 → 世界状态只读入账 → 推演 trace 冲突判定 → 两队列 → 上浮。 */
+    fun settle(
+        wsRoot: File,
+        nowMs: Long,
+        sessionId: Long?,
+        world: () -> WorldStateRead = { LoopWorldState.read() },
+        productsDir: File = MemoryLayout.productsDir(wsRoot),
+        surface: (List<OpinionConflict>, Long) -> Int = { list, at -> OpinionWiring.recordConflicts(list, at) },
+    ): SettleOutcome {
+        val ledger = LoopLedger(wsRoot)
+        val queues = LoopQueues(wsRoot)
+        val time = BItemp(nowMs, nowMs)
+        var events = recordRound(ledger, nowMs, sessionId, time)
+        val read = runCatching(world).getOrNull()
+        if (read != null) events += appendWorldEvent(ledger, read, time, nowMs)
+        val sim = recordSim(ledger, queues, read?.sim, time, nowMs)
+        events += sim.eventsAdded
+        val conflicts = ledger.conflicts()
+        val decisions = RoyalDecisionLedger.replay()
+        val unresolved = LoopEscalation.unresolved(conflicts, decisions)
+        val tally = LoopEscalation.tallyOf(ledger, decisions)
+        val reasons = LoopEscalation.evaluate(tally)
+        val surfaced = runCatching {
+            LoopEscalation.surfaceUnresolved(unresolved, productsDir, nowMs, surface)
+        }.getOrDefault(0)
+        events += recordEscalation(ledger, reasons, unresolved.size, time)
+        return SettleOutcome(sim.verdict, events, sim.conflictsAdded, sim.wrongAdded, sim.gapAdded, surfaced, reasons)
+    }
+
+    /**
+     * 候选事实入账（默认 UNKNOWN；要 CONFIRMED 必须过 766 七条检查，否则拒写）。
+     * 待审（UNKNOWN）进缺口队列，冲突（CONFLICT）进错题队列；两队列物理分本。
+     */
+    fun propose(wsRoot: File, record: LoopRecord, resolvedConflictIds: Set<String> = emptySet()): RecordWrite {
+        val ledger = LoopLedger(wsRoot)
+        val queues = LoopQueues(wsRoot)
+        val write = ledger.admit(record, resolvedConflictIds)
+        if (write !is RecordWrite.Admitted) return write
+        val ref = "ledger:" + LedgerFiles.RECORDS + "#" + record.id
+        val ev = record.evidence.ifEmpty { listOf(Evidence("ledger", ref)) }
+        val target = record.subject + "." + record.predicate
+        when (record.status) {
+            LoopStatus.UNKNOWN -> queues.addGap("cand:" + record.id, target, "候选待审：" + record.value, ref, ev, record.time)
+            LoopStatus.CONFLICT -> queues.addWrong("cand:" + record.id, target, "候选冲突：" + record.value, ref, ev, record.time)
+            LoopStatus.CONFIRMED -> Unit
+        }
+        return write
+    }
+
+    private data class SimOutcome(
+        val verdict: ConflictVerdict,
+        val conflictsAdded: Int,
+        val wrongAdded: Int,
+        val gapAdded: Int,
+        val eventsAdded: Int,
+    )
+
+    private fun recordRound(ledger: LoopLedger, nowMs: Long, sessionId: Long?, time: BItemp): Int {
+        val id = "ev:round:" + (sessionId ?: "-") + ":" + nowMs
+        if (ledger.events().any { it.id == id }) return 0
+        val ev = LoopEvent(
+            id = id,
+            kind = LoopEventKind.ROUND_SETTLED,
+            subject = "session",
+            summary = "收工落账（session=" + (sessionId ?: "-") + "）",
+            time = time,
+            evidence = listOf(Evidence("run", "run:session=" + (sessionId ?: "-") + "@" + nowMs)),
+            fields = mapOf("sessionId" to (sessionId?.toString() ?: "")),
+        )
+        return if (ledger.appendEvent(ev)) 1 else 0
+    }
+
+    private fun appendWorldEvent(ledger: LoopLedger, read: WorldStateRead, time: BItemp, nowMs: Long): Int {
+        val id = "ev:world:" + nowMs
+        if (ledger.events().any { it.id == id }) return 0
+        val sim = read.sim
+        val fields = LinkedHashMap<String, String>()
+        fields["activityGrades"] = read.activityGrades.joinToString(",")
+        fields["activityWindow"] = read.activityWindow
+        fields["activitySource"] = read.activitySource
+        fields["weightSource"] = read.weightMassSource
+        fields["weightVolume"] = read.weightVolume.joinToString(",")
+        fields["rankDirection"] = read.rankDirection
+        fields["simCode"] = sim?.code.orEmpty()
+        fields["simBeats"] = (sim?.beats ?: 0).toString()
+        fields["simCalled"] = (sim?.called ?: 0).toString()
+        fields["simConflicts"] = (sim?.conflicts?.size ?: 0).toString()
+        fields["simAbsent"] = (sim?.absent ?: 0).toString()
+        fields["simPending"] = (sim?.pending ?: 0).toString()
+        val summary = "世界状态只读：活动=" + read.activityGrades.joinToString("/").ifBlank { "无" } +
+            "｜重量=" + read.weightMassSource.ifBlank { "无" } +
+            "｜方向=" + read.rankDirection.ifBlank { "无" } +
+            "｜最近推演=" + (sim?.code ?: "无")
+        val ev = LoopEvent(
+            id = id,
+            kind = LoopEventKind.WORLD_STATE,
+            term = SchemaTerm.STATE,
+            subject = "world-state",
+            summary = summary,
+            time = time,
+            evidence = listOf(
+                Evidence("file", "file:app/src/main/java/com/example/zhengdao/baopu/worldmodel/WorldModel.kt", 215),
+                Evidence("file", "file:app/src/main/java/com/example/zhengdao/baopu/worldmodel/WorldModel.kt", 174),
+                Evidence("file", "file:app/src/main/java/com/example/zhengdao/baopu/worldmodel/WorldModel.kt", 181),
+            ),
+            fields = fields,
+        )
+        return if (ledger.appendEvent(ev)) 1 else 0
+    }
+
+    private fun recordSim(
+        ledger: LoopLedger,
+        queues: LoopQueues,
+        sim: WorldSimRuntime.SimReading?,
+        time: BItemp,
+        nowMs: Long,
+    ): SimOutcome {
+        val check = LoopConflictGate.fromSimTrace(sim, time)
+        var conflictsAdded = 0
+        var wrongAdded = 0
+        val known = ledger.conflicts().map { it.id }.toSet()
+        check.conflicts.forEach { c ->
+            if (c.id !in known && ledger.appendConflict(c)) conflictsAdded++
+            val added = queues.addWrong(
+                key = "conflict:" + c.id,
+                target = c.target,
+                summary = c.line(),
+                ref = "ledger:" + LedgerFiles.CONFLICTS + "#" + c.id,
+                evidence = c.beforeEvidence + c.nowEvidence,
+                time = time,
+            )
+            if (added) wrongAdded++
+        }
+        val verdictId = "ev:verdict:" + nowMs
+        var eventsAdded = 0
+        if (ledger.events().none { it.id == verdictId }) {
+            val ev = LoopEvent(
+                id = verdictId,
+                kind = LoopEventKind.CONFLICT,
+                subject = "world-sim",
+                summary = check.verdict.cn + "｜" + check.reason,
+                time = time,
+                evidence = listOf(Evidence("sim", "sim:verdict@" + nowMs)),
+            )
+            if (ledger.appendEvent(ev)) eventsAdded++
+        }
+        var gapAdded = 0
+        if (check.verdict == ConflictVerdict.UNKNOWN) {
+            val added = queues.addGap(
+                key = "sim:" + (sim?.code ?: "absent"),
+                target = "world-sim",
+                summary = check.reason,
+                ref = "ledger:" + LedgerFiles.EVENTS + "#" + verdictId,
+                evidence = listOf(Evidence("sim", "sim:absent@" + nowMs)),
+                time = time,
+            )
+            if (added) gapAdded++
+        }
+        return SimOutcome(check.verdict, conflictsAdded, wrongAdded, gapAdded, eventsAdded)
+    }
+
+    private fun recordEscalation(
+        ledger: LoopLedger,
+        reasons: List<EscalationThreshold>,
+        unresolved: Int,
+        time: BItemp,
+    ): Int {
+        val last = ledger.events().lastOrNull { it.kind == LoopEventKind.ESCALATION }?.fields?.get("thresholds").orEmpty()
+        val nowKey = reasons.joinToString(",") { it.name }
+        if (nowKey == last) return 0
+        if (nowKey.isEmpty() && last.isEmpty()) return 0
+        val summary = if (nowKey.isEmpty()) "上浮解除" else "上浮：" + reasons.joinToString("、") { it.cn }
+        val ev = LoopEvent(
+            id = "ev:esc:" + time.transactionTimeMs + ":" + nowKey.hashCode(),
+            kind = LoopEventKind.ESCALATION,
+            subject = "escalation",
+            summary = summary,
+            time = time,
+            evidence = listOf(Evidence("ledger", "ledger:" + LedgerFiles.CONFLICTS + "#unresolved=" + unresolved)),
+            fields = mapOf("thresholds" to nowKey, "unresolved" to unresolved.toString()),
+        )
+        return if (ledger.appendEvent(ev)) 1 else 0
+    }
+}
