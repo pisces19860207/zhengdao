@@ -8,6 +8,11 @@
 package com.example.zhengdao.baopu.loop
 
 import com.example.zhengdao.baopu.MemoryLayout
+import com.example.zhengdao.baopu.worldproto.ProtoStatus
+import com.example.zhengdao.baopu.worldproto.WorldEvidence
+import com.example.zhengdao.baopu.worldproto.WorldFact
+import com.example.zhengdao.baopu.worldproto.WorldProtoStore
+import com.example.zhengdao.baopu.worldproto.WorldTable
 import com.example.zhengdao.core.RunLog
 import java.io.File
 import org.json.JSONArray
@@ -17,11 +22,12 @@ import org.json.JSONObject
 internal object LedgerFiles {
     const val DIR = "智能闭环"
     const val EVENTS = "事件账.jsonl"
-    const val RECORDS = "候选账.jsonl"
+    const val RECORDS = "world_fact.jsonl"
     const val BELIEFS = "信念账.jsonl"
     const val CONFLICTS = "冲突账.jsonl"
     const val WRONG = "错题队列.jsonl"
     const val GAP = "缺口队列.jsonl"
+    const val REPLAY = "回放账.jsonl"
 
     fun dirOf(wsRoot: File): File = File(MemoryLayout.memoryDir(wsRoot), DIR)
 }
@@ -63,11 +69,18 @@ internal class LoopLedger(private val wsRoot: File) {
 
     val dir: File = LedgerFiles.dirOf(wsRoot)
 
-    fun fileOf(name: String): File = File(dir, name)
+    /** 769 只读原型：候选事实/证据/实体落三张表（world_entity / world_fact / world_evidence）。 */
+    val proto: WorldProtoStore = WorldProtoStore(wsRoot)
+
+    fun fileOf(name: String): File =
+        if (name == LedgerFiles.RECORDS) proto.tableFile(WorldTable.FACT) else File(dir, name)
 
     fun events(): List<LoopEvent> = readLines(LedgerFiles.EVENTS).mapNotNull(::parseEvent)
 
-    fun records(): List<LoopRecord> = readLines(LedgerFiles.RECORDS).mapNotNull(::parseRecord)
+    fun records(): List<LoopRecord> {
+        val evs = proto.evidence().associateBy { it.id }
+        return proto.facts().filter { it.origin == "ledger" }.map { toLoopRecord(it, evs) }
+    }
 
     fun beliefs(): List<BeliefRecord> = readLines(LedgerFiles.BELIEFS).mapNotNull(::parseBelief)
 
@@ -84,7 +97,13 @@ internal class LoopLedger(private val wsRoot: File) {
     fun admit(record: LoopRecord, resolvedConflictIds: Set<String> = emptySet()): RecordWrite {
         val bad = UnknownRules.check(record, resolvedConflictIds)
         if (record.status == LoopStatus.CONFIRMED && bad.isNotEmpty()) return RecordWrite.Rejected(bad)
-        return if (appendLine(LedgerFiles.RECORDS, recordToJson(record).toString())) {
+        val fact = toProtoFact(record)
+        val written = fact.evidenceIds.mapIndexedNotNull { idx, _ ->
+            val ev = record.evidence.getOrNull(idx)?.let { protoEvidenceOf(record, it, idx) }
+            ev?.takeIf { proto.importEvidence(it) }
+        }
+        if (written.size != fact.evidenceIds.size) return RecordWrite.WriteFailed(LedgerFiles.RECORDS)
+        return if (proto.importFact(fact)) {
             RecordWrite.Admitted(record.id)
         } else {
             RecordWrite.WriteFailed(LedgerFiles.RECORDS)
@@ -98,6 +117,79 @@ internal class LoopLedger(private val wsRoot: File) {
     @Synchronized
     fun appendConflict(conflict: ConflictRecord): Boolean =
         appendLine(LedgerFiles.CONFLICTS, conflictToJson(conflict).toString())
+
+    // ── 769 三张表映射（LoopRecord ↔ world_fact / world_evidence）─────────────────
+
+    private fun toProtoFact(r: LoopRecord): WorldFact = WorldFact(
+        id = r.id,
+        term = r.term.name,
+        subject = r.subject,
+        predicate = r.predicate,
+        value = r.value,
+        validFromMs = r.time.validTimeMs,
+        validToMs = null,
+        recordedAtMs = r.time.transactionTimeMs,
+        status = when (r.status) {
+            LoopStatus.UNKNOWN -> ProtoStatus.UNKNOWN
+            LoopStatus.CONFIRMED -> ProtoStatus.CONFIRMED
+            LoopStatus.CONFLICT -> ProtoStatus.CONFLICT
+        },
+        provenance = r.provenance.wire,
+        approvedByUser = r.approvedByUser,
+        requiresHumanApproval = r.requiresHumanApproval,
+        conflictsWithId = r.conflictsWithId,
+        supersededById = r.supersededById,
+        note = r.note,
+        evidenceIds = r.evidence.indices.map { "ev:${r.id}:$it" },
+        origin = "ledger",
+    )
+
+    private fun protoEvidenceOf(r: LoopRecord, ev: Evidence, idx: Int): WorldEvidence {
+        val parsed = LoopRefs.parse(ev.ref)
+        val doc: String
+        val line: Int
+        if (parsed != null && parsed.kind == RefKind.FILE) {
+            doc = parsed.target
+            line = if (ev.line > 0) ev.line else parsed.line
+        } else if (ev.kind == "file" && ev.ref.startsWith("file:")) {
+            val body = ev.ref.removePrefix("file:")
+            val cut = body.lastIndexOf(':')
+            val tail = if (cut > 0) body.substring(cut + 1).toIntOrNull() else null
+            doc = if (tail != null) body.substring(0, cut) else body
+            line = if (ev.line > 0) ev.line else (tail ?: 0)
+        } else {
+            doc = ev.ref
+            line = 0
+        }
+        return WorldEvidence("ev:${r.id}:$idx", r.id, doc, line, "", r.time.transactionTimeMs)
+    }
+
+    private fun toLoopRecord(f: WorldFact, evs: Map<String, WorldEvidence>): LoopRecord {
+        val term = SchemaTerm.entries.firstOrNull { it.name == f.term } ?: SchemaTerm.EVENT
+        val status = LoopStatus.entries.firstOrNull { it.wire == f.status.wire } ?: LoopStatus.UNKNOWN
+        val prov = Provenance.entries.firstOrNull { it.wire == f.provenance } ?: Provenance.LLM
+        val evidence = f.evidenceIds.mapNotNull { evs[it] }.map { e ->
+            val scheme = if (e.doc.substringBefore(':').contains('/')) null else LoopRefs.parse(e.doc)?.kind
+            if (scheme != null && scheme != RefKind.FILE) Evidence(scheme.wire, e.doc, 0, e.quote)
+            else Evidence("file", "file:" + e.doc, e.line, e.quote)
+        }
+        return LoopRecord(
+            id = f.id,
+            term = term,
+            subject = f.subject,
+            predicate = f.predicate,
+            value = f.value,
+            time = BItemp(f.validFromMs, f.recordedAtMs),
+            status = status,
+            provenance = prov,
+            evidence = evidence,
+            approvedByUser = f.approvedByUser,
+            requiresHumanApproval = f.requiresHumanApproval,
+            conflictsWithId = f.conflictsWithId,
+            supersededById = f.supersededById,
+            note = f.note,
+        )
+    }
 
     // ── 双时间查询（766 §二：两轴正交，分开可查）────────────────────────────────
 
@@ -162,31 +254,6 @@ internal class LoopLedger(private val wsRoot: File) {
             status = statusOf(o.optString("status")),
             evidence = evidenceFrom(o.optJSONArray("ev")),
             fields = fieldsFrom(o.optJSONObject("fields")),
-        )
-    }
-
-    private fun parseRecord(raw: String): LoopRecord? {
-        val o = runCatching { JSONObject(raw) }.getOrNull() ?: return null
-        val id = o.optString("id")
-        val term = SchemaTerm.entries.firstOrNull { it.name == o.optString("term") } ?: return null
-        val subject = o.optString("subject")
-        val predicate = o.optString("predicate")
-        if (id.isBlank() || subject.isBlank() || predicate.isBlank()) return null
-        return LoopRecord(
-            id = id,
-            term = term,
-            subject = subject,
-            predicate = predicate,
-            value = o.optString("value"),
-            time = BItemp(o.optLong("valid", 0L), o.optLong("tx", 0L)),
-            status = statusOf(o.optString("status")),
-            provenance = Provenance.entries.firstOrNull { it.wire == o.optString("prov") } ?: Provenance.LLM,
-            evidence = evidenceFrom(o.optJSONArray("ev")),
-            approvedByUser = o.optBoolean("user", false),
-            requiresHumanApproval = o.optBoolean("needUser", false),
-            conflictsWithId = o.optString("cw").ifBlank { null },
-            supersededById = o.optString("sup").ifBlank { null },
-            note = o.optString("note"),
         )
     }
 
@@ -263,24 +330,6 @@ internal class LoopLedger(private val wsRoot: File) {
                 .put("ev", evidenceToJson(e.evidence))
                 .put("fields", fields)
         }
-
-        fun recordToJson(r: LoopRecord): JSONObject = JSONObject()
-            .put("v", 1)
-            .put("id", r.id)
-            .put("term", r.term.name)
-            .put("subject", r.subject)
-            .put("predicate", r.predicate)
-            .put("value", r.value)
-            .put("valid", r.time.validTimeMs)
-            .put("tx", r.time.transactionTimeMs)
-            .put("status", r.status.wire)
-            .put("prov", r.provenance.wire)
-            .put("ev", evidenceToJson(r.evidence))
-            .put("user", r.approvedByUser)
-            .put("needUser", r.requiresHumanApproval)
-            .put("cw", r.conflictsWithId.orEmpty())
-            .put("sup", r.supersededById.orEmpty())
-            .put("note", r.note)
 
         fun beliefToJson(b: BeliefRecord): JSONObject = JSONObject()
             .put("v", 1)

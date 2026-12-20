@@ -1,0 +1,94 @@
+// 独立开发声明：本文件为本项目原创，不含对第三方源码的拷贝。
+//
+// 第七百七十六批 · 智能闭环段C · 唯一 grader＝786 叙事评测集判分器（禁模型自评）。
+// 只认 786 grade.py 产出的 narrative-eval-report/1：schema/真值分布/分母/分子逐一核对，
+// 解析不出来就没有分数；不接受任何「模型自评」「感觉不错」式的输入口。
+package com.example.zhengdao.baopu.loop.evo
+
+import java.io.File
+import org.json.JSONObject
+
+internal enum class GraderAuthority(val wire: String, val cn: String) {
+    NARRATIVE_786("786-narrative-eval", "786 叙事评测集判分器"),
+}
+
+/** 786 判分读数（私有构造：只能由 [parseReport] 从 786 报告产出）。 */
+internal data class Narrative786Score private constructor(
+    val accuracy: Double,
+    val hallucinationRate: Double,
+    val truthSha256: String,
+    val validItems: Int,
+) {
+    val authority: GraderAuthority get() = GraderAuthority.NARRATIVE_786
+
+    companion object {
+        private const val SCHEMA = "narrative-eval-report/1"
+        private const val TOTAL = 100
+        private const val UNKNOWN_TOTAL = 18
+
+        /** 从 786 grade.py 的 eval-report.json 解析；不合格返回 null（不猜、不补）。 */
+        fun parseReport(json: String, expectedTruthSha256: String? = null): Narrative786Score? {
+            val o = runCatching { JSONObject(json) }.getOrNull() ?: return null
+            if (o.optString("schema") != SCHEMA) return null
+            val sha = truthShaOf(o, expectedTruthSha256) ?: return null
+            val metrics = o.optJSONObject("metrics") ?: return null
+            val accuracy = rateOf(metrics.optJSONObject("overall_accuracy"), TOTAL) ?: return null
+            val hallucination = rateOf(metrics.optJSONObject("hallucination_rate"), UNKNOWN_TOTAL) ?: return null
+            val valid = o.optJSONObject("input")?.optInt("valid", -1) ?: -1
+            if (valid !in 0..TOTAL) return null
+            return Narrative786Score(accuracy, hallucination, sha, valid)
+        }
+
+        private fun truthShaOf(o: JSONObject, expected: String?): String? {
+            val truth = o.optJSONObject("truth") ?: return null
+            if (truth.optInt("total", -1) != TOTAL) return null
+            val counts = truth.optJSONObject("counts") ?: return null
+            if (!countsOk(counts)) return null
+            val sha = truth.optString("sha256")
+            if (sha.length != 64) return null
+            if (expected != null && !sha.equals(expected, ignoreCase = true)) return null
+            return sha.lowercase()
+        }
+
+        private fun countsOk(counts: JSONObject): Boolean =
+            counts.optInt("支持", -1) == 40 && counts.optInt("矛盾", -1) == 42 && counts.optInt("未知", -1) == UNKNOWN_TOTAL
+
+        fun parseReportFile(file: File, expectedTruthSha256: String? = null): Narrative786Score? =
+            runCatching { parseReport(file.readText(Charsets.UTF_8), expectedTruthSha256) }.getOrNull()
+
+        private fun rateOf(m: JSONObject?, denominator: Int): Double? {
+            if (m == null) return null
+            val n = m.optInt("numerator", -1)
+            val d = m.optInt("denominator", -1)
+            val rate = m.optDouble("rate", Double.NaN)
+            if (n < 0 || d != denominator || rate.isNaN()) return null
+            val expect = n.toDouble() / d.toDouble()
+            if (kotlin.math.abs(expect - rate) > 0.0001) return null
+            return rate
+        }
+    }
+}
+
+/** 改前/改后都必须出自 786 判分器，同一真值集。 */
+internal data class EvoEvalProof(val baseline: Narrative786Score, val candidate: Narrative786Score)
+
+internal enum class EvoEvalFail(val why: String) {
+    NO_PROOF("没有 786 判分读数"),
+    TRUTH_SHA_MISMATCH("改前改后不是同一份 786 真值集"),
+    HALLUCINATION_REGRESSION("幻觉率变差"),
+    ACCURACY_REGRESSION("总体准确率下降"),
+}
+
+internal object EvoEvalGate {
+
+    fun failures(proof: EvoEvalProof?): List<EvoEvalFail> {
+        if (proof == null) return listOf(EvoEvalFail.NO_PROOF)
+        val out = ArrayList<EvoEvalFail>()
+        if (proof.baseline.truthSha256 != proof.candidate.truthSha256) out += EvoEvalFail.TRUTH_SHA_MISMATCH
+        if (proof.candidate.hallucinationRate > proof.baseline.hallucinationRate + 1e-9) out += EvoEvalFail.HALLUCINATION_REGRESSION
+        if (proof.candidate.accuracy < proof.baseline.accuracy - 1e-9) out += EvoEvalFail.ACCURACY_REGRESSION
+        return out
+    }
+
+    fun passed(proof: EvoEvalProof?): Boolean = failures(proof).isEmpty()
+}

@@ -1,0 +1,197 @@
+// 独立开发声明：本文件为本项目原创，不含对第三方源码的拷贝。
+//
+// 第七百七十六批 · 智能闭环段C · 提案编排（后台、零新增入口）：
+// 闸门（仅参数/一档/反例/786）→ 左右相双审（任一否即停）→ 人批（显式用户动作）→ 生效参数；
+// 上浮只走既有两个边界：治理中心只读详情＋决策中心（.conflicts.jsonl 既有通道）。
+package com.example.zhengdao.baopu.loop.evo
+
+import com.example.zhengdao.baopu.MemoryLayout
+import com.example.zhengdao.baopu.agent.OpinionConflicts
+import com.example.zhengdao.baopu.agent.OpinionWiring
+import com.example.zhengdao.baopu.inspect.OpinionConflict
+import com.example.zhengdao.baopu.inspect.OpinionConflictSide
+import com.example.zhengdao.baopu.inspect.Severity
+import com.example.zhengdao.baopu.inspect.Source
+import com.example.zhengdao.baopu.loop.BItemp
+import com.example.zhengdao.baopu.loop.EscalationThreshold
+import com.example.zhengdao.baopu.loop.LedgerFiles
+import com.example.zhengdao.baopu.loop.LoopEscalation
+import com.example.zhengdao.baopu.loop.LoopEvent
+import com.example.zhengdao.baopu.loop.LoopEventKind
+import com.example.zhengdao.baopu.loop.LoopLedger
+import com.example.zhengdao.baopu.loop.LoopTally
+import java.io.File
+
+internal data class EvoSubmitResult(
+    val status: EvoProposalStatus,
+    val review: ReviewOutcome,
+    val violations: List<EvoViolation>,
+    val escalations: List<EscalationThreshold>,
+    val surfaced: Int,
+)
+
+internal data class EvoApproveResult(val approved: Boolean, val reminder: String?, val surfaced: Int = 0)
+
+/** 治理中心只读摘要（不含任何可点击入口）。 */
+internal object EvoGovernance {
+    fun summary(wsRoot: File): String {
+        val ledger = EvoLedger(wsRoot)
+        val pending = ledger.proposals().count { it.status == EvoProposalStatus.PENDING_HUMAN }
+        val flags = ledger.approvals().map { it.approved }
+        val limit = ledger.effectiveValue(EvoParamKey.FIVE_APPROVALS_N).toInt()
+        val tail = flags.reversed().takeWhile { it }.size
+        val warn = if (LeniencyReminder.of(flags, limit) != null) "需提醒" else "正常"
+        return "待批 $pending · 连续全批 $tail/$limit（$warn）"
+    }
+}
+
+internal object EvoService {
+
+    /** 提交一条提案：硬闸不过 → BLOCKED；双审任一否 → VETOED 并上浮；都过 → PENDING_HUMAN。 */
+    fun submit(
+        wsRoot: File,
+        proposal: EvoProposal,
+        left: ChancellorVote,
+        right: ChancellorVote,
+        checkedCounterexampleIds: List<String>,
+        nowMs: Long,
+    ): EvoSubmitResult {
+        val ledger = EvoLedger(wsRoot)
+        val bad = EvoGuard.violations(proposal)
+        if (bad.isNotEmpty()) {
+            save(ledger, proposal, EvoProposalStatus.BLOCKED, false, nowMs)
+            return EvoSubmitResult(EvoProposalStatus.BLOCKED, ReviewOutcome.INVALID_COUNTEREXAMPLE, bad, emptyList(), 0)
+        }
+        val outcome = EvoDualReview.decide(proposal, left, right, checkedCounterexampleIds)
+        ledger.appendReview(EvoReviewRecord(proposal.id, left, right, checkedCounterexampleIds, outcome, nowMs))
+        return when (outcome) {
+            ReviewOutcome.PASS_TO_HUMAN -> passToHuman(ledger, proposal, nowMs)
+            ReviewOutcome.STOPPED_VETO -> vetoed(ledger, wsRoot, proposal, left, right, nowMs)
+            ReviewOutcome.INVALID_COUNTEREXAMPLE -> {
+                save(ledger, proposal, EvoProposalStatus.BLOCKED, true, nowMs)
+                EvoSubmitResult(EvoProposalStatus.BLOCKED, outcome, listOf(EvoViolation.NO_COUNTEREXAMPLE), emptyList(), 0)
+            }
+        }
+    }
+
+    /** 人批（只允许对 PENDING_HUMAN 生效）；批准后写生效参数，并检查是否连续全批需放水提醒。 */
+    fun approveByUser(wsRoot: File, proposalId: String, nowMs: Long): EvoApproveResult {
+        val ledger = EvoLedger(wsRoot)
+        val stored = ledger.proposals().lastOrNull { it.id == proposalId && it.status == EvoProposalStatus.PENDING_HUMAN }
+            ?: return EvoApproveResult(false, null)
+        if (stored.changes.size != 1 || stored.counterexamples.isEmpty() || !stored.evalPassed ||
+            stored.graderWire != GraderAuthority.NARRATIVE_786.wire
+        ) {
+            return EvoApproveResult(false, null)
+        }
+        val change = stored.changes.single()
+        ledger.appendApproval(EvoApprovalRecord(proposalId, true, nowMs))
+        ledger.appendProposal(stored.copy(status = EvoProposalStatus.APPROVED, atMs = nowMs))
+        ledger.appendEffective(EffectiveParam(change.param, change.fromValue(), change.toValue(), proposalId, nowMs))
+        val limit = ledger.effectiveValue(EvoParamKey.FIVE_APPROVALS_N).toInt()
+        val reminder = LeniencyReminder.of(ledger.approvals().map { it.approved }, limit)
+        val surfaced = if (reminder != null) surfaceLeniency(wsRoot, proposalId, nowMs, reminder) else 0
+        return EvoApproveResult(true, reminder, surfaced)
+    }
+
+    /** 人驳：PENDING_HUMAN → REJECTED；不写生效参数。 */
+    fun rejectByUser(wsRoot: File, proposalId: String, nowMs: Long): Boolean {
+        val ledger = EvoLedger(wsRoot)
+        val stored = ledger.proposals().lastOrNull { it.id == proposalId && it.status == EvoProposalStatus.PENDING_HUMAN }
+            ?: return false
+        ledger.appendApproval(EvoApprovalRecord(proposalId, false, nowMs))
+        ledger.appendProposal(stored.copy(status = EvoProposalStatus.REJECTED, atMs = nowMs))
+        return true
+    }
+
+    fun effectiveValue(wsRoot: File, key: EvoParamKey): Double = EvoLedger(wsRoot).effectiveValue(key)
+
+    fun consecutiveApprovals(wsRoot: File): Int =
+        EvoLedger(wsRoot).approvals().reversed().takeWhile { it.approved }.size
+
+    private fun passToHuman(ledger: EvoLedger, proposal: EvoProposal, nowMs: Long): EvoSubmitResult {
+        save(ledger, proposal, EvoProposalStatus.PENDING_HUMAN, true, nowMs)
+        return EvoSubmitResult(EvoProposalStatus.PENDING_HUMAN, ReviewOutcome.PASS_TO_HUMAN, emptyList(), emptyList(), 0)
+    }
+
+    private fun vetoed(
+        ledger: EvoLedger,
+        wsRoot: File,
+        proposal: EvoProposal,
+        left: ChancellorVote,
+        right: ChancellorVote,
+        nowMs: Long,
+    ): EvoSubmitResult {
+        save(ledger, proposal, EvoProposalStatus.VETOED, true, nowMs)
+        val escalations = LoopEscalation.evaluate(LoopTally(0, 0, 0, dualVeto = true))
+        val surfaced = surface(
+            wsRoot, "evo:veto:${proposal.id}", "左相：${left.cn}", "右相：${right.cn}",
+            listOf("ledger:${EvoFiles.REVIEWS}#${proposal.id}"), "DUAL_VETO", nowMs,
+        )
+        return EvoSubmitResult(EvoProposalStatus.VETOED, ReviewOutcome.STOPPED_VETO, emptyList(), escalations, surfaced)
+    }
+
+    private fun save(
+        ledger: EvoLedger,
+        proposal: EvoProposal,
+        status: EvoProposalStatus,
+        passed: Boolean,
+        nowMs: Long,
+    ) {
+        ledger.appendProposal(
+            StoredEvoProposal(
+                id = proposal.id,
+                changes = proposal.changes,
+                counterexamples = proposal.counterexamples,
+                status = status,
+                atMs = nowMs,
+                evalPassed = passed && EvoEvalGate.passed(proposal.evaluation),
+                graderWire = GraderAuthority.NARRATIVE_786.wire,
+            ),
+        )
+    }
+
+    private fun surfaceLeniency(wsRoot: File, proposalId: String, nowMs: Long, reminder: String): Int = surface(
+        wsRoot, "evo:leniency:$proposalId", reminder, "请复核反例与影响面",
+        listOf("ledger:${EvoFiles.APPROVALS}#$proposalId"), "FIVE_APPROVALS", nowMs,
+    )
+
+    private fun surface(
+        wsRoot: File,
+        eventKey: String,
+        aGist: String,
+        bGist: String,
+        evidence: List<String>,
+        threshold: String,
+        nowMs: Long,
+    ): Int {
+        recordEscalationEvent(wsRoot, eventKey, threshold, evidence, nowMs)
+        return runCatching {
+            val products = MemoryLayout.productsDir(wsRoot)
+            val existing = OpinionConflicts.readAll(products).any { it.eventKey == eventKey }
+            if (existing) return@runCatching 0
+            val oc = OpinionConflict(
+                eventKey = eventKey,
+                a = OpinionConflictSide(aGist, Severity.MAJOR, Source.AUDIT),
+                b = OpinionConflictSide(bGist, Severity.MAJOR, Source.PATROL),
+                at = nowMs,
+                evidence = evidence + "loop:$eventKey",
+            )
+            OpinionWiring.recordConflicts(listOf(oc), nowMs)
+        }.getOrDefault(0)
+    }
+
+    private fun recordEscalationEvent(wsRoot: File, eventKey: String, threshold: String, evidence: List<String>, nowMs: Long) {
+        val ledger = LoopLedger(wsRoot)
+        val id = "ev:evo-esc:$eventKey"
+        if (ledger.events().any { it.id == id }) return
+        ledger.appendEvent(
+            LoopEvent(
+                id = id, kind = LoopEventKind.ESCALATION, subject = "evo",
+                summary = "上浮：$threshold", time = BItemp(nowMs, nowMs),
+                evidence = evidence.map { com.example.zhengdao.baopu.loop.Evidence("ledger", it) },
+                fields = mapOf("thresholds" to threshold),
+            ),
+        )
+    }
+}

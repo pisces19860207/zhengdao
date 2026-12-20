@@ -1,0 +1,57 @@
+// 独立开发声明：本文件为本项目原创，不含对第三方源码的拷贝。
+//
+// 第七百七十六批 · 智能闭环段C · 自进化硬闸：
+// 仅参数与阈值、一次只改一件、幅度≤一档、必带反例、786 唯一 grader、判据结构/拓扑不可表达。
+package com.example.zhengdao.baopu.loop.evo
+
+internal enum class EvoViolation(val code: String, val why: String) {
+    TOO_MANY_CHANGES("EVO-1", "一次只改一件"),
+    NO_CHANGE("EVO-2", "没有实际改动"),
+    STEP_TOO_LARGE("EVO-3", "幅度超过一档"),
+    NO_COUNTEREXAMPLE("EVO-4", "必带反例"),
+    STRUCTURE_OR_TOPOLOGY_CHANGE("EVO-5", "只许改参数与阈值；判据结构与拓扑永不自改"),
+    GRADER_NOT_786("EVO-6", "唯一 grader 是 786 评测集，禁模型自评"),
+    NO_EVAL_PROOF("EVO-7", "缺 786 判分读数"),
+    EVAL_REGRESSION("EVO-8", "786 判分回退（幻觉升或准确率降）"),
+    INVALID_VALUE("EVO-9", "参数值不在档位梯上"),
+}
+
+internal object EvoGuard {
+
+    fun violations(proposal: EvoProposal, graderWire: String = GraderAuthority.NARRATIVE_786.wire): List<EvoViolation> {
+        val out = ArrayList<EvoViolation>()
+        when {
+            proposal.changes.size > 1 -> out += EvoViolation.TOO_MANY_CHANGES
+            proposal.changes.isEmpty() -> out += EvoViolation.NO_CHANGE
+        }
+        proposal.changes.forEach { c ->
+            if (c.steps() > 1) out += EvoViolation.STEP_TOO_LARGE
+            if (c.steps() == 0) out += EvoViolation.NO_CHANGE
+        }
+        if (proposal.counterexamples.isEmpty()) out += EvoViolation.NO_COUNTEREXAMPLE
+        if (graderWire != GraderAuthority.NARRATIVE_786.wire) out += EvoViolation.GRADER_NOT_786
+        when {
+            proposal.evaluation == null -> out += EvoViolation.NO_EVAL_PROOF
+            !EvoEvalGate.passed(proposal.evaluation) -> out += EvoViolation.EVAL_REGRESSION
+        }
+        return out.distinct()
+    }
+
+    /** 配置补丁入口：只认参数键；出现判据/拓扑/结构类键直接红。 */
+    fun patchViolations(patch: Map<String, String>): List<EvoViolation> {
+        val out = ArrayList<EvoViolation>()
+        if (patch.isEmpty()) out += EvoViolation.NO_CHANGE
+        if (patch.size > 1) out += EvoViolation.TOO_MANY_CHANGES
+        patch.forEach { (key, raw) ->
+            val p = EvoParamRegistry.byWire(key)
+            if (p == null) {
+                out += EvoViolation.STRUCTURE_OR_TOPOLOGY_CHANGE
+            } else {
+                val spec = EvoParamRegistry.spec(p)
+                val v = raw.toDoubleOrNull()
+                if (v == null || spec.ladder.none { kotlin.math.abs(it - v) < 1e-9 }) out += EvoViolation.INVALID_VALUE
+            }
+        }
+        return out.distinct()
+    }
+}

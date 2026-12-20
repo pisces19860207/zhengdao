@@ -7,6 +7,8 @@
 package com.example.zhengdao.baopu.loop
 
 import com.example.zhengdao.baopu.agent.RoyalDecisionLedger
+import com.example.zhengdao.baopu.loop.evo.EvoGovernance
+import com.example.zhengdao.baopu.loop.reflect.ReflectLedger
 import java.io.File
 import java.time.Instant
 import java.time.ZoneId
@@ -32,10 +34,15 @@ internal object LoopGovernance {
         val lastMs = events.maxOf { it.time.transactionTimeMs }
         val clock = HHMM.format(Instant.ofEpochMilli(lastMs).atZone(ZoneId.systemDefault()))
         val gate = if (reasons.isEmpty()) "未触发" else reasons.joinToString("、") { it.cn }
+        val proto = ledger.proto
+        val refl = ReflectLedger(wsRoot).records().size
+        val evo = runCatching { EvoGovernance.summary(wsRoot) }.getOrDefault("待批 0")
         return "事件 " + events.size + "（最近入账 " + clock + "：" + events.last().summary + "）" +
             "｜候选 " + tally.candidatesTotal + "（待审 " + tally.candidatesUnknown + " · " + ratioPct + "%）" +
             "｜未消解冲突 " + tally.unresolvedConflicts +
             " · 错题 " + queues.wrong().size + " · 缺口 " + queues.gap().size +
-            "｜上浮门槛：" + gate
+            "｜上浮门槛：" + gate +
+            "｜世界账 实体" + proto.entities().size + "·事实" + proto.facts().size + "·证据" + proto.evidence().size +
+            "｜回放 " + refl + "｜" + evo
     }
 }

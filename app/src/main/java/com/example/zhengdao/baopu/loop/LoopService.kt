@@ -3,15 +3,19 @@
 // 第七百七十六批 · 智能闭环段A · 收工入账编排（后台旁路，不参与 ran 计数，零新增入口）。
 //
 // 输入只有三样：工作区根、本轮时刻、会话号；世界状态默认经 [LoopWorldState] 只读。
-// 输出全部落 <工作区>/记忆/智能闭环/ 的账本与两队列，外加（未消解冲突 ≥1 时）
-// 经 537 既有通道把冲突送进决策中心「御案·冲突组」。本文件不做推演、不写正式事实、
-// 不做自进化、不改判据/拓扑（段B/C 不碰）。
+// 输出全部落 <工作区>/记忆/智能闭环/ 的账本与两队列；世界状态/判定/冲突/候选投影进
+// 769 三张表（world_entity / world_fact / world_evidence）；另有段B 回放账一行。
+// 未消解冲突 ≥1 时经 537 既有通道把冲突送进决策中心「御案·冲突组」。
+// 本文件不做推演、不写正式确认、不改判据/拓扑；段C 的提案/双审/人批在 loop.evo 子包。
 package com.example.zhengdao.baopu.loop
 
 import com.example.zhengdao.baopu.MemoryLayout
 import com.example.zhengdao.baopu.agent.OpinionWiring
 import com.example.zhengdao.baopu.agent.RoyalDecisionLedger
 import com.example.zhengdao.baopu.inspect.OpinionConflict
+import com.example.zhengdao.baopu.loop.evo.EvoLedger
+import com.example.zhengdao.baopu.loop.evo.EvoParamKey
+import com.example.zhengdao.baopu.loop.reflect.ReflectionService
 import com.example.zhengdao.baopu.worldmodel.WorldSimRuntime
 import java.io.File
 
@@ -24,6 +28,7 @@ internal data class SettleOutcome(
     val gapAdded: Int,
     val surfaced: Int,
     val escalation: List<EscalationThreshold>,
+    val replaysAdded: Int = 0,
 )
 
 /** 智能闭环段A 的全部生产动作都从这两个函数进出（收工入账 / 候选提议）。 */
@@ -46,16 +51,24 @@ internal object LoopService {
         if (read != null) events += appendWorldEvent(ledger, read, time, nowMs)
         val sim = recordSim(ledger, queues, read?.sim, time, nowMs)
         events += sim.eventsAdded
+        val replay = runCatching {
+            ReflectionService.replayAndRecord(wsRoot, ReflectionService.simVerdictTrace(nowMs, sim.check, time), nowMs)
+        }.isSuccess
         val conflicts = ledger.conflicts()
         val decisions = RoyalDecisionLedger.replay()
         val unresolved = LoopEscalation.unresolved(conflicts, decisions)
         val tally = LoopEscalation.tallyOf(ledger, decisions)
-        val reasons = LoopEscalation.evaluate(tally)
+        val reasonLimit = runCatching { EvoLedger(wsRoot).effectiveValue(EvoParamKey.UNKNOWN_RATIO_LIMIT) }
+            .getOrDefault(LoopEscalation.UNKNOWN_RATIO_LIMIT)
+        val reasons = LoopEscalation.evaluate(tally, reasonLimit)
         val surfaced = runCatching {
             LoopEscalation.surfaceUnresolved(unresolved, productsDir, nowMs, surface)
         }.getOrDefault(0)
         events += recordEscalation(ledger, reasons, unresolved.size, time)
-        return SettleOutcome(sim.verdict, events, sim.conflictsAdded, sim.wrongAdded, sim.gapAdded, surfaced, reasons)
+        return SettleOutcome(
+            sim.verdict, events, sim.conflictsAdded, sim.wrongAdded, sim.gapAdded, surfaced, reasons,
+            if (replay) 1 else 0,
+        )
     }
 
     /**
@@ -79,6 +92,7 @@ internal object LoopService {
     }
 
     private data class SimOutcome(
+        val check: ConflictCheck,
         val verdict: ConflictVerdict,
         val conflictsAdded: Int,
         val wrongAdded: Int,
@@ -118,6 +132,7 @@ internal object LoopService {
         fields["simConflicts"] = (sim?.conflicts?.size ?: 0).toString()
         fields["simAbsent"] = (sim?.absent ?: 0).toString()
         fields["simPending"] = (sim?.pending ?: 0).toString()
+        fields["protoFacts"] = LoopWorldProto.recordWorldState(ledger, read, time).joinToString(",")
         val summary = "世界状态只读：活动=" + read.activityGrades.joinToString("/").ifBlank { "无" } +
             "｜重量=" + read.weightMassSource.ifBlank { "无" } +
             "｜方向=" + read.rankDirection.ifBlank { "无" } +
@@ -152,16 +167,18 @@ internal object LoopService {
         val known = ledger.conflicts().map { it.id }.toSet()
         check.conflicts.forEach { c ->
             if (c.id !in known && ledger.appendConflict(c)) conflictsAdded++
+            val factId = LoopWorldProto.recordConflict(ledger, c, time)
             val added = queues.addWrong(
                 key = "conflict:" + c.id,
                 target = c.target,
                 summary = c.line(),
-                ref = "ledger:" + LedgerFiles.CONFLICTS + "#" + c.id,
+                ref = "ledger:" + LedgerFiles.RECORDS + "#" + factId,
                 evidence = c.beforeEvidence + c.nowEvidence,
                 time = time,
             )
             if (added) wrongAdded++
         }
+        val verdictFact = LoopWorldProto.recordVerdict(ledger, nowMs, check, time)
         val verdictId = "ev:verdict:" + nowMs
         var eventsAdded = 0
         if (ledger.events().none { it.id == verdictId }) {
@@ -181,13 +198,13 @@ internal object LoopService {
                 key = "sim:" + (sim?.code ?: "absent"),
                 target = "world-sim",
                 summary = check.reason,
-                ref = "ledger:" + LedgerFiles.EVENTS + "#" + verdictId,
+                ref = "ledger:" + LedgerFiles.RECORDS + "#" + verdictFact,
                 evidence = listOf(Evidence("sim", "sim:absent@" + nowMs)),
                 time = time,
             )
             if (added) gapAdded++
         }
-        return SimOutcome(check.verdict, conflictsAdded, wrongAdded, gapAdded, eventsAdded)
+        return SimOutcome(check, check.verdict, conflictsAdded, wrongAdded, gapAdded, eventsAdded)
     }
 
     private fun recordEscalation(

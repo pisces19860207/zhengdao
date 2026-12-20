@@ -3,10 +3,10 @@
 // 第七百七十六批 · 智能闭环段A · 上浮门槛与决策中心通道。
 //
 // 入口纪律（用户 2026-11-21）：默认零新增入口、后台跑；只在「治理中心（只读详情）· 决策中心
-// （需人拍板）· 错误卡」上浮。五条门槛（本段只评前两条，后三条属段C，本段不开判）：
-//   · CONFLICT 未消解 ≥ 1 条          —— 段A（本文件 evaluate 实现）
-//   · UNKNOWN 占比 > 20%              —— 段A（本文件 evaluate 实现）
-//   · 左右相任一否决 / 预算超限 / 连续 5 次全批 —— 段C（只在此登记，本段不判、不实现）
+// （需人拍板）· 错误卡」上浮。五条门槛（段A 评前两条，段C 评后三条）：
+//   · CONFLICT 未消解 ≥ 1 条          —— 段A
+//   · UNKNOWN 占比 > 阈值（默认 20%）  —— 段A
+//   · 左右相任一否决 / 预算超限 / 连续 5 次全批 —— 段C（由双审/人批账现算后传入 tally）
 //
 // 决策中心不另造卡面：未消解冲突拟成 537 冲突组既有形态，经既有通道落 .conflicts.jsonl；
 // 裁定落 御批.jsonl（RoyalDecisionLedger）后自动算出「已消解」，只批/只驳算消解，搁置不算。
@@ -37,6 +37,9 @@ internal data class LoopTally(
     val unresolvedConflicts: Int,
     val candidatesTotal: Int,
     val candidatesUnknown: Int,
+    val dualVeto: Boolean = false,
+    val budgetExceeded: Boolean = false,
+    val consecutiveFullApprovals: Int = 0,
 )
 
 /** 上浮判定与决策中心通道（只读账本，只往既有 .conflicts.jsonl 追加）。 */
@@ -48,13 +51,16 @@ internal object LoopEscalation {
     fun unknownRatio(tally: LoopTally): Double =
         if (tally.candidatesTotal <= 0) 0.0 else tally.candidatesUnknown.toDouble() / tally.candidatesTotal
 
-    /** 段A 只评两条：CONFLICT 未消解 ≥1、UNKNOWN >20%；无问题返回空表（不弹卡）。 */
-    fun evaluate(tally: LoopTally): List<EscalationThreshold> {
-        val out = ArrayList<EscalationThreshold>(2)
+    /** 五条门槛一起评（阈值可被段C 人批后的生效参数替换；无问题返回空表＝不弹卡）。 */
+    fun evaluate(tally: LoopTally, unknownLimit: Double = UNKNOWN_RATIO_LIMIT): List<EscalationThreshold> {
+        val out = ArrayList<EscalationThreshold>(5)
         if (tally.unresolvedConflicts >= 1) out += EscalationThreshold.CONFLICT_UNRESOLVED
-        if (tally.candidatesTotal > 0 && unknownRatio(tally) > UNKNOWN_RATIO_LIMIT) {
+        if (tally.candidatesTotal > 0 && unknownRatio(tally) > unknownLimit) {
             out += EscalationThreshold.UNKNOWN_OVER_RATIO
         }
+        if (tally.dualVeto) out += EscalationThreshold.DUAL_VETO
+        if (tally.budgetExceeded) out += EscalationThreshold.BUDGET_EXCEEDED
+        if (tally.consecutiveFullApprovals >= 5) out += EscalationThreshold.FIVE_APPROVALS
         return out
     }
 
