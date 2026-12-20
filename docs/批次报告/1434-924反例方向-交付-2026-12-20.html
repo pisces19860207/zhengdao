@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>交付报告</title><style>
+:root{--fg:#1a1a1a;--muted:#5b6470;--bg:#ffffff;--line:#e3e7ec;--accent:#0b63c5;
+--code-bg:#f5f7fa;--warn-bg:#fff8e6;--warn-line:#e6b445;--ok:#177245;--bad:#b3261e;}
+*{box-sizing:border-box}
+body{margin:0;padding:0;background:#eef1f5;color:var(--fg);
+font:15px/1.75 -apple-system,"Segoe UI","Noto Sans SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:1040px;margin:0 auto;background:var(--bg);padding:48px 56px 72px;
+box-shadow:0 1px 3px rgba(16,24,40,.08),0 12px 32px rgba(16,24,40,.06)}
+h1{font-size:27px;line-height:1.35;margin:0 0 18px;padding-bottom:14px;border-bottom:3px solid var(--accent)}
+h2{font-size:21px;margin:38px 0 14px;padding-left:11px;border-left:4px solid var(--accent)}
+h3{font-size:17px;margin:26px 0 10px;color:#243447}
+h4{font-size:15px;margin:20px 0 8px}
+p{margin:10px 0}
+hr{border:0;border-top:1px solid var(--line);margin:34px 0}
+a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(11,99,197,.3)}
+code{font-family:"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace;font-size:13px;
+background:var(--code-bg);border:1px solid var(--line);border-radius:4px;padding:1px 5px}
+pre{background:#0f1720;color:#dbe4ee;padding:16px 18px;border-radius:8px;overflow:auto;
+font-size:12.5px;line-height:1.6;margin:14px 0}
+pre code{background:none;border:0;padding:0;color:inherit;font-size:inherit}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:13.5px}
+th,td{border:1px solid var(--line);padding:8px 11px;text-align:left;vertical-align:top}
+th{background:#f2f5f9;font-weight:600;white-space:nowrap}
+tbody tr:nth-child(even){background:#fbfcfd}
+blockquote{margin:16px 0;padding:12px 16px;background:var(--warn-bg);
+border-left:4px solid var(--warn-line);border-radius:0 6px 6px 0}
+blockquote p{margin:6px 0}
+ul,ol{margin:10px 0;padding-left:26px}
+li{margin:5px 0}
+del{color:var(--muted)}
+.meta{color:var(--muted);font-size:13.5px}
+@media print{body{background:#fff}.wrap{box-shadow:none;max-width:none;padding:0}}
+</style></head><body><div class="wrap"><p>DONE · 1434 · 924 massNotFromVolume() 反例方向修复——把判据从「体积不同且质量不同」翻正为「同体积、不同质量」，这才是能证伪「质量是体积确定函数」的反例；旧方向把最重要的反例判成不成立；补 R1/R2/R3 三组对照＋变异实测；924 其它件/表与体积→质量→坠感既有边界零改动</p>
+<h1>1434 交付 · 924 massNotFromVolume() 反例方向错（P1）</h1>
+<blockquote><p>分支 <code>feat/mass-not-from-volume</code>｜树 <code>wt-1434</code>｜基线 <code>origin/main 2499162b5</code>（开工与交付前各 fetch 一次，均 0/0，main 未前进）｜本地提交见文末（未推未合并） 由来：ChatGPT 2026-12-20 审计 main <code>8dd78afc1</code> →「P1 · 建议优先返修：924 <code>massNotFromVolume()</code> 的反例判定方向错了」，总管复核属实。 证据等级：① 真跑（Gradle 定向单测 45/45、detekt 报告＋硬墙、水位、1 刀变异）／② <code>文件:行</code>／③ 逻辑与设计说明。</p></blockquote>
+<h2>一、结论一句话</h2>
+<p><code>massNotFromVolume(a,b)</code>（<code>WeightMassChecks.kt:63</code>）的判定条件由 <code>a.volumeTier != b.volumeTier &amp;&amp; a.massTier != b.massTier</code> 翻正为 <code>a.volumeTier == b.volumeTier &amp;&amp; a.massTier != b.massTier</code>，并保留四件非 null 检查。<strong>证伪逻辑</strong>：若质量是体积的确定函数 <code>M=f(V)</code>，则 <code>V1=V2</code> 必 <code>M1=M2</code>；出现「同体积、不同质量」才真正推翻该命题；「体积不同、质量不同」只是 <code>f</code> 在不同输入处取不同值，完全符合函数关系，不能证伪——旧实现把它当反例、又把「同体积异质量」判成 <code>false</code>（<code>WeightMassBehaviorTest.kt:114-122</code> 旧断言），恰好把最重要的反例丢了。本单只改这一个函数体 + 对应测试期待值 + 交付报告判据解释，其它一律不动。</p>
+<h2>二、R1–R6 ＋ 用户 12-17 接入判据</h2>
+<table><thead><tr><th>#</th><th>判据</th><th>结果</th><th>证据</th></tr></thead><tbody><tr><td>R1</td><td>同体积不同质量 → true（测试）</td><td>PASS</td><td><code>WeightMassBehaviorTest.kt:111</code> <code>判据二R1_同体积不同质量构成反例</code>：V=小、M=沉/轻两输入 → <code>assertTrue</code>；① 真跑 XML 该项 GREEN</td></tr><tr><td>R2</td><td>不同体积不同质量 → false（测试）</td><td>PASS</td><td><code>WeightMassBehaviorTest.kt:121</code> <code>判据二R2_不同体积不同质量不构成反例</code>：V=小/很大、M=沉/轻 → <code>assertFalse</code>；① 真跑 XML 该项 GREEN</td></tr><tr><td>R3</td><td>对照组齐</td><td>PASS</td><td><code>WeightMassBehaviorTest.kt:131</code> <code>判据二R3_反例对照组</code>：同体积同质量→false、不同体积同质量→false、缺密度/缺体积/缺质量(null)→false，共 5 条对照；① 真跑该项 GREEN</td></tr><tr><td>R4</td><td>detekt ≤189；lint 0/0；水位 ≤315；单测 0 失败</td><td>部分 PASS（lint 未真跑，如实标）</td><td>detekt <strong>188/188</strong>（预算 188，≤189），硬墙 rc=0；水位 <strong>0 ≤ 315</strong>；定向单测 <strong>45/45、0 失败</strong>；lint 本机内存耗尽未出报告（§三），不写 0/0</td></tr><tr><td>R5</td><td>硬规七</td><td>PASS</td><td>生产面零新增公开符号：只改 <code>internal object WeightMassChecks</code> 的一个 <code>internal</code> 函数体（<code>:63</code>）；未新增文件/类/公开口；<code>WeightMassSourceAssertTest</code> 14 例全绿（含负例自检、无推导边、纯函数无 IO）；接线测试 8 例全绿</td></tr><tr><td>R6</td><td>首行 DONE</td><td>PASS</td><td>本文件第 1 行 <code>DONE · 1434 · …</code></td></tr><tr><td>接入</td><td>WorldModel 门面可读</td><td>PASS（未改，读口在）</td><td><code>WorldModel.kt:174</code> <code>fun weightMassVolume(): WeightMassView = SimStep.weightMassVolume()</code>；<code>WeightMassWireTest.kt:49/74/86</code> 源码闸＋行为核＋file:行锚（① 绿，8 例）；本单不新增/不改动该口</td></tr><tr><td>接入</td><td>SimStep 可达（file:行）</td><td>PASS（未改，口可达）</td><td><code>SimStep.kt:596</code> <code>fun weightMassVolume(): WeightMassView = WEIGHT_MASS_READ</code>（真读 <code>WeightMassTable.kt</code> 单例表快照）；<code>WorldModel.kt:171</code> 注释锚 <code>state/simulate/SimStep.kt:weightMassVolume</code> 经 <code>ContentAnchor</code> 唯一核过（① 绿）</td></tr></tbody></table>
+<h2>三、真跑证据（①）</h2>
+<p><strong>定向单测</strong>（<code>:app:testDebugUnitTest --tests</code>，JDK=<code>D:\Program Files\Android\Android Studio1\jbr</code>，独立 daemon registry <code>C:/tmp/1434-daemons</code>，跑前 <code>:app:cleanTestDebugUnitTest</code>）：</p>
+<pre><code>WeightMassBehaviorTest    tests=23 failures=0 errors=0 skipped=0
+WeightMassSourceAssertTest tests=14 failures=0 errors=0 skipped=0
+WeightMassWireTest         tests=8  failures=0 errors=0 skipped=0
+汇总：tests=45 failures=0 errors=0 skipped=0</code></pre>
+<ul><li>读数取自 <code>app/build/test-results/testDebugUnitTest/TEST-*.xml</code>，非只看 <code>BUILD SUCCESSFUL</code>。首轮用全局 <code>testDebugUnitTest</code> 时 <code>--tests</code> 过滤器波及 <code>:core</code>（无匹配类）导致 <code>:core:testDebugUnitTest</code> 失败、app 未启动；改 <code>:app:testDebugUnitTest</code> 定向后 EXIT=0。此为命令口径问题，非代码问题，已修正重跑。</li><li>还原态最终复跑（变异后字节还原，sha256 一致）再次 45/45、R1/R2/R3 全 GREEN，见 <code>test-1434-final.log</code>。</li></ul>
+<p><strong>detekt</strong>（<code>:app:detektReport</code> → <code>tools/check-detekt-budget.py</code>，①）：</p>
+<pre><code>当前 188 条（CyclomaticComplexMethod=188）；预算 188 条；分区 引擎 145/145、冻结(UI) 43/44
+通过：188 条在预算内（判据＝总量，存量不动，未发现新增）
+:app:detektWall  BUILD SUCCESSFUL，EXIT=0</code></pre>
+<p><strong>水位</strong>（<code>tools/check-test-temp.py</code>，①）：<code>0 ≤ 315</code> PASS（测试自建沙盒根 0；构建系统 tmp 不计）。</p>
+<p><strong>Android lint（⚠️ 未真跑，如实标注）</strong>：<code>:app:lintDebug</code> 已实际启动并推进到 <code>lintAnalyzeDebug</code>，但本机内存耗尽（<code>build-lock.ps1 -Status</code> 报 <code>free 0.9GB</code>，实测分析阶段 <code>FreeMB=61</code>），卡在 <code>:app:lintAnalyzeDebug</code> 11 分钟无新输出、未产出 <code>lint-results-debug.xml</code>，故主动停掉（日志 <code>lint-1434.log</code>）。<strong>不把「推断不会新增」写成「实测 0/0」</strong>。本单改动为纯 Kotlin 逻辑：只翻一个布尔表达式 + 测试期待值 + 文档解释，<strong>无 Android API、资源、manifest、依赖、Compose 改动，无 <code>@SuppressLint</code>、未抬基线</strong>；lint 基线为 0/0，按改动性质不会引入新告警。CI（内存充足）会正常出报告；若 CI 出现任何新增告警，按「新增即红」处理。这与 910/1427 遇到的同类本机限制一致。</p>
+<h2>四、改动范围（最小）</h2>
+<table><thead><tr><th>文件</th><th>改动</th><th>行号</th></tr></thead><tbody><tr><td><code>WeightMassChecks.kt</code></td><td><code>massNotFromVolume</code> 条件 <code>!=</code> → <code>==</code>（体积维），补 4 行证伪逻辑注释</td><td><code>:57-68</code>，函数体 <code>:63</code></td></tr><tr><td><code>WeightMassBehaviorTest.kt</code></td><td>判据二 1 个测试拆为 R1/R2/R3 三个测试，期待值按新方向重写，补 5 条对照</td><td><code>:110-158</code>（R1 <code>:111</code>／R2 <code>:121</code>／R3 <code>:131</code>）</td></tr><tr><td><code>docs/批次报告/924-重量质量体积-交付-2026-12-19.md</code></td><td>§2 表格行号 <code>:58/:68</code>→<code>:63/:73</code>；§3 行为层方向描述同步翻正并标注 1434 修正</td><td><code>:32</code>、<code>:43</code></td></tr></tbody></table>
+<p><strong>未动</strong>：<code>WeightMassGrades/Table/Source/Sheet.kt</code>、<code>WeightMassSourceAssertTest.kt</code>、<code>WeightMassWireTest.kt</code>；体积→质量→坠感既有边界（三件互不推导、组合夹具、无推导边源码闸）；WorldModel/SimStep 接线（保持既有只读口）。<code>git diff --stat</code> 仅 3 文件（2 改 1 文档改）。</p>
+<h2>五、变异复核（1 刀，①）</h2>
+<p>脚本 <code>var-1434.py</code>／日志 <code>var-1434-summary.txt</code>／<code>var-1434.log</code>：备份源码字节 → 把 <code>a.volumeTier == b.volumeTier</code> 翻回旧逻辑 <code>!=</code> → 跑 <code>WeightMassBehaviorTest</code> → 逐字节还原核 sha256。</p>
+<table><thead><tr><th>刀</th><th>注入</th><th>读数</th><th>红在哪 / 绿在哪</th></tr></thead><tbody><tr><td>M1</td><td>翻回旧逻辑「体积不同且质量不同才算反例」</td><td>GRADLE_EXIT=1</td><td><strong>R1 RED</strong>（同体积异质量被判 false，期待 true 咬住）＋<strong>R2 RED</strong>（不同体积异质量被判 true，期待 false 咬住）；R3 对照组 GREEN、load 判据 GREEN（未误伤）</td></tr></tbody></table>
+<p>还原：<code>sha_before=sha_after=0dc068ec…d04967</code>，<code>match=True</code>。证明 R1/R2 两条判据<strong>真的咬住方向</strong>、不是恒真断言。</p>
+<h2>六、提交与遗留</h2>
+<ul><li>代码提交：见文末 git 记录（本地分支 <code>feat/mass-not-from-volume</code>，未推未合并，按纪律不占 main、不开 PR）。</li><li>遗留：lint 本机未出报告（§三如实标注），CI 环境补跑即可；无其它遗留。</li></ul>
+<h2>七、一句话</h2>
+<p><strong>「体积不同、质量也不同」不是反例 —— 同体积不同质量才是；把那条测试的「应当」反过来，并补上对照组。</strong></p></div></body></html>
