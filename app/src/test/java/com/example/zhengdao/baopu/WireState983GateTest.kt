@@ -61,7 +61,9 @@ private val facilityFiles = mapOf(
 )
 
     private val facilityHash = mapOf(
-        "anatomy" to "672a29240f3920cb6b196bd9fc720b080521ab3b7c676e1d8e7dbb5cca48c208",
+        // 1429 重钉：anatomy/ExistingAnatomyMapping.kt 加 scrotum→ImpactSite.SCROTUM 一条（775 新 code）；
+        // 既有 14 码逐字未动、映射语义只是新增。指纹按本文件 hashFiles 同算法独立复算。
+        "anatomy" to "ca0380d9f5327ce25818dfdfd836a121018dd7b54f6d3636d310c63fa9bebe42",
         "erect" to "11ec01b2be18a771921ccbb5a69b077a045b5378e6b19f8c92c61b29a4718c81",
         // 1032 重钉：两处域内时钟由自持 object 改为注入 Clock，判定语义/常量未变
         // （六例行为对比＋12 常量实算见 ClockDomainInjectTest／check-clock-domain-1032.py）。
@@ -70,7 +72,9 @@ private val facilityFiles = mapOf(
         "thermo" to "9e17bb2e1c52ea90c7ee7224c2f3bc7733afda9291d9e24c4b84a6a9e3f5cf89",
         "smell" to "ec76786d65fae39971c277737cac7ce506d203cfc7de2515c66cdfb9151704d7",
         "view" to "b742f2a033582cba76a0d5fa7579fa45bfee00ed79ac5b89fb88a2552364bc8e",
-        "frame" to "f6a03465c9b0598d55bc30b9b058ced0136742edd8432daa45dee3ff31a0c5e6",
+        // 1429 重钉：frame/FrameCatalog.kt、FrameChecks.kt 的计数锁 14→15（加 775 正式子区 code scrotum）；
+        // 判定语义不变，仅计数随 775 表扩到 15 码。指纹按本文件 hashFiles 同算法独立复算。
+        "frame" to "1b692531d281e52f7c3b0a2901caf94f7ef01453ddf88e7f882275401e787cc9",
     )
 
     /**

@@ -45,7 +45,7 @@ class ImpactBackfillTest {
     }
 
     @Test
-    fun `十四行真id映射完整且口缘显式归并内板粗桶`() {
+    fun `十五行真id映射完整且口缘显式归并内板粗桶`() {
         val expected = mapOf(
             SubzoneId.APEX to ImpactSite.GLANS,
             SubzoneId.GLANS_BODY to ImpactSite.GLANS,
@@ -61,6 +61,7 @@ class ImpactBackfillTest {
             SubzoneId.PREPUCE_INNER to ImpactSite.PREPUCE_INNER,
             SubzoneId.PREPUCE_OUTER to ImpactSite.PREPUCE_OUTER,
             SubzoneId.PREPUCE_ORIFICE to ImpactSite.PREPUCE_INNER,
+            SubzoneId.SCROTUM to ImpactSite.SCROTUM,
         )
         assertEquals(expected, SUBZONE_SITE)
         assertEquals(SubzoneId.entries.toSet(), SUBZONE_SITE.keys)
