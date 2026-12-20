@@ -112,7 +112,8 @@ internal object SpatialQueryWiring {
             "validPenetration/noValidPenetration/degenerate/unsupported/executionError," +
             "executionFailureStatus=NonConverged," +
             "executionFailureFacts=none," +
-            "classify=GjkEpaAdapter.kt:155," +
+            "attempt=GjkEpaAdapter.kt:56," +
+            "classify=GjkEpaAdapter.kt:184," +
             "enum=QueryContract.kt:37"
 
     /**

@@ -30,6 +30,35 @@ internal object QueryKernelAdapter {
     fun epaPenetration(a: ConvexShape, b: ConvexShape): EpaResult? =
         epaForTest?.invoke(a, b) ?: Epa.penetration(a, b)
 
+    /** 1438 · 收窄捕获的一次 EPA 尝试：正常结果（[epa] 可空）或只命中白名单的业务异常（[thrown]）。 */
+    data class EpaAttempt(val epa: EpaResult?, val thrown: Exception?)
+
+    /**
+     * 1438 · EPA 合理业务异常白名单（按 EPA/GJK 数值求解实际会抛的运行时异常定）：
+     * ArithmeticException（数值运算）、IllegalArgumentException（输入/支撑契约 require）、
+     * IllegalStateException（内部状态契约 check）、IndexOutOfBoundsException（多面体顶点/面索引越界）、
+     * NoSuchElementException（空面集取元素）。
+     * 白名单之外的异常与 Error 族（OutOfMemoryError / StackOverflowError / AssertionError / LinkageError 等）一律不收。
+     */
+    fun isRecoverableEpaFailure(e: Throwable): Boolean = when (e) {
+        is ArithmeticException,
+        is IllegalArgumentException,
+        is IllegalStateException,
+        is IndexOutOfBoundsException,
+        is NoSuchElementException -> true
+        else -> false
+    }
+
+    /**
+     * 1438 · 替代 runCatching（它把 Throwable 全吞）的 EPA 调用口：只捕白名单业务异常；
+     * Error 与其他异常原样抛出——绝不能把 OOM 等严重故障伪装成「求解失败 NonConverged」。
+     */
+    fun attemptEpaPenetration(a: ConvexShape, b: ConvexShape): EpaAttempt = try {
+        EpaAttempt(epaPenetration(a, b), null)
+    } catch (e: RuntimeException) {
+        if (isRecoverableEpaFailure(e)) EpaAttempt(null, e) else throw e
+    }
+
     // 镜像 655 的性能参数与容差口径（Gjk.kt:57 MAX_ITER=64、Gjk.kt:67 ZERO_NORM_SQ=1e-16
     // ⇒ 线性 1e-8 cm、Epa.kt:54 EPA_MAX_ITER=96、Epa.kt:55 EPA_EPS_ABS=1e-9、
     // Epa.kt:79 CONTACT_DIST=1e-7）。源门禁测试逐项比对源码，防两处漂移。

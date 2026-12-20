@@ -11,6 +11,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -99,11 +100,11 @@ class EpaExceptionSemanticsTest {
 
     @Test
     fun `R2_异常注入路径经query不返回Success接触`() {
-        // 走完整 SpatialQuery.overlap 链路：GJK 正常判相交，EPA 由注入点抛 Error（内核 catch Exception 抓不住的那类）。
-        // 这正是原 runCatching{}.getOrNull() 会吞成 null → contactBand 的故障形态。
+        // 走完整 SpatialQuery.overlap 链路：GJK 正常判相交，EPA 由注入点抛白名单业务异常。
+        // 1438 后这类合理业务异常仍归执行异常态（NonConverged），不落 Success 接触档。
         val a = Sphere(Vec3.ZERO, 1.0)
         val b = Sphere(Vec3(1.0, 0.0, 0.0), 1.0)
-        QueryKernelAdapter.epaForTest = { _, _ -> throw AssertionError("EPA 支撑面崩溃") }
+        QueryKernelAdapter.epaForTest = { _, _ -> throw IllegalStateException("EPA 支撑面崩溃") }
         val result = try {
             SpatialQuery.overlap(a, b)
         } finally {
@@ -115,7 +116,108 @@ class EpaExceptionSemanticsTest {
         assertNull("求解失败绝不发布 overlap 接触事实", result.facts)
         assertFalse(result.hasConclusion)
         assertTrue("故障原因须保留在诊断里",
-            result.diagnostics.assumptions.any { it.contains("AssertionError") })
+            result.diagnostics.assumptions.any { it.contains("IllegalStateException") })
+    }
+
+    // ── 1438：捕获收窄（只捕合理业务异常，Error 原样逃出）────────────────
+
+    @Test
+    fun `R1_两处捕获已收窄_无全吞runCatching且走白名单attempt`() {
+        val dir = "src/main/java/com/example/zhengdao/baopu/state/geometry/query/"
+        val overlap = SrcRoots.find(dir + "OverlapQuery.kt").readText()
+        val containment = SrcRoots.find(dir + "ContainmentQuery.kt").readText()
+        val adapter = SrcRoots.find(dir + "GjkEpaAdapter.kt").readText()
+        listOf("OverlapQuery.kt" to overlap, "ContainmentQuery.kt" to containment).forEach { (name, code) ->
+            assertFalse("$name 不得再用会吞 Throwable 的 runCatching", code.contains("runCatching"))
+            val line = code.lines().indexOfFirst { it.contains("QueryKernelAdapter.attemptEpaPenetration(") } + 1
+            assertTrue("$name 必须走收窄后的 attemptEpaPenetration（file:行 应真实存在）", line > 0)
+        }
+        assertTrue("适配层须有白名单判定", adapter.contains("fun isRecoverableEpaFailure("))
+        assertTrue("适配层须有收窄调用口", adapter.contains("fun attemptEpaPenetration("))
+        // 负例自检：旧的全吞写法文本会被上述断言咬住
+        val old = "val attempt = runCatching { QueryKernelAdapter.epaPenetration(a, b) }"
+        assertTrue(old.contains("runCatching"))
+        assertFalse(old.contains("QueryKernelAdapter.attemptEpaPenetration("))
+    }
+
+    @Test
+    fun `R1_白名单只收合理业务异常_Error族与编码缺陷不收`() {
+        listOf(
+            ArithmeticException(),
+            IllegalArgumentException(),
+            IllegalStateException(),
+            IndexOutOfBoundsException(),
+            NoSuchElementException(),
+        ).forEach {
+            assertTrue("${it.javaClass.simpleName} 属合理业务异常应收", QueryKernelAdapter.isRecoverableEpaFailure(it))
+        }
+        listOf<Throwable>(
+            AssertionError("boom"),
+            OutOfMemoryError("oom"),
+            StackOverflowError(),
+            LinkageError("link"),
+            NullPointerException(),
+            ClassCastException(),
+            java.io.IOException("io"),
+        ).forEach {
+            assertFalse("${it.javaClass.simpleName} 不得被收", QueryKernelAdapter.isRecoverableEpaFailure(it))
+        }
+    }
+
+    @Test
+    fun `R2_Error注入必须原样逃出_不伪装成NonConverged`() {
+        val a = Sphere(Vec3.ZERO, 1.0)
+        val b = Sphere(Vec3(1.0, 0.0, 0.0), 1.0)
+        listOf<Error>(AssertionError("EPA 支撑面崩溃"), OutOfMemoryError("模拟 OOM")).forEach { injected ->
+            QueryKernelAdapter.epaForTest = { _, _ -> throw injected }
+            var caught: Throwable? = null
+            val result = try {
+                SpatialQuery.overlap(a, b)
+            } catch (t: Throwable) {
+                caught = t
+                null
+            } finally {
+                QueryKernelAdapter.epaForTest = null
+            }
+            assertSame("$injected 必须原样抛出，不得当普通失败吞掉", injected, caught)
+            assertNull("Error 不应被翻译成任何查询结果", result)
+        }
+    }
+
+    @Test
+    fun `R2_containment业务异常走NonConverged_不落BOUNDARY几何结论`() {
+        val ball = Sphere(Vec3.ZERO, 2.0)
+        val point = Vec3(0.5, 0.0, 0.0)
+        QueryKernelAdapter.epaForTest = { _, _ -> throw IllegalArgumentException("EPA 参数崩溃") }
+        val result = try {
+            SpatialQuery.containment(ball, point)
+        } finally {
+            QueryKernelAdapter.epaForTest = null
+        }
+        assertEquals("业务异常必须走 NonConverged，不得落 BOUNDARY 接触结论",
+            QueryStatus.NonConverged, result.diagnostics.status)
+        assertNull("求解失败质量档为空", result.diagnostics.quality)
+        assertNull("求解失败绝不发布几何事实", result.facts)
+        assertFalse(result.hasConclusion)
+        assertTrue("故障原因须保留在诊断里",
+            result.diagnostics.assumptions.any { it.contains("IllegalArgumentException") })
+    }
+
+    @Test
+    fun `R2_containment的Error原样逃出`() {
+        val ball = Sphere(Vec3.ZERO, 2.0)
+        val point = Vec3(0.5, 0.0, 0.0)
+        val injected = AssertionError("EPA 支撑面崩溃")
+        QueryKernelAdapter.epaForTest = { _, _ -> throw injected }
+        var caught: Throwable? = null
+        try {
+            SpatialQuery.containment(ball, point)
+        } catch (t: Throwable) {
+            caught = t
+        } finally {
+            QueryKernelAdapter.epaForTest = null
+        }
+        assertSame("Error 必须原样逃出，不得当普通失败吞掉", injected, caught)
     }
 
     // ── R3：既有 Success 行为不回归 ─────────────────────────────────────
@@ -150,12 +252,16 @@ class EpaExceptionSemanticsTest {
         assertTrue(line.contains("executionFailureFacts=none"))
         // file:行逐条指向真实符号行
         val cls = Regex("classify=GjkEpaAdapter\\.kt:(\\d+)").find(line)!!.groupValues[1].toInt()
+        val att = Regex("attempt=GjkEpaAdapter\\.kt:(\\d+)").find(line)!!.groupValues[1].toInt()
         val enm = Regex("enum=QueryContract\\.kt:(\\d+)").find(line)!!.groupValues[1].toInt()
-        val adapter = SrcRoots.find("src/main/java/com/example/zhengdao/baopu/state/geometry/query/GjkEpaAdapter.kt")
-            .readText().lines()[cls - 1]
+        val adapterLines = SrcRoots.find("src/main/java/com/example/zhengdao/baopu/state/geometry/query/GjkEpaAdapter.kt")
+            .readText().lines()
+        val adapter = adapterLines[cls - 1]
+        val attempt = adapterLines[att - 1]
         val contract = SrcRoots.find("src/main/java/com/example/zhengdao/baopu/state/geometry/query/QueryContract.kt")
             .readText().lines()[enm - 1]
         assertTrue("classify 行应真指向 fun classify(，实际：$adapter", adapter.contains("fun classify("))
+        assertTrue("attempt 行应真指向收窄调用口，实际：$attempt", attempt.contains("fun attemptEpaPenetration("))
         assertTrue("enum 行应真指向 EpaOutcome，实际：$contract", contract.contains("enum class EpaOutcome"))
     }
 

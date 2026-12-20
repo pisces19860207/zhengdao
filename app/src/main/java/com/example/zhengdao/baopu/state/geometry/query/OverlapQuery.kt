@@ -47,10 +47,11 @@ object OverlapQuery {
         b: ConvexShape,
         gjk: com.example.zhengdao.baopu.state.geometry.GjkResult,
     ): SpatialQueryResult<OverlapFacts> {
-        val attempt = runCatching { QueryKernelAdapter.epaPenetration(a, b) }
-        val epa = attempt.getOrNull()
+        val attempt = QueryKernelAdapter.attemptEpaPenetration(a, b)
+        val epa = attempt.epa
         // 1423：异常不再吞成 null 退到接触档——执行异常单独走失败态，保留故障原因。
-        val verdict = QueryKernelAdapter.classify(attempt.exceptionOrNull(), epa)
+        // 1438：捕获已收窄到白名单业务异常；Error 不经这里，原样抛出。
+        val verdict = QueryKernelAdapter.classify(attempt.thrown, epa)
         return when (verdict.outcome) {
             EpaOutcome.ExecutionError ->
                 SpatialQueryResult(

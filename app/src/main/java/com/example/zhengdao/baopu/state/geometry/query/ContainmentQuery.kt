@@ -30,8 +30,17 @@ object ContainmentQuery {
         val probeFailure = QueryKernelAdapter.pointProbeFailure(gjk, ALGORITHM)
         if (probeFailure != null) return SpatialQueryResult(null, probeFailure)
         if (!gjk.intersecting) return outside(gjk)
-        val epa = runCatching { QueryKernelAdapter.epaPenetration(shape, probe) }.getOrNull()
-        return contactOrInside(gjk, epa)
+        val attempt = QueryKernelAdapter.attemptEpaPenetration(shape, probe)
+        // 1438：同 OverlapQuery 收窄——只捕白名单业务异常走 NonConverged，Error 原样抛出；
+        // 业务异常不再吞成 null 落 BOUNDARY 几何结论（复用 1423 五态归类）。
+        val verdict = QueryKernelAdapter.classify(attempt.thrown, attempt.epa)
+        if (verdict.outcome == EpaOutcome.ExecutionError) {
+            return SpatialQueryResult(
+                null,
+                QueryKernelAdapter.executionFailure(verdict.reason ?: "EPA 执行异常", ALGORITHM, gjk),
+            )
+        }
+        return contactOrInside(gjk, attempt.epa)
     }
 
     private fun outside(gjk: GjkResult): SpatialQueryResult<ContainmentFacts> {
