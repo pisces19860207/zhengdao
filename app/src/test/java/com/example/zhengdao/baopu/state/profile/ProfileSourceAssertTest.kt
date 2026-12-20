@@ -1,6 +1,6 @@
 // 独立开发声明：本文件为本项目原创，不含对第三方源码的拷贝。
 //
-// 第九百三十一批 · 源码门禁：只读本单 9 个生产源码 + 4 条接线/边界，钉住 B1/B2/B3 与计数锁。
+// 第九百三十一批 · 源码门禁：只读本包生产源码（931 九件＋950 八件）＋接线/边界，钉住 B1/B2/B3 与计数锁。
 //
 // 每道闸配负例注入自检——不是「文件里含某个词」就过（注释里出现不算数）。
 package com.example.zhengdao.baopu.state.profile
@@ -25,6 +25,14 @@ class ProfileSourceAssertTest {
         "LeftPhaseInput.kt",
         "AntiReinforcement.kt",
         "ProfileChecks.kt",
+        "SimulatedUserEvidence.kt",
+        "RejectReasonVocab.kt",
+        "ProfileLayers.kt",
+        "SimulatedUserProfile.kt",
+        "PredictionLedger.kt",
+        "SimulatedUserLoop.kt",
+        "SimulatedUserChecks.kt",
+        "SimulatedUserSwitch.kt",
     )
 
 
@@ -119,9 +127,9 @@ class ProfileSourceAssertTest {
     }
 
     @Test
-    fun `计数锁_生产9件测试4件与判据10码`() {
-        assertEquals("生产 9 件（目录实有 ${ktCount(dir)}）", 9, ktCount(dir))
-        assertEquals("测试 4 件（目录实有 ${testKtCount()}）", 4, testKtCount())
+    fun `计数锁_生产17件测试8件与判据10码`() {
+        assertEquals("生产 17 件（931 九件＋950 八件；目录实有 ${ktCount(dir)}）", 17, ktCount(dir))
+        assertEquals("测试 8 件（目录实有 ${testKtCount()}）", 8, testKtCount())
         assertEquals(
             "判据码 10 个（W7 两码）",
             10,
@@ -144,7 +152,7 @@ class ProfileSourceAssertTest {
             "var blackboxScore: Boolean = false",
         )
         defaults.forEach { assertFalse("开关默认值被改：$it", defaultBroken(switch, it)) }
-        files.filter { it != "ProfileRuleSwitch.kt" }.forEach { name ->
+        files.filter { it != "ProfileRuleSwitch.kt" && it != "SimulatedUserSwitch.kt" }.forEach { name ->
             assertFalse("生产路径不许调用 ablate：$name", src(name).contains("ablate("))
         }
         assertEquals("默认快照", "V1=false,V2=false,V3=false,V4=false,V5=false", ProfileRuleSwitch.snapshot())

@@ -19,6 +19,7 @@
 //   inversePremiseMet → state/simulate/SimStep.kt:inversePremiseMet （916/1424 逆变换正交前提只读口）
 //   hemodynamicsFrom → state/simulate/SimStep.kt:hemodynamicReadingFrom
 //                      （1426 血流给源口；生产构造点 state/simulate/HemodynamicSource.kt:inputFrom）
+//   simulatedUser → state/simulate/SimStep.kt:simulatedUserReading （950 左右相拟真用户只读口）
 //
 // 边界：本件不写任何判定、不重排阶段、不加减系数；simulate 只转发 892.advance，
 // 1347/1357/835/825 的调度都在 892 的 SimStep 里，门面不重复一遍。
@@ -258,4 +259,12 @@ internal object WorldModel {
      * 只读回显一行逐轴档位与观测时刻；不进八阶段、不写状态、不改四口门面语义。
      */
     fun userValues(rootPath: String?, nowMs: Long): String = SimStep.userValuesLine(rootPath, nowMs)
+
+    /**
+     * simulatedUser 口（950）：左右相拟真用户只读口径（三源证据/否决理由词表/三层 TTL/双相分工/
+     * 冷启动/预测回看），只转发 SimStep.simulatedUserReading（state/simulate/SimStep.kt:simulatedUserReading →
+     * userprofile/SimulatedUserReadPort.kt:line → state/profile/SimulatedUserReading.kt:line）。
+     * 只读回显、不落账、不进八阶段；画像是提示，不是裁决，不替用户拍板。
+     */
+    fun simulatedUser(): String = SimStep.simulatedUserReading()
 }

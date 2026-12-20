@@ -67,6 +67,7 @@ import com.example.zhengdao.baopu.state.impact.ForceKind
 import com.example.zhengdao.baopu.state.impact.FractureChecks
 import com.example.zhengdao.baopu.state.impact.FractureView
 import com.example.zhengdao.baopu.state.thermo.ThermoReading
+import com.example.zhengdao.baopu.userprofile.SimulatedUserReadPort
 import com.example.zhengdao.baopu.worldmodel.CoordWiring
 import com.example.zhengdao.baopu.worldmodel.SpatialQueryWiring
 import com.example.zhengdao.baopu.worldmodel.PelvicWiring
@@ -833,5 +834,15 @@ internal object SimStep {
      * （B1 方向闸、Sim 禁字闸、R8「profile 不入推演」闸），只回显一行可核对的字样。
      */
     fun userValuesLine(rootPath: String?, nowMs: Long): String = ProfileReadPort.line(rootPath, nowMs)
+
+    // ── 950 左右相拟真用户：只读出口（不进八阶段、不落账）────────────────────
+    /**
+     * 第九百五十批 · 左右相拟真用户的只读口径出口（三源证据/否决理由词表/三层 TTL/双相分工/冷启动/回看）。
+     *
+     * 经中性口 [SimulatedUserReadPort] 转发（画像包不直接入推演，守 R8）；只读、不猜、
+     * 不替用户拍板，不改变 [run] 的八段次序、不新增 stage、不写任何 SimLevel。
+     * 门面 WorldModel.simulatedUser() 只转发本出口（state/simulate/SimStep.kt:simulatedUserReading）。
+     */
+    fun simulatedUserReading(): String = SimulatedUserReadPort.line()
 }
 
