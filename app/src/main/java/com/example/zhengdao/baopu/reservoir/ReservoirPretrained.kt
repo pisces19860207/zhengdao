@@ -10,7 +10,7 @@ package com.example.zhengdao.baopu.reservoir
 
 internal object ReservoirPretrained {
 
-    const val SOURCE = "880-shadow-1000.jsonl; session/time split 7:3; frozen reservoir n=1024"
+    const val SOURCE = "880-shadow-1000.jsonl; session/time split 7:3; frozen reservoir size 1024"
 
     const val TRAINED_ROWS = 700
     const val TRAIN_SESSIONS = 7
