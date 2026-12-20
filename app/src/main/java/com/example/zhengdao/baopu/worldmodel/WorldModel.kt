@@ -226,5 +226,5 @@ internal object WorldModel {
      * SimStep.spatialPoseVerdict（state/simulate/SimStep.kt → SpatialQueryWiring.poseVerdict）。
      * 只读查询、不落维、不改档：位姿缺失/图外帧/查询无结论 ⇒ contact=null 拒答。
      */
-    fun spatialPose(probe: SpatialPoseProbe): SpatialPoseVerdict = SimStep.spatialPoseVerdict(probe)
+    fun spatialPose(probe: SpatialPoseProbe): SpatialPoseReading = SimStep.spatialPoseVerdict(probe)
 }

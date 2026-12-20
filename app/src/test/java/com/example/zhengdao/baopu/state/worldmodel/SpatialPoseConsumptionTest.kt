@@ -289,10 +289,10 @@ internal class SpatialPoseConsumptionTest {
 
         val model = src("src/main/java/com/example/zhengdao/baopu/worldmodel/WorldModel.kt")
         assertTrue("门面须有 spatialPose 且只转发 SimStep",
-            model.contains("fun spatialPose(probe: SpatialPoseProbe): SpatialPoseVerdict = SimStep.spatialPoseVerdict(probe)"))
+            model.contains("fun spatialPose(probe: SpatialPoseProbe): SpatialPoseReading = SimStep.spatialPoseVerdict(probe)"))
         val step = src("src/main/java/com/example/zhengdao/baopu/state/simulate/SimStep.kt")
         assertTrue("SimStep 只读出口须转发 SpatialQueryWiring.poseVerdict",
-            step.contains("fun spatialPoseVerdict(probe: SpatialPoseProbe): SpatialPoseVerdict =") &&
+            step.contains("fun spatialPoseVerdict(probe: SpatialPoseProbe): SpatialPoseReading =") &&
                 step.contains("SpatialQueryWiring.poseVerdict(probe)"))
     }
 }

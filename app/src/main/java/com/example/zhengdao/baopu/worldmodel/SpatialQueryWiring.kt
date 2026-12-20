@@ -37,7 +37,7 @@ internal data class SpatialPoseProbe(
  * 空间姿态查询的判定输出（1428）：事实 contact/distanceCm 只在结论成立时非空；
  * contact=null 表示拒答（fail-closed），不是「不接触」也不是「接触」。
  */
-internal data class SpatialPoseVerdict(
+internal data class SpatialPoseReading(
     val graphOk: Boolean,
     val contact: Boolean?,
     val distanceCm: Double?,
@@ -141,7 +141,7 @@ internal object SpatialQueryWiring {
      * 缺帧位姿 / 图外帧 / 旋转非正交 / 查询无结论 ⇒ contact=null 拒答（fail-closed）。
      * 全函数纯读：不写状态、不落维、不改 901 语义、不重写几何算法。
      */
-    fun poseVerdict(probe: SpatialPoseProbe): SpatialPoseVerdict {
+    fun poseVerdict(probe: SpatialPoseProbe): SpatialPoseReading {
         val graph = RegionFrames.validate()
         if (!graph.ok) {
             return refused(false, QueryStatus.InvalidInput, null, "frame-graph:" + (graph.reason ?: "invalid"))
@@ -178,7 +178,7 @@ internal object SpatialQueryWiring {
         val exact = dist.diagnostics.quality == QueryQuality.Exact &&
             over.diagnostics.quality == QueryQuality.Exact
         val quality = if (exact) QueryQuality.Exact else QueryQuality.Approximate
-        return SpatialPoseVerdict(true, oFacts.overlap, dFacts.distanceCm, QueryStatus.Success, quality, "")
+        return SpatialPoseReading(true, oFacts.overlap, dFacts.distanceCm, QueryStatus.Success, quality, "")
     }
 
     private fun chainOf(frame: FrameId, parentOf: Map<FrameId, FrameId>): List<FrameId>? {
@@ -199,7 +199,7 @@ internal object SpatialQueryWiring {
         status: QueryStatus,
         quality: QueryQuality?,
         reason: String,
-    ): SpatialPoseVerdict = SpatialPoseVerdict(graphOk, null, null, status, quality, reason)
+    ): SpatialPoseReading = SpatialPoseReading(graphOk, null, null, status, quality, reason)
 
     /** 挂在区域帧局部坐标上的凸体：世界支撑点＝世界位姿 parentFromChild(局部支撑(回旋方向))。 */
     private class FrameShape(

@@ -69,7 +69,7 @@ import com.example.zhengdao.baopu.worldmodel.SpatialQueryWiring
 import com.example.zhengdao.baopu.worldmodel.PelvicWiring
 import com.example.zhengdao.baopu.worldmodel.RankDirection
 import com.example.zhengdao.baopu.worldmodel.SpatialPoseProbe
-import com.example.zhengdao.baopu.worldmodel.SpatialPoseVerdict
+import com.example.zhengdao.baopu.worldmodel.SpatialPoseReading
 
 /** 一拍的终局：要么推进出一拍，要么当场收口（[Stop.code] 点名是哪一条）。 */
 internal sealed interface StepRun {
@@ -351,10 +351,10 @@ internal object SimStep {
     }
 
     /** 1428：探针拒答（无结论）即整拍收口；判定先于写作，不落任何维。 */
-    private fun spatialRefused(verdict: SpatialPoseVerdict?): Boolean =
+    private fun spatialRefused(verdict: SpatialPoseReading?): Boolean =
         verdict != null && !verdict.concluded
 
-    private fun blockSpatialRefusal(verdict: SpatialPoseVerdict, box: SimBox) {
+    private fun blockSpatialRefusal(verdict: SpatialPoseReading, box: SimBox) {
         box.stage(
             StageTrace(
                 "655/686/727 姿态受力", StageStatus.BLOCKED,
@@ -366,7 +366,7 @@ internal object SimStep {
     }
 
     /** 1428：有 verdict 写「已算」，没给探针如实写「不是计算」。 */
-    private fun spatialTailOf(verdict: SpatialPoseVerdict?): String = when (verdict) {
+    private fun spatialTailOf(verdict: SpatialPoseReading?): String = when (verdict) {
         null -> "｜1428 空间探针未给（上列为契约诊断，不是计算）"
         else -> "｜1428 空间探针已算"
     }
@@ -782,7 +782,7 @@ internal object SimStep {
      * 只读查询、不新增 stage；八阶段中的真实消费在 stagePose（同一 verdict 进 read 与
      * PoseReading.spatial，拒答即整拍收口）。
      */
-    fun spatialPoseVerdict(probe: SpatialPoseProbe): SpatialPoseVerdict =
+    fun spatialPoseVerdict(probe: SpatialPoseProbe): SpatialPoseReading =
         SpatialQueryWiring.poseVerdict(probe)
 }
 
