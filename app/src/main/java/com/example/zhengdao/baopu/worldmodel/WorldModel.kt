@@ -13,6 +13,8 @@
 //   simulate → state/simulate/SimEngine.kt:39   SimEngine.advance（892 唯一推演口）
 //   fracture → state/simulate/SimStep.kt:fractureRupture  （910 白膜破裂判定表只读口，第五口）
 //   afterglow → state/simulate/SimStep.kt:afterglow        （957 不应期与风险细则只读口）
+//   drive → state/simulate/SimStep.kt:driveView            （826 性欲档与梦遗只读口）
+//   driveLine → state/simulate/SimStep.kt:driveCase        （826 判据行只读口）
 //   fractureSourceProof → state/simulate/SimStep.kt:fractureSourceProof （910 判据⑥来源证明只读口）
 //   fractureErectionWitness → state/simulate/SimStep.kt:fractureErectionWitness
 //                      （910/1435 生产读口：810/926 生产对象经只读盖章口装配带出处见证）
@@ -47,6 +49,8 @@ import com.example.zhengdao.baopu.state.anatomy.Resolution
 import com.example.zhengdao.baopu.state.anatomy.ShapePrimitive
 import com.example.zhengdao.baopu.state.anatomy.TopologyRelations
 import com.example.zhengdao.baopu.state.climax.ClimaxCase
+import com.example.zhengdao.baopu.state.drive.DriveCase
+import com.example.zhengdao.baopu.state.drive.DriveView
 import com.example.zhengdao.baopu.state.erect.AfterglowCase
 import com.example.zhengdao.baopu.state.erect.HardnessState
 import com.example.zhengdao.baopu.state.erect.PremonitionCase
@@ -328,4 +332,21 @@ internal object WorldModel {
 
     /** 957 装配入口（1437）：场景全量显式十一档 → AfterglowCase；转发 SimStep.afterglowCaseFrom。 */
     fun afterglowCaseFrom(facts: AfterglowSceneFacts?): AfterglowCase? = SimStep.afterglowCaseFrom(facts)
+
+    /**
+     * drive 口（826）：性欲档与梦遗（个体差异）只读转发，
+     * 转发 SimStep.driveView（state/simulate/SimStep.kt:driveView →
+     * state/drive/DriveSheet.kt:DRIVE_READ）。
+     * 只读：性欲档 0–4／波动／七驱动／compulsivity 0–3／梦遗频率 0–3＋七触发／四型非自愿排出；
+     * 性欲档不是次数、性欲≠能力、不做医学；门面只转发不自造视图。
+     */
+    fun drive(): DriveView = SimStep.driveView()
+
+    /**
+     * driveLine 口（826）：把一条性欲/梦遗声明过判据并渲染，
+     * 转发 SimStep.driveCase（state/simulate/SimStep.kt:driveCase →
+     * state/drive/DriveChecks.kt:sceneLine）。
+     * 只读纯函数、不落维、不改八阶段。
+     */
+    fun driveLine(c: DriveCase): String = SimStep.driveCase(c)
 }

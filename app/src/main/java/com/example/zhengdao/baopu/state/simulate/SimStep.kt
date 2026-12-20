@@ -47,6 +47,10 @@ import com.example.zhengdao.baopu.state.causal.CausalLog
 import com.example.zhengdao.baopu.state.causal.CausalReplay
 import com.example.zhengdao.baopu.state.climax.ClimaxCase
 import com.example.zhengdao.baopu.state.climax.ClimaxChecks
+import com.example.zhengdao.baopu.state.drive.DRIVE_READ
+import com.example.zhengdao.baopu.state.drive.DriveCase
+import com.example.zhengdao.baopu.state.drive.DriveChecks
+import com.example.zhengdao.baopu.state.drive.DriveView
 import com.example.zhengdao.baopu.state.erect.AFTERGLOW_PENDING_CLIMAX
 import com.example.zhengdao.baopu.state.erect.AFTERGLOW_PENDING_FREQUENCY
 import com.example.zhengdao.baopu.state.erect.AfterglowCase
@@ -927,5 +931,23 @@ internal object SimStep {
 
     /** 957 装配入口：场景全量显式十一档 → AfterglowCase；缺任一档 ⇒ null（只读查询）。 */
     fun afterglowCaseFrom(facts: AfterglowSceneFacts?): AfterglowCase? = SceneAfterglowSource.caseFrom(facts)
+
+    // ── 826 性欲档与梦遗（个体差异）：只读出口（不进八阶段、不落账）────────────
+
+    /**
+     * 性欲档／梦遗只读快照（826）：转发 DRIVE_READ
+     * （state/drive/DriveSheet.kt:DRIVE_READ）。
+     * 门面 WorldModel.drive() 只转发本出口（state/simulate/SimStep.kt:driveView），三处同一引用。
+     * 只读查询：只给档与关系、不当次数（性欲档 ≠ 实际次数）、性欲 ≠ 能力、不做医学；
+     * 八阶段不因这条只读出口多落一条 stage、不写任何 SimLevel。
+     */
+    fun driveView(): DriveView = DRIVE_READ
+
+    /**
+     * 性欲档／梦遗判据行（826）：转发 DriveChecks.sceneLine
+     * （state/drive/DriveChecks.kt:sceneLine → DriveSheet.render），
+     * 出门过 805 三道闸＋本包闸（DriveGuard.rejectCommon）。只读纯函数，不落维。
+     */
+    fun driveCase(c: DriveCase): String = DriveChecks.sceneLine(c)
 }
 
