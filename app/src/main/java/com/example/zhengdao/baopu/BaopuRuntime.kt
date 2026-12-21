@@ -1470,6 +1470,24 @@ internal object BaopuRuntime {
         LearnWiring.installStore(JudgmentExperienceLedger)
         // 第九十六批：人设补丁留痕（`[persona] …`）。同一条口径：纯函数产行、装配层落盘。
         PersonaAudit.sink = { line -> RunLog.log(line) }
+        // 第一千四百四十八批 · 1444 共享 SNN 时序 reservoir 的生产初始化（全进程只此一处 install）。
+        // 默认关（zhengdao-snn-reservoir / snn_reservoir=false）：关着不建 1024 网、不改任何状态；
+        // 开关打开后由 TriggerWiring.onRunSettled 从 776 真实事件账喂入，影子只读、不裁决不改档。
+        com.example.zhengdao.baopu.inspect.ReservoirWiring.install(
+            enabled = {
+                appCtx.getSharedPreferences(
+                    com.example.zhengdao.baopu.inspect.ReservoirWiring.PREFS,
+                    android.content.Context.MODE_PRIVATE,
+                ).getBoolean(com.example.zhengdao.baopu.inspect.ReservoirWiring.KEY, false)
+            },
+            events = { after ->
+                com.example.zhengdao.baopu.inspect.ReservoirEventSource.feed(
+                    workspaceRoot(appCtx),
+                    afterId = after,
+                )
+            },
+            trace = { line -> RunLog.log(line) },
+        )
         return engine
     }
 

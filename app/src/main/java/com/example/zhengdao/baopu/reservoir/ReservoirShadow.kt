@@ -30,21 +30,31 @@ internal object ReservoirShadow {
     const val LINE_HEAD = "[SNN时序]"
     const val ABSENT_LINE = LINE_HEAD + " absent"
 
+    /** 1444 单会话入口的默认会话键（保持原 API 逐字兼容）。 */
+    const val DEFAULT_SESSION = ""
+
+    @Volatile
+    private var activeSession: String = DEFAULT_SESSION
     private var machine: ReservoirMachine? = null
-    private var carry: ReservoirCarry? = null
+    private var carries: ReservoirCarryTable? = null
+    @Volatile
     private var lastFeatures: FloatArray? = null
+    @Volatile
     private var lastLine: String? = null
     private var weights: ReservoirReadoutWeights = ReservoirPretrained.weights
     private var activeRounds: Long = 0L
     private var quietSkips: Long = 0L
     private var readoutCalls: Long = 0L
     private var candidateReads: Long = 0L
+    private var boundarySwitches: Long = 0L
 
-    /** 装配共享 reservoir（默认 1024）；清空跨轮 carry 与上次读数。 */
+    /** 装配共享 reservoir（默认 1024）；清空全部会话 carry 与上次读数。 */
+    @Synchronized
     fun install(n: Int = ReservoirParams.N_DEFAULT, readout: ReservoirReadoutWeights = ReservoirPretrained.weights) {
         require(ReservoirParams.support(n)) { "不支持的 reservoir 规模：$n" }
         machine = ReservoirMachine(n)
-        carry = null
+        carries = ReservoirCarryTable()
+        activeSession = DEFAULT_SESSION
         lastFeatures = null
         lastLine = null
         weights = readout
@@ -52,18 +62,22 @@ internal object ReservoirShadow {
         quietSkips = 0L
         readoutCalls = 0L
         candidateReads = 0L
+        boundarySwitches = 0L
     }
 
     /** 摘缝：回到"未装"（无 feeds 时与未装完全一致）。 */
+    @Synchronized
     fun detach() {
         machine = null
-        carry = null
+        carries = null
+        activeSession = DEFAULT_SESSION
         lastFeatures = null
         lastLine = null
         activeRounds = 0L
         quietSkips = 0L
         readoutCalls = 0L
         candidateReads = 0L
+        boundarySwitches = 0L
     }
 
     fun resetForTest() = detach()
@@ -74,18 +88,71 @@ internal object ReservoirShadow {
      * 轮末影子入口：只读事件流 → 跑共享 reservoir → 四出口读数。不裁决、不改档、不写盘。
      * 返回 null 表示本轮 absent（未装 / 关开关 / 无 feeds / 全安静轮），carry 与上次一致。
      */
-    fun onRoundEnd(round: Long, events: List<TemporalEvent>, enabled: Boolean = true): ReservoirRoundReport? {
+    @Synchronized
+    fun onRoundEnd(
+        round: Long,
+        events: List<TemporalEvent>,
+        enabled: Boolean = true,
+        session: String = DEFAULT_SESSION,
+    ): ReservoirRoundReport? = runFor(session, round, events, enabled)
+
+    /**
+     * 生产多会话入口：按会话键从 [ReservoirCarryTable] 取各自 carry，跨会话绝不串用；
+     * 会话切换只记边界计数，真正的重置由装配层在会话边界调用 [resetSession]。
+     * 整段同步，并发收工不会交错读写 carry。
+     */
+    @Synchronized
+    fun onSessionRoundEnd(
+        session: String,
+        round: Long,
+        events: List<TemporalEvent>,
+        enabled: Boolean = true,
+    ): ReservoirRoundReport? {
+        if (!enabled || machine == null) {
+            lastFeatures = null
+            lastLine = null
+            return null
+        }
+        if (carries == null) return null
+        if (session != activeSession) {
+            if (activeSession.isNotEmpty()) boundarySwitches++
+            activeSession = session
+        }
+        return runFor(session, round, events, true)
+    }
+
+    /** 会话边界重置：清掉该会话 carry；若是当前会话，只读行同步回 absent。 */
+    @Synchronized
+    fun resetSession(session: String): Boolean {
+        val removed = carries?.remove(session) == true
+        if (session == activeSession) {
+            activeSession = DEFAULT_SESSION
+            lastFeatures = null
+            lastLine = null
+        }
+        return removed
+    }
+
+    @Synchronized
+    private fun runFor(
+        session: String,
+        round: Long,
+        events: List<TemporalEvent>,
+        enabled: Boolean,
+    ): ReservoirRoundReport? {
         lastFeatures = null
         lastLine = null
         val m = machine
-        if (!enabled || m == null) return null
+        val table = carries
+        if (!enabled || m == null || table == null) return null
         if (events.isEmpty()) return null
-        val result = m.runRound(events, carry)
+        val result = m.runRound(events, table.get(session))
         if (result.skipped) {
             quietSkips++
             return null
         }
-        carry = result.carry
+        table.put(session, result.carry)
+        activeSession = session
         val output = ReservoirReadout.score(weights, result.features)
         readoutCalls++
         activeRounds++
@@ -113,6 +180,7 @@ internal object ReservoirShadow {
      * 16 候选共享低维 readout：同一份 16 维特征算一次基分，每候选只加 4 个档位项；
      * 不重跑 reservoir、不新建网络。本轮无读数 ⇒ null（absent）。
      */
+    @Synchronized
     fun rankCandidates(candidates: List<CandidateTiers>): List<CandidateRank>? {
         val features = lastFeatures ?: return null
         val ranked = ReservoirReadout.rankAll(ReservoirReadout.linear(weights.rank, features), candidates)
@@ -120,7 +188,8 @@ internal object ReservoirShadow {
         return ranked
     }
 
-    fun memoryBytes(): Int = (machine?.memoryBytes() ?: 0) + (carry?.bytes ?: 0)
+    @Synchronized
+    fun memoryBytes(): Int = (machine?.memoryBytes() ?: 0) + (carries?.totalBytes() ?: 0)
 
     fun activeRounds(): Long = activeRounds
 
@@ -130,7 +199,18 @@ internal object ReservoirShadow {
 
     fun candidateReads(): Long = candidateReads
 
-    fun currentCarry(): ReservoirCarry? = carry
+    fun boundarySwitches(): Long = boundarySwitches
+
+    fun activeSession(): String = activeSession
+
+    @Synchronized
+    fun currentCarry(): ReservoirCarry? = carries?.get(activeSession)
+
+    @Synchronized
+    fun carryOf(session: String): ReservoirCarry? = carries?.get(session)
+
+    @Synchronized
+    fun sessionCount(): Int = carries?.size() ?: 0
 
     fun activeWeights(): ReservoirReadoutWeights = weights
 
