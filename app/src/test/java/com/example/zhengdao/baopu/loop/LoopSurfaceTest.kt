@@ -11,6 +11,15 @@ import com.example.zhengdao.baopu.agent.OpinionConflicts
 import com.example.zhengdao.baopu.agent.OpinionWiring
 import com.example.zhengdao.baopu.agent.RoyalDecisionLedger
 import com.example.zhengdao.baopu.agent.RoyalVerdict
+import com.example.zhengdao.baopu.loop.evo.ChancellorVote
+import com.example.zhengdao.baopu.loop.evo.EvoCounterexample
+import com.example.zhengdao.baopu.loop.evo.EvoFiles
+import com.example.zhengdao.baopu.loop.evo.EvoLedger
+import com.example.zhengdao.baopu.loop.evo.EvoFixtures
+import com.example.zhengdao.baopu.loop.evo.EvoParamKey
+import com.example.zhengdao.baopu.loop.evo.EvoProposalStatus
+import com.example.zhengdao.baopu.loop.evo.EvoService
+import com.example.zhengdao.baopu.loop.evo.ParamChange
 import com.example.zhengdao.baopu.state.simulate.SimCodes
 import com.example.zhengdao.baopu.state.simulate.SimConflict
 import com.example.zhengdao.baopu.state.simulate.SimDim
@@ -228,5 +237,35 @@ internal class LoopSurfaceTest {
         assertTrue(text, text.contains("缺口 0"))
         assertTrue(text, text.contains("上浮门槛：CONFLICT 未消解 ≥1 条"))
         assertFalse(text.contains("尚无入账"))
+    }
+
+    @Test
+    fun `1447生效档2时单条冲突既不记上浮也不进决策中心`() {
+        val ws = newDir("loop-cmin-ws-")
+        val products = MemoryLayout.productsDir(ws).also { it.mkdirs() }
+        OpinionWiring.installConflictProducts { products }
+        val ce = EvoCounterexample("ce-c", "边界：1 条未消解冲突", "档1 上浮；档2 不上浮")
+        val p = EvoFixtures.proposal(
+            id = "p-cmin-prod",
+            changes = listOf(ParamChange(EvoParamKey.CONFLICT_SURFACE_MIN, 0, 1)),
+            counterexamples = listOf(ce),
+        )
+        assertEquals(
+            EvoProposalStatus.PENDING_HUMAN,
+            EvoService.submit(ws, p, ChancellorVote.APPROVE, ChancellorVote.APPROVE, listOf(ce.id), 1_000L).status,
+        )
+        assertTrue(EvoService.approveByUser(ws, "p-cmin-prod", 1_001L).approved)
+
+        val sim = WorldSimRuntime.SimReading(SimCodes.CONFLICT, 1, 7, listOf(simConflict()), 0, 2)
+        val out = LoopService.settle(ws, 2_000L, 7L, world = { world(sim) })
+        assertEquals(1, out.conflictsAdded)
+        assertFalse("生效档2：1 条冲突不上浮", out.escalation.contains(EscalationThreshold.CONFLICT_UNRESOLVED))
+        assertEquals("生效档2：不往决策中心塞卡", 0, out.surfaced)
+        assertTrue(OpinionConflicts.readAll(products).isEmpty())
+        assertFalse("治理中心只读详情同步生效档", LoopGovernance.snapshot(ws).contains("上浮门槛：CONFLICT 未消解"))
+        // 反向：默认档 1 的同一账仍上浮（把生效行删掉即回默认）
+        assertTrue(EvoLedger(ws).file(EvoFiles.EFFECTIVE).delete())
+        val again = LoopService.settle(ws, 3_000L, 7L, world = { world(sim) })
+        assertTrue("默认档 1 行为不变", again.escalation.contains(EscalationThreshold.CONFLICT_UNRESOLVED))
     }
 }

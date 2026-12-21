@@ -96,6 +96,7 @@ import com.example.zhengdao.baopu.worldmodel.RankDirection
 import com.example.zhengdao.baopu.worldmodel.SpatialPoseProbe
 import com.example.zhengdao.baopu.worldmodel.SpatialPoseReading
 import com.example.zhengdao.baopu.userprofile.ProfileReadPort
+import com.example.zhengdao.baopu.worldmodel.LoopParamReadPort
 
 /** 一拍的终局：要么推进出一拍，要么当场收口（[Stop.code] 点名是哪一条）。 */
 internal sealed interface StepRun {
@@ -1038,5 +1039,15 @@ internal object SimStep {
      */
     fun conflictInjury(input: ConflictInput?): ConflictResult? =
         input?.let { ConflictInjury.evaluate(it) }
+
+    // ── 1447 CONFLICT 上浮门槛：只读出口（不进八阶段、不落账）──────────────
+    /**
+     * 把 1447 的生效参数 CONFLICT_SURFACE_MIN 挂到推演引擎的**只读出口**，供世界模型门面读。
+     *
+     * 只经中性口 [LoopParamReadPort] 传路径字符串、取回整数档（1/2/3）：
+     * Sim 包不碰文件类型、不碰浮点（守 Sim 禁字闸）。账读不出/没人批过 ⇒ 默认 1。
+     * 只做一次只读转发，不改变 [run] 的八段次序、不新增 stage、不写任何 SimLevel。
+     */
+    fun conflictSurfaceMin(rootPath: String?): Int = LoopParamReadPort.conflictSurfaceMin(rootPath)
 }
 

@@ -21,6 +21,8 @@ import com.example.zhengdao.baopu.inspect.OpinionConflict
 import com.example.zhengdao.baopu.inspect.OpinionConflictSide
 import com.example.zhengdao.baopu.inspect.Severity
 import com.example.zhengdao.baopu.inspect.Source
+import com.example.zhengdao.baopu.loop.evo.EvoLedger
+import com.example.zhengdao.baopu.loop.evo.EvoParamKey
 import java.io.File
 
 /** 上浮门槛登记表（五条全在这；segment 标明哪一段开判）。 */
@@ -48,13 +50,24 @@ internal object LoopEscalation {
     /** UNKNOWN 占比门槛：严格大于 20%（等于 20% 不上浮）。 */
     const val UNKNOWN_RATIO_LIMIT: Double = 0.20
 
+    /**
+     * CONFLICT 未消解上浮条数门槛（1447）：默认 1 条，等于段C 注册表当前档。
+     * 人批改档后由生效参数 CONFLICT_SURFACE_MIN 覆盖；档 2/3 时 1 条冲突不再上浮。
+     * 与 unknownLimit 同属门槛值，不进判据结构、不进 786。
+     */
+    const val CONFLICT_SURFACE_MIN_DEFAULT: Int = 1
+
     fun unknownRatio(tally: LoopTally): Double =
         if (tally.candidatesTotal <= 0) 0.0 else tally.candidatesUnknown.toDouble() / tally.candidatesTotal
 
     /** 五条门槛一起评（阈值可被段C 人批后的生效参数替换；无问题返回空表＝不弹卡）。 */
-    fun evaluate(tally: LoopTally, unknownLimit: Double = UNKNOWN_RATIO_LIMIT): List<EscalationThreshold> {
+    fun evaluate(
+        tally: LoopTally,
+        unknownLimit: Double = UNKNOWN_RATIO_LIMIT,
+        conflictMin: Int = CONFLICT_SURFACE_MIN_DEFAULT,
+    ): List<EscalationThreshold> {
         val out = ArrayList<EscalationThreshold>(5)
-        if (tally.unresolvedConflicts >= 1) out += EscalationThreshold.CONFLICT_UNRESOLVED
+        if (tally.unresolvedConflicts >= conflictMin) out += EscalationThreshold.CONFLICT_UNRESOLVED
         if (tally.candidatesTotal > 0 && unknownRatio(tally) > unknownLimit) {
             out += EscalationThreshold.UNKNOWN_OVER_RATIO
         }
@@ -63,6 +76,14 @@ internal object LoopEscalation {
         if (tally.consecutiveFullApprovals >= 5) out += EscalationThreshold.FIVE_APPROVALS
         return out
     }
+
+    /**
+     * 现读生效参数账的 CONFLICT 上浮条数（1447）：人批改过取最新 to（2/3），
+     * 没批过或账读不出 ⇒ 默认 1（行为与改前逐字一致）。档位值由 EvoParamRegistry 闭集约束。
+     */
+    fun conflictMinOf(wsRoot: File): Int =
+        runCatching { EvoLedger(wsRoot).effectiveValue(EvoParamKey.CONFLICT_SURFACE_MIN).toInt() }
+            .getOrDefault(CONFLICT_SURFACE_MIN_DEFAULT)
 
     /** 本账冲突拟成 537 冲突组既有形态（id 稳定，御批账按它压制/消解）。 */
     fun opinionConflictOf(conflict: ConflictRecord): OpinionConflict = OpinionConflict(
@@ -87,8 +108,9 @@ internal object LoopEscalation {
     }
 
     /**
-     * 未消解冲突 ≥1 ⇒ 经 537 既有通道进决策中心「御案·冲突组」；只补冲突账里还没有的。
-     * 返回本次真正写入条数（无未消解 / 已都在文件里 / 冲突组未装配 ⇒ 0）。
+     * 未消解冲突达到生效门槛（1447：默认 1，人批后可为 2/3）⇒ 经 537 既有通道
+     * 进决策中心「御案·冲突组」；只补冲突账里还没有的。门槛由调用方 [evaluate] 的同一次判定给出。
+     * 返回本次真正写入条数（未达门槛 / 无未消解 / 已都在文件里 / 冲突组未装配 ⇒ 0）。
      */
     fun surfaceUnresolved(
         unresolved: List<ConflictRecord>,

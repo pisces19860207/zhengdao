@@ -33,6 +33,7 @@
 //                       内部调 727 ImpactTable.impact 三段映射，不改 727）
 //   conflictInjury → state/simulate/SimStep.kt:conflictInjury
 //                      （899 成年人肢体冲突受伤谱只读口；生产构造点 state/impact/ConflictInjury.kt:evaluate）
+//   conflictSurfaceMin → state/simulate/SimStep.kt:conflictSurfaceMin （1447 生效参数只读口）
 //
 // 边界：本件不写任何判定、不重排阶段、不加减系数；simulate 只转发 892.advance，
 // 1347/1357/835/825 的调度都在 892 的 SimStep 里，门面不重复一遍。
@@ -410,4 +411,12 @@ internal object WorldModel {
      * 输入 null ⇒ null（absent）。有意图冲突语境（可到 3 档，不写致命操作），不做医学诊断/分级。
      */
     fun conflictInjury(input: ConflictInput?): ConflictResult? = SimStep.conflictInjury(input)
+
+    /**
+     * conflictSurfaceMin 口（1447）：生效的「未消解冲突上浮条数」只读回显。
+     * 只转发 SimStep.conflictSurfaceMin（state/simulate/SimStep.kt → worldmodel/LoopParamReadPort.kt
+     * → LoopEscalation.conflictMinOf → EvoLedger 生效参数.jsonl）；闭集 1/2/3，
+     * 没批过或账读不出 ⇒ 默认 1（行为不变）。不进八阶段、不写状态、不改四口门面语义。
+     */
+    fun conflictSurfaceMin(rootPath: String?): Int = SimStep.conflictSurfaceMin(rootPath)
 }

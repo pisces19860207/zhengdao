@@ -29,7 +29,7 @@ internal object LoopGovernance {
         if (events.isEmpty()) return "尚无入账"
         val decisions = RoyalDecisionLedger.replay()
         val tally = LoopEscalation.tallyOf(ledger, decisions)
-        val reasons = LoopEscalation.evaluate(tally)
+        val reasons = LoopEscalation.evaluate(tally, conflictMin = LoopEscalation.conflictMinOf(wsRoot))
         val ratioPct = if (tally.candidatesTotal <= 0) 0 else tally.candidatesUnknown * 100 / tally.candidatesTotal
         val lastMs = events.maxOf { it.time.transactionTimeMs }
         val clock = HHMM.format(Instant.ofEpochMilli(lastMs).atZone(ZoneId.systemDefault()))

@@ -69,10 +69,14 @@ internal object LoopService {
         val tally = LoopEscalation.tallyOf(ledger, decisions)
         val reasonLimit = runCatching { EvoLedger(wsRoot).effectiveValue(EvoParamKey.UNKNOWN_RATIO_LIMIT) }
             .getOrDefault(LoopEscalation.UNKNOWN_RATIO_LIMIT)
-        val reasons = LoopEscalation.evaluate(tally, reasonLimit)
-        val surfaced = runCatching {
-            LoopEscalation.surfaceUnresolved(unresolved, productsDir, nowMs, surface)
-        }.getOrDefault(0)
+        val conflictMin = LoopEscalation.conflictMinOf(wsRoot)
+        val reasons = LoopEscalation.evaluate(tally, reasonLimit, conflictMin)
+        // 1447：上浮动作与门槛同一份生效值——档 2/3 时 1 条冲突既不记上浮事件，也不进决策中心。
+        val surfaced = if (reasons.contains(EscalationThreshold.CONFLICT_UNRESOLVED)) {
+            runCatching {
+                LoopEscalation.surfaceUnresolved(unresolved, productsDir, nowMs, surface)
+            }.getOrDefault(0)
+        } else 0
         events += recordEscalation(ledger, reasons, unresolved.size, time)
         return SettleOutcome(
             sim.verdict, events, sim.conflictsAdded, sim.wrongAdded, sim.gapAdded, surfaced, reasons,
