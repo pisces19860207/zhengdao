@@ -132,6 +132,7 @@ class ReservoirProdWiringTest {
             val report = ReservoirWiring.onRunSettled(101L)
             assertNotNull("真实事件账须产出非 absent 读数", report)
             val line = WorldModel.snnReservoir()
+            println("[1448-read] $line")
             assertFalse("门面不得再是 absent", line == ReservoirShadow.ABSENT_LINE)
             assertEquals(line, SimStep.snnReservoir())
             assertTrue(
