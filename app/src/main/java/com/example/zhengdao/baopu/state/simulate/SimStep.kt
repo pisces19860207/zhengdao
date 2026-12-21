@@ -78,6 +78,9 @@ import com.example.zhengdao.baopu.state.impact.FRACTURE_READ
 import com.example.zhengdao.baopu.state.impact.ForceKind
 import com.example.zhengdao.baopu.state.impact.FractureChecks
 import com.example.zhengdao.baopu.state.impact.FractureView
+import com.example.zhengdao.baopu.state.impact.PlayfulInput
+import com.example.zhengdao.baopu.state.impact.PlayfulLanding
+import com.example.zhengdao.baopu.state.impact.PlayfulResult
 import com.example.zhengdao.baopu.state.thermo.ThermoReading
 import com.example.zhengdao.baopu.userprofile.SimulatedUserReadPort
 import com.example.zhengdao.baopu.shadow.ProxyTierProducer
@@ -995,5 +998,19 @@ internal object SimStep {
      */
     fun reflectReplayLine(rootPath: String?, decisionId: String, nowMs: Long): String =
         ReflectReplayReadPort.line(rootPath, decisionId, nowMs)
+
+    // ── 898 玩闹落点估计：只读出口（不进八阶段、不落账）──────────────────────
+
+    /**
+     * 第八百九十八批 · 玩闹落点估计只读出口（不进八阶段、不落 SimLevel、不改任何档）。
+     *
+     * 只转发 [PlayfulLanding.evaluate]（state/impact/PlayfulLanding.kt；内部调 727
+     * ImpactTable.impact 三段映射，不改 727）；输入 null ⇒ null（absent，不造默认档）。
+     * 门面 WorldModel.playfulLanding 只转发本出口
+     * （state/simulate/SimStep.kt:playfulLanding），两处取同一份引用。
+     * 不做医学判断；推演八阶段不因这条只读出口多落一条 stage。
+     */
+    fun playfulLanding(input: PlayfulInput?): PlayfulResult? =
+        input?.let { PlayfulLanding.evaluate(it) }
 }
 

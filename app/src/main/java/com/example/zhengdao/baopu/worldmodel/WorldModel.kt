@@ -28,6 +28,9 @@
 //                      （1437 真实场景装配：1419 生产构造点 state/simulate/SceneAssembly.kt:EjaculationSource.readingFrom）
 //   activityFrequencyFrom / weightMassInputFrom / climaxCaseFrom / afterglowCaseFrom
 //                      → state/simulate/SimStep.kt:activityFreqFrom 等（1437 装配入口，源 state/simulate/SceneAssembly.kt）
+//   playfulLanding → state/simulate/SimStep.kt:playfulLanding
+//                      （898 玩闹落点估计口；生产构造点 state/impact/PlayfulLanding.kt:evaluate，
+//                       内部调 727 ImpactTable.impact 三段映射，不改 727）
 //
 // 边界：本件不写任何判定、不重排阶段、不加减系数；simulate 只转发 892.advance，
 // 1347/1357/835/825 的调度都在 892 的 SimStep 里，门面不重复一遍。
@@ -63,6 +66,8 @@ import com.example.zhengdao.baopu.science.bio.circulation.HemodynamicReading
 import com.example.zhengdao.baopu.state.impact.ErectionWitness
 import com.example.zhengdao.baopu.state.impact.FractureView
 import com.example.zhengdao.baopu.state.bodyparts.WeightMassInput
+import com.example.zhengdao.baopu.state.impact.PlayfulInput
+import com.example.zhengdao.baopu.state.impact.PlayfulResult
 import com.example.zhengdao.baopu.state.bodyparts.WeightMassView
 import com.example.zhengdao.baopu.state.ejaculation.EjaculationReading
 import com.example.zhengdao.baopu.state.ejaculation.EjaculationChainSpec
@@ -375,4 +380,13 @@ internal object WorldModel {
      */
     fun reflectReplay(rootPath: String?, decisionId: String, nowMs: Long): String =
         SimStep.reflectReplayLine(rootPath, decisionId, nowMs)
+
+    /**
+     * playfulLanding 口（898）：玩闹落点与后果估计的只读转发口，只转发
+     * SimStep.playfulLanding（state/simulate/SimStep.kt:playfulLanding →
+     * state/impact/PlayfulLanding.kt:PlayfulLanding.evaluate；内部调 727 ImpactTable.impact）。
+     * 输出落点集合＋后果档范围（非点值/非单值）；只读、不进八阶段、不落维；输入 null ⇒ null（absent）。
+     * 家庭玩闹语境，不做医学判断。
+     */
+    fun playfulLanding(input: PlayfulInput?): PlayfulResult? = SimStep.playfulLanding(input)
 }
