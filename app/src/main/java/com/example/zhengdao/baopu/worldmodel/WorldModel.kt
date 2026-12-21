@@ -240,6 +240,15 @@ internal object WorldModel {
     fun snnReservoir(): String = SimStep.snnReservoir()
 
     /**
+     * predictiveCoding 口（1441）：规则版预测编码最近上行行的只读回显口，
+     * 只转发 SimStep.predictiveCoding（state/simulate/SimStep.kt:predictiveCoding →
+     * predictive/PredictiveReporter.kt:snapshotLine）。
+     * 世界模型先押一步（惯性延续上一拍已给档），兑现后只把高惊异那一行交给反思/回看链；
+     * 本口只读、不进八阶段、不改任何档、不裁决。无上行 ⇒ `[预测编码] absent`。
+     */
+    fun predictiveCoding(): String = SimStep.predictiveCoding()
+
+    /**
      * ejaculation 口：只读转发 1419 射精链（state/simulate/SimStep.kt:ejaculationChain →
      * state/ejaculation/EjaculationChain.kt）。不改四口门面语义，只是世界模型多一条只读查询。
      */

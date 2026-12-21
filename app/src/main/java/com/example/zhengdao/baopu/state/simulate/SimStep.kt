@@ -36,6 +36,10 @@ import com.example.zhengdao.baopu.state.anatomy.ShapePrimitive
 import com.example.zhengdao.baopu.state.anatomy.TopologyRelations
 import com.example.zhengdao.baopu.science.bio.circulation.ErectHemodynamics
 import com.example.zhengdao.baopu.science.bio.circulation.HemodynamicReading
+import com.example.zhengdao.baopu.predictive.PredictiveLevel
+import com.example.zhengdao.baopu.predictive.PredictiveReporter
+import com.example.zhengdao.baopu.predictive.SurpriseReading
+import com.example.zhengdao.baopu.predictive.SurpriseSink
 import com.example.zhengdao.baopu.reservoir.ReservoirShadow
 import com.example.zhengdao.baopu.state.bodyparts.WEIGHT_MASS_READ
 import com.example.zhengdao.baopu.state.bodyparts.WeightMassInput
@@ -756,6 +760,25 @@ internal object SimStep {
      */
     fun snnReservoir(): String = ReservoirShadow.snapshotLine()
 
+    // ── 1441 规则版预测编码：押一步 → 兑现 → 只把高惊异上行（不进八阶段、不改档）────
+    /**
+     * 1441 预测编码的只读出口，供世界模型门面读（WorldModel.kt:predictiveCoding 转发本函数）。
+     * 只回显最近一次上行的一行（无上行 ⇒ `[预测编码] absent`）；本函数不押、不兑现、不上行、
+     * 不改 [run] 八段次序、不写任何 SimLevel。
+     */
+    fun predictiveCoding(): String = PredictiveReporter.shared.snapshotLine()
+
+    /**
+     * 1441 预测编码的「押一步 + 兑现 + 上行」入口（旁路，不在 [run] 八段里调）。
+     * 调用方给上一拍已给档 [previous] 与本拍实际档 [actual]：先押惯性延续，再算档差，
+     * 只把高惊异那一行交给 [sink]（默认 no-op）。返回惊异读数，不改判定、不打断主流程。
+     */
+    fun predictiveObserve(
+        beat: Int,
+        previous: List<PredictiveLevel>,
+        actual: List<PredictiveLevel>,
+        sink: SurpriseSink = {},
+    ): SurpriseReading = PredictiveReporter.shared.observe(beat, previous, actual, sink)
 
     /**
      * 第九百一十批 · 1425 修复：判据⑥ 的勃起来源证明只读出口（不进八阶段、不落任何维）。
