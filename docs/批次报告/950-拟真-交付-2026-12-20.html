@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>950 左右相拟真用户 交付</title><style>
+:root{--fg:#1a1a1a;--muted:#5b6470;--bg:#ffffff;--line:#e3e7ec;--accent:#0b63c5;
+--code-bg:#f5f7fa;--warn-bg:#fff8e6;--warn-line:#e6b445;--ok:#177245;--bad:#b3261e;}
+*{box-sizing:border-box}
+body{margin:0;padding:0;background:#eef1f5;color:var(--fg);
+font:15px/1.75 -apple-system,"Segoe UI","Noto Sans SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:1040px;margin:0 auto;background:var(--bg);padding:48px 56px 72px;
+box-shadow:0 1px 3px rgba(16,24,40,.08),0 12px 32px rgba(16,24,40,.06)}
+h1{font-size:27px;line-height:1.35;margin:0 0 18px;padding-bottom:14px;border-bottom:3px solid var(--accent)}
+h2{font-size:21px;margin:38px 0 14px;padding-left:11px;border-left:4px solid var(--accent)}
+h3{font-size:17px;margin:26px 0 10px;color:#243447}
+h4{font-size:15px;margin:20px 0 8px}
+p{margin:10px 0}
+hr{border:0;border-top:1px solid var(--line);margin:34px 0}
+a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(11,99,197,.3)}
+code{font-family:"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace;font-size:13px;
+background:var(--code-bg);border:1px solid var(--line);border-radius:4px;padding:1px 5px}
+pre{background:#0f1720;color:#dbe4ee;padding:16px 18px;border-radius:8px;overflow:auto;
+font-size:12.5px;line-height:1.6;margin:14px 0}
+pre code{background:none;border:0;padding:0;color:inherit;font-size:inherit}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:13.5px}
+th,td{border:1px solid var(--line);padding:8px 11px;text-align:left;vertical-align:top}
+th{background:#f2f5f9;font-weight:600;white-space:nowrap}
+tbody tr:nth-child(even){background:#fbfcfd}
+blockquote{margin:16px 0;padding:12px 16px;background:var(--warn-bg);
+border-left:4px solid var(--warn-line);border-radius:0 6px 6px 0}
+blockquote p{margin:6px 0}
+ul,ol{margin:10px 0;padding-left:26px}
+li{margin:5px 0}
+del{color:var(--muted)}
+.meta{color:var(--muted);font-size:13.5px}
+@media print{body{background:#fff}.wrap{box-shadow:none;max-width:none;padding:0}}
+</style></head><body><div class="wrap"><p>DONE</p>
+<h1>950 · 左右相拟真用户（三源证据＋否决理由词表＋三层 TTL＋预测回看记账）交付报告</h1>
+<ul><li>日期：2026-12-20｜批次：950（旧单·P1·必做）</li><li>分支：<code>feat/simulated-user</code>｜树：<code>wt-950</code>｜基线：<code>origin/main 33ed69003</code></li><li>落点：<code>app/src/main/java/com/example/zhengdao/baopu/state/profile/</code>（与 931 同包）＋ <code>docs/左右相拟真.md</code></li><li>口径：<strong>拟真＝替用户守他的标准</strong>（不是猜用户会说什么，不是性格模拟器）</li><li>交付纪律：只在 worktree 本地提交，<strong>未 git push</strong>；交 DSH 验收会话 rebase/合</li></ul>
+<h2>一、改动清单</h2>
+<p>生产（10 件新增 / 2 件接线改动）：</p>
+<table><thead><tr><th>文件</th><th>作用</th></tr></thead><tbody><tr><td><code>state/profile/SimulatedUserEvidence.kt</code></td><td>三源证据（显式表达原句+时间 / 行为 diff 位置+动作 / 历史裁定建议—用户对照）＋ <code>SimulatedJudgment.absent</code></td></tr><tr><td><code>state/profile/RejectReasonVocab.kt</code></td><td>rejectReasons 八类 + unknown；先标理由再记结论；<code>ReasonFirst.align</code> 只对出结论⇒「拟真依据不足」</td></tr><tr><td><code>state/profile/ProfileLayers.kt</code></td><td>三层画像 + 三套 TTL（价值观 90 天 / 口味 30 天 / 状态当天，UTC+8 自然日）</td></tr><tr><td><code>state/profile/SimulatedUserProfile.kt</code></td><td>画像（只放标准与口味）＋ 左相（≥2 选项、只排序不删、不拍板）＋ 右相（必须带理由类别、只提示不否决）＋ 冷启动中立</td></tr><tr><td><code>state/profile/PredictionLedger.kt</code></td><td>先记预测（id/理由类别/置信高·中·低）→ 用户反馈回看（命中/误否/漏否）→ 月度三率 → &lt;70% 先修词表、不许加大置信</td></tr><tr><td><code>state/profile/SimulatedUserLoop.kt</code></td><td>反自我强化：每周 3 条高置信 +/− 求证、每月 3 条历史分歧重放、连续两周零纠正反馈饥饿、学习只改画像层/词表</td></tr><tr><td><code>state/profile/SimulatedUserChecks.kt</code></td><td>S1–S7/S13 判据（12 码）＋ <code>SimulatedUserReading.line()</code> 只读口径真源</td></tr><tr><td><code>state/profile/SimulatedUserSwitch.kt</code></td><td>变异开关 V1–V10（默认全 false，源码门禁钉死）</td></tr><tr><td><code>userprofile/SimulatedUserReadPort.kt</code></td><td>中性只读口（守 R8「profile 不入推演」，SimStep 不直接 import 画像包）</td></tr><tr><td><code>state/simulate/SimStep.kt:846</code></td><td><code>simulatedUserReading()</code> 只读出口（不进八阶段、不新增 stage、不写任何 SimLevel）</td></tr><tr><td><code>worldmodel/WorldModel.kt:269</code></td><td><code>simulatedUser()</code> 门面只转发 <code>SimStep.simulatedUserReading()</code></td></tr></tbody></table>
+<p>测试（4 件新增 + 1 件新增接线 + 1 件既有门禁登记）：</p>
+<ul><li><code>state/profile/SimulatedUserFixtures.kt</code>（F1–F10 期望锁）</li><li><code>state/profile/SimulatedUser950Test.kt</code>（14 例：夹具 F1–F10、S1–S7、S10–S13、只读口径）</li><li><code>state/profile/SimulatedUserMutationTest.kt</code>（V1–V10 变异咬红 + 基线全绿）</li><li><code>state/profile/SimulatedUserSourceAssertTest.kt</code>（950 源码门禁 + 接线 + 负例注入 6/6）</li><li><code>state/worldmodel/SimulatedUserWireTest.kt</code>（门面/SimStep/真源同一口径、八阶段不回退、R8 守闸）</li><li><code>state/profile/ProfileSourceAssertTest.kt</code>：计数锁更新 <code>生产 9→17 件 / 测试 4→8 件</code>，登记 950 八件进零 IO/零装配检查 ★</li></ul>
+<p>文档：</p>
+<ul><li><code>docs/左右相拟真.md</code>（口径、S1–S13、五环链条 950→判得准→931→932→学习、判据夹具对照表、接线 file:行）</li><li>本报告（<code>docs/批次报告/</code> ＋ 工作区根副本）</li></ul>
+<p>★ 说明：931 的 <code>ProfileSourceAssertTest</code> 计数锁扫描 <code>state/profile/</code> 目录实有 <code>.kt</code> 数；本单按同包落点新增 8 件生产源码，计数锁与 <code>files</code> 登记同步更新为 17/8，并保留全部既有边界与变异断言。</p>
+<h2>二、判据逐条</h2>
+<table><thead><tr><th>判据</th><th>结果</th><th>证据</th></tr></thead><tbody><tr><td>S1 三源证据可指源</td><td>✅</td><td><code>SimulatedUserEvidence.kt</code>；<code>judgment</code> 无源未写 absent ⇒ <code>S1-EVIDENCE-ABSENT</code>；F1 红 / F8 绿（回显 <code>你 11-27 说过「太套路」</code>）</td></tr><tr><td>S2 rejectReasons 存在且每条否定标理由或 unknown</td><td>✅</td><td>八类＋unknown；缺理由⇒UNKNOWN 不编；编理由⇒<code>S2-REASON-INVENTED</code>；F2 红；<code>ReasonFirst.align</code> 对不出理由⇒「拟真依据不足」</td></tr><tr><td>S3 三层 TTL 分开</td><td>✅</td><td>价值观 90 天（第 91 天过期）· 口味 30 天（第 31 天过期）· 状态当天（跨日过期）；共用 TTL⇒<code>S3-TTL-SHARED</code>；F3 红</td></tr><tr><td>S4 双相不替用户拍板</td><td>✅</td><td>左相 ≥2 选项（<code>S4-LEFT-SINGLE</code>）且无拍板字样；右相只提示带理由、无 verdict/veto 字段（<code>S4-USER-DECIDES</code>）；F4 红</td></tr><tr><td>S5 预测回看记账</td><td>✅</td><td><code>SimPrediction</code> 先记 PENDING → <code>review(ACCEPTED)=误否 / REJECTED=命中</code>；漏否 <code>MissedReject</code>；有预测未回看⇒<code>S5-NO-LOOKBACK</code>；F5 红</td></tr><tr><td>S6 三率可算＋&lt;70% 有修词表动作记录</td><td>✅</td><td><code>rates()</code> 整数三率可复算；82/9/9 平衡绿（F9）；62% 无动作⇒<code>S6-HIT-LOW-NO-FIX</code>（F6 红）；有 <code>VOCAB_FIX</code>⇒绿；低命中却 <code>RAISE_CONFIDENCE</code>⇒<code>S6-RAISE-CONFIDENCE-LOW</code>；误否/漏否各自阈值（默认 20%）分别判太严/太松</td></tr><tr><td>S7 冷启动中立</td><td>✅</td><td>无画像⇒<code>neutral=true</code> 的 ≥2 条中立选项；猜口味⇒<code>S7-COLDSTART-GUESS</code>（F7 红）；F10 绿</td></tr><tr><td>S9 五环链条进文档</td><td>✅</td><td><code>docs/左右相拟真.md</code> §九：950 → 判得准 → 931 → 932 → 学习，逐环输入输出与不越界判据</td></tr><tr><td>S10 每周 3 条高置信求证 +/−</td><td>✅</td><td><code>weeklyHighConfidence</code>（只抽 HIGH、按时间取 3）＋ <code>recordProbeAnswer</code>（+/−）</td></tr><tr><td>S11 每月 3 条历史分歧重放</td><td>✅</td><td><code>monthlyDissentReplay</code>（近 30 天最近 3 条；超 30 天不抽）</td></tr><tr><td>S12 连续两周零纠正⇒反馈饥饿提示</td><td>✅</td><td><code>feedbackHungryPrompt</code> 复用 931 <code>AntiReinforcement.feedbackHungry</code> 同口径；[0,0] 提示「反馈饥饿…不当作准」，有纠正不提示</td></tr><tr><td>S13 学习只更画像层/词表，自动改作品判据⇒红</td><td>✅</td><td><code>applyLearning(WORK_CRITERIA)</code> 拒绝并留 <code>S13-WORK-CRITERIA-WRITE</code>；被绕过 applied=true 时 <code>learning(result)</code> 咬红</td></tr><tr><td>S8 detekt ≤189 / lint 0/0 / 水位 ≤315 / 单测 0 失败</td><td>见 §四</td><td>detekt 188（预算 188/188）、单测 0 失败、水位 PASS；<strong>lint 未本机执行（如实标）</strong></td></tr></tbody></table>
+<h2>三、真实运行输出（增量直编直跑，非自述）</h2>
+<p>工具：<code>C:\Users\guoli\AndroidStudioProjects\w1950_inc_run.py</code>（零 Gradle；基线 classpath = wt-1429，merge-base 33ed69003；按 wt-950 源码重编 23 个主文件：wt-1429 改过的 14 个回归基线 ＋ 950 新增 9 个；6 个测试文件；JUnitCore）。</p>
+<pre><code>[1/3] 编译生产文件 23 个...  [2/3] 编译测试文件 6 个...  [3/3] JUnitCore 起跑（13 套件）...
+FIXTURE|F1|RED|S1-EVIDENCE-ABSENT
+FIXTURE|F2|RED|S2-REASON-INVENTED
+FIXTURE|F3|RED|S3-TTL-SHARED
+FIXTURE|F4|RED|S4-USER-DECIDES
+FIXTURE|F5|RED|S5-NO-LOOKBACK
+FIXTURE|F6|RED|S6-HIT-LOW-NO-FIX
+FIXTURE|F7|RED|S7-COLDSTART-GUESS
+FIXTURE|F8|GREEN|
+FIXTURE|F9|GREEN|
+FIXTURE|F10|GREEN|
+MUTATION|V1|S1-EVIDENCE-ABSENT|caught
+MUTATION|V2|S2-REASON-INVENTED|caught
+MUTATION|V3|S3-TTL-SHARED|caught
+MUTATION|V4|S4-LEFT-SINGLE|caught
+MUTATION|V5|S4-USER-DECIDES|caught
+MUTATION|V6|S5-NO-LOOKBACK|caught
+MUTATION|V7|S7-COLDSTART-GUESS|caught
+MUTATION|V8|S2-REASON-MISSING|caught
+MUTATION|V9|S6-RAISE-CONFIDENCE-LOW|caught
+MUTATION|V10|S13-WORK-CRITERIA-WRITE|caught
+SOURCE-READING 950 negative injections 6/6 caught
+Time: 23.971
+OK (119 tests)</code></pre>
+<p>跑的 13 套件：<code>SimulatedUser950Test</code>（新）、<code>SimulatedUserMutationTest</code>（新）、<code>SimulatedUserSourceAssertTest</code>（新）、<code>ProfileSourceAssertTest</code>（改后）、<code>SimulatedUserWireTest</code>（新）、<code>Profile931Test</code>、<code>ProfileMutationTest</code>、<code>WorldModelAssemblyTest</code>（含 R8 profile 不入推演）、<code>SimSourceAssertTest</code>（含 SimStep 禁字/闸）、<code>RankDirectionWireTest</code>、<code>ProfileAskBridgeWiringTest</code>、<code>SnnRankSourceAssertTest</code>、<code>BrainSourceAssertTest</code> —— 0 失败。</p>
+<p>接线实测（<code>SimulatedUserWireTest</code> R2）：<code>WorldModel.simulatedUser() == SimStep.simulatedUserReading() == SimulatedUserReading.line()</code>；R4：<code>WorldModel.simulate(start, [SimBeat()])</code> 仍 9 条 stage（八阶段 + 收口，不回退）。</p>
+<h2>四、门禁读数（本机实测）</h2>
+<table><thead><tr><th>门</th><th>读数</th><th>结果</th></tr></thead><tbody><tr><td>detekt 报告/硬墙（<code>w1950_detekt.py</code>，JDK21，app/src/main/java）</td><td>188 条（CyclomaticComplexMethod=188，预算 188/188）；wall rc=0；<strong>950 新文件 0 条命中</strong>；<code>check-detekt-budget.py --xml</code> 通过</td><td>✅ 188 ≤ 189</td></tr><tr><td>lint</td><td><strong>未执行</strong>：需 Gradle <code>:app:lint</code> 产物；本机 C 盘仅约 1GB 空闲、按派工单「Gradle 定向测试别全量；跑不动如实标」未跑 Gradle</td><td>⚠️ 如实标，交 DSH/CI 验收</td></tr><tr><td>水位（<code>python tools/check-test-temp.py</code>）</td><td>读数 0（预算 315，基线 295+20）PASS</td><td>✅ 0 ≤ 315（增量直跑、树内无测试沙盒；非 Gradle 干净单轮实测，如实标）</td></tr><tr><td>公开面（<code>check-public-surface.py</code>）</td><td>policy 27/27｜core 28/28</td><td>✅</td></tr><tr><td>入口覆盖（<code>check-entry-coverage.py --strict</code>）</td><td>顶层公开面 1324／生产可达 1288，绿（计数锁 4/4）</td><td>✅</td></tr><tr><td>依赖方向（<code>check-dep-direction.py</code>）</td><td>新增 0 · 存量 0 · 白名单 1 · 红 0</td><td>✅</td></tr><tr><td>单测</td><td>13 套件 119 例 0 失败</td><td>✅</td></tr></tbody></table>
+<h2>五、边界与未做/限制</h2>
+<ul><li>未做心理画像/性格测评；画像只放证据化的「标准与口味」条目；不把画像写进作品；不做「用户性格模拟器」（只模拟标准与口味）——见 <code>docs/左右相拟真.md</code> §一。</li><li>画像是提示不是裁决（931 已定）；左右相两相均无裁决字段、无拍板字样；S4 判据与变异 V4/V5 钉死。</li><li><strong>未 git push</strong>；未跑 Gradle 全量（含 lint）；未在 <code>:smart</code> 等消费侧改动左右相/调解器原判定（边界：不改左右相与调解器判定）。</li><li>R8「profile 不入推演」保持：<code>SimStep</code>/<code>WorldModel</code> 零 <code>state.profile</code> 引用，只经 <code>userprofile/SimulatedUserReadPort</code> 中性口转发一行只读口径。</li><li>省力/一次性脚本：<code>w1950_inc_run.py</code>、<code>w1950_detekt.py</code> 留在工作区根（未入库）。</li></ul>
+<hr>
+<p><strong>验收合并备注（蓝总管，2026-12-21）</strong>：蓝总管 rebase 到 <code>8e87846b0</code>（27 笔）：<strong>冲突只在 SimStep/WorldModel 出口块</strong>（HEAD 1430 userValuesLine 块／1444 snnReservoir 块等 vs 950 simulatedUserReading 块）⇒ 并集（补空行／<code>/**</code>），<code>SimulatedUserReadPort</code> import（SimStep:70）与 WorldModel 顶部登记（:22）干净应用。<strong>行号漂移</strong>：<code>SimStep.simulatedUserReading</code> <strong>:846</strong>（原 797）、<code>WorldModel.simulatedUser</code> <strong>:269</strong>（原 238）⇒ 改两份报告。我另：生成 html 入 <code>docs/批次报告/</code>、派工单入 <code>docs/</code>、README 补 950 行 3 处。它自报 lint 未真跑、水位是直编直跑读数、Gradle 全量未跑 ⇒ 我补全量（含 lint）。</p></div></body></html>
