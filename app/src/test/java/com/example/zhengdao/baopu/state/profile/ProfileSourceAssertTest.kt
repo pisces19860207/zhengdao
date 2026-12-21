@@ -33,6 +33,7 @@ class ProfileSourceAssertTest {
         "SimulatedUserLoop.kt",
         "SimulatedUserChecks.kt",
         "SimulatedUserSwitch.kt",
+        "DecisionLoadMetrics.kt",
     )
 
 
@@ -127,9 +128,9 @@ class ProfileSourceAssertTest {
     }
 
     @Test
-    fun `计数锁_生产17件测试8件与判据10码`() {
-        assertEquals("生产 17 件（931 九件＋950 八件；目录实有 ${ktCount(dir)}）", 17, ktCount(dir))
-        assertEquals("测试 8 件（目录实有 ${testKtCount()}）", 8, testKtCount())
+    fun `计数锁_生产18件测试9件与判据10码`() {
+        assertEquals("生产 18 件（931 九件＋950 八件＋932 一件；目录实有 ${ktCount(dir)}）", 18, ktCount(dir))
+        assertEquals("测试 9 件（目录实有 ${testKtCount()}）", 9, testKtCount())
         assertEquals(
             "判据码 10 个（W7 两码）",
             10,

@@ -66,9 +66,9 @@ internal class SimulatedUserSourceAssertTest {
     }
 
     @Test
-    fun `计数锁_生产17件测试8件与950判据码12个`() {
-        assertEquals("整个 profile 生产 17 件（实有 ${ktCount(dir)}）", 17, ktCount(dir))
-        assertEquals("profile 测试 8 件（实有 ${testKtCount()}）", 8, testKtCount())
+    fun `计数锁_生产18件测试9件与950判据码12个`() {
+        assertEquals("整个 profile 生产 18 件（实有 ${ktCount(dir)}）", 18, ktCount(dir))
+        assertEquals("profile 测试 9 件（实有 ${testKtCount()}）", 9, testKtCount())
         assertEquals("950 判据码 12 个", 12, countOccurrences(src("SimulatedUserChecks.kt"), "const val S"))
     }
 

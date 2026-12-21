@@ -85,6 +85,7 @@ import com.example.zhengdao.baopu.state.impact.PlayfulInput
 import com.example.zhengdao.baopu.state.impact.PlayfulLanding
 import com.example.zhengdao.baopu.state.impact.PlayfulResult
 import com.example.zhengdao.baopu.state.thermo.ThermoReading
+import com.example.zhengdao.baopu.userprofile.DecisionLoadReadPort
 import com.example.zhengdao.baopu.userprofile.SimulatedUserReadPort
 import com.example.zhengdao.baopu.shadow.ProxyTierProducer
 import com.example.zhengdao.baopu.state.zone.ZoneState
@@ -930,6 +931,18 @@ internal object SimStep {
      * 门面 WorldModel.simulatedUser() 只转发本出口（state/simulate/SimStep.kt:simulatedUserReading）。
      */
     fun simulatedUserReading(): String = SimulatedUserReadPort.line()
+
+    // ── 932 决策负载度量：只读出口（不进八阶段、不落账）─────────────────────
+    /**
+     * 第九百三十二批 · 决策负载三读数口径的只读出口（decisionRounds / redundantInference /
+     * suppressedPops：定义、口径、取数点与健康区间 20%–60%；<10% 或 >90% ⇒ 接歪了）。
+     *
+     * 经中性口 [DecisionLoadReadPort] 只读转发（画像包不直接入推演，守 R8）；只读口径行，
+     * 不改左右相/调解器的判定、不新增综合评分、不做用户可见效率报告；不改变 [run] 的八段次序、
+     * 不新增 stage、不写任何 SimLevel。
+     * 门面 WorldModel.decisionLoad() 只转发本出口（state/simulate/SimStep.kt:decisionLoadReading）。
+     */
+    fun decisionLoadReading(): String = DecisionLoadReadPort.line()
 
     // ── 969 影子代理档：只读出口（不进八阶段、不落账）────────────────────────
 
