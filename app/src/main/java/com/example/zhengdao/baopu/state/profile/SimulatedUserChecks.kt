@@ -136,15 +136,79 @@ internal object SimulatedUserChecks {
     }
 }
 
-/** 950 只读口径行：推演引擎/世界模型经中性口 [com.example.zhengdao.baopu.userprofile.SimulatedUserReadPort] 可读。 */
+/**
+ * 1449 · 拟真用户闭环的动态视图（纯数据；由落盘账折算，不读时钟、不碰盘）。
+ * 无任何数据 ⇒ [hasData] = false ⇒ 口径行写「冷启动中立（无数据·absent）」，不猜。
+ */
+internal data class SimulatedUserLoopView(
+    val predictions: Int = 0,
+    val pending: Int = 0,
+    val hits: Int = 0,
+    val falseRejects: Int = 0,
+    val misses: Int = 0,
+    val hitPct: Int = 0,
+    val falseRejectPct: Int = 0,
+    val missPct: Int = 0,
+    val direction: CalibrationDirection = CalibrationDirection.BALANCED,
+    val profileClaims: Int = 0,
+    val vocabNotes: Int = 0,
+    val vocabFixes: Int = 0,
+    val probesAsked: Int = 0,
+    val probesAnswered: Int = 0,
+    val dissents: Int = 0,
+    val replays: Int = 0,
+) {
+    /** 有任何一笔真反馈/学习/预测才算有数据；空账或只剩空轮次 ⇒ 冷启动。 */
+    val hasData: Boolean
+        get() = predictions > 0 || misses > 0 || profileClaims > 0 || vocabNotes > 0 ||
+            dissents > 0 || probesAnswered > 0
+
+    companion object {
+        val COLD: SimulatedUserLoopView = SimulatedUserLoopView()
+    }
+}
+
+/**
+ * 950 只读口径行：推演引擎/世界模型经中性口 [com.example.zhengdao.baopu.userprofile.SimulatedUserReadPort] 可读。
+ *
+ * 1449：line() 反映**动态状态**——中性口每次读盘后 [bind] 最新视图；无数据（未 bind 或空账）⇒
+ * 冷启动中立/absent，不猜口味、不造预测。静态口径（三源/词表/TTL/双相/冷启动/回看）始终保留。
+ */
 internal object SimulatedUserReading {
 
-    /** 一行确定性口径（不读时钟、不猜、不落账、不进八阶段）。 */
-    fun line(): String {
+    @Volatile
+    private var view: SimulatedUserLoopView? = null
+
+    /** 绑定最新动态视图（中性只读口/闭环接线层在读完落盘账后调用；单一写者，无 IO）。 */
+    fun bind(latest: SimulatedUserLoopView?) {
+        view = latest
+    }
+
+    /** 测试复位：回到无数据冷启动。 */
+    fun resetViewForTest() {
+        view = null
+    }
+
+    /** 当前绑定的视图（null = 从未 bind ⇒ 冷启动）。 */
+    fun currentView(): SimulatedUserLoopView? = view
+
+    /** 一行动态口径（不读时钟、不猜、不落账、不进八阶段）。 */
+    fun line(): String = render(view)
+
+    /** 纯渲染：视图 → 一行口径；无数据/无视图 ⇒ 冷启动中立 + absent。 */
+    fun render(v: SimulatedUserLoopView?): String {
         val ttl = ProfileTtl.specs()
         val ttlLine = "${ttl[ProfileLayer.VALUES]?.token}/${ttl[ProfileLayer.TASTE]?.token}/${ttl[ProfileLayer.STATE]?.token}"
         val reasons = RejectReasonVocab.LABELS.joinToString("、")
-        return "950拟真用户｜三源=显式表达/行为证据/历史裁定｜否决理由=$reasons/unknown｜" +
+        val tail = "｜三源=显式表达/行为证据/历史裁定｜否决理由=$reasons/unknown｜" +
             "TTL=$ttlLine｜两相=左相≥2选项·右相带理由只提示｜冷启动=中立只按规则｜回看=命中/误否/漏否"
+        if (v == null || !v.hasData) {
+            return "950拟真用户｜状态=冷启动中立（无数据·absent）" + tail
+        }
+        return "950拟真用户｜状态=运行中｜预测=${v.predictions}（待回看=${v.pending} 命中=${v.hits} " +
+            "误否=${v.falseRejects} 漏否=${v.misses}）｜三率=命中${v.hitPct}%/误否${v.falseRejectPct}%/" +
+            "漏否${v.missPct}%/方向=${v.direction.label}｜画像层=${v.profileClaims}条｜" +
+            "词表修=${v.vocabFixes}次/记${v.vocabNotes}条｜求证=${v.probesAsked}问/${v.probesAnswered}答｜" +
+            "异见=${v.dissents}条/重放${v.replays}" + tail
     }
 }

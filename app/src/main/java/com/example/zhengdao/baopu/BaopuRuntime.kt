@@ -1394,6 +1394,10 @@ internal object BaopuRuntime {
         // 只存 File 不存 Context（`StaticFieldLeak` 的教训）；各域的写口（技能/产物/日记/评测/
         // 守卫管线）都经 `DecisionLedger.record(...)` 落账，找不到落点就只留一行日志、不静默。
         DecisionLedger.install(File(appCtx.filesDir, BaopuKernel.Data.DIR_GLOBAL_MEMORY))
+        // 第一千四百四十九批：950 拟真用户真反馈闭环装配（落点＝同一棵抱朴记忆根 `抱朴记忆/拟真用户/`）。
+        // 初始化装一次：只登记落点与留痕口；收工由 TriggerWiring 触发、御批由御案入口触发；
+        // 只写画像层账（预测/回看/异见/画像层条目），不替用户拍板、不碰作品层判据。
+        com.example.zhengdao.baopu.userprofile.SimulatedUserWiring.install { DecisionLedger.installedRoot() }
         // 第五百三十七批：意见冲突旁证落 `<工作区>/产物/.conflicts.jsonl`（点号开头、不计产物数）。
         // 落点随工作区走（多区天然隔离），不塞进全局 `抱朴记忆/`。
         OpinionWiring.installConflictProducts { MemoryLayout.productsDir(workspaceRoot(appCtx)) }

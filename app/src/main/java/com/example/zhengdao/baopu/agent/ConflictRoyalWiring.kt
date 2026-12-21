@@ -28,6 +28,11 @@ internal object ConflictRoyalWiring {
         now: Long = System.currentTimeMillis(),
     ): DecisionRecord? {
         RoyalDecisionLedger.record(conflict.id, verdict, now)
+        // 1449：真实御批入口 → 拟真用户闭环回看（有预测 ⇒ +/− 求证＋命中/误否；无预测的驳 ⇒ 漏否；
+        // 同时落「建议 vs 用户拍板」异见）。只记账，不改裁定、不替用户拍板。
+        com.example.zhengdao.baopu.userprofile.SimulatedUserWiring.onUserVerdict(
+            conflict.id, verdict, "${conflict.a.gist}／${conflict.b.gist}", now,
+        )
         val a = conflict.a
         val b = conflict.b
         return DecisionLedger.record(

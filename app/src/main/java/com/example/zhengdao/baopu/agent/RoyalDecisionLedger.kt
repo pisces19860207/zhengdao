@@ -113,6 +113,14 @@ internal object RoyalDecisionLedger {
             }
         }
         RunLog.log(logLine(row))
+        // 第一千四百四十九批：真实御批（批/驳/搁置）是同一条真实反馈入口——通知 950 拟真用户闭环
+        // 回看记账（有预测⇒命中/误否＋求证回答；无预测的驳⇒漏否）。只读裁定结果、不改裁定；
+        // 未装配落点/闭环层异常一律吞掉（御批账落盘不受影响）。
+        runCatching {
+            com.example.zhengdao.baopu.userprofile.SimulatedUserWiring.onUserVerdict(
+                row.cardKey, row.verdict, "", row.atMs,
+            )
+        }
         return row
     }
 

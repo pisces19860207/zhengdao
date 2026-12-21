@@ -110,6 +110,13 @@ internal object TriggerWiring {
         safe("时序 reservoir") {
             ReservoirWiring.onRunSettled(sessionId)
         }
+        // 第一千四百四十九批 · 950 拟真用户真反馈闭环（周/月触发等价＝每轮收工一跳）：
+        // 扫真实用户显式理由 → 同步真实御批（回看命中/误否、漏否、异见）→ 为上浮卡记预测 →
+        // 周抽高置信求证 / 月重放异见＋三率校准（<70% 先修词表）。旁路、不计 ran；
+        // 无数据 ⇒ 零写入（冷启动中立）；失败由本行 safe 兜住，收工链与没有它一致。
+        safe("拟真用户") {
+            com.example.zhengdao.baopu.userprofile.SimulatedUserWiring.onRunSettled(ctx, nowMs, sessionId)
+        }
         return ran
     }
 

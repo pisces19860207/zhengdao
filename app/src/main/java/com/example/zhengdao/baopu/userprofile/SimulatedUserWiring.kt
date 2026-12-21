@@ -1,0 +1,394 @@
+// 独立开发声明：本文件为本项目原创，不含对第三方源码的拷贝。
+//
+// 第一千四百四十九批 · 950 拟真用户的**真反馈闭环接线**（预测账 · 回看 · 持久化）。
+//
+// 由来（ChatGPT 12-21 审计）：950 的纯件在 main 上没有任何生产调用者——
+//   · PredictionLedger 没人 record/review；recordProbeAnswer 无入口、不落盘；
+//   · weeklyHighConfidence / monthlyDissentReplay 无调度；applyLearning 不改画像/词表；
+//   · SimulatedUserReading.line() 只是固定口径说明。
+// 本件把五条链都接进真实流程，全部落盘到 [SimulatedUserStore]（`抱朴记忆/拟真用户/预测账.jsonl`）：
+//
+//   ① 预测账生产写入：每轮收工（TriggerWiring.onRunSettled）读真实冲突旁证（`.conflicts.jsonl`），
+//      对**已上浮待拍板**的冲突卡按用户真实理由先验记一条预测（id=`pred:<卡键>`、理由类别、置信）；
+//      无真实理由先验 ⇒ 不记（冷启动不猜）。
+//   ② 真实反馈入口：御案点批/驳（ConflictRoyalWiring.record ＋ DecisionCenterScreen 御案页签）清 [onUserVerdict]：
+//      有预测 ⇒ SimulatedUserLoop.recordProbeAnswer(+ 批 / − 驳) 落盘 ＋ PredictionLedger.review 回看
+//      （驳=命中、批=误否）；没预测且用户驳 ⇒ 记漏否；同时把真实「建议 vs 用户拍板」落成 DissentCase。
+//   ③ 周/月真触发（每轮收工，按 UTC+8 周键/月键各只跑一次）：周抽高置信 3 条求证落盘；
+//      月重放近 30 天最近 3 条异见落盘 ＋ PredictionLedger.calibrate 月度三率。
+//   ④ applyLearning 真落画像/词表（只画像层）：收到用户显式理由词 ⇒ PROFILE（口味层条目，带原话证据）；
+//      命中率 <70% 且无修词表动作 ⇒ VOCAB 修词表（记 VOCAB_FIX 动作 + 词表修订）；绝不加大置信。
+//   ⑤ 动态口径：每次落账/收工后把落盘折算的视图 bind 给 SimulatedUserReading（中性只读口读盘时也会刷新），
+//      无数据 ⇒ 冷启动中立/absent。
+//
+// 边界：不替用户拍板（本件从不写御批、不答题、不碰作品层判据）；预测/提示只作记录；不改 931 语义；
+// 不新增拒绝理由（只认既有八类词表）与画像维度（只落既有三层里的口味层条目）。
+package com.example.zhengdao.baopu.userprofile
+
+import android.content.Context
+import com.example.zhengdao.baopu.BaopuRuntime
+import com.example.zhengdao.baopu.DecisionLedger
+import com.example.zhengdao.baopu.MemoryLayout
+import com.example.zhengdao.baopu.agent.OpinionConflicts
+import com.example.zhengdao.baopu.agent.OpinionWiring
+import com.example.zhengdao.baopu.agent.Ruling
+import com.example.zhengdao.baopu.agent.RoyalDecision
+import com.example.zhengdao.baopu.agent.RoyalDecisionLedger
+import com.example.zhengdao.baopu.agent.RoyalVerdict
+import com.example.zhengdao.core.RunLog
+import com.example.zhengdao.baopu.inspect.OpinionConflict
+import com.example.zhengdao.baopu.state.profile.CalibrationAction
+import com.example.zhengdao.baopu.state.profile.CalibrationActionKind
+import com.example.zhengdao.baopu.state.profile.Confidence
+import com.example.zhengdao.baopu.state.profile.DissentCase
+import com.example.zhengdao.baopu.state.profile.LearningTarget
+import com.example.zhengdao.baopu.state.profile.LookbackOutcome
+import com.example.zhengdao.baopu.state.profile.MissedReject
+import com.example.zhengdao.baopu.state.profile.PredictionLedger
+import com.example.zhengdao.baopu.state.profile.ProbeAnswer
+import com.example.zhengdao.baopu.state.profile.ProbeRecord
+import com.example.zhengdao.baopu.state.profile.ProfileLayer
+import com.example.zhengdao.baopu.state.profile.RejectReason
+import com.example.zhengdao.baopu.state.profile.RejectReasonVocab
+import com.example.zhengdao.baopu.state.profile.SimPrediction
+import com.example.zhengdao.baopu.state.profile.SimUserFeedback
+import com.example.zhengdao.baopu.state.profile.SimulatedUserChecks
+import com.example.zhengdao.baopu.state.profile.SimulatedUserLoop
+import com.example.zhengdao.baopu.state.profile.SimulatedUserReading
+import java.io.File
+import java.time.Instant
+import java.time.ZoneOffset
+
+/** 一条用户消息行（只用于扫词表理由；不落库、不外传）。 */
+internal data class UserMessageRow(val id: Long, val createdAt: Long, val text: String)
+
+/** 一轮闭环收工的读数（日志/测试用）。 */
+internal data class LoopTickReport(val wrote: Int, val summary: String)
+
+/** 从真实用户消息里扫「显式理由词」：只认既有八类词表里的词，扫不到返回空（不猜）。 */
+internal object UserReasonScanner {
+
+    /** 一条消息里的词表理由（同一词只记一次；原话＝词表词本身，不存整句）。 */
+    fun reasonsIn(text: String, atMs: Long): List<ExplicitReason> {
+        if (text.isBlank() || atMs <= 0L) return emptyList()
+        val out = ArrayList<ExplicitReason>()
+        for (label in RejectReasonVocab.LABELS) {
+            if (!text.contains(label)) continue
+            val reason = RejectReasonVocab.fromUserRaw(label)
+            if (reason == RejectReason.UNKNOWN) continue
+            if (out.none { it.reason == reason }) out += ExplicitReason(reason, label, atMs)
+        }
+        return out
+    }
+}
+
+internal object SimulatedUserWiring {
+
+    private val lock = Any()
+
+    @Volatile
+    private var rootProvider: (() -> File?)? = null
+
+    @Volatile
+    private var traceSink: ((String) -> Unit)? = null
+
+    /** 生产初始化唯一装配点（BaopuRuntime.build）：登记落点 provider 与留痕口。 */
+    fun install(
+        root: () -> File? = { DecisionLedger.installedRoot() },
+        trace: ((String) -> Unit)? = { RunLog.log(it) },
+    ) {
+        rootProvider = root
+        traceSink = trace
+    }
+
+    /** 测试复位：只清 provider，不删盘上账（盘上账由测试自己的临时根销毁）。 */
+    fun resetForTest() {
+        rootProvider = null
+        traceSink = null
+    }
+
+    fun currentRoot(): File? = runCatching { rootProvider?.invoke() }.getOrNull() ?: DecisionLedger.installedRoot()
+
+    /** 预测 id 规则：一条上浮卡（冲突卡键）一条预测。 */
+    fun predictionIdOf(cardKey: String): String = "pred:$cardKey"
+
+    /**
+     * ② 真实反馈入口：用户御批（批/驳/搁置）落账后由御案调用。
+     *
+     * 搁置不算表态（不回看、不记漏否）；批=用户接受、驳=用户否定；有预测才回看，无预测的驳记漏否。
+     * 返回是否写入了新账行；不改用户的裁定（裁定已由御批账落下）。
+     */
+    fun onUserVerdict(cardKey: String, verdict: RoyalVerdict, suggestion: String, nowMs: Long): Boolean {
+        val root = currentRoot() ?: return false
+        val wrote = synchronized(lock) {
+            val changed = applyVerdict(root, cardKey, verdict, suggestion, nowMs)
+            refreshView(root)
+            changed
+        }
+        if (wrote) traceSink?.invoke("拟真用户闭环：御批 ${verdict.cn} → 回看/漏否/异见已落账（$cardKey）")
+        return wrote
+    }
+
+    /**
+     * ①③④ 每轮收工的真触发（TriggerWiring.onRunSettled 调）：扫真实用户消息理由 → 同步真实御批 →
+     * 记预测 → 周抽取 → 月重放＋校准。无数据 ⇒ 零写入（冷启动）。
+     */
+    fun onRunSettled(ctx: Context, nowMs: Long, sessionId: Long?): LoopTickReport? {
+        val root = currentRoot() ?: return null
+        val since = SimulatedUserStore.load(root).lastMessageId
+        val rows = runCatching { readMessageRows(ctx, since) }.getOrDefault(emptyList())
+        val reasons = rows.flatMap { UserReasonScanner.reasonsIn(it.text, it.createdAt) }
+        val productsDir = runCatching { MemoryLayout.productsDir(BaopuRuntime.workspaceRoot(ctx)) }.getOrNull()
+        val report = tick(root, productsDir, reasons, nowMs)
+        if (rows.isNotEmpty()) SimulatedUserStore.appendCursor(root, rows.maxOf { it.id })
+        return report
+    }
+
+    /**
+     * 闭环一跳（纯参数版，JVM 可直测）：root=抱朴记忆根；productsDir=工作区产物目录（读 .conflicts.jsonl）；
+     * userReasons=本轮从真实用户消息扫出的显式理由；nowMs=收工时刻。
+     */
+    fun tick(
+        root: File,
+        productsDir: File?,
+        userReasons: List<ExplicitReason>,
+        nowMs: Long,
+    ): LoopTickReport = synchronized(lock) {
+        val reasonWrites = ingestReasons(root, userReasons)
+        val verdictWrites = syncDecisions(root, productsDir)
+        val predictionWrites = writePredictions(root, productsDir, nowMs)
+        val weekly = runWeekly(root, nowMs)
+        val monthly = runMonthly(root, nowMs)
+        refreshView(root)
+        val wrote = reasonWrites + verdictWrites + predictionWrites + weekly + monthly
+        val summary = "拟真用户闭环：理由+$reasonWrites 回看/漏否/异见+$verdictWrites 预测+$predictionWrites " +
+            "周求证+$weekly 月校准+$monthly"
+        if (wrote > 0) traceSink?.invoke(summary)
+        LoopTickReport(wrote, summary)
+    }
+
+    // ── ① 用户显式理由 → 证据 ＋ applyLearning(PROFILE) 真落画像层 ──────────
+
+    private fun ingestReasons(root: File, reasons: List<ExplicitReason>): Int {
+        var wrote = 0
+        for (reason in reasons) {
+            val state = SimulatedUserStore.load(root)
+            val seen = state.explicitReasons.any {
+                it.reason == reason.reason && it.quote == reason.quote && it.atMs == reason.atMs
+            }
+            if (seen) continue
+            if (SimulatedUserStore.appendReason(root, reason)) wrote++
+            val claim = "不要「${reason.reason.label}」"
+            val learned = SimulatedUserLoop.applyLearning(LearningTarget.PROFILE, "口味：$claim", reason.atMs)
+            if (!learned.applied) continue
+            val ok = SimulatedUserStore.appendLearn(
+                root, LearningTarget.PROFILE, ProfileLayer.TASTE, claim, reason.quote, reason.atMs,
+            )
+            if (ok) wrote++
+        }
+        return wrote
+    }
+
+    // ── ② 真实御批同步（落盘补账 + 实时入口共用同一口径）────────────────
+
+    private fun syncDecisions(root: File, productsDir: File?): Int {
+        val conflicts = readConflicts(productsDir)
+        val rulings = runCatching { OpinionWiring.replay() }.getOrDefault(emptyList())
+        var wrote = 0
+        for (decision in RoyalDecisionLedger.replay().sortedBy { it.atMs }) {
+            val suggestion = suggestionOf(conflicts, rulings, decision)
+            if (applyVerdict(root, decision.cardKey, decision.verdict, suggestion, decision.atMs)) wrote++
+        }
+        return wrote
+    }
+
+    private fun applyVerdict(
+        root: File,
+        cardKey: String,
+        verdict: RoyalVerdict,
+        suggestion: String,
+        nowMs: Long,
+    ): Boolean {
+        if (verdict == RoyalVerdict.HOLD || cardKey.isBlank()) return false
+        val state = SimulatedUserStore.load(root)
+        val pid = predictionIdOf(cardKey)
+        val pending = state.predictions.firstOrNull { it.id == pid && it.outcome == LookbackOutcome.PENDING }
+        var wrote = false
+        if (pending != null) {
+            wrote = reviewPending(root, pending, verdict, nowMs) || wrote
+        } else if (verdict == RoyalVerdict.REJECT && state.predictions.none { it.id == pid }) {
+            wrote = recordMissIfNew(root, state, cardKey, nowMs) || wrote
+        }
+        wrote = recordDissentIfNew(root, state, suggestion, verdict, nowMs) || wrote
+        return wrote
+    }
+
+    /** 有预测：记 +/− 求证回答（recordProbeAnswer）＋回看记账（命中/误否），两笔都落盘。 */
+    private fun reviewPending(root: File, pending: SimPrediction, verdict: RoyalVerdict, nowMs: Long): Boolean {
+        val rejected = verdict == RoyalVerdict.REJECT
+        val answer = if (rejected) ProbeAnswer.PLUS else ProbeAnswer.MINUS
+        val record: ProbeRecord = SimulatedUserLoop.recordProbeAnswer(pending.id, answer, nowMs)
+        var wrote = false
+        if (SimulatedUserStore.appendProbe(root, record)) wrote = true
+        val feedback = if (rejected) SimUserFeedback.REJECTED else SimUserFeedback.ACCEPTED
+        val reviewed = PredictionLedger.review(pending, feedback, nowMs)
+        if (reviewed.outcome != LookbackOutcome.PENDING) {
+            if (SimulatedUserStore.appendReview(root, pending.id, feedback, nowMs)) wrote = true
+        }
+        return wrote
+    }
+
+    private fun recordMissIfNew(root: File, state: SimulatedUserState, cardKey: String, nowMs: Long): Boolean {
+        if (state.misses.any { it.target == cardKey }) return false
+        val miss: MissedReject = PredictionLedger.recordMiss(nowMs, cardKey, RejectReason.UNKNOWN, "用户驳：$cardKey")
+        return SimulatedUserStore.appendMiss(root, miss)
+    }
+
+    private fun recordDissentIfNew(
+        root: File,
+        state: SimulatedUserState,
+        suggestion: String,
+        verdict: RoyalVerdict,
+        nowMs: Long,
+    ): Boolean {
+        // 实时入口（御批账回调）不知道建议原文 ⇒ 留给下一轮收工按真实旁证补（syncDecisions 带建议）。
+        val text = suggestion.trim()
+        if (text.isEmpty()) return false
+        val seen = state.dissents.any { it.suggestion == text && it.userDecision == verdict.cn && it.atMs == nowMs }
+        if (seen) return false
+        val dissent = DissentCase(text, verdict.cn, nowMs)
+        return SimulatedUserStore.appendDissent(root, dissent)
+    }
+
+    // ── ① 预测账生产写入：已上浮待拍板的真实冲突卡 ──────────────────────
+
+    private fun writePredictions(root: File, productsDir: File?, nowMs: Long): Int {
+        val state = SimulatedUserStore.load(root)
+        val prior = reasonPriorOf(state) ?: return 0
+        val decided = RoyalDecisionLedger.replay()
+            .filter { it.verdict == RoyalVerdict.APPROVE || it.verdict == RoyalVerdict.REJECT }
+            .map { it.cardKey }
+            .toSet()
+        var wrote = 0
+        for (conflict in readConflicts(productsDir)) {
+            if (conflict.id in decided) continue
+            val pid = predictionIdOf(conflict.id)
+            if (state.predictions.any { it.id == pid }) continue
+            val prediction: SimPrediction = PredictionLedger.record(pid, prior.first, prior.second, nowMs)
+            if (SimulatedUserStore.appendPrediction(root, prediction)) wrote++
+        }
+        return wrote
+    }
+
+    /** 真实理由先验：取最近一条用户显式理由；置信按该理由证据条数（≥3 高 / 2 中 / 1 低）。 */
+    private fun reasonPriorOf(state: SimulatedUserState): Pair<RejectReason, Confidence>? {
+        val latest = state.explicitReasons.maxByOrNull { it.atMs } ?: return null
+        val count = state.explicitReasons.count { it.reason == latest.reason }
+        val confidence = when {
+            count >= 3 -> Confidence.HIGH
+            count == 2 -> Confidence.MEDIUM
+            else -> Confidence.LOW
+        }
+        return latest.reason to confidence
+    }
+
+    // ── ③ 周触发：每周抽 3 条高置信求证（落 PROBE_ROUND）────────────────
+
+    private fun runWeekly(root: File, nowMs: Long): Int {
+        val state = SimulatedUserStore.load(root)
+        if (!state.hasData) return 0
+        val week = weekKeyOf(nowMs)
+        if (state.probeRounds.any { it.week == week }) return 0
+        val probes = SimulatedUserLoop.weeklyHighConfidence(state.predictions)
+        val round = ProbeRound(week, probes.map { it.predictionId }, probes.map { it.question }, nowMs)
+        return if (SimulatedUserStore.appendProbeRound(root, round)) 1 else 0
+    }
+
+    // ── ③④ 月触发：异见重放 ＋ 月度三率校准（<70% 先修词表并落动作记录）──
+
+    private fun runMonthly(root: File, nowMs: Long): Int {
+        val state = SimulatedUserStore.load(root)
+        if (!state.hasData) return 0
+        val month = monthKeyOf(nowMs)
+        if (state.calibrations.any { it.month == month }) return 0
+        val replay = SimulatedUserLoop.monthlyDissentReplay(state.dissents, nowMs)
+        var wrote = 0
+        if (SimulatedUserStore.appendReplayRound(root, ReplayRound(month, replay.cases.size, nowMs))) wrote++
+        val report = PredictionLedger.calibrate(state.ledger, state.actions)
+        val action = if (report.findings().any { it.code == SimulatedUserChecks.S6_HIT_LOW_NO_FIX }) {
+            applyVocabFix(root, report.rates.hitPct, nowMs)
+        } else {
+            "none"
+        }
+        val round = CalibrationRound(
+            month = month,
+            hitPct = report.rates.hitPct,
+            falseRejectPct = report.rates.falseRejectPct,
+            missPct = report.rates.missPct,
+            direction = report.rates.direction.name,
+            action = action,
+            atMs = nowMs,
+        )
+        if (SimulatedUserStore.appendCalibration(root, round)) wrote++
+        return wrote
+    }
+
+    /** 命中率 <70% ⇒ 先修词表：applyLearning(VOCAB) 真落词表修订 ＋ VOCAB_FIX 动作记录；不加大置信。 */
+    private fun applyVocabFix(root: File, hitPct: Int, nowMs: Long): String {
+        val note = "命中率 ${hitPct}% < ${PredictionLedger.HIT_FLOOR_PCT}%：先修词表与证据源，不加大置信"
+        val learned = SimulatedUserLoop.applyLearning(LearningTarget.VOCAB, note, nowMs)
+        if (!learned.applied) return "none"
+        val action = CalibrationAction(nowMs, CalibrationActionKind.VOCAB_FIX, note)
+        SimulatedUserStore.appendAction(root, action)
+        SimulatedUserStore.appendLearn(root, LearningTarget.VOCAB, null, note, null, nowMs)
+        return "vocab_fix"
+    }
+
+    // ── 读真实旁证（只读；缺文件 ⇒ 空）─────────────────────────────────
+
+    private fun readConflicts(productsDir: File?): List<OpinionConflict> {
+        val dir = productsDir ?: return emptyList()
+        return runCatching { OpinionConflicts.readAll(dir) }.getOrDefault(emptyList())
+    }
+
+    private fun suggestionOf(conflicts: List<OpinionConflict>, rulings: List<Ruling>, decision: RoyalDecision): String {
+        conflicts.firstOrNull { it.id == decision.cardKey }?.let { return "${it.a.gist}／${it.b.gist}" }
+        rulings.firstOrNull { it.id == decision.cardKey }?.let { return it.opinion.gist }
+        return decision.cardKey
+    }
+
+    /** 读会话库里「游标之后」的真实用户消息（只读；只取正文与时刻，不落原文）。 */
+    private fun readMessageRows(ctx: Context, afterId: Long): List<UserMessageRow> {
+        val db = BaopuRuntime.db(ctx)
+        return db.read { d ->
+            d.rawQuery(
+                "SELECT m.id, m.created_at, p.payload FROM message m JOIN part p ON p.message_id = m.id " +
+                    "WHERE m.role = 'user' AND p.kind = 'text' AND p.seq = 0 AND m.id > ? " +
+                    "ORDER BY m.id ASC LIMIT 50",
+                arrayOf(afterId.toString()),
+            ).use { c ->
+                val out = ArrayList<UserMessageRow>()
+                while (c.moveToNext()) out += UserMessageRow(c.getLong(0), c.getLong(1), c.getString(2) ?: "")
+                out
+            }
+        }
+    }
+
+    // ── 视图刷新与周/月键 ─────────────────────────────────────────────
+
+    fun refreshView(root: File) {
+        SimulatedUserReading.bind(SimulatedUserStore.viewOf(SimulatedUserStore.load(root)))
+    }
+
+    /** UTC+8 周键（每 7 个自然日一换；只做键，不做时钟读取）。 */
+    fun weekKeyOf(nowMs: Long): String {
+        val day = Math.floorDiv(nowMs + 8L * 60L * 60L * 1000L, 24L * 60L * 60L * 1000L)
+        return "W" + Math.floorDiv(day, 7L)
+    }
+
+    /** UTC+8 月键（YYYY-MM）。 */
+    fun monthKeyOf(nowMs: Long): String {
+        val d = Instant.ofEpochMilli(nowMs).atOffset(ZoneOffset.ofHours(8))
+        return "${d.year}-${d.monthValue.toString().padStart(2, '0')}"
+    }
+}
