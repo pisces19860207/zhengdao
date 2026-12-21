@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>969 真一致率 交付</title><style>
+:root{--fg:#1a1a1a;--muted:#5b6470;--bg:#ffffff;--line:#e3e7ec;--accent:#0b63c5;
+--code-bg:#f5f7fa;--warn-bg:#fff8e6;--warn-line:#e6b445;--ok:#177245;--bad:#b3261e;}
+*{box-sizing:border-box}
+body{margin:0;padding:0;background:#eef1f5;color:var(--fg);
+font:15px/1.75 -apple-system,"Segoe UI","Noto Sans SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:1040px;margin:0 auto;background:var(--bg);padding:48px 56px 72px;
+box-shadow:0 1px 3px rgba(16,24,40,.08),0 12px 32px rgba(16,24,40,.06)}
+h1{font-size:27px;line-height:1.35;margin:0 0 18px;padding-bottom:14px;border-bottom:3px solid var(--accent)}
+h2{font-size:21px;margin:38px 0 14px;padding-left:11px;border-left:4px solid var(--accent)}
+h3{font-size:17px;margin:26px 0 10px;color:#243447}
+h4{font-size:15px;margin:20px 0 8px}
+p{margin:10px 0}
+hr{border:0;border-top:1px solid var(--line);margin:34px 0}
+a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(11,99,197,.3)}
+code{font-family:"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace;font-size:13px;
+background:var(--code-bg);border:1px solid var(--line);border-radius:4px;padding:1px 5px}
+pre{background:#0f1720;color:#dbe4ee;padding:16px 18px;border-radius:8px;overflow:auto;
+font-size:12.5px;line-height:1.6;margin:14px 0}
+pre code{background:none;border:0;padding:0;color:inherit;font-size:inherit}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:13.5px}
+th,td{border:1px solid var(--line);padding:8px 11px;text-align:left;vertical-align:top}
+th{background:#f2f5f9;font-weight:600;white-space:nowrap}
+tbody tr:nth-child(even){background:#fbfcfd}
+blockquote{margin:16px 0;padding:12px 16px;background:var(--warn-bg);
+border-left:4px solid var(--warn-line);border-radius:0 6px 6px 0}
+blockquote p{margin:6px 0}
+ul,ol{margin:10px 0;padding-left:26px}
+li{margin:5px 0}
+del{color:var(--muted)}
+.meta{color:var(--muted);font-size:13.5px}
+@media print{body{background:#fff}.wrap{box-shadow:none;max-width:none;padding:0}}
+</style></head><body><div class="wrap"><p>DONE</p>
+<h1>969 · 代理档生产者与真一致率 · 交付报告（2026-12-20）</h1>
+<ul><li>分支：<code>feat/proxy-tier-producer</code> · worktree：<code>/home/user/wt-969</code></li><li>代码/工具本地提交：<code>40e97e6ac272cbdf115523a6cc5866ead73166b7</code>（未 push、未推 GitHub，交 DSH 验收会话）</li><li>基线：开工 <code>git fetch</code> 后 <code>origin/main = 03bfc8602</code>（2026-12-20 22:21；已从 <code>33ed69003</code> 前进，按最新基线落码）</li><li>范围：<code>baopu/shadow/ProxyTierProducer.kt</code>（新增）＋ <code>SimStep</code> 只读出口 ＋ <code>WorldModel</code> 门面转发；工具 <code>tools/shadow-batch-969/</code>；未改主判定八阶段、<code>BrainShadow</code>/<code>MapToTier</code>/<code>ShadowRecorder</code>/<code>TriggerWiring</code>/<code>ZoneAdapters</code>/<code>SimPenile</code> 逐字节未动。</li></ul>
+<h2>一、交付物清单</h2>
+<table><thead><tr><th>类别</th><th>路径</th><th>说明</th></tr></thead><tbody><tr><td>生产·代理档生产者</td><td><code>app/src/main/java/com/example/zhengdao/baopu/shadow/ProxyTierProducer.kt:31</code></td><td><code>internal object ProxyTierProducer</code>；<code>fromZone(zone)</code> 在 <code>:45</code>，只读 731 <code>ZoneState.shape.radius</code> 0–3；缺档 null、越界 <code>require</code> 抛；<code>SOURCE = &quot;731.ZoneState.shape.radius&quot;</code>（<code>:34</code>）</td></tr><tr><td>生产·推演引擎只读出口</td><td><code>app/src/main/java/com/example/zhengdao/baopu/state/simulate/SimStep.kt:861</code></td><td><code>fun shadowProxyTier(zone: ZoneState): Int? = ProxyTierProducer.fromZone(zone)</code>；不进八阶段、不落 <code>SimLevel</code>、不新增 stage</td></tr><tr><td>生产·WorldModel 门面</td><td><code>app/src/main/java/com/example/zhengdao/baopu/worldmodel/WorldModel.kt:278</code></td><td><code>fun shadowProxyTier(zone: ZoneState): Int? = SimStep.shadowProxyTier(zone)</code>；登记 <code>state/simulate/SimStep.kt:shadowProxyTier</code>（<code>:234</code>）</td></tr><tr><td>单测</td><td><code>app/src/test/java/com/example/zhengdao/baopu/shadow/ShadowProxyTierTest.kt</code></td><td>5 个 <code>@Test</code>：13 区 <code>fromZone == shape.radius</code> 且 0–3；turgor 0→4 glans 档升高；缺档 null（含 SimStep/WorldModel）；两出口同值；G1 源码断言（主判定零引用）</td></tr><tr><td>跑批驱动</td><td><code>tools/shadow-batch-969/ShadowBatch969.kt</code></td><td>1000 轮，每轮生产 <code>BodyModel.of</code>＋<code>ZoneStateQuery.of</code> 真算 731 状态 → <code>ProxyTierProducer.fromZone</code> → <code>ShadowWiring.onRunSettled → BrainShadow.onRoundEnd</code> 七键账</td></tr><tr><td>跑批/报告/门禁脚本</td><td><code>tools/shadow-batch-969/run-shadow-batch-969.py</code></td><td>子命令 <code>run / report / check / selftest</code></td></tr><tr><td>真一致率表（新）</td><td><code>tools/shadow-batch-969/out/run-969/969-agreement.md</code></td><td>与旧表并列，未覆盖旧表</td></tr><tr><td>880 旧表（原样保留）</td><td><code>tools/shadow-batch-969/out/run-969/880-agreement.md</code></td><td>52279 字节，sha256 <code>587f66d6ca9a27a7d92865a10622d935159a927c75c6878c08d44f28d316c43d</code>，与 Windows 原件一致；<code>.gitattributes</code> 标 <code>-text</code> 防行尾归一化</td></tr><tr><td>跑批原始读数</td><td><code>tools/shadow-batch-969/out/run-969/{shadow-969.jsonl,fixture.tsv,unstable.tsv,shadow-lines.txt,969-truth-summary.json,run-meta.json}</code></td><td>1000 轮逐轮账、夹具、unstable 明细、汇总 JSON</td></tr><tr><td>细目</td><td><code>docs/派工单-第九百六十九批-代理档生产者与真一致率.md</code></td><td>本单派工细目</td></tr></tbody></table>
+<h2>二、机制（代理档从哪来、为什么只在影子路径）</h2>
+<ol><li><strong>定名</strong>：788 设计定稿把 <code>proxyTier</code> 定为「既有档 0–3」。现行主干里既有档唯一生产者是 731 区级状态的 <code>ZoneAdapters.shapeOf</code> → <code>ZoneState.shape.radius</code>（<code>ZoneAdapters.kt:50-58</code>，<code>floor(radius / refRadiusMm * 4).coerceIn(0,3)</code>）；<code>SimPenile.zoneOf</code> 已把它当 turgor 现值用。</li><li><strong>生产者</strong>：<code>ProxyTierProducer.fromZone(zone)</code> 只读 <code>zone.shape.radius</code>，不重算半径、不自造第二档、不回写状态；缺档返回 null，越界抛。</li><li><strong>只在影子旁路</strong>：<code>ProxyTierProducer</code> 的生产引用仅出现在自身文件与 <code>SimStep.shadowProxyTier</code> 出口体（import 除外）；<code>SimStep.run</code> 八阶段、各 <code>stage*</code>、<code>TriggerWiring</code>、<code>WorldModel</code> 均不直接引用 <code>ProxyTierProducer</code>（WorldModel 只转发 <code>SimStep.shadowProxyTier</code>）。<code>SimStep</code>/<code>WorldModel</code> 的既有代码除文件末尾追加只读出口与 import 外逐行未改（对象末尾 <code>}</code> 的 diff 重排已由门禁放行并只放行这一行）。</li><li><strong>推演引擎与世界模型可达</strong>：<code>state/simulate/SimStep.kt:861</code> 只读出口；<code>worldmodel/WorldModel.kt:278</code> 门面；<code>WorldModel.kt:274</code> 与 <code>SimStep.kt:858</code> 均有 <code>state/simulate/SimStep.kt:shadowProxyTier</code> file:行 登记。</li><li><strong>刺激档口径（关键边界）</strong>：生产侧没有独立的「刺激档 0–3」生产者（663 代理模型未落码）。本次重跑将<strong>同一轮 731 代理档同时作为刺激档</strong>（<code>stimulusTier = proxyTier</code>）喂影子——唯一不新造读数的口径；测的是「SNN 在档粒度上还原所喂 731 档」，不是「SNN 从独立刺激预测 731 档」。</li></ol>
+<h2>三、判据自检（<code>check</code> 实跑输出，G1–G5 全绿）</h2>
+<p>命令：<code>python3 tools/shadow-batch-969/run-shadow-batch-969.py check</code></p>
+<pre><code>PASS | G1 代理档生产者存在且只在影子路径（主判定零改动）
+PASS | G2 1000 轮每轮同时有代理档与 SNN 档
+PASS | G3 真一致率表与 880 设计矩阵表并列（旧表保留）
+PASS | G4 unstable 单列不计入一致率
+PASS | G5 结论段只列读数与分歧分布（无越界替换结论）
+GATE GREEN · 未过 0 条</code></pre>
+<h2>四、夹具与变异自检（<code>selftest</code> 实跑输出，9/9 如愿）</h2>
+<p>命令：<code>python3 tools/shadow-batch-969/run-shadow-batch-969.py selftest</code></p>
+<pre><code>如愿 | F6 | 真一致率表＋分歧分布＋旧表保留 ⇒ GREEN
+如愿 | F1 | 代理档接进主判定路径（stagePenile） ⇒ RED
+如愿 | V1 | 变异：代理档接主路径（run 八阶段） ⇒ RED
+如愿 | F2 | 某轮缺代理档（第 500 轮删 proxyTier 字段） ⇒ RED
+如愿 | F3 | 覆盖了 880 的旧表 ⇒ RED
+如愿 | V3 | 变异：删旧表 ⇒ RED
+如愿 | F4 | unstable 混入一致率（分母 1000） ⇒ RED
+如愿 | V2 | 变异：unstable 混计（参与=1000） ⇒ RED
+如愿 | F5 | 越界替换结论（禁词句注入） ⇒ RED
+SELFTEST PASS · 9/9 条如愿</code></pre>
+<h2>五、1000 轮真跑读数（969 真一致率表）</h2>
+<p>复现：<code>python3 tools/shadow-batch-969/run-shadow-batch-969.py run --rounds 1000 --twice --jars /home/user/zd-969-tools/jars &amp;&amp; ... report &amp;&amp; ... check</code>（纯 Kotlin 生产子集 493 文件 kotlinc 直编，1m28s；<code>--twice</code> 两次逐文件 sha256 相同；<code>missingProxy=0</code>）。</p>
+<p>汇总：</p>
+<ul><li>轮数 <strong>1000</strong> · 账本行数 1000 · 长轮 858 / 短轮 142（r%7==0 走 3000ms，其余 6000ms）</li><li><strong>unstable 132 轮（13.2%，单列不计入一致率）</strong></li><li>参与一致率 <strong>868</strong> 轮 · 一致 <strong>868</strong> · 不一致 <strong>0</strong> · 一致率 <strong>100.0%</strong></li><li>口径核对：参与轮 <code>SNN 档 = 刺激档</code> 868/868；逐轮 <code>stimulusTier = proxyTier</code></li><li>长轮相：858 轮，unstable 0（0.00%）；短轮相：142 轮，unstable 132（92.96%）</li></ul>
+<p>真一致率表（行=代理档，列=SNN 档；对角=一致，非对角=不一致；unstable 未计入）：</p>
+<table><thead><tr><th>代理档 \ SNN 档</th><th>SNN 0</th><th>SNN 1</th><th>SNN 2</th><th>SNN 3</th><th>合计</th></tr></thead><tbody><tr><td>0</td><td>81（一致）</td><td>0</td><td>0</td><td>0</td><td>81</td></tr><tr><td>1</td><td>0</td><td>22（一致）</td><td>0</td><td>0</td><td>22</td></tr><tr><td>2</td><td>0</td><td>0</td><td>327（一致）</td><td>0</td><td>327</td></tr><tr><td>3</td><td>0</td><td>0</td><td>0</td><td>438（一致）</td><td>438</td></tr><tr><td><strong>合计</strong></td><td>81</td><td>22</td><td>327</td><td>438</td><td><strong>868</strong></td></tr></tbody></table>
+<p>unstable 单列（不计入一致率）：</p>
+<table><thead><tr><th>代理档</th><th>unstable 轮</th><th>占该档总轮</th><th>基准 SNN 档</th><th>unstable 轮</th></tr></thead><tbody><tr><td>0</td><td>0</td><td>0/81（0.00%）</td><td>0</td><td>0</td></tr><tr><td>1</td><td>5</td><td>5/27（18.52%）</td><td>1</td><td>5</td></tr><tr><td>2</td><td>54</td><td>54/381（14.17%）</td><td>2</td><td>54</td></tr><tr><td>3</td><td>73</td><td>73/511（14.29%）</td><td>3</td><td>73</td></tr><tr><td><strong>合计</strong></td><td><strong>132</strong></td><td>132/1000（13.20%）</td><td><strong>合计</strong></td><td><strong>132</strong></td></tr></tbody></table>
+<p>与 880 设计矩阵表并列（旧表原文 <code>880-agreement.md</code> 不动，sha256 <code>587f66d6…</code>）：</p>
+<table><thead><tr><th>口径</th><th>轮数</th><th>unstable（单列）</th><th>参与</th><th>一致</th><th>不一致</th><th>一致率</th><th>代理档来源</th><th>刺激档来源</th></tr></thead><tbody><tr><td><strong>880 设计矩阵表</strong>（旧）</td><td>1000</td><td>106</td><td>894</td><td>222</td><td>672</td><td>24.83%</td><td>夹具排程 combo/4（非生产）</td><td>夹具排程 combo%4</td></tr><tr><td><strong>969 真一致率表</strong>（本）</td><td>1000</td><td>132</td><td>868</td><td>868</td><td>0</td><td>100.0%</td><td>生产 731 <code>ZoneState.shape.radius</code>（<code>ProxyTierProducer</code>）</td><td>同轮代理档（生产无独立刺激档生产者）</td></tr></tbody></table>
+<h2>六、分歧与 unstable 分布（只列读数）</h2>
+<ul><li>参与一致率口径：不一致 <strong>0</strong> 轮，13 个物类均 0 轮；稳定轮无分歧。</li><li>unstable（单列，非一致率分歧）按物类：cord 11、corona 11、glans 11、prepuce 11、radix 11、scrotum 11、shaft 11、sulcus 11、testis 11、mons 10、frenulum 8、meatus 8、raphe 7（共 132）。占各物类：raphe 9.09%、frenulum/meatus 10.39%、mons 13.16%、其余 9 类各 14.29%。</li><li>unstable 按代理档：3 档 73、2 档 54、1 档 5、0 档 0；集中在代理档 3 与 2（合计 127/132 = 96.21%）。</li><li>每 100 轮分段：参与 85–89、一致均等于参与、unstable 11–15，10 段一致率均 100.00%。</li></ul>
+<h2>七、结论材料（不下裁定）与缺口</h2>
+<p>读数：一致率 100.0%（868/868，unstable 132 单列）；unstable 总体 13.2%，几乎全部出自 3 秒短轮（132/142 = 92.96%），6 秒长轮 0；稳定轮分歧 0。</p>
+<p>为什么是 100%：本轮 <code>stimulusTier = proxyTier</code>，且 SNN 在稳定轮还原所喂刺激档（868/868），因此该 100% 是「SNN 还原所喂 731 档」的结构性读数，<strong>不是</strong> SNN 从独立刺激预测 731 档的准确率。</p>
+<p>读数不足以支撑替换裁定，缺什么：</p>
+<ol><li><strong>缺独立刺激档生产者</strong>：生产侧无「刺激档 0–3」生产者（663 代理模型未落码）⇒ 无法比较「同一独立刺激下 SNN 与代理档」。</li><li><strong>缺真实流量语料</strong>：本批为夹具输入（13 物类 × EHS 档 0–4 × 3 种区半径覆盖轮转）经生产 731 真链路，不是线上分布。</li><li><strong>短轮不稳定</strong>：3 秒短轮 unstable 92.96%，轮长/步数上限需段 C 先钉死。</li><li><strong>验证层级</strong>：仅纯 Kotlin 子集在 JVM 实跑；VM 无 Gradle/Android SDK，未上真机、未跑 Gradle 定向测试。<code>ShadowProxyTierTest.kt</code> 与 <code>SimStep</code>/<code>WorldModel</code> 的 Gradle 单测<strong>未在 VM 本地执行</strong>（<code>simulate</code>/<code>worldmodel</code> 依赖 <code>agent</code>/<code>calc</code>/<code>verify</code> 等，纯 Kotlin 子集不包含），如实标未跑；<code>ProxyTierProducer.fromZone</code> 的 731 区值已由 1000 轮真跑与 13 区直算探针覆盖，<code>SimStep</code>/<code>WorldModel</code> 只读出口由 G1 源码门禁与源码断言覆盖。</li></ol>
+<p>裁定归属：是否替换属 788 段 C 的人工裁定；本报告只交读数、分歧分布与缺口，<strong>不下替换与否的结论</strong>。</p>
+<h2>八、复验命令</h2>
+<pre><code>cd /home/user/wt-969
+python3 tools/shadow-batch-969/run-shadow-batch-969.py run --rounds 1000 --twice --jars /home/user/zd-969-tools/jars
+python3 tools/shadow-batch-969/run-shadow-batch-969.py report
+python3 tools/shadow-batch-969/run-shadow-batch-969.py check      # G1–G5 GREEN
+python3 tools/shadow-batch-969/run-shadow-batch-969.py selftest   # F1–F6 / V1–V3 9/9
+sha256sum tools/shadow-batch-969/out/run-969/880-agreement.md    # 587f66d6… 旧表原样</code></pre>
+<hr>
+<p><strong>验收合并备注（蓝总管，2026-12-21）</strong>：蓝总管 rebase 到 <code>5195afd00</code>（24 笔）：<strong>冲突只在 SimStep.kt（import ＋出口块）/ WorldModel.kt（出口块）</strong>——HEAD 的 1430 userValuesLine、950 simulatedUserReading 块加 969 的 shadowProxyTier 块 ⇒ 并集（SimStep import 并集、出口前补空行；WorldModel 去掉 HEAD 块尾 <code>}</code>、补 <code>/**</code> 接 969 块）；<code>ProxyTierProducer</code>/<code>ZoneState</code> import（SimStep:71-72）已应用。<strong>行号漂移</strong>：<code>WorldModel.shadowProxyTier</code> <strong>:278</strong>（原 238）、KDoc 登记行 <strong>:274</strong>（原 234）；<code>SimStep.shadowProxyTier</code> <strong>:861</strong>（原 801）、KDoc 登记行 <strong>:858</strong>（原 798）⇒ 改两份报告。报告无 html、README 969 行 0/3 ⇒ 我生成 html（入 <code>docs/批次报告/</code>）、README 补 3 处。它自报 ShadowProxyTierTest 未在 VM 本地执行、VM 无 Gradle ⇒ 我补全量（含 lint）。</p></div></body></html>
