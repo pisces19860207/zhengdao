@@ -389,4 +389,12 @@ internal object WorldModel {
      * 家庭玩闹语境，不做医学判断。
      */
     fun playfulLanding(input: PlayfulInput?): PlayfulResult? = SimStep.playfulLanding(input)
+
+    /**
+     * approvalTxn 口（1446 · 776 审批写入可恢复事务）：只转发 SimStep.evoApprovalTxnLine
+     * （state/simulate/SimStep.kt:evoApprovalTxnLine → EvoApprovalReadPort.line →
+     * loop/evo/EvoApprovalTxn.statusLine）。只读盘点未完成审批事务/无批准生效/重复生效/改动不符；
+     * 不触发恢复、不写盘、不进八阶段、不改任何状态。
+     */
+    fun approvalTxn(rootPath: String?): String = SimStep.evoApprovalTxnLine(rootPath)
 }

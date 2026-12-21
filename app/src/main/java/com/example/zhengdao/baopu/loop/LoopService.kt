@@ -13,11 +13,13 @@ import com.example.zhengdao.baopu.MemoryLayout
 import com.example.zhengdao.baopu.agent.OpinionWiring
 import com.example.zhengdao.baopu.agent.RoyalDecisionLedger
 import com.example.zhengdao.baopu.inspect.OpinionConflict
+import com.example.zhengdao.baopu.loop.evo.EvoApprovalTxn
 import com.example.zhengdao.baopu.loop.evo.EvoLedger
 import com.example.zhengdao.baopu.loop.evo.EvoParamKey
 import com.example.zhengdao.baopu.loop.reflect.ReplayOutcome
 import com.example.zhengdao.baopu.loop.reflect.ReflectHistoryService
 import com.example.zhengdao.baopu.worldmodel.WorldSimRuntime
+import com.example.zhengdao.core.RunLog
 import java.io.File
 
 /** 一次收工入账的结局（测试与日志用；不参与注入/拓扑）。 */
@@ -47,6 +49,12 @@ internal object LoopService {
         val ledger = LoopLedger(wsRoot)
         val queues = LoopQueues(wsRoot)
         val time = BItemp(nowMs, nowMs)
+        // 1446：收工旁路顺带把上次半途中断的审批事务补写齐（幂等、只按已落盘批准记录补）
+        runCatching { EvoApprovalTxn.recover(wsRoot, nowMs) }.getOrNull()?.let { report ->
+            if (report.recovered.isNotEmpty()) {
+                RunLog.log("智能闭环：段C 审批未完成事务已恢复 " + report.recovered.joinToString(","))
+            }
+        }
         var events = recordRound(ledger, nowMs, sessionId, time)
         val read = runCatching(world).getOrNull()
         if (read != null) events += appendWorldEvent(ledger, read, time, nowMs)

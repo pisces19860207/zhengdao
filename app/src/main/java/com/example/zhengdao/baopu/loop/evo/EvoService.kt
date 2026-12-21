@@ -28,9 +28,31 @@ internal data class EvoSubmitResult(
     val violations: List<EvoViolation>,
     val escalations: List<EscalationThreshold>,
     val surfaced: Int,
+    val fail: EvoSubmitFail? = null,
 )
 
-internal data class EvoApproveResult(val approved: Boolean, val reminder: String?, val surfaced: Int = 0)
+/** 提交写盘失败原因（任一写失败不得报告已落盘/待批）。 */
+internal enum class EvoSubmitFail(val cn: String) {
+    REVIEW_NOT_PERSISTED("双审记录未落盘"),
+    PROPOSAL_NOT_PERSISTED("提案未落盘"),
+}
+
+/** 人批失败原因（任一写失败不得报告 approved=true；重复批准不重复生效）。 */
+internal enum class EvoApproveFail(val cn: String) {
+    DUPLICATE("该提案已批准或已生效，不重复生效"),
+    NOT_PENDING("没有待批提案"),
+    PREMISE("批准前提不满足"),
+    APPROVAL_NOT_PERSISTED("审批记录未落盘"),
+    STATUS_NOT_PERSISTED("提案状态未落盘"),
+    EFFECTIVE_NOT_PERSISTED("生效参数未落盘"),
+}
+
+internal data class EvoApproveResult(
+    val approved: Boolean,
+    val reminder: String?,
+    val surfaced: Int = 0,
+    val fail: EvoApproveFail? = null,
+)
 
 /** 治理中心只读摘要（不含任何可点击入口）。 */
 internal object EvoGovernance {
@@ -47,7 +69,7 @@ internal object EvoGovernance {
 
 internal object EvoService {
 
-    /** 提交一条提案：硬闸不过 → BLOCKED；双审任一否 → VETOED 并上浮；都过 → PENDING_HUMAN。 */
+    /** 提交一条提案：硬闸不过 → BLOCKED；双审任一否 → VETOED 并上浮；都过 → PENDING_HUMAN。写盘失败 → UNSAVED。 */
     fun submit(
         wsRoot: File,
         proposal: EvoProposal,
@@ -55,52 +77,84 @@ internal object EvoService {
         right: ChancellorVote,
         checkedCounterexampleIds: List<String>,
         nowMs: Long,
+        ledger: EvoLedger = EvoLedger(wsRoot),
     ): EvoSubmitResult {
-        val ledger = EvoLedger(wsRoot)
         val bad = EvoGuard.violations(proposal)
         if (bad.isNotEmpty()) {
-            save(ledger, proposal, EvoProposalStatus.BLOCKED, false, nowMs)
+            if (!save(ledger, proposal, EvoProposalStatus.BLOCKED, false, nowMs)) {
+                return unsaved(ReviewOutcome.INVALID_COUNTEREXAMPLE, bad, EvoSubmitFail.PROPOSAL_NOT_PERSISTED)
+            }
             return EvoSubmitResult(EvoProposalStatus.BLOCKED, ReviewOutcome.INVALID_COUNTEREXAMPLE, bad, emptyList(), 0)
         }
         val outcome = EvoDualReview.decide(proposal, left, right, checkedCounterexampleIds)
-        ledger.appendReview(EvoReviewRecord(proposal.id, left, right, checkedCounterexampleIds, outcome, nowMs))
+        if (!ledger.appendReview(EvoReviewRecord(proposal.id, left, right, checkedCounterexampleIds, outcome, nowMs))) {
+            return unsaved(outcome, emptyList(), EvoSubmitFail.REVIEW_NOT_PERSISTED)
+        }
         return when (outcome) {
             ReviewOutcome.PASS_TO_HUMAN -> passToHuman(ledger, proposal, nowMs)
             ReviewOutcome.STOPPED_VETO -> vetoed(ledger, wsRoot, proposal, left, right, nowMs)
             ReviewOutcome.INVALID_COUNTEREXAMPLE -> {
-                save(ledger, proposal, EvoProposalStatus.BLOCKED, true, nowMs)
+                if (!save(ledger, proposal, EvoProposalStatus.BLOCKED, true, nowMs)) {
+                    return unsaved(outcome, listOf(EvoViolation.NO_COUNTEREXAMPLE), EvoSubmitFail.PROPOSAL_NOT_PERSISTED)
+                }
                 EvoSubmitResult(EvoProposalStatus.BLOCKED, outcome, listOf(EvoViolation.NO_COUNTEREXAMPLE), emptyList(), 0)
             }
         }
     }
 
-    /** 人批（只允许对 PENDING_HUMAN 生效）；批准后写生效参数，并检查是否连续全批需放水提醒。 */
-    fun approveByUser(wsRoot: File, proposalId: String, nowMs: Long): EvoApproveResult {
-        val ledger = EvoLedger(wsRoot)
-        val stored = ledger.proposals().lastOrNull { it.id == proposalId && it.status == EvoProposalStatus.PENDING_HUMAN }
-            ?: return EvoApproveResult(false, null)
-        if (stored.changes.size != 1 || stored.counterexamples.isEmpty() || !stored.evalPassed ||
-            stored.graderWire != GraderAuthority.NARRATIVE_786.wire
-        ) {
-            return EvoApproveResult(false, null)
+    /** 人批（只允许对 PENDING_HUMAN 生效）：审批记录→提案状态→生效参数三笔逐笔查返回值；任一失败不报批准。 */
+    fun approveByUser(
+        wsRoot: File,
+        proposalId: String,
+        nowMs: Long,
+        ledger: EvoLedger = EvoLedger(wsRoot),
+    ): EvoApproveResult {
+        if (ledger.hasApprovedRecord(proposalId) || ledger.hasEffectiveRow(proposalId)) {
+            return EvoApproveResult(false, null, 0, EvoApproveFail.DUPLICATE)
         }
-        val change = stored.changes.single()
-        ledger.appendApproval(EvoApprovalRecord(proposalId, true, nowMs))
-        ledger.appendProposal(stored.copy(status = EvoProposalStatus.APPROVED, atMs = nowMs))
-        ledger.appendEffective(EffectiveParam(change.param, change.fromValue(), change.toValue(), proposalId, nowMs))
+        val stored = ledger.proposals().lastOrNull { it.id == proposalId && it.status == EvoProposalStatus.PENDING_HUMAN }
+            ?: return EvoApproveResult(false, null, 0, EvoApproveFail.NOT_PENDING)
+        val failure = writeApproved(ledger, stored, nowMs)
+        if (failure != null) return EvoApproveResult(false, null, 0, failure)
         val limit = ledger.effectiveValue(EvoParamKey.FIVE_APPROVALS_N).toInt()
         val reminder = LeniencyReminder.of(ledger.approvals().map { it.approved }, limit)
         val surfaced = if (reminder != null) surfaceLeniency(wsRoot, proposalId, nowMs, reminder) else 0
         return EvoApproveResult(true, reminder, surfaced)
     }
 
-    /** 人驳：PENDING_HUMAN → REJECTED；不写生效参数。 */
-    fun rejectByUser(wsRoot: File, proposalId: String, nowMs: Long): Boolean {
-        val ledger = EvoLedger(wsRoot)
+    /** 批准三笔写（审批记录→提案已批→生效参数）逐笔查返回值；全落稳返回 null，否则返回失败原因。 */
+    private fun writeApproved(ledger: EvoLedger, stored: StoredEvoProposal, nowMs: Long): EvoApproveFail? {
+        if (stored.changes.size != 1 || stored.counterexamples.isEmpty() || !stored.evalPassed ||
+            stored.graderWire != GraderAuthority.NARRATIVE_786.wire
+        ) {
+            return EvoApproveFail.PREMISE
+        }
+        val proposalId = stored.id
+        val change = stored.changes.single()
+        if (!ledger.appendApproval(EvoApprovalRecord(proposalId, true, nowMs))) return EvoApproveFail.APPROVAL_NOT_PERSISTED
+        if (!ledger.hasApprovedRecord(proposalId)) return EvoApproveFail.APPROVAL_NOT_PERSISTED
+        if (!ledger.appendProposal(stored.copy(status = EvoProposalStatus.APPROVED, atMs = nowMs))) {
+            return EvoApproveFail.STATUS_NOT_PERSISTED
+        }
+        if (!ledger.appendEffective(EffectiveParam(change.param, change.fromValue(), change.toValue(), proposalId, nowMs))) {
+            return EvoApproveFail.EFFECTIVE_NOT_PERSISTED
+        }
+        if (!ledger.authorizedEffectives().any { it.proposalId == proposalId }) return EvoApproveFail.EFFECTIVE_NOT_PERSISTED
+        return null
+    }
+
+    /** 人驳：PENDING_HUMAN → REJECTED；不写生效参数；任一笔写失败返回 false。 */
+    fun rejectByUser(
+        wsRoot: File,
+        proposalId: String,
+        nowMs: Long,
+        ledger: EvoLedger = EvoLedger(wsRoot),
+    ): Boolean {
         val stored = ledger.proposals().lastOrNull { it.id == proposalId && it.status == EvoProposalStatus.PENDING_HUMAN }
             ?: return false
-        ledger.appendApproval(EvoApprovalRecord(proposalId, false, nowMs))
-        ledger.appendProposal(stored.copy(status = EvoProposalStatus.REJECTED, atMs = nowMs))
+        if (ledger.hasApprovedRecord(proposalId) || ledger.hasEffectiveRow(proposalId)) return false
+        if (!ledger.appendApproval(EvoApprovalRecord(proposalId, false, nowMs))) return false
+        if (!ledger.appendProposal(stored.copy(status = EvoProposalStatus.REJECTED, atMs = nowMs))) return false
         return true
     }
 
@@ -109,8 +163,13 @@ internal object EvoService {
     fun consecutiveApprovals(wsRoot: File): Int =
         EvoLedger(wsRoot).approvals().reversed().takeWhile { it.approved }.size
 
+    private fun unsaved(outcome: ReviewOutcome, violations: List<EvoViolation>, fail: EvoSubmitFail): EvoSubmitResult =
+        EvoSubmitResult(EvoProposalStatus.UNSAVED, outcome, violations, emptyList(), 0, fail)
+
     private fun passToHuman(ledger: EvoLedger, proposal: EvoProposal, nowMs: Long): EvoSubmitResult {
-        save(ledger, proposal, EvoProposalStatus.PENDING_HUMAN, true, nowMs)
+        if (!save(ledger, proposal, EvoProposalStatus.PENDING_HUMAN, true, nowMs)) {
+            return unsaved(ReviewOutcome.PASS_TO_HUMAN, emptyList(), EvoSubmitFail.PROPOSAL_NOT_PERSISTED)
+        }
         return EvoSubmitResult(EvoProposalStatus.PENDING_HUMAN, ReviewOutcome.PASS_TO_HUMAN, emptyList(), emptyList(), 0)
     }
 
@@ -122,7 +181,9 @@ internal object EvoService {
         right: ChancellorVote,
         nowMs: Long,
     ): EvoSubmitResult {
-        save(ledger, proposal, EvoProposalStatus.VETOED, true, nowMs)
+        if (!save(ledger, proposal, EvoProposalStatus.VETOED, true, nowMs)) {
+            return unsaved(ReviewOutcome.STOPPED_VETO, emptyList(), EvoSubmitFail.PROPOSAL_NOT_PERSISTED)
+        }
         val escalations = LoopEscalation.evaluate(LoopTally(0, 0, 0, dualVeto = true))
         val surfaced = surface(
             wsRoot, "evo:veto:${proposal.id}", "左相：${left.cn}", "右相：${right.cn}",
@@ -137,19 +198,17 @@ internal object EvoService {
         status: EvoProposalStatus,
         passed: Boolean,
         nowMs: Long,
-    ) {
-        ledger.appendProposal(
-            StoredEvoProposal(
-                id = proposal.id,
-                changes = proposal.changes,
-                counterexamples = proposal.counterexamples,
-                status = status,
-                atMs = nowMs,
-                evalPassed = passed && EvoEvalGate.passed(proposal.evaluation),
-                graderWire = GraderAuthority.NARRATIVE_786.wire,
-            ),
-        )
-    }
+    ): Boolean = ledger.appendProposal(
+        StoredEvoProposal(
+            id = proposal.id,
+            changes = proposal.changes,
+            counterexamples = proposal.counterexamples,
+            status = status,
+            atMs = nowMs,
+            evalPassed = passed && EvoEvalGate.passed(proposal.evaluation),
+            graderWire = GraderAuthority.NARRATIVE_786.wire,
+        ),
+    )
 
     private fun surfaceLeniency(wsRoot: File, proposalId: String, nowMs: Long, reminder: String): Int = surface(
         wsRoot, "evo:leniency:$proposalId", reminder, "请复核反例与影响面",

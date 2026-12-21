@@ -1012,5 +1012,15 @@ internal object SimStep {
      */
     fun playfulLanding(input: PlayfulInput?): PlayfulResult? =
         input?.let { PlayfulLanding.evaluate(it) }
+
+    // ── 1446 审批写入可恢复事务：只读出口（不进八阶段、不落账、不恢复写盘）──────────
+
+    /**
+     * 第一千四百四十六批 · 776 审批写入可恢复事务的只读出口。
+     * 经中性口 [EvoApprovalReadPort] 转发到 loop/evo/EvoApprovalTxn.statusLine：
+     * 只读盘点未完成审批事务 / 无批准生效 / 重复生效 / 改动不符；不恢复、不写盘、不进八阶段。
+     * 门面 WorldModel.approvalTxn 只转发本出口（state/simulate/SimStep.kt:evoApprovalTxnLine）。
+     */
+    fun evoApprovalTxnLine(rootPath: String?): String = EvoApprovalReadPort.line(rootPath)
 }
 

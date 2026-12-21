@@ -76,6 +76,7 @@ internal enum class EvoProposalStatus(val wire: String, val cn: String) {
     REJECTED("rejected", "人驳"),
     VETOED("vetoed", "双审否决"),
     BLOCKED("blocked", "拦下"),
+    UNSAVED("unsaved", "未落盘"),
 }
 
 /** 候选提案（仅参数/阈值；评估证明只能是 786 判分器读数）。 */

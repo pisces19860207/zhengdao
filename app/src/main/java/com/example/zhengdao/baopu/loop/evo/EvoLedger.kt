@@ -36,7 +36,11 @@ internal data class EffectiveParam(
     val atMs: Long,
 )
 
-internal class EvoLedger(private val wsRoot: File) {
+internal class EvoLedger(
+    private val wsRoot: File,
+    /** 写盘闸：仅测试注入模拟失败（返回 false 表示这一本账没写下去）；生产默认 null 即真写。 */
+    private val writeGate: ((String) -> Boolean)? = null,
+) {
 
     val dir: File = LedgerFiles.dirOf(wsRoot)
 
@@ -57,9 +61,39 @@ internal class EvoLedger(private val wsRoot: File) {
 
     fun effectiveRows(): List<EffectiveParam> = readLines(EvoFiles.EFFECTIVE).mapNotNull(::parseEffective)
 
-    /** 现行生效值：有已批提案写过的取最新，否则取注册表当前档。 */
+    /** 该提案是否已有已落盘的批准记录（approved=true）。 */
+    fun hasApprovedRecord(proposalId: String): Boolean =
+        approvals().any { it.proposalId == proposalId && it.approved }
+
+    /** 该提案是否已有生效参数行（不论是否对应批准记录）。 */
+    fun hasEffectiveRow(proposalId: String): Boolean =
+        effectiveRows().any { it.proposalId == proposalId }
+
+    fun effectiveRowsFor(proposalId: String): List<EffectiveParam> =
+        effectiveRows().filter { it.proposalId == proposalId }
+
+    /**
+     * 经批准的生效行（1446 · 生效参数必须对应已落盘的批准记录）：
+     * 须同时满足 ①审批账有 approved=true 记录 ②提案最新状态为 APPROVED ③该提案恰一行生效参数
+     * 且其 param/from/to 与提案改动相符。无批准记录的、重复的、与改动对不上的一律不算数。
+     */
+    fun authorizedEffectives(): List<EffectiveParam> {
+        val approvedIds = approvals().filter { it.approved }.map { it.proposalId }.toSet()
+        if (approvedIds.isEmpty()) return emptyList()
+        val props = proposals().associateBy { it.id }
+        return effectiveRows().groupBy { it.proposalId }.mapNotNull { (proposalId, rows) ->
+            if (proposalId !in approvedIds || rows.size != 1) return@mapNotNull null
+            val stored = props[proposalId] ?: return@mapNotNull null
+            if (stored.status != EvoProposalStatus.APPROVED) return@mapNotNull null
+            val change = stored.changes.singleOrNull() ?: return@mapNotNull null
+            val e = rows.single()
+            if (change.param == e.param && change.fromValue() == e.from && change.toValue() == e.to) e else null
+        }
+    }
+
+    /** 现行生效值：只认经批准的生效行（见 [authorizedEffectives]），否则取注册表当前档。 */
     fun effectiveValue(key: EvoParamKey): Double =
-        effectiveRows().lastOrNull { it.param == key }?.to ?: EvoParamRegistry.spec(key).currentValue()
+        authorizedEffectives().lastOrNull { it.param == key }?.to ?: EvoParamRegistry.spec(key).currentValue()
 
     @Synchronized
     fun appendProposal(p: StoredEvoProposal): Boolean = appendLine(EvoFiles.PROPOSALS, proposalJson(p).toString())
@@ -79,13 +113,19 @@ internal class EvoLedger(private val wsRoot: File) {
         return runCatching { f.readLines(Charsets.UTF_8) }.getOrDefault(emptyList())
     }
 
-    private fun appendLine(name: String, line: String): Boolean = runCatching {
-        val f = file(name)
-        f.parentFile?.mkdirs()
-        f.appendText(line + "\n", Charsets.UTF_8)
-    }.onFailure {
-        RunLog.log("智能闭环：段C 账没落上（$name）——${it.javaClass.simpleName}: ${it.message}")
-    }.isSuccess
+    private fun appendLine(name: String, line: String): Boolean {
+        if (writeGate?.invoke(name) == false) {
+            RunLog.log("智能闭环：段C 账没落上（$name）——写盘闸模拟失败")
+            return false
+        }
+        return runCatching {
+            val f = file(name)
+            f.parentFile?.mkdirs()
+            f.appendText(line + "\n", Charsets.UTF_8)
+        }.onFailure {
+            RunLog.log("智能闭环：段C 账没落上（$name）——${it.javaClass.simpleName}: ${it.message}")
+        }.isSuccess
+    }
 
     private fun parseProposal(raw: String): StoredEvoProposal? {
         val o = runCatching { JSONObject(raw) }.getOrNull() ?: return null
