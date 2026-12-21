@@ -82,6 +82,7 @@ import com.example.zhengdao.baopu.state.thermo.ThermoReading
 import com.example.zhengdao.baopu.userprofile.SimulatedUserReadPort
 import com.example.zhengdao.baopu.shadow.ProxyTierProducer
 import com.example.zhengdao.baopu.state.zone.ZoneState
+import com.example.zhengdao.baopu.loop.reflect.ReflectReplayReadPort
 import com.example.zhengdao.baopu.worldmodel.CoordWiring
 import com.example.zhengdao.baopu.worldmodel.SpatialQueryWiring
 import com.example.zhengdao.baopu.worldmodel.PelvicWiring

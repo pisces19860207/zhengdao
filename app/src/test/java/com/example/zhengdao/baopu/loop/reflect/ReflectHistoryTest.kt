@@ -183,7 +183,7 @@ internal class ReflectHistoryTest {
     fun `接入_WorldModel门面可读且SimStep可达`() {
         val worldModel = flat(src("app/src/main/java/com/example/zhengdao/baopu/worldmodel/WorldModel.kt"))
         val simStep = flat(src("app/src/main/java/com/example/zhengdao/baopu/state/simulate/SimStep.kt"))
-        val port = flat(src("app/src/main/java/com/example/zhengdao/baopu/state/simulate/ReflectReplayReadPort.kt"))
+        val port = flat(src("app/src/main/java/com/example/zhengdao/baopu/loop/reflect/ReflectReplayReadPort.kt"))
         assertTrue("门面只转发 SimStep", worldModel.contains("fun reflectReplay(rootPath: String?, decisionId: String, nowMs: Long): String = SimStep.reflectReplayLine(rootPath, decisionId, nowMs)"))
         assertTrue("门面登记 file:行 到 SimStep", worldModel.contains("state/simulate/SimStep.kt:reflectReplayLine"))
         assertTrue("SimStep 只读出口转发中性口", simStep.contains("fun reflectReplayLine(rootPath: String?, decisionId: String, nowMs: Long): String = ReflectReplayReadPort.line(rootPath, decisionId, nowMs)"))
@@ -193,7 +193,7 @@ internal class ReflectHistoryTest {
         val root = ws()
         snapshot(root)
         putVerdictTruth(root, "冲突", 1000L, 1000L)
-        val line = com.example.zhengdao.baopu.state.simulate.ReflectReplayReadPort.line(root.path, "verdict:1000", 1000L)
+        val line = com.example.zhengdao.baopu.loop.reflect.ReflectReplayReadPort.line(root.path, "verdict:1000", 1000L)
         assertTrue("[反思回放] 行须可读", line.startsWith("[反思回放]"))
         assertTrue("[反思回放] 行带快照 file:行", line.contains("ReflectHistory.kt"))
     }
@@ -202,7 +202,7 @@ internal class ReflectHistoryTest {
     fun `R5_硬规七_新增顶层声明全internal`() {
         listOf(
             "app/src/main/java/com/example/zhengdao/baopu/loop/reflect/ReflectHistory.kt",
-            "app/src/main/java/com/example/zhengdao/baopu/state/simulate/ReflectReplayReadPort.kt",
+            "app/src/main/java/com/example/zhengdao/baopu/loop/reflect/ReflectReplayReadPort.kt",
         ).forEach { rel ->
             val text = src(rel)
             val bad = text.lines().filter { line ->
