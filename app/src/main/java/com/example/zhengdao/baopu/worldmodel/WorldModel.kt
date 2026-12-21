@@ -365,4 +365,14 @@ internal object WorldModel {
      * 默认关；未跑 ⇒ `[SNN影子] absent`。不进八阶段、不改档。
      */
     fun snnShadow(): String = SimStep.snnShadow()
+
+    /**
+     * reflectReplay 口（1445 · 776 真历史回放）：只转发 SimStep.reflectReplayLine
+     * （state/simulate/SimStep.kt:reflectReplayLine → ReflectReplayReadPort.line →
+     * loop/reflect/ReflectHistoryService.replayLine → 三路真源）。
+     * 回放两端各读各的真源（决策快照 / 真源当时可见版本 / 实际生效规则版本），缺则 absent 不记无差量。
+     * 只读回显一行、不进八阶段、不落账、不改判定。
+     */
+    fun reflectReplay(rootPath: String?, decisionId: String, nowMs: Long): String =
+        SimStep.reflectReplayLine(rootPath, decisionId, nowMs)
 }

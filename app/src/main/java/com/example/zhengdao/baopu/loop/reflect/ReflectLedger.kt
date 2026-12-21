@@ -3,9 +3,6 @@
 // 第七百七十六批 · 智能闭环段B · 回放落盘（<工作区>/记忆/智能闭环/回放账.jsonl，append-only）。
 package com.example.zhengdao.baopu.loop.reflect
 
-import com.example.zhengdao.baopu.loop.BItemp
-import com.example.zhengdao.baopu.loop.ConflictCheck
-import com.example.zhengdao.baopu.loop.ConflictVerdict
 import com.example.zhengdao.baopu.loop.LedgerFiles
 import com.example.zhengdao.core.RunLog
 import java.io.File
@@ -92,21 +89,6 @@ internal object ReflectionService {
         return report
     }
 
-    /** 收工判定回放快照：值/规则/时点均取本轮已入账事实（无差量）。 */
-    fun simVerdictTrace(nowMs: Long, check: ConflictCheck, time: BItemp): DecisionTrace {
-        val rule = RuleVersion("loop.conflict.sim", "v1")
-        val step = DecisionStep(
-            stepId = "step:sim-verdict@$nowMs",
-            ruleUsed = rule,
-            ruleInForce = rule,
-            valueUsed = check.verdict.cn,
-            valueAtSource = check.verdict.cn,
-            validFromMs = time.validTimeMs,
-            validToMs = null,
-            recordedAtTxMs = time.transactionTimeMs,
-            decisionValidMs = time.validTimeMs,
-            decisionTxMs = time.transactionTimeMs,
-        )
-        return DecisionTrace("verdict:$nowMs", check.verdict.cn, listOf(step))
-    }
+    // 1445：自证无差量的旧收工快照构造口已移除。回放两端改由 ReflectHistoryService 从三路真源独立读取
+    // （实际决策时快照 / 真源当时可见版本 / 实际生效规则版本），见 ReflectHistory.kt。
 }

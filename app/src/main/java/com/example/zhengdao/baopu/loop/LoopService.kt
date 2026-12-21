@@ -15,7 +15,8 @@ import com.example.zhengdao.baopu.agent.RoyalDecisionLedger
 import com.example.zhengdao.baopu.inspect.OpinionConflict
 import com.example.zhengdao.baopu.loop.evo.EvoLedger
 import com.example.zhengdao.baopu.loop.evo.EvoParamKey
-import com.example.zhengdao.baopu.loop.reflect.ReflectionService
+import com.example.zhengdao.baopu.loop.reflect.ReplayOutcome
+import com.example.zhengdao.baopu.loop.reflect.ReflectHistoryService
 import com.example.zhengdao.baopu.worldmodel.WorldSimRuntime
 import java.io.File
 
@@ -52,7 +53,7 @@ internal object LoopService {
         val sim = recordSim(ledger, queues, read?.sim, time, nowMs)
         events += sim.eventsAdded
         val replay = runCatching {
-            ReflectionService.replayAndRecord(wsRoot, ReflectionService.simVerdictTrace(nowMs, sim.check, time), nowMs)
+            ReflectHistoryService.settleReplay(wsRoot, nowMs, sim.check, time) is ReplayOutcome.Reported
         }.isSuccess
         val conflicts = ledger.conflicts()
         val decisions = RoyalDecisionLedger.replay()

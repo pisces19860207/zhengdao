@@ -982,5 +982,17 @@ internal object SimStep {
      * `[SNN影子] absent`）。只读、不改状态、不新增 stage、不写任何 SimLevel。
      */
     fun snnShadow(): String = BrainShadow.snapshotLine()
+
+    // ── 1445 真历史回放：只读出口（不进八阶段、不落账）────────────────────────
+    /**
+     * 第一千四百四十五批 · 776 真历史回放的只读出口。
+     *
+     * 经中性口 [ReflectReplayReadPort] 转发到 loop/reflect/ReflectHistoryService.replayLine：
+     * 回放两端从「实际决策快照 / 真源当时可见版本 / 实际生效规则版本」三路独立读取，
+     * 缺任一路 ⇒ absent 行，不记无差量。只读、不进八阶段、不写 SimLevel、不改判定。
+     * 门面 WorldModel.reflectReplay 只转发本出口（state/simulate/SimStep.kt:reflectReplayLine）。
+     */
+    fun reflectReplayLine(rootPath: String?, decisionId: String, nowMs: Long): String =
+        ReflectReplayReadPort.line(rootPath, decisionId, nowMs)
 }
 
