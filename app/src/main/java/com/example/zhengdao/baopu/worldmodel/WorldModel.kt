@@ -31,6 +31,8 @@
 //   playfulLanding → state/simulate/SimStep.kt:playfulLanding
 //                      （898 玩闹落点估计口；生产构造点 state/impact/PlayfulLanding.kt:evaluate，
 //                       内部调 727 ImpactTable.impact 三段映射，不改 727）
+//   conflictInjury → state/simulate/SimStep.kt:conflictInjury
+//                      （899 成年人肢体冲突受伤谱只读口；生产构造点 state/impact/ConflictInjury.kt:evaluate）
 //
 // 边界：本件不写任何判定、不重排阶段、不加减系数；simulate 只转发 892.advance，
 // 1347/1357/835/825 的调度都在 892 的 SimStep 里，门面不重复一遍。
@@ -63,6 +65,8 @@ import com.example.zhengdao.baopu.science.bio.circulation.ErectHemodynamics
 import com.example.zhengdao.baopu.science.bio.circulation.HemodynamicInput
 import com.example.zhengdao.baopu.science.bio.circulation.HemodynamicProvenance
 import com.example.zhengdao.baopu.science.bio.circulation.HemodynamicReading
+import com.example.zhengdao.baopu.state.impact.ConflictInput
+import com.example.zhengdao.baopu.state.impact.ConflictResult
 import com.example.zhengdao.baopu.state.impact.ErectionWitness
 import com.example.zhengdao.baopu.state.impact.FractureView
 import com.example.zhengdao.baopu.state.bodyparts.WeightMassInput
@@ -397,4 +401,13 @@ internal object WorldModel {
      * 不触发恢复、不写盘、不进八阶段、不改任何状态。
      */
     fun approvalTxn(rootPath: String?): String = SimStep.evoApprovalTxnLine(rootPath)
+
+    /**
+     * conflictInjury 口（899）：成年人肢体冲突受伤谱的只读转发口，只转发
+     * SimStep.conflictInjury（state/simulate/SimStep.kt:conflictInjury →
+     * state/impact/ConflictInjury.kt:ConflictInjury.evaluate）。
+     * 输出：部位×显伤/隐伤×后果（后续麻烦，复诊次数/住院）＋危险方向＋事后三态；只读、不进八阶段、不落维；
+     * 输入 null ⇒ null（absent）。有意图冲突语境（可到 3 档，不写致命操作），不做医学诊断/分级。
+     */
+    fun conflictInjury(input: ConflictInput?): ConflictResult? = SimStep.conflictInjury(input)
 }

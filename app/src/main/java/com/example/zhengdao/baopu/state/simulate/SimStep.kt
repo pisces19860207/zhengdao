@@ -71,6 +71,9 @@ import com.example.zhengdao.baopu.state.fluid.FluidBody
 import com.example.zhengdao.baopu.state.geometry.PoseGateState
 import com.example.zhengdao.baopu.state.erect.HardnessState
 import com.example.zhengdao.baopu.state.erect.ReflexEvent
+import com.example.zhengdao.baopu.state.impact.ConflictInput
+import com.example.zhengdao.baopu.state.impact.ConflictInjury
+import com.example.zhengdao.baopu.state.impact.ConflictResult
 import com.example.zhengdao.baopu.state.impact.ErectionWitness
 import com.example.zhengdao.baopu.state.geometry.RotationValidator
 import com.example.zhengdao.baopu.state.geometry.Rot3
@@ -1022,5 +1025,18 @@ internal object SimStep {
      * 门面 WorldModel.approvalTxn 只转发本出口（state/simulate/SimStep.kt:evoApprovalTxnLine）。
      */
     fun evoApprovalTxnLine(rootPath: String?): String = EvoApprovalReadPort.line(rootPath)
+
+    // ── 899 成年人肢体冲突受伤谱：只读出口（不进八阶段、不落账）──────────────
+
+    /**
+     * 第八百九十九批 · 成年人肢体冲突受伤谱只读出口（不进八阶段、不落 SimLevel、不改任何档）。
+     *
+     * 只转发 [ConflictInjury.evaluate]（state/impact/ConflictInjury.kt：先部位、再显伤/隐伤、
+     * 最后后果；有意图冲突语境，可到 3 档但不写致命操作）；输入 null ⇒ null（absent，不造默认档）。
+     * 门面 WorldModel.conflictInjury 只转发本出口；不做医学诊断/分级，不写行为指导与规避鉴定。
+     * 推演八阶段不因这条只读出口多落一条 stage。
+     */
+    fun conflictInjury(input: ConflictInput?): ConflictResult? =
+        input?.let { ConflictInjury.evaluate(it) }
 }
 
