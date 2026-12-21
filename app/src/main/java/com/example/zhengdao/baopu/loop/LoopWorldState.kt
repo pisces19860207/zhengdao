@@ -27,9 +27,9 @@ internal data class WorldStateRead(
 internal object LoopWorldState {
 
     fun read(): WorldStateRead {
-        val activity: ActivityView = WorldModel.activityFrequency()   // WorldModel.kt:215 → SimStep.kt:753
-        val weight: WeightMassView = WorldModel.weightMassVolume()    // WorldModel.kt:174 → SimStep.kt:628
-        val rank: String = WorldModel.rankDirection()                 // WorldModel.kt:181 → SimStep.kt:702
+        val activity: ActivityView = WorldModel.activityFrequency()   // WorldModel.kt:238 → SimStep.kt:790
+        val weight: WeightMassView = WorldModel.weightMassVolume()    // WorldModel.kt:189 → SimStep.kt:632
+        val rank: String = WorldModel.rankDirection()                 // WorldModel.kt:196 → SimStep.kt:706
         return WorldStateRead(
             activityGrades = activity.grades,
             activityWindow = activity.window,
@@ -37,7 +37,7 @@ internal object LoopWorldState {
             weightMassSource = weight.source,
             weightVolume = weight.volume,
             rankDirection = rank,
-            sim = WorldSimRuntime.lastReading(),                      // ← WorldSimRuntime.kt:114 WorldModel.simulate
+            sim = WorldSimRuntime.lastReading(),                      // ← WorldSimRuntime.kt:135 WorldModel.simulate
         )
     }
 }

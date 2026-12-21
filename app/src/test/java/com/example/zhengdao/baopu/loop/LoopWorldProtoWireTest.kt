@@ -62,7 +62,7 @@ internal class LoopWorldProtoWireTest {
         assertEquals(ProtoStatus.CONFLICT, cf.status)
         assertTrue(cf.id.startsWith("cfact:"))
         val wsEv = store.evidence().filter { it.factId in wsFacts.map { f -> f.id } }
-        assertEquals(setOf(215, 174, 181), wsEv.map { it.line }.toSet())
+        assertEquals(setOf(238, 189, 196), wsEv.map { it.line }.toSet())
         assertTrue(wsEv.all { it.doc.endsWith("WorldModel.kt") })
         // 队列 ref 落到 world_fact 行
         val wrong = LoopQueues(root).wrong().single()

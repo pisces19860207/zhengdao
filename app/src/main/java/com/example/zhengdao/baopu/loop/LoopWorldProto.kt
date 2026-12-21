@@ -20,9 +20,9 @@ internal object LoopWorldProto {
         val store = ledger.proto
         store.importEntity(WorldEntity("ent:" + SUBJECT_WORLD, SUBJECT_WORLD, "state", time.transactionTimeMs))
         val rows = listOf(
-            Triple("activity", read.activityGrades.joinToString("/").ifBlank { "无" }, 215),
-            Triple("weight", read.weightMassSource.ifBlank { "无" } + "｜" + read.weightVolume.joinToString("/"), 174),
-            Triple("rank", read.rankDirection.ifBlank { "无" }, 181),
+            Triple("activity", read.activityGrades.joinToString("/").ifBlank { "无" }, 238),
+            Triple("weight", read.weightMassSource.ifBlank { "无" } + "｜" + read.weightVolume.joinToString("/"), 189),
+            Triple("rank", read.rankDirection.ifBlank { "无" }, 196),
         )
         val out = ArrayList<String>()
         rows.forEach { (predicate, value, line) ->
