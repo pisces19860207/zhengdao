@@ -117,6 +117,13 @@ internal object TriggerWiring {
         safe("拟真用户") {
             com.example.zhengdao.baopu.userprofile.SimulatedUserWiring.onRunSettled(ctx, nowMs, sessionId)
         }
+        // 第一千四百五十批 · 931 用户画像真实表达采集（自述 / 回话 → 落盘 → 门面可读）：
+        // 收工即读真实用户消息（会话库 role='user'），只抽显式带原话的表达合并落盘；
+        // 八轴缺一 absent、时刻取消息 created_at，非用户来源/无原话不认。旁路、不计 ran；
+        // 失败只记一行日志（safe 兜底），收工链与"没有它"一致。
+        safe("用户画像") {
+            com.example.zhengdao.baopu.userprofile.UserValuesWiring.onRunSettled(ctx, sessionId)
+        }
         return ran
     }
 
