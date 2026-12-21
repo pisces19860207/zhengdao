@@ -129,6 +129,37 @@ internal class ShadowNet(val zoneId: String, seed: Long = LifParams.SEED) {
         )
     }
 
+    /**
+     * 1440：稀疏事件驱动的一轮——只对 [events] 里的每个事件步进 [ShadowEvent.steps] 步，
+     * 事件之间的间隙不模拟（跳过）。空事件表＝安静轮：零步进、状态原样，读数全零。
+     * 汇总口径与 [runRound] 相同（100 ms 窗、末窗率、平均电位、窗率斜率），
+     * 只是窗口是按实际步进的步来切——不是按名义整轮硬跑 1200 步。
+     */
+    fun runEvents(events: List<ShadowEvent>): ShadowRound {
+        if (events.isEmpty()) {
+            return ShadowRound(
+                windowRates = doubleArrayOf(0.0),
+                spikeRate = 0.0,
+                meanPotential = neurons.sumOf { it.potential } / (LifParams.N_TOTAL * LifParams.THETA_BASE),
+                adaptSlope = 0.0,
+            )
+        }
+        val perStep = ArrayList<Int>(events.sumOf { it.steps })
+        for (event in events) {
+            require(event.steps > 0) { "事件步数必须为正：${event.steps}" }
+            repeat(event.steps) { perStep.add(step(event.current)) }
+        }
+        val rates = perStep.chunked(LifParams.STEPS_PER_WINDOW)
+            .map { window -> window.sum().toDouble() / (LifParams.N_TOTAL * window.size) }
+            .toDoubleArray()
+        return ShadowRound(
+            windowRates = rates,
+            spikeRate = rates.last(),
+            meanPotential = neurons.sumOf { it.potential } / (LifParams.N_TOTAL * LifParams.THETA_BASE),
+            adaptSlope = slopeOf(rates),
+        )
+    }
+
     /** 入边电流：上一步放过电的入边源按权重求和。 */
     private fun synapticOf(post: Int): Double {
         var sum = 0.0

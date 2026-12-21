@@ -21,6 +21,7 @@
 //   · 任何一步判红（部件判红／步长不对／同维冲突）**当场收口**，不带着红往下推。
 package com.example.zhengdao.baopu.state.simulate
 
+import com.example.zhengdao.baopu.brain.BrainShadow
 import com.example.zhengdao.baopu.state.activity.ACTIVITY_READ
 import com.example.zhengdao.baopu.state.activity.ActivityFreq
 import com.example.zhengdao.baopu.state.activity.ActivityView
@@ -949,5 +950,14 @@ internal object SimStep {
      * 出门过 805 三道闸＋本包闸（DriveGuard.rejectCommon）。只读纯函数，不落维。
      */
     fun driveCase(c: DriveCase): String = DriveChecks.sceneLine(c)
+
+    // ── 1440 SNN 生产接线做实：影子只读出口（不进八阶段、不落账、不改档）──────
+
+    /**
+     * 第一千四百四十批 · 64 神经元 SNN 影子（BrainShadow）的只读回显口。
+     * 只转发 [BrainShadow.snapshotLine]（最近一次收工轮的真跑读数摘要；未跑/默认关 ⇒
+     * `[SNN影子] absent`）。只读、不改状态、不新增 stage、不写任何 SimLevel。
+     */
+    fun snnShadow(): String = BrainShadow.snapshotLine()
 }
 

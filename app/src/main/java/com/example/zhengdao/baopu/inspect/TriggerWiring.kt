@@ -56,13 +56,18 @@ internal object TriggerWiring {
         safe("六体读数") { BioReadoutWiring.onRunSettled(ctx, sessionId) }
         // 第八百二十九批：影子是旁路，不参与产出计数。开关由装配层注入，默认关；
         // 偏好读取异常由外层 safe 统一记录；账根路径解析不归本单；
-        // 生产侧尚无轮次/物类读数生产者，缺项只记降级日志。
+        // 第一千四百四十批：补齐轮次/物类/时长生产给源（BrainFeedSource）——账根＝抱朴记忆根，
+        // 轮次＝本会话用户轮计数，物类＝731 十三区读数，刺激档＝本轮生理读数活动和情绪取高档，
+        // 时长＝本轮真实耗时。影子仍默认关：关着时这三个 provider 一次都不调，与"没有本单"逐字节一致。
         safe("脑影") {
             ShadowWiring.onRunSettled(
                 enabledProvider = {
                     ctx.getSharedPreferences("zhengdao-brain-shadow", Context.MODE_PRIVATE)
                         .getBoolean("brain_shadow", false)
                 },
+                root = { BrainFeedSource.memoryRoot() },
+                round = { BrainFeedSource.roundOf(ctx, sessionId) },
+                feeds = { BrainFeedSource.feedsOf(ctx, sessionId, nowMs) },
                 run = { root, round, feeds ->
                     BrainShadow.onRoundEnd(root, round, feeds, enabled = true)
                 },

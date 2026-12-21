@@ -349,4 +349,11 @@ internal object WorldModel {
      * 只读纯函数、不落维、不改八阶段。
      */
     fun driveLine(c: DriveCase): String = SimStep.driveCase(c)
+
+    /**
+     * snnShadow 口（1440）：SNN 影子真跑读数只读回显口，只转发
+     * SimStep.snnShadow()（state/simulate/SimStep.kt:snnShadow → brain/BrainShadow.kt:snapshotLine）。
+     * 默认关；未跑 ⇒ `[SNN影子] absent`。不进八阶段、不改档。
+     */
+    fun snnShadow(): String = SimStep.snnShadow()
 }

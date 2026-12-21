@@ -55,6 +55,10 @@ internal data class ZoneShadow(
     val spikeRate: Double,
     val steps: Int,
     val frame: String,
+    /** 1440：本轮真正步进的步数（事件编码后 0 或 120/180/240；安静轮 0）。 */
+    val activeSteps: Int = 0,
+    /** 1440：本轮活跃事件个数（安静轮 0）。 */
+    val eventCount: Int = 0,
 )
 
 /** 影子接线件：轮末调用，只写日志。 */
@@ -63,10 +67,29 @@ internal object BrainShadow {
     /** 静默开关的出厂值：开（定稿 §五③）。开＝只写账，不是进主链。 */
     const val ENABLED_DEFAULT = true
 
+    /** 1440：只读回显行头与缺席行（默认关/未跑 ⇒ absent）。 */
+    const val SNAPSHOT_HEAD = "[SNN影子]"
+    const val ABSENT = "[SNN影子] absent"
+
+    /** 最近一次收工轮的真实读数摘要（只给 WorldModel/SimStep 只读口，不参与任何判定）。 */
+    @Volatile
+    private var snapshot: String = ABSENT
+
+    /** 1440：门面只读出口（未跑/关 ⇒ `[SNN影子] absent`）。 */
+    fun snapshotLine(): String = snapshot
+
+    /** 测试收尾：清读数与跨轮状态（生产不调）。 */
+    fun resetForTest() {
+        snapshot = ABSENT
+        latestSamples = emptyList()
+        ShadowCarry.resetForTest()
+    }
+
     /**
      * 轮末入口。[enabled] 为假 ⇒ 立刻返回 0，**不建目录、不碰盘**。
      * 返回值为本轮成功追加的账行数（0..feeds.size）；任一行失败只跳过该行并返回少一行，
      * 绝不把异常抛给收工链（65/89 口径：收尾不许被后台活带下去）。
+     * 1440：同一账根同一物类跨轮复用 [ShadowCarry] 的网（状态延续，见 ShadowCarry 注释）。
      */
     fun onRoundEnd(
         globalRoot: File,
@@ -74,15 +97,25 @@ internal object BrainShadow {
         feeds: List<ShadowFeed>,
         enabled: Boolean = ENABLED_DEFAULT,
     ): Int {
+        snapshot = ABSENT
         if (!enabled) return 0
         // 1185：本轮样本只装这一轮真写成的物类；上一轮的不许串到这一轮的读数里。
         // 先清空再判 feeds —— 本轮一个物类都没跑，读数层就该看见"缺"，而不是上一轮的残值。
         latestSamples = emptyList()
         if (feeds.isEmpty()) return 0
         val recorder = ShadowRecorder.under(globalRoot)
-        return feeds.count { feed ->
-            runCatching { recordOne(recorder, round, feed) }.getOrDefault(false)
+        var wrote = 0
+        var active = 0
+        var quiet = 0
+        for (feed in feeds) {
+            val shadow = runCatching { recordOne(recorder, globalRoot, round, feed) }.getOrNull() ?: continue
+            wrote++
+            active += shadow.activeSteps
+            if (shadow.eventCount == 0) quiet++
         }
+        snapshot = "$SNAPSHOT_HEAD 轮=$round｜写=$wrote｜活跃步=$active｜安静跳过=$quiet" +
+            "｜跨轮=${ShadowCarry.heldZones(globalRoot)}"
+        return wrote
     }
 
     /**
@@ -94,10 +127,13 @@ internal object BrainShadow {
      * arousalTier 恒为 0（0 档＝静息/无驱动哨兵，不是一次兴奋度测量）。帧快照仍保留
      * meanPotential 字段（v=...）供历史复现，但那只是中间量，不进任何兴奋度判定。
      */
-    fun runZone(feed: ShadowFeed): ZoneShadow {
+    fun runZone(feed: ShadowFeed): ZoneShadow = runOn(ShadowNet(feed.zoneId), feed)
+
+    /** 1440：在给定网上跑一轮事件编码；纯计算入口用新网，轮末入口用跨轮网。 */
+    private fun runOn(net: ShadowNet, feed: ShadowFeed): ZoneShadow {
         val steps = stepsOf(feed.elapsedMs)
-        val net = ShadowNet(feed.zoneId)
-        val round = net.runRound(Encode.currentOf(feed.stimulusTier), steps)
+        val events = EventEncode.encode(feed.stimulusTier, steps)
+        val round = net.runEvents(events)
         return ZoneShadow(
             turgorTier = MapToTier.turgor(round.spikeRate),
             adaptTier = MapToTier.adaptation(round.adaptSlope),
@@ -105,6 +141,8 @@ internal object BrainShadow {
             spikeRate = round.spikeRate,
             steps = steps,
             frame = round.frame(),
+            activeSteps = events.sumOf { it.steps },
+            eventCount = events.size,
         )
     }
 
@@ -117,9 +155,14 @@ internal object BrainShadow {
         return raw.coerceIn(LifParams.STEPS_PER_WINDOW, LifParams.MAX_STEPS)
     }
 
-    /** 写一行账；返回是否真写成。 */
-    private fun recordOne(recorder: ShadowRecorder, round: Long, feed: ShadowFeed): Boolean {
-        val shadow = runZone(feed)
+    /** 写一行账并返回这一轮影子读数；写失败抛出由外层逐行兜底。 */
+    private fun recordOne(
+        recorder: ShadowRecorder,
+        globalRoot: File,
+        round: Long,
+        feed: ShadowFeed,
+    ): ZoneShadow {
+        val shadow = runOn(ShadowCarry.netFor(globalRoot, feed.zoneId), feed)
         recorder.record(
             round = round,
             zone = feed.zoneId,
@@ -135,6 +178,6 @@ internal object BrainShadow {
             adaptTier = shadow.adaptTier,
             arousalTier = shadow.arousalTier,
         )
-        return true
+        return shadow
     }
 }

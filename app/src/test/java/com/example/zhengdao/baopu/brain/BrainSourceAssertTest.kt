@@ -61,6 +61,7 @@ class BrainSourceAssertTest {
         val shadowSymbols = listOf(
             "BrainShadow", "ShadowFeed", "ZoneShadow", "ShadowNet", "ShadowRound",
             "ShadowRecorder", "MapToTier", "LifNeuron", "LifParams", "Encode",
+            "EventEncode", "ShadowEvent", "ShadowCarry",
         )
         // 933：排序器是 788 同包新增件，只许被 931 画像包四个桥接文件引用（不改旧影子边界）。
         val rankSymbols = listOf(
@@ -91,10 +92,15 @@ class BrainSourceAssertTest {
                 }
             }
             .map { file -> relativePath(file) }
+            .sorted()
             .toList()
         assertEquals(
-            "包外引用必须恰好一处，且只在 TriggerWiring：$hits",
-            listOf("com/example/zhengdao/baopu/inspect/TriggerWiring.kt"),
+            "包外引用必须只在触发链路：TriggerWiring 接线 / BrainFeedSource 生产给源 / SimStep 只读出口：$hits",
+            listOf(
+                "com/example/zhengdao/baopu/inspect/BrainFeedSource.kt",
+                "com/example/zhengdao/baopu/inspect/TriggerWiring.kt",
+                "com/example/zhengdao/baopu/state/simulate/SimStep.kt",
+            ),
             hits,
         )
         val rankHits = productionFiles
@@ -137,8 +143,12 @@ class BrainSourceAssertTest {
             }
         }.map { file -> relativePath(file) }.sorted()
         assertEquals(
-            "brain import 只许出现在唯一接线文件与 933 四个桥接文件",
-            (listOf("com/example/zhengdao/baopu/inspect/TriggerWiring.kt") + allowedRankFiles).sorted(),
+            "brain import 只许出现在接线文件、生产给源、SimStep 只读出口与 933 四个桥接文件",
+            (listOf(
+                "com/example/zhengdao/baopu/inspect/BrainFeedSource.kt",
+                "com/example/zhengdao/baopu/inspect/TriggerWiring.kt",
+                "com/example/zhengdao/baopu/state/simulate/SimStep.kt",
+            ) + allowedRankFiles).sorted(),
             brainImports,
         )
         val brainShadowCounts = allProductionFiles.mapNotNull { file ->
@@ -149,13 +159,26 @@ class BrainSourceAssertTest {
             if (count == 0) null else "${relativePath(file)}=$count"
         }.sorted()
         assertEquals(
-            "BrainShadow 生产符号只许声明与唯一调用点",
+            "BrainShadow 生产符号只许声明、唯一写入口与 SimStep 只读出口",
             listOf(
                 "com/example/zhengdao/baopu/brain/BrainShadow.kt=1",
                 "com/example/zhengdao/baopu/inspect/TriggerWiring.kt=1",
+                "com/example/zhengdao/baopu/state/simulate/SimStep.kt=1",
             ),
             brainShadowCounts,
         )
+        val simStepSrc = allProductionFiles
+            .first { relativePath(it) == "com/example/zhengdao/baopu/state/simulate/SimStep.kt" }
+        val simStepCode = productionCode(simStepSrc).lines()
+            .filterNot { it.trimStart().startsWith("import ") }
+            .joinToString("\n")
+        assertEquals(
+            "1440：SimStep 对 BrainShadow 只许只读出口 snapshotLine",
+            1,
+            Regex("\\bBrainShadow\\.snapshotLine\\s*\\(").findAll(simStepCode).count(),
+        )
+        assertFalse("SimStep 不许调 BrainShadow.onRoundEnd", "BrainShadow.onRoundEnd" in simStepCode)
+        assertFalse("SimStep 不许调 BrainShadow.runZone", "BrainShadow.runZone" in simStepCode)
         val settled = blockAt(src, Regex("fun\\s+onRunSettled\\s*\\("))
         val guardStatement = Regex("(?m)^        safe\\(\"脑影\"\\) \\{").find(settled)
         assertTrue("脑影守卫必须位于 onRunSettled 顶层", guardStatement != null)
@@ -183,7 +206,7 @@ class BrainSourceAssertTest {
             assertTrue("脑影装配只许注入 enabledProvider 与 run", name != null)
             name!!.groupValues[1].removeSurrounding("`")
         }
-        assertEquals("脑影装配只许注入 enabledProvider 与 run", listOf("enabledProvider", "run"), argumentNames)
+        assertEquals("脑影装配须注入 enabledProvider / root / round / feeds / run 五参", listOf("enabledProvider", "root", "round", "feeds", "run"), argumentNames)
         assertEquals("开关守卫内只许一次调用", 1, call.findAll(guardCode).count())
         val run = blockAt(guard, Regex("run\\s*=\\s*\\{"))
         val runCode = executableCode(run)
@@ -217,8 +240,20 @@ class BrainSourceAssertTest {
             Regex("^\\s*ShadowWiring\\.onRunSettled(?:\\s*<[^>]+>)?\\s*\\(")
                 .containsMatchIn(guardCode),
         )
-        assertFalse("本单不解析账根，生产不许注入 root provider", Regex("(?:\\broot\\b|`root`)\\s*=").containsMatchIn(guardCode))
-        assertFalse("本单不解析账根路径", "MemoryLayout.globalMemoryDir" in guardCode)
+        assertTrue(
+            "1440：账根必须由生产给源取（BrainFeedSource.memoryRoot）",
+            Regex("""root\s*=\s*\{\s*BrainFeedSource\.memoryRoot\(\)\s*\}""").containsMatchIn(guardCode),
+        )
+        assertTrue(
+            "1440：轮次必须由生产给源取（BrainFeedSource.roundOf(ctx, sessionId)）",
+            Regex("""round\s*=\s*\{\s*BrainFeedSource\.roundOf\(\s*ctx\s*,\s*sessionId\s*\)\s*\}""").containsMatchIn(guardCode),
+        )
+        assertTrue(
+            "1440：物类读数必须由生产给源取（BrainFeedSource.feedsOf(ctx, sessionId, nowMs)）",
+            Regex("""feeds\s*=\s*\{\s*BrainFeedSource\.feedsOf\(\s*ctx\s*,\s*sessionId\s*,\s*nowMs\s*\)\s*\}""").containsMatchIn(guardCode),
+        )
+        assertFalse("TriggerWiring 不自己解析账根路径", "MemoryLayout.globalMemoryDir" in guardCode)
+        assertFalse("TriggerWiring 不自己构造 ShadowFeed", "ShadowFeed(" in guardCode)
         assertTrue(
             "写入回调必须显式命名，避免尾随闭包误绑定 log",
             Regex("run\\s*=\\s*\\{").containsMatchIn(guardCode),
