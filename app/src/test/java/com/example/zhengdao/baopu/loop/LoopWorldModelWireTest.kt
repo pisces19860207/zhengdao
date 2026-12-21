@@ -5,6 +5,7 @@
 // 零新增入口（治理中心只读块）、硬规七（顶层声明全 internal）、不碰段B/C 与 786。
 package com.example.zhengdao.baopu.loop
 
+import com.example.zhengdao.SrcRoots
 import com.example.zhengdao.baopu.state.cavity.ContactBucket
 import com.example.zhengdao.baopu.state.geometry.PoseGateState
 import com.example.zhengdao.baopu.state.impact.ForceKind
@@ -52,7 +53,7 @@ internal class LoopWorldModelWireTest {
     private fun flat(text: String): String = text.replace(Regex("\\s+"), " ")
 
     private fun loopFiles(): List<String> =
-        File(File("").absoluteFile, "app/src/main/java/com/example/zhengdao/baopu/loop")
+        SrcRoots.find("app/src/main/java/com/example/zhengdao/baopu/loop")
             .let { dir ->
                 if (dir.isDirectory) dir.listFiles()?.filter { it.extension == "kt" }?.map { it.name }.orEmpty()
                 else emptyList()

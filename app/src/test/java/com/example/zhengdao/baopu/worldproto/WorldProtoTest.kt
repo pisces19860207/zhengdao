@@ -4,6 +4,7 @@
 // 双时间两轴可查（第 3 章开始 vs 第 5 章补设定）、证据抽 5 条逐条回跳内容一致、不做推演。
 package com.example.zhengdao.baopu.worldproto
 
+import com.example.zhengdao.SrcRoots
 import com.example.zhengdao.baopu.loop.BItemp
 import com.example.zhengdao.baopu.loop.LoopLedger
 import com.example.zhengdao.baopu.loop.LoopRecord
@@ -191,7 +192,7 @@ internal class WorldProtoTest {
         store.jump("ev:c1")
         val after = WorldProtoFiles.dirOf(root).listFiles()!!.associate { it.name to it.readText() }
         assertEquals("只查询不写盘", before, after)
-        val dir = File("app/src/main/java/com/example/zhengdao/baopu/worldproto")
+        val dir = SrcRoots.find("app/src/main/java/com/example/zhengdao/baopu/worldproto")
         assertTrue("worldproto 源目录应存在", dir.isDirectory)
         val code = dir.listFiles()!!.filter { it.extension == "kt" }.joinToString("\n") { it.readText() }
             .replace(Regex("(?s)/\\*.*?\\*/"), "")

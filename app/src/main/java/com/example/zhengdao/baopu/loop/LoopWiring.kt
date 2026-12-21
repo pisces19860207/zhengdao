@@ -6,6 +6,7 @@
 // 不让闭环账本拖垮收工链路（TriggerWiring 外层仍有 safe 兜底）。
 package com.example.zhengdao.baopu.loop
 
+import com.example.zhengdao.baopu.science.time.RealClock
 import android.content.Context
 import com.example.zhengdao.baopu.BaopuRuntime
 import com.example.zhengdao.core.RunLog
@@ -13,7 +14,7 @@ import com.example.zhengdao.core.RunLog
 /** 收工结算落点：每轮收工把关键事件入账一次（世界状态 / 推演冲突 / 两队列 / 上浮）。 */
 internal object LoopWiring {
 
-    fun onRunSettled(ctx: Context, nowMs: Long = System.currentTimeMillis(), sessionId: Long? = null): SettleOutcome? =
+    fun onRunSettled(ctx: Context, nowMs: Long = RealClock.nowMillis(), sessionId: Long? = null): SettleOutcome? =
         runCatching {
             val wsRoot = BaopuRuntime.workspaceRoot(ctx)
             val outcome = LoopService.settle(wsRoot, nowMs, sessionId)

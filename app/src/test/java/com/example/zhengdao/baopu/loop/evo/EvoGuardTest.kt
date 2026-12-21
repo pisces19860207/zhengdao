@@ -5,6 +5,7 @@
 // 判据结构/拓扑改不动（配置负例＋源码扫描双断言）；新包顶层全 internal（硬规七）。
 package com.example.zhengdao.baopu.loop.evo
 
+import com.example.zhengdao.SrcRoots
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -62,7 +63,7 @@ internal class EvoGuardTest {
             listOf("UNKNOWN_RATIO_LIMIT", "FIVE_APPROVALS_N", "CONFLICT_SURFACE_MIN"),
             EvoParamKey.entries.map { it.name },
         )
-        val code = stripped(File("app/src/main/java/com/example/zhengdao/baopu/loop/evo"))
+        val code = stripped(SrcRoots.find("app/src/main/java/com/example/zhengdao/baopu/loop/evo"))
         listOf("SimStep", "SimEngine", "WorldModel", "CrossSceneDetector", "LoopConflictGate", "RuleSpec").forEach { token ->
             assertFalse("段C 不得引用判据/拓扑/推演实现：$token", code.contains(token))
         }
@@ -77,7 +78,7 @@ internal class EvoGuardTest {
         )
         val topLevel = Regex("^(enum class|data class|class|object|fun|val|const val|@Composable)\\b")
         dirs.forEach { path ->
-            val dir = File(path)
+            val dir = SrcRoots.find(path)
             assertTrue("目录应存在：$path", dir.isDirectory)
             val files = dir.listFiles()!!.filter { it.extension == "kt" }
             assertTrue(files.isNotEmpty())
@@ -89,7 +90,7 @@ internal class EvoGuardTest {
                 }
             }
         }
-        val view = File("app/src/main/java/com/example/zhengdao/ui/baopu/EvoApprovalCardView.kt")
+        val view = SrcRoots.find("app/src/main/java/com/example/zhengdao/ui/baopu/EvoApprovalCardView.kt")
         assertTrue(view.isFile)
         val viewCode = view.readText().replace(Regex("(?s)/\\*.*?\\*/"), "")
             .lines().filterNot { it.trim().startsWith("//") }.joinToString("\n")

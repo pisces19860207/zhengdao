@@ -69,6 +69,10 @@ class OpinionIsolationTest {
         // （纯数据搬运，不构造意见、不参与判定）；御案「冲突」组的拟卡也要按来源写人话。
         "com/example/zhengdao/baopu/agent/OpinionConflicts.kt" to "537",
         "com/example/zhengdao/ui/baopu/RoyalConflictRules.kt" to "537",
+        // 776 批：智能闭环段B/C 冲突上浮——把升级/降级的冲突拍成 OpinionConflict（inspect.Severity/Source）
+        // 交 OpinionWiring.recordConflicts 记进意见冲突账（同事件去重）；是真消费，不是顺手 import。
+        "com/example/zhengdao/baopu/loop/evo/EvoService.kt" to "776",
+        "com/example/zhengdao/baopu/loop/LoopEscalation.kt" to "776",
     )
     private val uniqueTypes = listOf(
         "Opinion", "OpinionAdapter", "OpinionMerger", "OpinionMergeResult", "OpinionVotes",

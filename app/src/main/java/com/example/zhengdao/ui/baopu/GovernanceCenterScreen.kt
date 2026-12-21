@@ -53,6 +53,7 @@
 // （2026-11-08 追加：536 已把 528 那屏整体回退掉，本屏的"同形态"参照物只剩 104 那套设置浮层。）
 package com.example.zhengdao.ui.baopu
 
+import com.example.zhengdao.baopu.science.time.RealClock
 import android.content.Context
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
@@ -376,7 +377,7 @@ private fun launchTodoConfirm(
 ) {
     scope.launch {
         withContext(Dispatchers.IO) {
-            TodoStore.confirm(wsRoot, id, TodoActor.USER, System.currentTimeMillis())
+            TodoStore.confirm(wsRoot, id, TodoActor.USER, RealClock.nowMillis())
         }
         onChanged()
     }
@@ -402,7 +403,7 @@ private fun readSnapshot(
     wsRoot: File,
     resolveJump: (String) -> LedgerJump? = { null },
 ): GovSnapshot {
-    val nowMs = System.currentTimeMillis()
+    val nowMs = RealClock.nowMillis()
     // ① 读数：**唯一取数路**——527 出口。不在这里算第二遍（判据②）。
     val root = runCatching {
         val outcome = GovernanceStateTool.run(wsRoot, nowMs)

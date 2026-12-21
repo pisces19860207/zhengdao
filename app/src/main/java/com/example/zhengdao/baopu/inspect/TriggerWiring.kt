@@ -16,6 +16,7 @@
 //    调用方要把它放到 IO 上（巡按是重活），这里同步跑完就返回。
 package com.example.zhengdao.baopu.inspect
 
+import com.example.zhengdao.baopu.science.time.RealClock
 import android.content.Context
 import com.example.zhengdao.baopu.brain.BrainReadoutRuntime
 import com.example.zhengdao.baopu.brain.BrainShadow
@@ -34,7 +35,7 @@ internal object TriggerWiring {
      *   只喂给 714 的六体读数发射器，其余五件不认它
      * @return 这一趟真跑了几件（0 是最常见的结果：条件不齐或负载没到阈）——给门禁与日志用
      */
-    fun onRunSettled(ctx: Context, nowMs: Long = System.currentTimeMillis(), sessionId: Long? = null): Int {
+    fun onRunSettled(ctx: Context, nowMs: Long = RealClock.nowMillis(), sessionId: Long? = null): Int {
         var ran = 0
         if (safe("暗卫") { NocturnalAuto.runDue(ctx, nowMs, AskSource.EVENT) } != null) ran++
         if (safe("巡按") { PatrolAuto.runDue(ctx, nowMs, AskSource.EVENT) } != null) ran++
