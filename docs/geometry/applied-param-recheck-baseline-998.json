@@ -1,0 +1,699 @@
+{
+  "schema": "zd-applied-param-recheck/1",
+  "batch": "998",
+  "unit": "任意同一长度单位（黄金表内 m；与 989 基准同构）",
+  "tolerancePolicy": "枚举 verdict/code 逐位精确相等，零容差；不比较浮点读数",
+  "note": "998 · 989 参数复查（T 进 IN_PLANE_DIAGONAL、turnRadius 进转向可行性闸）的独立黄金数据；期望值来自解析几何手算 F1–F7，非 Kotlin 主实现输出；可用于 963 对拍回放。",
+  "cases": [
+    {
+      "id": "P01",
+      "boundary": "0 · T=0 薄门",
+      "gate": {
+        "h": 2.0,
+        "w": 0.8,
+        "t": 0.0
+      },
+      "pole": {
+        "l": 2.3,
+        "d": 0.0,
+        "rigid": true
+      },
+      "space": {
+        "outsideClearance": 1.0,
+        "turnRadius": 10.0
+      },
+      "expect": {
+        "verdict": "CAN_PASS",
+        "code": "IN_PLANE_DIAGONAL"
+      },
+      "source": "F6 手算：clear=1<L=2.3，θ_min=arccos(1/2.3)=64.2°，proj=2.0712≤diag=2.1541；T=0 偏移 0≤span=2.0"
+    },
+    {
+      "id": "P02",
+      "boundary": "F3 · T 临界通过",
+      "gate": {
+        "h": 2.0,
+        "w": 0.8,
+        "t": 0.5
+      },
+      "pole": {
+        "l": 2.3,
+        "d": 0.0,
+        "rigid": true
+      },
+      "space": {
+        "outsideClearance": 1.0,
+        "turnRadius": 10.0
+      },
+      "expect": {
+        "verdict": "CAN_PASS",
+        "code": "IN_PLANE_DIAGONAL"
+      },
+      "source": "F6 手算：T·proj/clear=0.5×2.0712/1=1.0356≤span=2.0；proj=2.0712≤diag=2.1541"
+    },
+    {
+      "id": "P03",
+      "boundary": "F3 · T 临界通过",
+      "gate": {
+        "h": 2.0,
+        "w": 0.8,
+        "t": 0.96
+      },
+      "pole": {
+        "l": 2.3,
+        "d": 0.0,
+        "rigid": true
+      },
+      "space": {
+        "outsideClearance": 1.0,
+        "turnRadius": 10.0
+      },
+      "expect": {
+        "verdict": "CAN_PASS",
+        "code": "IN_PLANE_DIAGONAL"
+      },
+      "source": "F6 手算：T·proj/clear=0.96×2.0712=1.9884≤2.0；阈值 T≈0.9656"
+    },
+    {
+      "id": "P04",
+      "boundary": "F3 · T 临界阻断",
+      "gate": {
+        "h": 2.0,
+        "w": 0.8,
+        "t": 0.97
+      },
+      "pole": {
+        "l": 2.3,
+        "d": 0.0,
+        "rigid": true
+      },
+      "space": {
+        "outsideClearance": 1.0,
+        "turnRadius": 10.0
+      },
+      "expect": {
+        "verdict": "CANNOT_PASS",
+        "code": "WALL_BLOCKED_DIAGONAL"
+      },
+      "source": "F6 手算：T·proj/clear=0.97×2.0712=2.0091>2.0；proj≤diag 但墙厚超偏移"
+    },
+    {
+      "id": "P05",
+      "boundary": "F3 · T 临界阻断",
+      "gate": {
+        "h": 2.0,
+        "w": 0.8,
+        "t": 1.0
+      },
+      "pole": {
+        "l": 2.3,
+        "d": 0.0,
+        "rigid": true
+      },
+      "space": {
+        "outsideClearance": 1.0,
+        "turnRadius": 10.0
+      },
+      "expect": {
+        "verdict": "CANNOT_PASS",
+        "code": "WALL_BLOCKED_DIAGONAL"
+      },
+      "source": "F6 手算：T·proj/clear=1.0×2.0712=2.0712>2.0"
+    },
+    {
+      "id": "P06",
+      "boundary": "F1 · 厚墙窄缝",
+      "gate": {
+        "h": 2.0,
+        "w": 0.8,
+        "t": 2.0
+      },
+      "pole": {
+        "l": 2.6,
+        "d": 0.0,
+        "rigid": true
+      },
+      "space": {
+        "outsideClearance": 1.0,
+        "turnRadius": 10.0
+      },
+      "expect": {
+        "verdict": "CANNOT_PASS",
+        "code": "NO_ROOM_AND_TOO_LONG"
+      },
+      "source": "F6+F4 手算：proj=sqrt(2.6²−1)=2.4>diag=2.1541，且 T·proj/clear=4.8>span=2.0"
+    },
+    {
+      "id": "P07",
+      "boundary": "F2 · 窄外场",
+      "gate": {
+        "h": 2.0,
+        "w": 0.8,
+        "t": 0.5
+      },
+      "pole": {
+        "l": 2.0,
+        "d": 0.0,
+        "rigid": true
+      },
+      "space": {
+        "outsideClearance": 3.0,
+        "turnRadius": 0.3
+      },
+      "expect": {
+        "verdict": "CANNOT_PASS",
+        "code": "TURN_RADIUS_TOO_SMALL"
+      },
+      "source": "F7 手算：clear=3≥L=2，但 turn=0.3<L/2=1.0，摆不出对准角度"
+    },
+    {
+      "id": "P08",
+      "boundary": "厚墙 · 斜放阻断",
+      "gate": {
+        "h": 2.0,
+        "w": 0.8,
+        "t": 2.0
+      },
+      "pole": {
+        "l": 2.0,
+        "d": 0.0,
+        "rigid": true
+      },
+      "space": {
+        "outsideClearance": 1.0,
+        "turnRadius": 10.0
+      },
+      "expect": {
+        "verdict": "CANNOT_PASS",
+        "code": "WALL_BLOCKED_DIAGONAL"
+      },
+      "source": "F6 手算：proj=sqrt(4−1)=1.7321≤2.1541；T·proj/clear=2×1.7321=3.4641>span=2.0"
+    },
+    {
+      "id": "P09",
+      "boundary": "粗杆 · 墙厚阻断",
+      "gate": {
+        "h": 2.0,
+        "w": 0.8,
+        "t": 1.0
+      },
+      "pole": {
+        "l": 1.8,
+        "d": 0.2,
+        "rigid": true
+      },
+      "space": {
+        "outsideClearance": 0.8,
+        "turnRadius": 10.0
+      },
+      "expect": {
+        "verdict": "CANNOT_PASS",
+        "code": "WALL_BLOCKED_DIAGONAL"
+      },
+      "source": "F5+F6 手算：可用(1.8,0.6)，diag=1.8974，span=1.8；proj=sqrt(3.24−0.64)=1.6125；偏移=1×1.6125/0.8=2.0156>1.8"
+    },
+    {
+      "id": "P10",
+      "boundary": "粗杆 · 薄墙通过",
+      "gate": {
+        "h": 2.0,
+        "w": 0.8,
+        "t": 0.3
+      },
+      "pole": {
+        "l": 1.8,
+        "d": 0.2,
+        "rigid": true
+      },
+      "space": {
+        "outsideClearance": 0.8,
+        "turnRadius": 10.0
+      },
+      "expect": {
+        "verdict": "CAN_PASS",
+        "code": "IN_PLANE_DIAGONAL"
+      },
+      "source": "F5+F6 手算：可用(1.8,0.6)，proj=1.6125≤1.8974；偏移=0.3×1.6125/0.8=0.6047≤span=1.8"
+    },
+    {
+      "id": "P11",
+      "boundary": "0 净空 · 厚墙阻断",
+      "gate": {
+        "h": 3.0,
+        "w": 4.0,
+        "t": 24.0
+      },
+      "pole": {
+        "l": 5.0,
+        "d": 0.0,
+        "rigid": true
+      },
+      "space": {
+        "outsideClearance": 0.0,
+        "turnRadius": 0.0
+      },
+      "expect": {
+        "verdict": "CANNOT_PASS",
+        "code": "WALL_BLOCKED_DIAGONAL"
+      },
+      "source": "F6 手算：clear=0⇒θ_min=90°，T=24>0 偏移∞>span=4；proj=5=diag=5"
+    },
+    {
+      "id": "P12",
+      "boundary": "0 净空 · T=0 斜放",
+      "gate": {
+        "h": 3.0,
+        "w": 4.0,
+        "t": 0.0
+      },
+      "pole": {
+        "l": 5.0,
+        "d": 0.0,
+        "rigid": true
+      },
+      "space": {
+        "outsideClearance": 0.0,
+        "turnRadius": 0.0
+      },
+      "expect": {
+        "verdict": "CAN_PASS",
+        "code": "IN_PLANE_DIAGONAL"
+      },
+      "source": "F4+F6 手算：clear=0,T=0⇒偏移 0；proj=L=5≤diag=5；斜放分支不使用 turn=0"
+    },
+    {
+      "id": "P13",
+      "boundary": "超对角线 · 退化",
+      "gate": {
+        "h": 3.0,
+        "w": 4.0,
+        "t": 24.0
+      },
+      "pole": {
+        "l": 5.001,
+        "d": 0.0,
+        "rigid": true
+      },
+      "space": {
+        "outsideClearance": 0.0,
+        "turnRadius": 0.0
+      },
+      "expect": {
+        "verdict": "CANNOT_PASS",
+        "code": "NO_ROOM_AND_TOO_LONG"
+      },
+      "source": "F4+F6 手算：proj=L=5.001>diag=5，平面投影放不下"
+    },
+    {
+      "id": "P14",
+      "boundary": "极大 T · 轴向",
+      "gate": {
+        "h": 4.0,
+        "w": 3.0,
+        "t": 1000000.0
+      },
+      "pole": {
+        "l": 10.0,
+        "d": 0.0,
+        "rigid": true
+      },
+      "space": {
+        "outsideClearance": 12.0,
+        "turnRadius": 10.0
+      },
+      "expect": {
+        "verdict": "CAN_PASS",
+        "code": "AXIAL_CLEAR"
+      },
+      "source": "F1+F3+F7 手算：clear=12≥L=10，turn=10≥L/2=5；墙厚 T 不参与 AXIAL_CLEAR"
+    },
+    {
+      "id": "P15",
+      "boundary": "极大 T · 斜放",
+      "gate": {
+        "h": 4.0,
+        "w": 3.0,
+        "t": 1000000.0
+      },
+      "pole": {
+        "l": 5.0,
+        "d": 0.0,
+        "rigid": true
+      },
+      "space": {
+        "outsideClearance": 0.5,
+        "turnRadius": 10.0
+      },
+      "expect": {
+        "verdict": "CANNOT_PASS",
+        "code": "WALL_BLOCKED_DIAGONAL"
+      },
+      "source": "F6 手算：clear=0.5<L=5，proj=sqrt(25−0.25)=4.9749≤diag=5；T=1e6 偏移巨大>span=4"
+    },
+    {
+      "id": "P16",
+      "boundary": "负 · 门宽",
+      "gate": {
+        "h": 4.0,
+        "w": -3.0,
+        "t": 24.0
+      },
+      "pole": {
+        "l": 10.0,
+        "d": 0.0,
+        "rigid": true
+      },
+      "space": {
+        "outsideClearance": 12.0,
+        "turnRadius": 10.0
+      },
+      "expect": {
+        "verdict": "INSUFFICIENT",
+        "code": "ABSENT_PARAMETERS"
+      },
+      "source": "G5：W=-3 非正有限数，缺参不判"
+    },
+    {
+      "id": "P17",
+      "boundary": "负 · 净空",
+      "gate": {
+        "h": 4.0,
+        "w": 3.0,
+        "t": 24.0
+      },
+      "pole": {
+        "l": 10.0,
+        "d": 0.0,
+        "rigid": true
+      },
+      "space": {
+        "outsideClearance": -1.0,
+        "turnRadius": 10.0
+      },
+      "expect": {
+        "verdict": "INSUFFICIENT",
+        "code": "ABSENT_SPACE"
+      },
+      "source": "G5：净空=-1 非法，ABSENT_SPACE"
+    },
+    {
+      "id": "P18",
+      "boundary": "极小 · 全维",
+      "gate": {
+        "h": 0.001,
+        "w": 0.001,
+        "t": 0.001
+      },
+      "pole": {
+        "l": 0.01,
+        "d": 0.0,
+        "rigid": true
+      },
+      "space": {
+        "outsideClearance": 0.02,
+        "turnRadius": 0.01
+      },
+      "expect": {
+        "verdict": "CAN_PASS",
+        "code": "AXIAL_CLEAR"
+      },
+      "source": "F1+F3+F7 手算：clear=0.02≥L=0.01，turn=0.01≥L/2=0.005"
+    },
+    {
+      "id": "P19",
+      "boundary": "退化 · 非刚体",
+      "gate": {
+        "h": 4.0,
+        "w": 3.0,
+        "t": 24.0
+      },
+      "pole": {
+        "l": 10.0,
+        "d": 0.0,
+        "rigid": false
+      },
+      "space": {
+        "outsideClearance": 12.0,
+        "turnRadius": 10.0
+      },
+      "expect": {
+        "verdict": "INSUFFICIENT",
+        "code": "ABSENT_NON_RIGID"
+      },
+      "source": "G5/边界：rigid=false 柔性杆不判"
+    },
+    {
+      "id": "P20",
+      "boundary": "退化 · 等边门",
+      "gate": {
+        "h": 1.0,
+        "w": 1.0,
+        "t": 0.5
+      },
+      "pole": {
+        "l": 1.4,
+        "d": 0.0,
+        "rigid": true
+      },
+      "space": {
+        "outsideClearance": 0.4,
+        "turnRadius": 1.0
+      },
+      "expect": {
+        "verdict": "CANNOT_PASS",
+        "code": "WALL_BLOCKED_DIAGONAL"
+      },
+      "source": "F6 手算：diag=√2=1.4142，span=1.0；proj=sqrt(1.96−0.16)=1.3416≤diag；偏移=0.5×1.3416/0.4=1.677>1.0"
+    },
+    {
+      "id": "P21",
+      "boundary": "并列 · turn=L/2",
+      "gate": {
+        "h": 4.0,
+        "w": 3.0,
+        "t": 24.0
+      },
+      "pole": {
+        "l": 10.0,
+        "d": 0.0,
+        "rigid": true
+      },
+      "space": {
+        "outsideClearance": 12.0,
+        "turnRadius": 5.0
+      },
+      "expect": {
+        "verdict": "CAN_PASS",
+        "code": "AXIAL_CLEAR"
+      },
+      "source": "F7 手算：turn=5.0=L/2，恰可转；≤ 边界放行"
+    },
+    {
+      "id": "P22",
+      "boundary": "并列 · turn<L/2",
+      "gate": {
+        "h": 4.0,
+        "w": 3.0,
+        "t": 24.0
+      },
+      "pole": {
+        "l": 10.0,
+        "d": 0.0,
+        "rigid": true
+      },
+      "space": {
+        "outsideClearance": 12.0,
+        "turnRadius": 4.999
+      },
+      "expect": {
+        "verdict": "CANNOT_PASS",
+        "code": "TURN_RADIUS_TOO_SMALL"
+      },
+      "source": "F7 手算：turn=4.999<L/2=5.0，不足"
+    },
+    {
+      "id": "P23",
+      "boundary": "并列 · D=W",
+      "gate": {
+        "h": 4.0,
+        "w": 3.0,
+        "t": 24.0
+      },
+      "pole": {
+        "l": 10.0,
+        "d": 3.0,
+        "rigid": true
+      },
+      "space": {
+        "outsideClearance": 12.0,
+        "turnRadius": 10.0
+      },
+      "expect": {
+        "verdict": "CAN_PASS",
+        "code": "AXIAL_CLEAR"
+      },
+      "source": "F2+F1 手算：D=3=min(H,W)，截面恰容得下；clear≥L 且 turn≥L/2"
+    },
+    {
+      "id": "P24",
+      "boundary": "并列 · H=W",
+      "gate": {
+        "h": 1.0,
+        "w": 1.0,
+        "t": 0.4
+      },
+      "pole": {
+        "l": 1.2,
+        "d": 0.0,
+        "rigid": true
+      },
+      "space": {
+        "outsideClearance": 0.5,
+        "turnRadius": 1.0
+      },
+      "expect": {
+        "verdict": "CAN_PASS",
+        "code": "IN_PLANE_DIAGONAL"
+      },
+      "source": "F6 手算：diag=√2，span=1.0；proj=sqrt(1.44−0.25)=1.0909≤diag；偏移=0.4×1.0909/0.5=0.8727≤1.0"
+    },
+    {
+      "id": "P25",
+      "boundary": "极大 · L/净空/转向",
+      "gate": {
+        "h": 1.0,
+        "w": 1.0,
+        "t": 1000000.0
+      },
+      "pole": {
+        "l": 1000000000.0,
+        "d": 0.0,
+        "rigid": true
+      },
+      "space": {
+        "outsideClearance": 1000000000.0,
+        "turnRadius": 1000000000.0
+      },
+      "expect": {
+        "verdict": "CAN_PASS",
+        "code": "AXIAL_CLEAR"
+      },
+      "source": "F1+F3+F7 手算：clear=1e9≥L=1e9，turn=1e9≥L/2=5e8；墙厚不参与"
+    },
+    {
+      "id": "P26",
+      "boundary": "0 · T=0 净空0.5 斜放阻断",
+      "gate": {
+        "h": 2.0,
+        "w": 0.8,
+        "t": 0.0
+      },
+      "pole": {
+        "l": 2.3,
+        "d": 0.0,
+        "rigid": true
+      },
+      "space": {
+        "outsideClearance": 0.5,
+        "turnRadius": 10.0
+      },
+      "expect": {
+        "verdict": "CANNOT_PASS",
+        "code": "NO_ROOM_AND_TOO_LONG"
+      },
+      "source": "F4+F6 手算：proj=sqrt(5.29−0.25)=2.245>diag=2.1541，清除净空后仍放不下"
+    },
+    {
+      "id": "P27",
+      "boundary": "负 · 转向半径",
+      "gate": {
+        "h": 4.0,
+        "w": 3.0,
+        "t": 24.0
+      },
+      "pole": {
+        "l": 10.0,
+        "d": 0.0,
+        "rigid": true
+      },
+      "space": {
+        "outsideClearance": 12.0,
+        "turnRadius": -1.0
+      },
+      "expect": {
+        "verdict": "INSUFFICIENT",
+        "code": "ABSENT_SPACE"
+      },
+      "source": "G5：转向半径=-1 非法，ABSENT_SPACE"
+    },
+    {
+      "id": "P28",
+      "boundary": "缺参 · 转向半径",
+      "gate": {
+        "h": 4.0,
+        "w": 3.0,
+        "t": 24.0
+      },
+      "pole": {
+        "l": 10.0,
+        "d": 0.0,
+        "rigid": true
+      },
+      "space": {
+        "outsideClearance": 12.0,
+        "turnRadius": null
+      },
+      "expect": {
+        "verdict": "INSUFFICIENT",
+        "code": "ABSENT_PARAMETERS"
+      },
+      "source": "G5：turnRadius 缺失，缺参不判"
+    },
+    {
+      "id": "P29",
+      "boundary": "并列 · D=min(H,W) 截面临界",
+      "gate": {
+        "h": 2.0,
+        "w": 0.8,
+        "t": 0.5
+      },
+      "pole": {
+        "l": 1.0,
+        "d": 0.8,
+        "rigid": true
+      },
+      "space": {
+        "outsideClearance": 2.0,
+        "turnRadius": 1.0
+      },
+      "expect": {
+        "verdict": "CAN_PASS",
+        "code": "AXIAL_CLEAR"
+      },
+      "source": "F2+F1 手算：D=0.8=min(H,W)，clear=2≥L=1，turn=1≥L/2=0.5"
+    },
+    {
+      "id": "P30",
+      "boundary": "0 净空 · 短杆厚墙阻断",
+      "gate": {
+        "h": 2.0,
+        "w": 0.8,
+        "t": 0.2
+      },
+      "pole": {
+        "l": 1.5,
+        "d": 0.0,
+        "rigid": true
+      },
+      "space": {
+        "outsideClearance": 0.0,
+        "turnRadius": 10.0
+      },
+      "expect": {
+        "verdict": "CANNOT_PASS",
+        "code": "WALL_BLOCKED_DIAGONAL"
+      },
+      "source": "F6 手算：proj=1.5≤diag=2.1541，但 clear=0 且 T=0.2>0⇒偏移∞>span=2.0"
+    }
+  ]
+}

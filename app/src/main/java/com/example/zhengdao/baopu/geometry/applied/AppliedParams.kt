@@ -10,8 +10,11 @@ import kotlin.math.abs
 import kotlin.math.hypot
 
 /**
- * 门洞：高 H、宽 W、墙厚 T（同一长度单位，均为正有限数）。
+ * 门洞：高 H、宽 W、墙厚 T（同一长度单位；H/W 正有限数，T 非负有限数，T=0 为薄门极限）。
  * 三个值都为 null 的 [EMPTY] 表示"一个都没给"，不是"给了零"。
+ *
+ * [t] 参与有效性检查、前提输出与 IN_PLANE_DIAGONAL 的墙厚约束（F6：T·tanθ_min ≤ max(H−D,W−D)）；
+ * 在 AXIAL_CLEAR 分支不参与通过判定（理想细杆沿轴直推，墙厚 T 本身不构成约束）。模型边界见 AppliedSheet §模型边界。
  */
 data class Gate(val h: Double?, val w: Double?, val t: Double?) {
     companion object {
@@ -32,6 +35,9 @@ data class Pole(val l: Double?, val d: Double?, val rigid: Boolean?) {
 /**
  * 门外空间：出口侧可直接退让的净空 [outsideClearance]、可转向半径 [turnRadius]。
  * 两者只描述"杆到了门边还能不能摆开"，不是门洞尺寸。
+ *
+ * [turnRadius] 参与有效性检查、前提输出与 AXIAL_CLEAR 前的转向可行性闸（F7：turnRadius ≥ L/2）；
+ * 在 IN_PLANE_DIAGONAL 分支不参与通过判定（该分支不验证门外摆角）。模型边界见 AppliedSheet §模型边界。
  */
 data class Space(val outsideClearance: Double?, val turnRadius: Double?) {
     companion object {

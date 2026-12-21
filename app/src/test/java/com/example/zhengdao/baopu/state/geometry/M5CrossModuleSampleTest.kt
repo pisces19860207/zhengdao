@@ -208,12 +208,23 @@ class M5CrossModuleSampleTest(
 
             // ③ 三态合成：内核谓词＋净空比较 推三态 == 判定器三态
             //    （INSUFFICIENT 组不比；恰相切组与登记漏检组的数值谓词不是单值可信，已在上两支处理）
+            //    998 口径：斜放分支计入墙厚 F6（proj=√(L²−clear²) ≤ diag 且 T·proj/clear ≤ max(H−D,W−D)），
+            //    AXIAL_CLEAR 前计入转向可行性 F7（turnRadius ≥ L/2）。
             if (finding.verdict != AppliedVerdict.INSUFFICIENT) {
                 val tri = when {
                     !p1Kernel -> AppliedVerdict.CANNOT_PASS
-                    clear != null && clear >= l -> AppliedVerdict.CAN_PASS
-                    p2Kernel -> AppliedVerdict.CAN_PASS
-                    else -> AppliedVerdict.CANNOT_PASS
+                    clear != null && clear >= l!! -> {
+                        if (turn != null && turn < l!! / 2.0) AppliedVerdict.CANNOT_PASS
+                        else AppliedVerdict.CAN_PASS
+                    }
+                    else -> {
+                        val c = clear ?: 0.0
+                        val proj = if (c == 0.0) l!! else kotlin.math.sqrt(maxOf(0.0, l!! * l!! - c * c))
+                        val fitsPlane = proj <= diag
+                        val wallOk = t == 0.0 || (c > 0.0 && t!! * proj / c <= maxOf(dx, dy))
+                        if (fitsPlane && wallOk) AppliedVerdict.CAN_PASS
+                        else AppliedVerdict.CANNOT_PASS
+                    }
                 }
                 assertEquals("$id 三态（数值路合成 vs 闭式路）", finding.verdict, tri)
             }
