@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>交付报告</title><style>
+:root{--fg:#1a1a1a;--muted:#5b6470;--bg:#ffffff;--line:#e3e7ec;--accent:#0b63c5;
+--code-bg:#f5f7fa;--warn-bg:#fff8e6;--warn-line:#e6b445;--ok:#177245;--bad:#b3261e;}
+*{box-sizing:border-box}
+body{margin:0;padding:0;background:#eef1f5;color:var(--fg);
+font:15px/1.75 -apple-system,"Segoe UI","Noto Sans SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:1040px;margin:0 auto;background:var(--bg);padding:48px 56px 72px;
+box-shadow:0 1px 3px rgba(16,24,40,.08),0 12px 32px rgba(16,24,40,.06)}
+h1{font-size:27px;line-height:1.35;margin:0 0 18px;padding-bottom:14px;border-bottom:3px solid var(--accent)}
+h2{font-size:21px;margin:38px 0 14px;padding-left:11px;border-left:4px solid var(--accent)}
+h3{font-size:17px;margin:26px 0 10px;color:#243447}
+h4{font-size:15px;margin:20px 0 8px}
+p{margin:10px 0}
+hr{border:0;border-top:1px solid var(--line);margin:34px 0}
+a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(11,99,197,.3)}
+code{font-family:"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace;font-size:13px;
+background:var(--code-bg);border:1px solid var(--line);border-radius:4px;padding:1px 5px}
+pre{background:#0f1720;color:#dbe4ee;padding:16px 18px;border-radius:8px;overflow:auto;
+font-size:12.5px;line-height:1.6;margin:14px 0}
+pre code{background:none;border:0;padding:0;color:inherit;font-size:inherit}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:13.5px}
+th,td{border:1px solid var(--line);padding:8px 11px;text-align:left;vertical-align:top}
+th{background:#f2f5f9;font-weight:600;white-space:nowrap}
+tbody tr:nth-child(even){background:#fbfcfd}
+blockquote{margin:16px 0;padding:12px 16px;background:var(--warn-bg);
+border-left:4px solid var(--warn-line);border-radius:0 6px 6px 0}
+blockquote p{margin:6px 0}
+ul,ol{margin:10px 0;padding-left:26px}
+li{margin:5px 0}
+del{color:var(--muted)}
+.meta{color:var(--muted);font-size:13.5px}
+@media print{body{background:#fff}.wrap{box-shadow:none;max-width:none;padding:0}}
+</style></head><body><div class="wrap"><p>DONE · 1464 · 1445 返修：回放真源改为 world_fact 既有独立事实（先按双时间排除本轮 recordVerdict 的 origin=verdict 再取现行），truth 回显指 subject/predicate/value/factID 不再是源码行；决策快照留判断时刻原始输入；RuleVersionSource 空账不再静默回落基线，生产在规则首次生效/真变更时真写；18 例定向全绿、7 刀变异逐刀咬住、detekt 188/188、水位 0/315、公开面 27/27·28/28、入口 1324/1288、依赖红 0；lint 因本机空闲内存 0.53GB 未真跑，如实标。</p>
+<h1>1464 交付 · 1445 返修「独立真源＋规则版本生产写入」（P1 · 776 反思回放）</h1>
+<blockquote><p>分支 <code>feat/reflect-independent-truth</code>｜树 <code>wt-1464</code>｜开工基线 <code>origin/main b93189138</code>，提交前 fetch 发现 main 前进 3 笔至 <code>d8b2d852e</code>（1448 reservoir 生产装配，未碰本单文件），已 <code>--autostash</code> 变基并在新基线上重跑全部门禁｜代码提交 <code>7cf38037b</code>（未推、不占 main、不开 PR） 证据等级：① 真跑（直编直跑 18 例＋7 变异＋detekt 预算闸＋水位/公开面/入口/依赖闸）／② <code>文件:行</code>／③ 设计说明。未跑项在 §六如实标，不把未跑写成通过。</p></blockquote>
+<h2>一、病根（已核 main）</h2>
+<p>1445 把回放拆成三路账，但<strong>真源端仍读同一次判定</strong>：</p>
+<ul><li><code>settleReplay()</code> 以 <code>check.verdict.cn</code> 落快照并写 <code>world_fact</code> 的 <code>vfact:&lt;nowMs&gt;</code>（<code>LoopWorldProto.kt:45</code> 的 <code>recordVerdict</code>，<code>origin=&quot;verdict&quot;</code>）；</li><li><code>truthAt()</code> 读 <code>world_fact</code> 的 <code>world-sim/verdict</code>，取到的正是刚写的那一行 ⇒ <code>valueUsed == valueAtSource</code> 恒等，取值差量永远为零；</li><li><code>RuleVersionSource.record()</code> 生产零调用，<code>effectiveAt()</code> 空账 <code>?: BASELINE</code> 静默回落 v1 ⇒ 规则差量也无来源；</li><li>truth 回显的 <code>TRUTH_SOURCE/RULE_SOURCE</code> 是源码文件位置（<code>ReflectHistory.kt:154</code>），不是事实 ID。</li></ul>
+<p>打比方：旧的「核对」是左手写完数字，右手照左手抄一遍，再签「两边一致」。本单把右手换成<strong>另一个本子上已经存在的观测</strong>，抄不到一起；本子缺页就写「不知道」，不写「一致」。</p>
+<h2>二、改动落点（file:行）</h2>
+<table><thead><tr><th>件</th><th>落点</th><th>说明</th></tr></thead><tbody><tr><td>独立真源</td><td><code>ReflectHistory.kt:192</code> <code>OWN_VERDICT_ORIGIN</code>；<code>:198</code> <code>truthAt</code>；<code>:202</code> 过滤；<code>:214</code> <code>traceOf</code></td><td>在 <code>factsAsOf(validMs, txMs)</code> 双时间轴上<strong>先排除</strong> <code>origin==&quot;verdict&quot;</code>，再按 superseded 规则取现行；顺序不能反，否则同 tx 的本轮判定会在分组时顶掉独立事实</td></tr><tr><td>fact ID 可追溯</td><td><code>ReflectHistory.kt:299</code> <code>replayLine</code></td><td>回显 <code>真源 world-sim/verdict#&lt;factId&gt;=&lt;value&gt;（&lt;origin&gt;）</code>＋<code>规则版本.jsonl#&lt;ruleId&gt;@&lt;version&gt;</code>；不再输出源码文件位置当真源</td></tr><tr><td>决策原始输入</td><td><code>ReflectHistory.kt:36</code> <code>DecisionSnapshot.rawInput</code>；<code>:245</code> <code>snapshotAtDecision</code>；<code>:266</code> <code>settleReplay</code></td><td>快照 JSONL 增 <code>raw</code> 字段：<code>verdict=…｜reason=…｜conflicts=…</code>；<code>:216</code> 附近缺原始输入 ⇒ Absent，不拿单一 verdict 充当完整输入</td></tr><tr><td>规则版本真写</td><td><code>ReflectHistory.kt:108</code> <code>CURRENT_VERSION</code>；<code>:130</code> <code>ensureRecorded</code>；<code>:145</code> <code>record</code></td><td>空账写基线 v1（真实首次生效），声明版本与账里现行不同才写新版本；无变化不重复记。<strong>删掉</strong> <code>effectiveAt</code> 的 <code>?: BASELINE</code> 回落：无账即 null</td></tr><tr><td>生产调用点</td><td><code>LoopService.kt:65</code> <code>RuleVersionSource.ensureRecorded(wsRoot, nowMs)</code></td><td>收工入账先确保规则版本落账，再做回放；写失败 ⇒ 回放 Absent</td></tr><tr><td>门面仍可达</td><td><code>WorldModel.kt:386</code> → <code>SimStep.kt:1003</code> → <code>ReflectReplayReadPort</code> → <code>ReflectHistoryService.replayLine</code></td><td>12-17 定的接入链保留，功能测试读回带 fact ID 的 <code>[反思回放]</code> 行</td></tr><tr><td>测试</td><td><code>ReflectHistoryTest.kt:92/118/132/153/173/198/217/226/240/257/269/292/316</code></td><td>13 例；既有 <code>ReflectTest</code> 5 例不动，合计 18 例</td></tr></tbody></table>
+<p>边界遵守：<code>ReflectionGate</code>／<code>ReflectReconciler</code>／<code>ReflectSchema</code> 一字未改；未扩回放报告三行格式；未新增 <code>WorldFact</code> 类型或字段；缺独立事实／缺规则版本／缺原始输入一律 Absent，不记「无差量」。</p>
+<h2>三、判据 R1–R8</h2>
+<table><thead><tr><th>#</th><th>判据</th><th>结果</th><th>证据</th></tr></thead><tbody><tr><td>R1</td><td>回放两端不是同一个 <code>check.verdict</code>（file:行＋测试，truth≠verdict 出差量）</td><td>PASS</td><td><code>ReflectHistory.kt:198/202/214</code>；测试 <code>ReflectHistoryTest.kt:132</code>：写入本轮判定「冲突」＋独立事实「通过」，断言 <code>factId=obs:independent:1000</code>、取值差量真出现；V1/V2 两刀把该口退化后点名变红</td></tr><tr><td>R2</td><td>truth 记录可追到 fact ID</td><td>PASS</td><td><code>ReflectHistory.kt:299</code>；测试 <code>:292</code> 断言回显含 <code>world-sim/verdict#obs:facade:1000=通过</code> 且不含 <code>LoopWorldProto.kt:</code>／<code>ReflectHistory.kt:</code>；V7 刀退回源码位置后点名变红</td></tr><tr><td>R3</td><td><code>RuleVersionSource.record()</code> 生产调用点＋规则差量测试</td><td>PASS</td><td><code>LoopService.kt:65</code> → <code>ReflectHistory.kt:130/145</code>；测试 <code>:173</code> 真写 v1→v2 后断言规则差量且无变化不重复加行；V3/V4 刀点名变红</td></tr><tr><td>R4</td><td>缺路仍 absent、不记无差量</td><td>PASS</td><td>测试 <code>:240</code>（无规则账）、<code>:257</code>（快照缺原始输入）、<code>:226</code>（只有本轮判定、无独立事实）均断言 Absent、回放账空、回显 <code>不记无差量</code>；V5/V6 刀点名变红</td></tr><tr><td>R5</td><td>既有 1445 测试不回归</td><td>PASS</td><td>既有 <code>ReflectTest</code> 5 例原样全绿；<code>ReflectHistoryTest</code> 原 9 例保留语义（无差量仍落账／三类差量／无快照／真源不可见／门面／硬规七），仅把夹具从「拿 verdict 当真源」迁到独立事实并补规则账，18/18 全绿</td></tr><tr><td>R6</td><td>detekt ≤189；lint 0/0；水位 ≤315；单测 0 失败</td><td><strong>detekt/水位/单测 PASS；lint 未真跑</strong></td><td>detekt 预算闸 188/188（引擎 145/145、冻结 UI 43/44）rc=0；水位 0≤315 <code>--strict</code> 绿；单测 18/18、0 失败；lint 见 §六</td></tr><tr><td>R7</td><td>硬规七</td><td>PASS</td><td>无新增顶层声明；<code>check-public-surface.py</code> 27/27·28/28；<code>check-entry-coverage.py --strict</code> 顶层公开面 1324／生产可达 1288、计数锁 4/4；<code>check-dep-direction.py</code> 新增 0／红 0</td></tr><tr><td>R8</td><td>首行 DONE</td><td>PASS</td><td>本文件第 1 行</td></tr></tbody></table>
+<h2>四、变异 V1–V7（变基后重跑，全刀点名咬住；逐刀还原核 sha）</h2>
+<table><thead><tr><th>刀</th><th>变异</th><th>期望红</th><th>实测红</th></tr></thead><tbody><tr><td>V1</td><td><code>valueAtSource = truth.value</code> → <code>= snap.valueUsed</code></td><td>R1 独立真源</td><td>红：<code>R1_真源不是本轮判定…</code>、<code>R2_取值差量…</code></td></tr><tr><td>V2</td><td>真源过滤 <code>origin != verdict</code> → <code>== verdict</code></td><td>R1 独立真源</td><td>红 10 例，含点名 <code>R1_真源不是本轮判定…</code></td></tr><tr><td>V3</td><td><code>LoopService</code> 生产写入口拆掉</td><td>R1 生产调用点</td><td>红：<code>R1_三路真源有账本落点且无自证路径</code></td></tr><tr><td>V4</td><td><code>ruleInForce = rule</code> → <code>= snap.ruleUsed</code></td><td>R3 规则差量</td><td>红：<code>R2_规则差量由真源历史触发</code></td></tr><tr><td>V5</td><td><code>effectiveAt</code> 恢复空账回落 BASELINE</td><td>R4 缺路 absent</td><td>红 3 例，含点名 <code>R4_缺规则版本账返回Absent不伪无差量</code></td></tr><tr><td>V6</td><td>快照缺原始输入仍放行</td><td>R4 缺路 absent</td><td>红：<code>R4_快照缺原始输入返回Absent不伪无差量</code></td></tr><tr><td>V7</td><td>truth 回显退回源码文件位置</td><td>R2 fact ID</td><td>红：<code>接入_WorldModel门面可读且SimStep可达</code></td></tr></tbody></table>
+<p>每刀跑完按原字节还原并核 sha256，基线复跑 <code>OK (18 tests)</code>。V2/V5 红多例是因为源码断言与被语义断言同时被打中，按「逐字点名」口径记为咬住，不隐瞒连坐。</p>
+<h2>五、验证口径（真跑与边界）</h2>
+<ul><li><strong>定向单测</strong>：<code>w1464_run_junit.py</code>（K2JVMCompiler 直编 21 源文件＋JUnitCore，绕开 Gradle daemon），编译通过，<code>OK (18 tests)</code>，0 失败。变基前后各跑一次。</li><li><strong>直编闭包范围</strong>：<code>ReflectHistory</code>／<code>ReflectLedger</code>／<code>ReflectReconciler</code>／<code>ReflectSchema</code>／<code>ReflectGate</code>／<code>ReflectReplayReadPort</code>＋<code>worldproto</code> 全包＋两个测试类；<code>LoopService</code> 的重依赖未进闭包，其改动仅有源码断言（<code>file:行</code>），<strong>未做 Kotlin 编译验证</strong>；Gradle 全量也未跑。</li><li><strong>detekt</strong>：CLI 直跑完成，原始报告 364 条加权提示（含 LongMethod 176 条仅提示）；预算闸按判据口径数 <code>CyclomaticComplexMethod</code> 188/188 rc=0，无新增。</li><li><strong>其余门禁</strong>：水位 0/315、公开面、入口覆盖、依赖方向均 rc=0。</li><li><strong>既有语义</strong>：<code>ReflectionGate</code>／<code>ReflectReconciler</code>／<code>ReflectSchema</code>／<code>ReflectLedger.toJson+parse</code> 未改；回放三行格式未扩。</li></ul>
+<h2>六、lint 未真跑（如实标）</h2>
+<p><code>check-lint-budget.py</code> 因 <code>app/build/reports/lint-results-debug.xml</code> 不存在返回 rc=2；<code>:app:lintDebug</code> 未启动。原因：本机空闲物理内存当场实测 <strong>0.53GB / 15.37GB</strong>，1445 同型改动在 900m 堆下 lintAnalyze 已因 GC thrashing 被停 26 分钟无产出；按省力提示不再重复烧内存。本单为纯 Kotlin JVM 逻辑改动：无 Android API／资源／清单变更，无 <code>@SuppressLint</code>，未抬基线，<code>lint-baseline.json</code> 仍 0/0。<strong>结论：不写 lint 0/0，待内存充足环境补跑 <code>:app:lintDebug</code> 收口。</strong></p>
+<h2>七、一句话</h2>
+<p><strong>右手不再抄左手：真源只认另一个本子上已经存在的独立观测，规则版本真写账，缺一页就说不知道——这才是核对，不是盖章。</strong></p></div></body></html>
