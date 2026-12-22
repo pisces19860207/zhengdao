@@ -287,7 +287,7 @@ internal object ConflictInjuryTable {
         costTier = cost,
         lethalDirection = lethal,
         lethalNote = lethalDirectionNote(lethal),
-        aftermath = Aftermath(aftermathStates, aftermathNote),
+        aftermath = ConflictAftermath(aftermathStates, aftermathNote),
         order = ORDER,
     )
 }

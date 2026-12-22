@@ -116,7 +116,7 @@ internal enum class AftermathState(val label: String) {
 }
 
 /** 事后结果：至少落一态（三态全谱要齐），附一句过程说明。 */
-internal data class Aftermath(val states: List<AftermathState>, val note: String) {
+internal data class ConflictAftermath(val states: List<AftermathState>, val note: String) {
     init {
         require(states.isNotEmpty()) { "aftermath 三态至少落一态" }
         require(states == states.distinct()) { "aftermath 三态不得重复" }
@@ -156,7 +156,7 @@ internal data class ConflictResult(
     val costTier: CostTier,
     val lethalDirection: LethalDirection,
     val lethalNote: String,
-    val aftermath: Aftermath,
+    val aftermath: ConflictAftermath,
     val order: List<String>,
     val context: String = CONFLICT_SOURCE,
 ) {

@@ -68,7 +68,7 @@ internal class ConflictInjuryTest {
         val broken = listOf(
             base.copy(hiddenSign = HiddenSign(HiddenSeverity.POSSIBLE, listOf(HiddenKind.INTERNAL_BLUNT), "")),
             base.copy(lethalNote = " "),
-            base.copy(aftermath = Aftermath(listOf(AftermathState.PAIN_DAYS), "")),
+            base.copy(aftermath = ConflictAftermath(listOf(AftermathState.PAIN_DAYS), "")),
             base.copy(order = emptyList()),
         )
         broken.forEach { b ->
@@ -116,7 +116,7 @@ internal class ConflictInjuryTest {
         val ribs = modelOf(StrikeZone.RIBS to ConflictIntensity.SCUFFLE)
         val ribsInput = ConflictInput(StrikeZone.RIBS, ConflictIntensity.SCUFFLE)
         val noHidden = ribs.copy(hiddenSign = HiddenSign(HiddenSeverity.NONE, emptyList(), "看不出外伤"))
-        val noPainDays = ribs.copy(aftermath = Aftermath(listOf(AftermathState.DELAYED), "事后才发作"))
+        val noPainDays = ribs.copy(aftermath = ConflictAftermath(listOf(AftermathState.DELAYED), "事后才发作"))
         val withVisible = ribs.copy(visibleSign = VisibleSign.BRUISE)
         listOf(noHidden, noPainDays, withVisible).forEach { bad ->
             assertFalse(ConflictInjuryChecks.hiddenProneOk(bad))
@@ -313,10 +313,10 @@ internal class ConflictInjuryTest {
             formulaTokens.forEach { tok -> assertFalse("$name 不得出现数值/随机/IO 记号：$tok", code.contains(tok)) }
         }
         assertThrows(IllegalArgumentException::class.java) {
-            Aftermath(emptyList(), "无状态")
+            ConflictAftermath(emptyList(), "无状态")
         }
         assertThrows(IllegalArgumentException::class.java) {
-            Aftermath(listOf(AftermathState.PAIN_DAYS, AftermathState.PAIN_DAYS), "重复")
+            ConflictAftermath(listOf(AftermathState.PAIN_DAYS, AftermathState.PAIN_DAYS), "重复")
         }
         assertThrows(IllegalArgumentException::class.java) {
             HiddenSign(HiddenSeverity.NONE, listOf(HiddenKind.CONCUSSION), "档与类别矛盾")
