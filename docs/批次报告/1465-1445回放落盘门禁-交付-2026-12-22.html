@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>交付报告</title><style>
+:root{--fg:#1a1a1a;--muted:#5b6470;--bg:#ffffff;--line:#e3e7ec;--accent:#0b63c5;
+--code-bg:#f5f7fa;--warn-bg:#fff8e6;--warn-line:#e6b445;--ok:#177245;--bad:#b3261e;}
+*{box-sizing:border-box}
+body{margin:0;padding:0;background:#eef1f5;color:var(--fg);
+font:15px/1.75 -apple-system,"Segoe UI","Noto Sans SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:1040px;margin:0 auto;background:var(--bg);padding:48px 56px 72px;
+box-shadow:0 1px 3px rgba(16,24,40,.08),0 12px 32px rgba(16,24,40,.06)}
+h1{font-size:27px;line-height:1.35;margin:0 0 18px;padding-bottom:14px;border-bottom:3px solid var(--accent)}
+h2{font-size:21px;margin:38px 0 14px;padding-left:11px;border-left:4px solid var(--accent)}
+h3{font-size:17px;margin:26px 0 10px;color:#243447}
+h4{font-size:15px;margin:20px 0 8px}
+p{margin:10px 0}
+hr{border:0;border-top:1px solid var(--line);margin:34px 0}
+a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(11,99,197,.3)}
+code{font-family:"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace;font-size:13px;
+background:var(--code-bg);border:1px solid var(--line);border-radius:4px;padding:1px 5px}
+pre{background:#0f1720;color:#dbe4ee;padding:16px 18px;border-radius:8px;overflow:auto;
+font-size:12.5px;line-height:1.6;margin:14px 0}
+pre code{background:none;border:0;padding:0;color:inherit;font-size:inherit}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:13.5px}
+th,td{border:1px solid var(--line);padding:8px 11px;text-align:left;vertical-align:top}
+th{background:#f2f5f9;font-weight:600;white-space:nowrap}
+tbody tr:nth-child(even){background:#fbfcfd}
+blockquote{margin:16px 0;padding:12px 16px;background:var(--warn-bg);
+border-left:4px solid var(--warn-line);border-radius:0 6px 6px 0}
+blockquote p{margin:6px 0}
+ul,ol{margin:10px 0;padding-left:26px}
+li{margin:5px 0}
+del{color:var(--muted)}
+.meta{color:var(--muted);font-size:13.5px}
+@media print{body{background:#fff}.wrap{box-shadow:none;max-width:none;padding:0}}
+</style></head><body><div class="wrap"><p>DONE</p>
+<h1>1465 · 1445 回放落盘门禁交付（2026-12-22）</h1>
+<ul><li>单号：<strong>1465</strong>（新单 · P1 · 776 反思回放返修 · ChatGPT 第 2 轮审计）</li><li>分支／工作树：<code>feat/reflect-ledger-persist-gate</code> ／ <code>wt-1465</code></li><li>基线：<code>origin/main</code> <strong>d8b2d852e</strong>（开工 fetch 与交付前复核均未前进）</li><li>代码提交：<strong>3b2fdb97d</strong>（本地提交，未推、未合并；7 文件，+275/−9）</li><li>病根：<code>app/src/main/java/com/example/zhengdao/baopu/loop/reflect/ReflectLedger.kt:88</code>（改前）<code>append(...)</code> 返回值被丢弃，照常 <code>return report</code> ⇒ 落盘失败仍报成功。</li></ul>
+<h2>一、结论</h2>
+<p><strong>选择「返回明确失败类型」，不抛异常</strong>（工单①二选一，此处写清）。落盘失败时仍保留计算出来的三行 report 供上层诊断，但结局类型不是成功，且经 <code>ReflectHistoryService</code> 传给上层时<strong>不混成 <code>Reported</code></strong>。</p>
+<ul><li><code>ReplayRecordOutcome.Recorded(report)</code>＝计算成功且落盘成功；<code>PersistFailed(report, reason)</code>＝计算成功但 <code>append</code> 返回 false。</li><li><code>ReplayOutcome</code> 新增 <code>PersistFailed(report, reason)</code>；<code>LoopService.kt:64</code> 原就用 <code>is ReplayOutcome.Reported</code> 判成功，故落盘失败自然落到「不成功」一侧，<strong>上层无需改动即得正确语义</strong>。</li><li>回放算法、<code>ReflectionGate</code>／<code>ReflectReconciler</code>／<code>ReflectSchema</code> 一字未改。</li></ul>
+<h2>二、改动点（file:行，均在 wt-1465）</h2>
+<table><thead><tr><th>位置</th><th>改动</th></tr></thead><tbody><tr><td><code>app/src/main/java/com/example/zhengdao/baopu/loop/reflect/ReflectLedger.kt:85-105</code></td><td>新增 <code>ReplayRecordOutcome</code> 密封结果；<code>:101</code> <code>val persisted = ReflectLedger(wsRoot).append(...)</code> 接住 Boolean；<code>:102-106</code> 按 persisted 分成功/失败</td></tr><tr><td><code>app/src/main/java/com/example/zhengdao/baopu/loop/reflect/ReflectHistory.kt:149</code></td><td><code>ReplayOutcome</code> 新增 <code>PersistFailed</code> 分支</td></tr><tr><td><code>…/ReflectHistory.kt:239-249</code></td><td><code>outcomeOf</code> 原样映射落账结局；<code>replayFromHistory</code> 不再无条件包 <code>Reported</code></td></tr><tr><td><code>…/ReflectHistory.kt:271</code></td><td>新增 <code>persistGateLine</code> 只读取证行（不落账、不重放 append）</td></tr><tr><td><code>…/ReflectReplayReadPort.kt:20-22</code></td><td>中性口新增 <code>persistGateLine</code> 转发</td></tr><tr><td><code>app/src/main/java/com/example/zhengdao/baopu/state/simulate/SimStep.kt:1012-1013</code></td><td>推演引擎只读出口 <code>reflectReplayGateLine</code></td></tr><tr><td><code>app/src/main/java/com/example/zhengdao/baopu/worldmodel/WorldModel.kt:396-397</code></td><td>门面 <code>reflectReplayGate</code> 只转发 SimStep</td></tr><tr><td><code>app/src/test/java/com/example/zhengdao/baopu/loop/reflect/ReflectPersistGateTest.kt</code>（新增，7 例）</td><td>失败/成功双路径、<code>Reported</code> 不得混入、上层 settleReplay、门面可达、硬规七、判据负例</td></tr><tr><td><code>…/ReflectTest.kt:55-56</code></td><td>既有两调用点解包 <code>ReplayRecordOutcome.Recorded.report</code>（正常路径行为不变）</td></tr></tbody></table>
+<p><strong>接入推演引擎／世界模型（用户 12-17 定）</strong>：<code>WorldModel.reflectReplayGate</code>（<code>WorldModel.kt:396</code>）→ <code>SimStep.reflectReplayGateLine</code>（<code>SimStep.kt:1012</code>）→ <code>ReflectReplayReadPort.persistGateLine</code>（<code>:20</code>）→ <code>ReflectHistoryService.persistGateLine</code>（<code>ReflectHistory.kt:271</code>）→ 回放账。该行只读回显「已落盘／落盘失败／absent」，<strong>是事后从已落盘文件取证</strong>；当口真结局以 <code>ReplayOutcome</code> 为准，二者不混用。</p>
+<h2>三、判据逐条核对（R1–R6）</h2>
+<table><thead><tr><th>判据</th><th>结论</th><th>证据</th></tr></thead><tbody><tr><td>R1 append 返回值被检查（file:行）</td><td>过</td><td><code>ReflectLedger.kt:101</code> 接住 Boolean、<code>:102</code> 分支；测试 <code>R1_append返回值被检查且判据带负例</code>（<code>ReflectPersistGateTest.kt:73</code>）用 <code>ContentAnchor</code> 唯一子串，并删掉检查行做负例必须红</td></tr><tr><td>R2 落盘失败不再返回成功</td><td>过</td><td>失败注入用真写盘语义：把回放账文件路径建成目录令 <code>appendText</code> 抛错、<code>append()</code> 返回 false（非测试开关）。直编直跑 3 条失败路径测试均显式失败且 <code>reason</code> 含 <code>append</code>；六刀变异全部按点咬住</td></tr><tr><td>R3 既有 1445 正常路径不回归</td><td>过</td><td><code>ReflectHistoryTest</code> 既有 4 条 Reported 场景 + <code>ReflectTest</code> 既有 5 条全绿；新增 <code>R3_正常落盘成功路径行为不变</code> 仍落 1 行、三行一致</td></tr><tr><td>R4 detekt ≤189／lint 0/0／水位 ≤315／单测 0 失败</td><td>除 lint 外全过</td><td>detekt 188/188＋硬墙 rc=0；水位 0/315；定向单测 <strong>21/21</strong>、0 失败；<strong>lint 未真跑完（如实标，不冒充 0/0）</strong>：真跑 45 分钟未产出报告，见§四</td></tr><tr><td>R5 硬规七</td><td>过</td><td><code>R5_硬规七_新增顶层声明全internal</code> 扫 ReflectLedger/ReflectHistory/ReflectReplayReadPort 三个文件，公开顶层声明 0</td></tr><tr><td>R6 首行 DONE</td><td>过</td><td>本报告首行 <code>DONE</code></td></tr></tbody></table>
+<h2>四、验证证据</h2>
+<ul><li><strong>定向单测（零 Gradle，K2JVMCompiler + JUnitCore，绕开 daemon 争内存）</strong>：21 套件用例 <strong>21/21</strong>，<code>OK (21 tests)</code>，rc=0；含既有 14 例回归 + 新增 7 例。脚本 <code>w1465_run_junit.py</code>。</li><li><strong>变异反咬</strong>：6 刀全部红在指定判据且逐刀 <code>git checkout</code> 还原、归一换行后核内容 sha、<code>git diff --quiet</code> 为 0；还原后 21/21 复绿。脚本 <code>w1465_mut.py</code>：</li><li>V1 丢弃 append 返回值 / V2 分支恒真 → 4 条落盘测试红；</li><li>V3 失败重包 Reported / V4 绕过门禁直接 Reported → 上层与门面测试红；</li><li>V5 SimStep 恒「已落盘」/ V6 WorldModel 断链 → 门面可达测试红。</li><li><strong>detekt</strong>：CLI 1.23.8 出 <code>detekt.xml</code>；预算闸 <code>当前 188 条（CyclomaticComplexMethod=188）；预算 188</code>，rc=0；硬墙（<code>detekt-wall.yml</code> 阈值 15、<code>--max-issues 188</code>）rc=0。LongMethod 176 条为提示档，不判红。</li><li><strong>水位</strong>：<code>check-test-temp.py</code> 0/315 PASS。<strong>公开面</strong> 27/27・28/28。<strong>入口覆盖</strong> 1324/1288。<strong>依赖方向</strong> 红 0。</li><li><strong>lint（未跑完，如实标）</strong>：真跑 <code>./gradlew :app:lintDebug --no-daemon --max-workers=2</code>（<code>JAVA_HOME=D:\Program Files\Android\Android Studio1\jbr</code>，<code>GRADLE_OPTS=-Xmx1800m</code>，持跨树构建锁 slot 1）；约 45 分钟推进到 <code>:app:lintAnalyzeDebugUnitTest</code> 仍未生成 <code>app/build/reports/lint-results-debug.xml</code>，CPU 持续消耗但受内存约 2.6GB 空闲／C 盘约 5.7GB 限制严重变慢 ⇒ 主动终止并释放 slot 1。<code>check-lint-budget.py</code> 报「找不到 lint 报告」，<strong>不写 0/0</strong>，R4 中 lint 一项标为未验证。</li></ul>
+<h2>五、边界与风险</h2>
+<ul><li>未改 Gate／Reconciler／Schema，未改回放算法；<code>ReplayOutcome</code> 的新分支对既有调用方是<strong>穷尽性补充</strong>，<code>LoopService:64</code> 的 <code>is Reported</code> 语义自动收紧。</li><li><code>persistGateLine</code> 是<strong>事后取证</strong>：若回放从未发生，Ready 且账上无行也会被显示成「落盘失败」。门面行仅供诊断，不可当作当口结局；当口结局必须用 <code>ReplayOutcome</code>。这是本方案的已知边界，写在此处避免误用。</li><li>本机内存/磁盘紧张（空闲约 2.6GB、C 盘剩约 5.7GB），未跑 Gradle 全量单测；验证以定向直编直跑 + detekt/门禁真跑为准。</li><li>六刀变异脚本曾因文件未提交时执行 <code>git checkout</code> 误还原未提交改动；已重新应用并<strong>先提交再变异</strong>，最终 sha 与 <code>git diff</code> 双核通过。</li></ul></div></body></html>
