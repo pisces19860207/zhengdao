@@ -163,15 +163,15 @@ internal class SimulatedUserLoopSourceAssertTest {
     }
 
     @Test
-    fun 计数锁_950画像包生产仍17件_测试8件_未越界新增文件() {
+    fun 计数锁_950画像包生产18件_测试9件_未越界新增文件() {
         val dir = SrcRoots.find("app/src/main/java/com/example/zhengdao/baopu/state/profile/")
         val kt = (dir.listFiles() ?: emptyArray()).count { it.isFile && it.name.endsWith(".kt") }
-        assertEquals("state/profile 生产文件仍 17 件（本单在 userprofile 落接线，不动画像包计数锁）", 17, kt)
+        assertEquals("state/profile 生产文件 18 件（932 后：931 九件＋950 八件＋932 一件 DecisionLoadMetrics.kt；本单在 userprofile 落接线，不动画像包）", 18, kt)
         val testDir = listOf(
             java.io.File("src/test/java/com/example/zhengdao/baopu/state/profile/"),
             java.io.File("app/src/test/java/com/example/zhengdao/baopu/state/profile/"),
         ).first { it.isDirectory }
-        assertEquals("state/profile 测试仍 8 件", 8, (testDir.listFiles() ?: emptyArray()).count { it.isFile && it.name.endsWith(".kt") })
+        assertEquals("state/profile 测试 9 件（932 后：含 DecisionLoadMetricsTest.kt）", 9, (testDir.listFiles() ?: emptyArray()).count { it.isFile && it.name.endsWith(".kt") })
     }
 
     @Test
