@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>1447 CONFLICT_SURFACE_MIN 死参数 交付</title><style>
+:root{--fg:#1a1a1a;--muted:#5b6470;--bg:#ffffff;--line:#e3e7ec;--accent:#0b63c5;
+--code-bg:#f5f7fa;--warn-bg:#fff8e6;--warn-line:#e6b445;--ok:#177245;--bad:#b3261e;}
+*{box-sizing:border-box}
+body{margin:0;padding:0;background:#eef1f5;color:var(--fg);
+font:15px/1.75 -apple-system,"Segoe UI","Noto Sans SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:1040px;margin:0 auto;background:var(--bg);padding:48px 56px 72px;
+box-shadow:0 1px 3px rgba(16,24,40,.08),0 12px 32px rgba(16,24,40,.06)}
+h1{font-size:27px;line-height:1.35;margin:0 0 18px;padding-bottom:14px;border-bottom:3px solid var(--accent)}
+h2{font-size:21px;margin:38px 0 14px;padding-left:11px;border-left:4px solid var(--accent)}
+h3{font-size:17px;margin:26px 0 10px;color:#243447}
+h4{font-size:15px;margin:20px 0 8px}
+p{margin:10px 0}
+hr{border:0;border-top:1px solid var(--line);margin:34px 0}
+a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(11,99,197,.3)}
+code{font-family:"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace;font-size:13px;
+background:var(--code-bg);border:1px solid var(--line);border-radius:4px;padding:1px 5px}
+pre{background:#0f1720;color:#dbe4ee;padding:16px 18px;border-radius:8px;overflow:auto;
+font-size:12.5px;line-height:1.6;margin:14px 0}
+pre code{background:none;border:0;padding:0;color:inherit;font-size:inherit}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:13.5px}
+th,td{border:1px solid var(--line);padding:8px 11px;text-align:left;vertical-align:top}
+th{background:#f2f5f9;font-weight:600;white-space:nowrap}
+tbody tr:nth-child(even){background:#fbfcfd}
+blockquote{margin:16px 0;padding:12px 16px;background:var(--warn-bg);
+border-left:4px solid var(--warn-line);border-radius:0 6px 6px 0}
+blockquote p{margin:6px 0}
+ul,ol{margin:10px 0;padding-left:26px}
+li{margin:5px 0}
+del{color:var(--muted)}
+.meta{color:var(--muted);font-size:13.5px}
+@media print{body{background:#fff}.wrap{box-shadow:none;max-width:none;padding:0}}
+</style></head><body><div class="wrap"><p>DONE · 1447 · CONFLICT_SURFACE_MIN 死参数——选 A 真接：生效档 1/2/3 现在真决定「未消解冲突是否上浮」；LoopEscalation.evaluate 的 CONFLICT 门槛由生效值注入，且 settle 的「真往决策中心塞卡」动作与同一份门槛判定共用（档 2/3 时 1 条冲突既不记上浮事件、也不写进决策中心）；默认档 1 输出逐字不变；WorldModel.conflictSurfaceMin + SimStep.conflictSurfaceMin 只读口可达，经中性口 LoopParamReadPort 守 Sim 禁字闸；定向 32 例 0 失败、detekt 188/188＋硬墙 rc=0、水位 0/315、三只读门禁全绿；lint 0/0（rebase 后重跑 25m49s）</p>
+<h1>1447 交付 · CONFLICT_SURFACE_MIN 死参数（P1 · 776 可靠性）</h1>
+<blockquote><p>分支 <code>feat/conflict-surface-min</code>｜树 <code>wt-1447</code>｜开工基线 <code>origin/main 14ac0a3c6</code>（fetch 核对 0/0、工作树干净）｜交付前 rebase 到 <code>96225861f</code>（826 合入）｜feat <code>2ea5bde68</code> + docs <code>732a38236</code>（未推未合并，按纪律不占 main、不开 PR） 由来：ChatGPT 2026-12-21 审计（P1）——<code>EvoParams.kt:10/37-38</code> 声明了 <code>CONFLICT_SURFACE_MIN</code>（未消解冲突上浮条数，档 1.0/2.0/3.0），但 <code>LoopEscalation.kt:57</code> 写死 <code>unresolvedConflicts &gt;= 1</code>；<code>app/src/main</code> 除 <code>EvoParams</code> 外零引用 ⇒ 提案→双审→人批→写进 <code>生效参数.jsonl</code> 全走完，门槛仍是 1，是死参数。 证据等级：① 真跑（定向单测＋三只读门禁）／② <code>文件:行</code>／③ 设计说明。证据等级逐项标在第四节。</p></blockquote>
+<h2>一、结论一句话</h2>
+<p><strong>选 A 真接，不选 B 移除</strong>：理由有两条——① 用户 2026-12-17 定「都要接入推演引擎和世界模型」，移除会让这条参数再无可达口；② <code>EvoParamRegistry</code> 的闭集与提案/双审/人批链路已经完整，缺的只是消费端，补消费端的改动面比删注册表小且不破坏既有账本语义。</p>
+<h2>二、病根与修法（打比方）</h2>
+<ul><li><strong>病根</strong>：这像一部电梯的「超载报警」——控制面板上有个可调旋钮（1/2/3 人），旋钮的读数也老老实实记进了设置文件；但报警器的接线直接焊死在「1 人就响」。用户去调旋钮、批了新设置、文件也写了，报警器压根不看旋钮。</li><li><strong>修法</strong>：把报警器（<code>LoopEscalation.evaluate</code>）的门槛改成从设置文件读，并且<strong>同一份判定同时管两件事</strong>——记不记上浮事件、以及要不要真把卡送进决策中心。只改前者是半接：事件上不浮了，卡却还在往决策中心塞，参数仍然半死。</li></ul>
+<h3>为什么必须同时改 <code>surfaceUnresolved</code> 的调用条件</h3>
+<p><code>LoopService.settle</code> 原本无条件对 <code>unresolved</code> 非空就调 <code>surfaceUnresolved</code> 写 <code>.conflicts.jsonl</code>。若只把 <code>evaluate</code> 的 <code>&gt;= 1</code> 改成生效值，档 2 时「上浮事件」没了，但卡照样进决策中心——与「1 条冲突不上浮」的要求矛盾。本单把写入动作挂在 <code>reasons.contains(CONFLICT_UNRESOLVED)</code> 上，使门槛成为唯一真相源。默认档 1 时 <code>unresolved &gt;= 1</code> 与改前逐字等价，故 R3 成立。</p>
+<h2>三、改动清单（file:行，均为证据②）</h2>
+<table><thead><tr><th>处</th><th>文件:行</th><th>改了什么</th></tr></thead><tbody><tr><td>① 门槛常量</td><td><code>loop/LoopEscalation.kt:58</code></td><td>新增 <code>CONFLICT_SURFACE_MIN_DEFAULT = 1</code>（注册表当前档，默认行为锚）</td></tr><tr><td>② 判定消费</td><td><code>loop/LoopEscalation.kt:66-70</code></td><td><code>evaluate</code> 增第三参 <code>conflictMin</code>（默认 1）；<code>:70</code> 写死的 <code>&gt;= 1</code> 改为 <code>&gt;= conflictMin</code></td></tr><tr><td>③ 生效值读取</td><td><code>loop/LoopEscalation.kt:84-86</code></td><td><code>conflictMinOf(wsRoot)</code> 读 <code>EvoLedger.effectiveValue(CONFLICT_SURFACE_MIN)</code>；没批过或账读不出 ⇒ 默认 1</td></tr><tr><td>④ 收工编排</td><td><code>loop/LoopService.kt:72-73</code></td><td><code>settle</code> 把生效门槛传给 <code>evaluate</code>（与 UNKNOWN 生效值同一先例）</td></tr><tr><td>⑤ 上浮动作同源</td><td><code>loop/LoopService.kt:75-79</code></td><td><code>surfaceUnresolved</code> 仅在 <code>reasons</code> 含 CONFLICT 门槛时执行，否则记 0</td></tr><tr><td>⑥ 治理中心</td><td><code>loop/LoopGovernance.kt:32</code></td><td>只读详情用同一生效门槛，避免「事件不上浮、详情仍显示上浮」</td></tr><tr><td>⑦ 中性只读口</td><td><code>worldmodel/LoopParamReadPort.kt:17-19</code></td><td>新文件：传路径字符串 → 取回整数档；路径缺回默认 1</td></tr><tr><td>⑧ SimStep 只读出口</td><td><code>state/simulate/SimStep.kt:1051</code></td><td>转发中性口；<strong>不碰 File/Double</strong>（守 <code>SimSourceAssertTest</code> 禁字闸）</td></tr><tr><td>⑨ WorldModel 门面</td><td><code>worldmodel/WorldModel.kt:421</code></td><td>转发 SimStep；头部口清单同步 <code>:36</code></td></tr><tr><td>⑩ 测试（新）</td><td><code>loop/evo/ConflictSurfaceMinTest.kt:42/60/74/87</code></td><td>R3 默认、R2 档 2、R2 档 3、门面/SimStep 可达</td></tr><tr><td>⑪ 测试（改）</td><td><code>loop/LoopSurfaceTest.kt:243</code></td><td>生产端到端：生效档 2 时 1 条冲突不上浮也不进决策中心；删生效行后默认档 1 恢复上浮</td></tr></tbody></table>
+<p><strong>未改</strong>：<code>EvoParams.kt</code>（不扩充可进化参数，三档闭集原样）、<code>EvoGuard.kt</code>/<code>EvoGrader.kt</code>/786 判分器（边界要求）、<code>EscalationThreshold</code> 枚举与 5 条门槛结构（既有测试 <code>LoopSurfaceTest:186-207</code> 钉死，不动）。</p>
+<h2>四、验证读数</h2>
+<table><thead><tr><th>项</th><th>读数</th><th>证据等级</th><th>说明</th></tr></thead><tbody><tr><td>定向单测</td><td><strong>32 例 / 0 失败 / 0 错误 / 0 跳过</strong></td><td>① 真跑</td><td><code>app/build/test-results/testDebugUnitTest/*.xml</code> 逐文件累加：LoopSurfaceTest 8、ConflictSurfaceMinTest 4、EvoFlowTest 5、EvoGuardTest 3、SimSourceAssertTest 12</td></tr><tr><td>新增测试</td><td>ConflictSurfaceMinTest 4 例（R3 默认／R2 档 2／R2 档 3／门面可达）＋ LoopSurfaceTest 1 例（生产端到端）</td><td>① 真跑</td><td>走完整提案→双审→人批改档；档 3 按「一次只改一档」硬闸分两次人批</td></tr><tr><td>detekt</td><td><strong>188/188</strong>（CyclomaticComplexMethod=188）＋ 硬墙 rc=0</td><td>① 真跑</td><td><code>:app:detektReport :app:detektWall</code> 真跑；<code>check-detekt-budget.py</code> 判红通过；冻结区 UI 侧 43/44（降了 1，只 notice 不判红）</td></tr><tr><td>lint</td><td><strong>0/0</strong>（errors=0/warnings=0/infos=0）</td><td>① 真跑</td><td><code>:app:lintDebug</code> rebase 后重跑 25m49s（rebase 前首轮 40m39s）→ <code>check-lint-budget.py</code> 判红通过；无 lint.xml／baseline／点名 @Suppress；基线未抬高</td></tr><tr><td>水位</td><td><strong>0 ≤ 315</strong></td><td>① 真跑</td><td><code>tools/check-test-temp.py</code> 本地模式；沙盒 0，构建系统 tmp 不计</td></tr><tr><td>依赖方向闸</td><td>红 0 处，rc=0</td><td>① 真跑</td><td><code>check-dep-direction.py</code>：R1=582/302、R2=582/302、R3=29/29，白名单 1</td></tr><tr><td>入口覆盖</td><td>rc=0</td><td>① 真跑</td><td><code>check-entry-coverage.py</code>：顶层公开面 1324，接线中 1288</td></tr><tr><td>evo 接线登记</td><td>绿，rc=0</td><td>① 真跑</td><td><code>check-evo-anchor-wiring.py</code>：17 域全有交代（白名单 8，已接 9）</td></tr><tr><td>origin/main</td><td>开工 <code>14ac0a3c6</code> → 交付前 <code>96225861f</code>（826 在 lint 期间合入）</td><td>① 真跑</td><td>已 rebase 并手动合并 SimStep/WorldModel 末尾追加冲突；三闸在 rebase 后重跑</td></tr></tbody></table>
+<h3>一轮失败与修正（如实记录）</h3>
+<p>第一次跑定向测试 <code>BUILD FAILED</code>，原因是多模块工程里 <code>--tests</code> 过滤器被应用到 <code>:core:testDebugUnitTest</code>（该模块没有这些类，报 <code>No tests found for given includes</code>），<strong>不是代码失败</strong>。改用 <code>:app:testDebugUnitTest</code> 限定模块后通过。第二次跑 32 例里有 1 例失败：<code>ConflictSurfaceMinTest.kt:37</code>，档 3 夹具从 grade 0 直接改到 grade 2，被 <code>EvoGuard</code> 的「一次只改一档」硬闸挡在 <code>BLOCKED</code>（测试期望 <code>PENDING_HUMAN</code>）——<strong>是夹具错不是实现错</strong>；改为逐档人批（0→1→2）后 32/32 全绿。两次失败都未通过放宽断言掩盖。</p>
+<h2>五、边界与保留</h2>
+<ul><li>不扩充可进化参数：注册表仍是 3 个键、CONFLICT_SURFACE_MIN 仍是 1/2/3 三档，<code>EvoGuard.patchViolations</code> 的档位校验原样生效。</li><li>不改 786：判分器、评测集、<code>EvoEvalGate</code> 一字未动。</li><li>世界模型门面全 internal（新增口与中性口均 <code>internal object</code>/<code>internal fun</code>），公开面零变化；新增只读口不进八阶段、不写 SimLevel、不落账。</li><li>账读不出时的降级是「回默认 1」而非「拒答」：与 <code>LoopService</code> 原先 UNKNOWN 生效值的 <code>getOrDefault</code> 先例一致，且保证老账本/坏行不会让上浮整体失效。</li></ul>
+<hr>
+<p><strong>验收合并备注（蓝总管，2026-12-22）</strong>：蓝总管 rebase 到 <code>7f77aa95c</code>（22 笔，它原基 <code>14ac0a3c6</code>→<code>96225861f</code>）：<strong>冲突 3 块</strong>——<code>SimStep.kt</code> 出口块（HEAD 1437/826/1440/1445/898/1446/899 等出口 vs 1447 <code>conflictSurfaceMin</code>）⇒ 并集补空行；<code>WorldModel.kt</code> 2 块（顶部清单注释并集；正文只读口 KDoc：公共 <code>/**</code> 后 HEAD 段含 826…899 vs 1447 <code>conflictSurfaceMin</code> 段 ⇒ HEAD 段＋空行＋<code>/**</code>＋theirs）；<code>README.md</code> 没问题（作者未补，0/3）⇒ <strong>我补 1447 行 3 处</strong>。<strong>行号漂移</strong>：<code>LoopService</code> 63-64→<strong>72-73</strong>、66-70→<strong>75-79</strong>；<code>SimStep</code> 940→<strong>1051</strong>；<code>WorldModel</code> 339→<strong>421</strong>、头部清单 <code>:29</code>→<strong><code>:36</code></strong>；<code>LoopSurfaceTest</code> 178-186→<strong>186-207</strong> ⇒ 改报告＋README 行。未变：LoopEscalation 58/66-70/84-86、LoopGovernance 32、LoopParamReadPort 17-19、ConflictSurfaceMinTest 42/60/74/87、LoopSurfaceTest 243、EvoParams 10/37。报告原只落工作区根（md+html）⇒ 我拷入 <code>docs/批次报告/</code>、重新生成 html。它自报已跑过定向/ lint（rebase 后）但只 32 例 ⇒ 我在 <code>7f77aa95c</code> 上补全量（含 lint）。</p></div></body></html>
