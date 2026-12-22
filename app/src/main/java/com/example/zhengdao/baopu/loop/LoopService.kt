@@ -49,6 +49,9 @@ internal object LoopService {
         world: () -> WorldStateRead = { LoopWorldState.read() },
         productsDir: File = MemoryLayout.productsDir(wsRoot),
         surface: (List<OpinionConflict>, Long) -> Int = { list, at -> OpinionWiring.recordConflicts(list, at) },
+        settleReplay: (File, Long, ConflictCheck, BItemp) -> ReplayOutcome = { root, at, check, bt ->
+            ReflectHistoryService.settleReplay(root, at, check, bt)
+        },
     ): SettleOutcome {
         val ledger = LoopLedger(wsRoot)
         val queues = LoopQueues(wsRoot)
@@ -66,10 +69,11 @@ internal object LoopService {
         events += sim.eventsAdded
         // 1464：规则首次生效/真变更时落 规则版本.jsonl；空账不再静默回落基线，缺路 ⇒ Absent。
         val ruleRecorded = runCatching { RuleVersionSource.ensureRecorded(wsRoot, nowMs) }.getOrDefault(false)
-        // 1464 验收修复：runCatching{…}.isSuccess 只是「没抛异常」，Absent 也会被当成功；必须取里面的 Reported 布尔。
+        // 1466：只有回放真返回 Reported 才计 1；Absent 或抛异常都不计（旧 .isSuccess 把「没抛异常」误当「已回放」）。
         val replay = ruleRecorded && runCatching {
-            ReflectHistoryService.settleReplay(wsRoot, nowMs, sim.check, time) is ReplayOutcome.Reported
-        }.getOrDefault(false)
+            settleReplay(wsRoot, nowMs, sim.check, time)
+        }.getOrNull() is ReplayOutcome.Reported
+
         val conflicts = ledger.conflicts()
         val decisions = RoyalDecisionLedger.replay()
         val unresolved = LoopEscalation.unresolved(conflicts, decisions)
