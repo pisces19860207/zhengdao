@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>1461 第一方代码许可收紧 交付</title><style>
+:root{--fg:#1a1a1a;--muted:#5b6470;--bg:#ffffff;--line:#e3e7ec;--accent:#0b63c5;
+--code-bg:#f5f7fa;--warn-bg:#fff8e6;--warn-line:#e6b445;--ok:#177245;--bad:#b3261e;}
+*{box-sizing:border-box}
+body{margin:0;padding:0;background:#eef1f5;color:var(--fg);
+font:15px/1.75 -apple-system,"Segoe UI","Noto Sans SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:1040px;margin:0 auto;background:var(--bg);padding:48px 56px 72px;
+box-shadow:0 1px 3px rgba(16,24,40,.08),0 12px 32px rgba(16,24,40,.06)}
+h1{font-size:27px;line-height:1.35;margin:0 0 18px;padding-bottom:14px;border-bottom:3px solid var(--accent)}
+h2{font-size:21px;margin:38px 0 14px;padding-left:11px;border-left:4px solid var(--accent)}
+h3{font-size:17px;margin:26px 0 10px;color:#243447}
+h4{font-size:15px;margin:20px 0 8px}
+p{margin:10px 0}
+hr{border:0;border-top:1px solid var(--line);margin:34px 0}
+a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(11,99,197,.3)}
+code{font-family:"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace;font-size:13px;
+background:var(--code-bg);border:1px solid var(--line);border-radius:4px;padding:1px 5px}
+pre{background:#0f1720;color:#dbe4ee;padding:16px 18px;border-radius:8px;overflow:auto;
+font-size:12.5px;line-height:1.6;margin:14px 0}
+pre code{background:none;border:0;padding:0;color:inherit;font-size:inherit}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:13.5px}
+th,td{border:1px solid var(--line);padding:8px 11px;text-align:left;vertical-align:top}
+th{background:#f2f5f9;font-weight:600;white-space:nowrap}
+tbody tr:nth-child(even){background:#fbfcfd}
+blockquote{margin:16px 0;padding:12px 16px;background:var(--warn-bg);
+border-left:4px solid var(--warn-line);border-radius:0 6px 6px 0}
+blockquote p{margin:6px 0}
+ul,ol{margin:10px 0;padding-left:26px}
+li{margin:5px 0}
+del{color:var(--muted)}
+.meta{color:var(--muted);font-size:13.5px}
+@media print{body{background:#fff}.wrap{box-shadow:none;max-width:none;padding:0}}
+</style></head><body><div class="wrap"><p>DONE · 1461 · 三仓第一方代码许可已统一收至纯「保留所有权利」：§二.3 三项明示许可（GitHub 浏览／克隆阅读／安装官方包）全撤，只留「法律强制允许」与「第三方各自许可」两个例外；三仓条款逐字一致，文字中性零点名，历史 GPL 与第三方段零改动；三仓各开分支各提交、未 push，相关门禁全绿（纯文档，重门禁标豁免）；16:31 追加修正见 §七——官方安装包个人非商业许可已补回</p>
+<h1>1461 · 第一方代码许可收紧（三仓统一 · 纯 All Rights Reserved）</h1>
+<ul><li>批次：1461（新单 · P1 · 许可；用户 2026-12-22 11:08 定）</li><li>由来：用户原话「把我们的第一方代码的许可证收到最紧吧，也不用像最近那个专门针对 claude 的许可证那样就行」。MITNC-1.0（点名排除某厂商）<strong>不采用</strong>。</li><li>分支：三仓统一 <code>feat/license-tighten-1461</code>，各自独立 worktree（<code>wt-1461</code> / <code>term-wt-1461</code> / <code>weilan-wt-1461</code>），各自本地提交、<strong>未 push</strong>。</li><li>基线（开工 fetch 前/后复核一致，提交后 <code>origin/main</code> 未前进）：zhengdao <code>51b17a0af</code>｜term <code>da5a5f4</code>｜weilan <code>94c802a</code>。</li><li>提交短号：zhengdao <code>b0ee59c9c</code>｜term <code>f7d118a</code>｜weilan <code>06adfbe</code>。</li><li>细目：<code>_zd-private/docs/派工单-第1461批-第一方代码许可收紧-三仓统一.md</code>（原派工单追加交付结果，状态改「已交付」）</li><li>证据等级：① 真跑（各仓门禁脚本 rc=0）／② <code>文件:行</code>／③ 未真跑（detekt／lint／Gradle 单测，如实标，不写成 0/0）</li></ul>
+<hr>
+<h2>一、结论一句话</h2>
+<p>三仓 LICENSE 的 §二.3 由「允许的行为：浏览／克隆阅读／安装官方包」换成「未授予的许可」——除明文授予外不授予任何明示或默示许可，唯一两个例外是法律强制允许与第三方组件各自许可证，并加了一句「本文件不构成对第三方组件的再许可」。<strong>没有点名任何厂商／模型／AI，没有抄 MITNC，没有改第三方许可政策，没有撤回已发版本的 GPL 权利，没有转私有仓。</strong> 仓内引用旧口径的 README／PROVENANCE／CHANGELOG 同批同步。</p>
+<h2>二、统一后的新条款（三仓逐字一致，可直接读，不必看代码）</h2>
+<pre><code>3. 未授予的许可。除本文件明文授予外，项目所有者不授予任何明示或默示许可；第一方
+   代码不得从源码自行构建、修改、反向工程、反编译或反汇编，不得再分发或商用。
+   仅法律强制允许的情形，以及第三方组件依其各自许可证享有的权利，不受本文件约束。
+   本文件不构成对第三方组件的再许可。</code></pre>
+<p>三仓该段 sha256 前 16 位均为 <code>49701a1ac57ffd4f</code>。§二.1 主句「未经项目所有者事先书面许可，不得复制、修改、翻译、再分发、再许可、出租、出售，或以任何形式用于商业用途」原样保留；第三节历史 GPL 段、第四节第三方组件段一字未动。</p>
+<h2>三、三仓改动清单</h2>
+<table><thead><tr><th>仓</th><th>分支 / 短号</th><th>改动文件</th><th>作用</th></tr></thead><tbody><tr><td>zhengdao</td><td><code>feat/license-tighten-1461</code> / <code>b0ee59c9c</code></td><td><code>LICENSE</code>（§二.3）、<code>README.md:174</code>、<code>PROVENANCE.md:23-28</code></td><td>撤三项明示许可；README 与来源声明同步新口径</td></tr><tr><td>zhengdao-term</td><td><code>feat/license-tighten-1461</code> / <code>f7d118a</code></td><td><code>LICENSE</code>（§二.3）、<code>app/src/main/assets/licenses/LICENSE.txt</code>（§二.3）、<code>README.md:134</code></td><td>根许可与随包副本同步（CI 要求逐字节一致）；README 同步</td></tr><tr><td>weilan</td><td><code>feat/license-tighten-1461</code> / <code>06adfbe</code></td><td><code>LICENSE</code>（§二.3）、<code>CHANGELOG.md:63</code></td><td>撤三项明示许可；当日 CHANGELOG 记录「同日 1461 批再收紧」，保留可追溯性</td></tr></tbody></table>
+<p>未动：<code>THIRD-PARTY-LICENSES.md</code>、<code>licenses/**</code>、<code>PROOT-CODE-INDEPENDENCE-AUDIT.md</code>、各仓 <code>CLA.md</code>、<code>.github/workflows/ci.yml</code>、<code>tools/check-license-policy.py</code>（第三方允许清单）、<code>tools/ci_checks.py</code>（许可门禁只查「保留所有权利」等关键词，新口径仍满足，无需改断言）、<code>CLAUDE.md</code> 入口。weilan 随包 <code>LICENSE-weilan.txt</code> 由 <code>app/build.gradle.kts</code> 的 <code>syncLicenseAssets</code> 从根 LICENSE 生成，改根即同步，无需手改。</p>
+<h2>四、判据逐条（R1–R8）</h2>
+<table><thead><tr><th>判据</th><th>要求</th><th>实测</th><th>证据</th></tr></thead><tbody><tr><td>R1</td><td>三仓同口径、三项明示许可已删</td><td>三仓「允许的行为」「浏览本仓库源码」「克隆到本地阅读」「安装并使用官方」命中数均 <strong>0</strong>；新条款命中数均 1；三仓条款 sha256 一致</td><td>① 真跑（带负例对照：<code>保留所有权利</code> 命中数均 3，证明 grep 有效）</td></tr><tr><td>R2</td><td>LICENSE 全文不点名厂商／模型</td><td>三仓 `claude\</td><td>anthropic\</td><td>openai\</td><td>gpt-\</td><td>gemini\</td><td>copilot\</td><td>llama` 命中数均 <strong>0</strong>；无「禁止某某使用」条款</td><td>① 真跑（同上负例对照）</td></tr><tr><td>R3</td><td>历史 GPL／第三方段原样</td><td><code>git diff -U0 LICENSE</code> 三仓改动<strong>只在 §二.3</strong>；第三方声明与 <code>licenses/</code> 正文零改动；v2.0.15 及更早 GPL 权利不动</td><td>① 真跑（<code>git diff --name-only</code> 精确判据）</td></tr><tr><td>R4</td><td>仓内旧许可说法同步、无自相矛盾</td><td>三仓全仓（排除 <code>.git</code>/<code>build</code>）旧句式残留文件数均 <strong>0</strong>；term 随包副本与根 LICENSE 逐字节一致（<code>diff -q</code>）</td><td>① 真跑</td></tr><tr><td>R5</td><td>各仓门禁绿；detekt≤189／lint 0/0／水位≤315／单测 0 失败</td><td>见 §五，<strong>相关门禁全绿</strong>；detekt／lint／Gradle 单测按「纯文档可标豁免」写明未跑，不虚报 0/0</td><td>① 真跑 + ③ 豁免</td></tr><tr><td>R6</td><td>只动许可／文档，无生产代码</td><td>zhengdao 3 文件、term 3 文件（含随包许可文本）、weilan 2 文件，全为许可／文档，零 <code>.kt</code>/<code>.java</code>/<code>.rs</code>/构建脚本改动；<code>git diff --check</code> PASS</td><td>① 真跑</td></tr><tr><td>R7</td><td>硬规七</td><td>无新增顶层声明、无 <code>Lease*</code> 新文件、无 authz 新键、无 <code>Clock</code> 默认参、无 <code>DecisionCenterScreen.HistoryTab</code> 改动 ⇒ 不适用／零触碰</td><td>② 文件核对</td></tr><tr><td>R8</td><td>首行 DONE</td><td>本文件第 1 行</td><td>③ 文本</td></tr></tbody></table>
+<h2>五、三仓各自门禁与读数</h2>
+<table><thead><tr><th>仓</th><th>跑了什么</th><th>读数</th><th>退出码</th></tr></thead><tbody><tr><td>zhengdao</td><td><code>python tools/check-license-policy.py --assets</code></td><td>第一方 29｜登记 1 行｜assets 下 30 文件｜允许 1｜禁止 0｜未登记 0｜漏登记 0｜名册过期 0｜两表冲突 0 → <strong>结论：绿</strong></td><td>0</td></tr><tr><td>zhengdao</td><td><code>python tools/check-test-temp.py</code>（水位）</td><td>无构建目录按 0 计 → <strong>PASS（跳过判红）</strong></td><td>0</td></tr><tr><td>zhengdao</td><td><code>git diff --check</code></td><td>无空白错误 → PASS</td><td>0</td></tr><tr><td>zhengdao-term</td><td><code>python tools/check-purity-and-deps.py</code></td><td>语言纯度（4 个 Android 生产源集＋Rust 源码）、9 个 Cargo 直接依赖登记、11 个 Gradle 运行时依赖登记、去 tmux/termux 扫描<strong>全通过</strong></td><td>0</td></tr><tr><td>weilan</td><td><code>python tools/ci_checks.py</code></td><td>关键文件 24 项／禁止入库 0／秘密扫描 0／Python 语法 7／shell 2／JSON 52／workflow 1／Markdown 链接 120／<strong>许可口径 OK</strong>／大文件 0 → <strong>PASS</strong></td><td>0</td></tr><tr><td>weilan</td><td><code>python tools/check_ledger.py</code></td><td>制度总账 43 条、在飞 17 任务／18 校验行 → <strong>PASS</strong></td><td>0</td></tr></tbody></table>
+<p><strong>未真跑（如实标，不写成 0/0）</strong>：detekt（新 worktree 无 <code>app/build/reports/detekt/</code> 报告，预算脚本无输入）、Android lint、Gradle 单测。理由：本批纯许可文本与文档改动、零生产代码变动，判据 R5 允许「若纯文档可标豁免并写明」。三仓 CI 上仍有各自完整门禁，合并后由 CI 复核。</p>
+<h2>六、边界与说明</h2>
+<ul><li>本单<strong>不构成法律意见</strong>；不撤回已发版本的既有 GPL 权利；不改第三方许可政策；不群发通知、不做法律维权动作。</li><li>GitHub 公仓的站内查看／fork 由 GitHub 服务条款允许，LICENSE 管不到。用户已定<strong>不转私有仓</strong>、不改仓库可见性；本单未做转私有。</li><li>没有点名任何厂商／模型／AI，也没有抄 MITNC；<code>CLAUDE.md</code> 只是入口文件名，与许可无关，保持原样。</li><li>三仓提交均在本地分支，<strong>未 push、未建 PR、未合并</strong>；合并权在用户／蓝总管。</li></ul>
+<h2>七、追加修正（2026-12-22 16:31 · 不另立单）</h2>
+<p><strong>由来</strong>：§二.3 收过头——整条撤掉旧「允许的行为」后，全文再没有一句允许下载／安装／运行官方 APP 的许可，官方包成了「未被许可」。源码权限收紧照旧，但官方安装包必须给人用。本轮在三仓同一分支上各追加一笔提交修正。</p>
+<p><strong>追加的两条（三仓逐字一致，可直接读）</strong>：</p>
+<p>§二.4 官方安装包许可（sha256 前 16 位 <code>cfc500f2f389341d</code>）：</p>
+<blockquote><ol><li>允许任何人从项目所有者的官方发布渠道（GitHub Releases 等）免费下载、在本人设备上</li></ol>
+<p>安装并运行官方发布的安装包，用于个人非商业使用；不得修改、再分发、转售该安装包 （法律强制允许的除外）。</p></blockquote>
+<p>§二.6 默示许可保留句（zhengdao／weilan 新补，term 原有，编号顺延；sha256 前 16 位 <code>f0c20b027797d109</code>）：</p>
+<blockquote><ol><li>本文件未授予任何默示许可；所有未明示授予的权利均由项目所有者保留。任何超出本文件</li></ol>
+<p>范围的权限，均须事先取得项目所有者的书面授权。</p></blockquote>
+<p>§二.3「未授予的许可」原样保留；<strong>未恢复</strong>「GitHub 浏览源码／克隆阅读／从源码自行构建」三项许可。外部贡献顺延为 §二.5、免责顺延为 §二.7，语义不变。</p>
+<p><strong>追加提交（同一分支 <code>feat/license-tighten-1461</code>，未 push）</strong>：</p>
+<table><thead><tr><th>仓</th><th>追加短号</th><th>本轮改动</th></tr></thead><tbody><tr><td>zhengdao</td><td><code>800e8b2d1</code></td><td>LICENSE、README.md</td></tr><tr><td>zhengdao-term</td><td><code>88c0772</code></td><td>LICENSE、README.md、随包 <code>assets/licenses/LICENSE.txt</code></td></tr><tr><td>weilan</td><td><code>077c347</code></td><td>LICENSE、README.md、CHANGELOG.md</td></tr></tbody></table>
+<p>三仓 README 各补一句「官方发布的安装包可免费下载、安装并运行（个人非商业使用），见 LICENSE §二.4；源码许可不因此放宽」，避免读者误以为官方包也不能用；weilan CHANGELOG 补记同日再追加 §二.4，非恢复源码浏览／克隆／构建许可。</p>
+<p><strong>判据 R1–R8（追加轮）</strong>：</p>
+<ul><li>R1 三仓 §二.4 官方包许可条 sha 一致 <code>cfc500f2f389341d</code>，含下载／安装／运行／个人非商业四要素；负例对照「保留所有权利」命中 3 证明 grep 有效。</li><li>R2 三仓「允许的行为」「浏览本仓库源码」「克隆到本地阅读」命中均 0；「未授予的许可」命中 1；全仓旧句式残留 0。</li><li>R3 三仓 §二.6 默示许可句 sha 一致 <code>f0c20b027797d109</code>；zhengdao／weilan 已补，term 原有。</li><li>R4 厂商／模型名命中 0；历史 GPL 段、第三方声明／licenses 零改动（精确判据 PASS）；term 随包副本与根 LICENSE <code>diff -q</code> 逐字节一致。</li><li>R5 门禁全绿（见下表）；detekt／lint／单测仍未真跑，纯文档豁免如实标。</li><li>R6 本轮只动 LICENSE／README／CHANGELOG／随包许可文本，零生产代码；<code>git diff --check</code> PASS。</li><li>R7 硬规七不适用／零触碰。</li><li>R8 本报告第 1 行 DONE（追加说明见本行尾）。</li></ul>
+<p><strong>追加轮门禁读数</strong>：</p>
+<table><thead><tr><th>仓</th><th>跑的门禁</th><th>读数</th><th>rc</th></tr></thead><tbody><tr><td>zhengdao</td><td><code>check-license-policy.py --assets</code></td><td>第一方 29／第三方 1／30 文件，禁止 0、未登记 0、漏登 0、冲突 0 → 绿</td><td>0</td></tr><tr><td>zhengdao</td><td><code>check-test-temp.py</code></td><td>无构建目录按 0 计 → PASS（跳过判红）</td><td>0</td></tr><tr><td>zhengdao-term</td><td><code>check-purity-and-deps.py</code></td><td>4 生产源集＋9 Cargo＋11 Gradle 依赖登记、去 termux 扫描全过</td><td>0</td></tr><tr><td>weilan</td><td><code>ci_checks.py</code></td><td>PASS（许可口径 OK、秘密扫描 0、链接 120）</td><td>0</td></tr><tr><td>weilan</td><td><code>check_ledger.py</code></td><td>PASS（43 条／17 任务／18 校验行）</td><td>0</td></tr></tbody></table>
+<p><strong>未真跑</strong>：detekt／Android lint／Gradle 单测——纯文档零生产代码，按 R5 豁免，不虚报 0/0。三仓 <code>origin/main</code> 追加前后均未前进（<code>51b17a0af</code>／<code>da5a5f4</code>／<code>94c802a</code>），未 push、未建 PR、未合并。</p>
+<hr>
+<p><strong>验收合并备注（蓝总管，2026-12-23）</strong>：三仓各自变基到最新 main：<strong>zhengdao</strong> <code>9cb7dddb4</code>（18 笔）零冲突 → feat <code>2e465227b</code> → 修正 <code>fbdb78868</code>；<strong>term</strong> <code>9c8feca</code>（25 笔）零冲突 → <code>375e07b</code> → <code>4cee65a</code>；<strong>weilan</strong> 的 <code>origin/main</code>（<code>e1dcff7</code>）<strong>已含 1461 最终文本</strong>——经 <code>docs/v0.1.0-release</code> → <code>e964986</code> 合入（LICENSE 的 §二.3/4/6 同句、README 官方包句、CHANGELOG 明记「分支 feat/license-tighten-1461 的收紧与补回一并落到 main」）⇒ 该仓主支已有，<strong>无需重复 push</strong>，其旧分支我核对后随树清理，不另合。<strong>我独立复算三仓条款 sha 一致</strong>：§二.3 <code>49701a1ac57ffd4f</code>、§二.4 <code>cfc500f2f389341d</code>、§二.6 <code>f0c20b027797d109</code>（算法：条款原文各行含缩进以 <code>\n</code> 连接＋尾换行，sha256 前 16）；旧「允许的行为」／「浏览本仓库源码」／「克隆到本地阅读」／「安装并使用官方」全逃 0、厂商/模型名 0；term 随包 <code>app/src/main/assets/licenses/LICENSE.txt</code> 与根 LICENSE 逐字节一致；zhengdao LICENSE diff 只在 §二.3–7（历史 GPL／第三方段未动）。<strong>门禁（变基后实跑）</strong>：zhengdao <code>check-license-policy.py --assets</code> 绿（第一方 29／30 文件零红 rc=0）＋水位 PASS；term <code>check-purity-and-deps.py</code> rc=0；weilan <code>ci_checks.py</code> PASS＋<code>check_ledger.py</code> PASS；<code>git diff --check</code> 三仓 rc=0。<strong>纯许可/文档改动、零生产代码</strong> ⇒ detekt／lint／Gradle 单测按纯文档豁免未跑（不写 0/0）。README 原无 1461 行 ⇒ 我补 3 处；报告拷入 docs/批次报告（md＋html）。</p></div></body></html>
