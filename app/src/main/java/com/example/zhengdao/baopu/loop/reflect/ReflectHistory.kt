@@ -176,9 +176,13 @@ internal sealed class ReplayInput {
     data class Absent(val reason: String) : ReplayInput()
 }
 
-/** 回放结局：Reported＝落了回放账；Absent＝无快照/真源不可见，未落账。 */
+/**
+ * 回放结局：Reported＝计算成功且落盘成功；PersistFailed＝计算成功但落盘失败（不算成功，不混成 Reported）；
+ * Absent＝无快照/真源不可见，未落账。
+ */
 internal sealed class ReplayOutcome {
     data class Reported(val report: ReflectionReport) : ReplayOutcome()
+    data class PersistFailed(val report: ReflectionReport, val reason: String) : ReplayOutcome()
     data class Absent(val reason: String) : ReplayOutcome()
 }
 
@@ -287,12 +291,18 @@ internal object ReflectHistoryService {
         return replayFromHistory(wsRoot, decisionId, nowMs)
     }
 
-    /** 回放：Ready 才 reconcile→Gate→落账；Absent 不记无差量。 */
+    /** 1465：把落账结局原样映射，落盘失败单列 PersistFailed，绝不包成 Reported。 */
+    private fun outcomeOf(recorded: ReplayRecordOutcome): ReplayOutcome = when (recorded) {
+        is ReplayRecordOutcome.Recorded -> ReplayOutcome.Reported(recorded.report)
+        is ReplayRecordOutcome.PersistFailed -> ReplayOutcome.PersistFailed(recorded.report, recorded.reason)
+    }
+
+    /** 回放：Ready 才 reconcile→Gate→落账；Absent 不记无差量；落盘失败显式失败。 */
     fun replayFromHistory(wsRoot: File, decisionId: String, nowMs: Long): ReplayOutcome = when (
         val input = ReflectReplaySource.traceOf(wsRoot, decisionId, nowMs)
     ) {
         is ReplayInput.Absent -> ReplayOutcome.Absent(input.reason)
-        is ReplayInput.Ready -> ReplayOutcome.Reported(ReflectionService.replayAndRecord(wsRoot, input.trace, nowMs))
+        is ReplayInput.Ready -> outcomeOf(ReflectionService.replayAndRecord(wsRoot, input.trace, nowMs))
     }
 
     /** 只读一行回显（WorldModel/SimStep 门面可达）：不落账、不改判，缺则 absent 行。 */
@@ -308,6 +318,27 @@ internal object ReflectHistoryService {
                 "｜快照 ${ReflectReplaySource.SNAPSHOT_SOURCE}#${input.snapshot.decisionId}" +
                 "｜真源 ${truth.subject}/${truth.predicate}#${truth.factId}=${truth.value}（${truth.origin}）" +
                 "｜规则账 ${ReflectReplaySource.RULE_SOURCE}#${input.ruleInForce.label()}"
+        }
+    }
+
+    /**
+     * 1465 落盘门禁的只读取证行（WorldModel/SimStep 门面可达）：不落账、不改判、不重放 append。
+     * 三路齐 + 三行过门禁 + 回放账有本次 decisionId/at 行 ⇒ 已落盘；
+     * 三路齐 + 过门禁但账上无行 ⇒ 落盘失败（计算成功但回放账没落上）；三路缺 ⇒ absent。
+     * 当口的真结局由 [ReplayOutcome] 给出；本行只是事后从已落盘文件取证。
+     */
+    fun persistGateLine(wsRoot: File, decisionId: String, nowMs: Long): String = when (
+        val input = ReflectReplaySource.traceOf(wsRoot, decisionId, nowMs)
+    ) {
+        is ReplayInput.Absent -> "[反思回放] absent｜${input.reason}｜不记无差量"
+        is ReplayInput.Ready -> {
+            val bad = ReflectionGate.violations(ReflectReconciler.reconcile(input.trace))
+            when {
+                bad.isNotEmpty() -> "[反思回放] 门禁未过｜${bad.map { it.code }}"
+                ReflectLedger(wsRoot).records().any { it.decisionId == decisionId && it.replayedAtMs == nowMs } ->
+                    "[反思回放] 已落盘｜计算成功且落盘成功｜账=${LedgerFiles.REPLAY}｜快照 ${ReflectReplaySource.SNAPSHOT_SOURCE}"
+                else -> "[反思回放] 落盘失败｜计算成功但回放账无行｜账=${LedgerFiles.REPLAY}｜快照 ${ReflectReplaySource.SNAPSHOT_SOURCE}"
+            }
         }
     }
 }

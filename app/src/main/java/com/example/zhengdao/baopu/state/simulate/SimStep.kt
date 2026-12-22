@@ -1023,6 +1023,15 @@ internal object SimStep {
     fun reflectReplayLine(rootPath: String?, decisionId: String, nowMs: Long): String =
         ReflectReplayReadPort.line(rootPath, decisionId, nowMs)
 
+    /**
+     * 第一千四百六十五批 · 回放落盘门禁只读出口。
+     * 转发 [ReflectReplayReadPort.persistGateLine] → ReflectHistoryService.persistGateLine：
+     * 只读回显「已落盘 / 落盘失败 / absent」，不落账、不改判定、不进八阶段。
+     * 门面 WorldModel.reflectReplayGate 只转发本出口（state/simulate/SimStep.kt:reflectReplayGateLine）。
+     */
+    fun reflectReplayGateLine(rootPath: String?, decisionId: String, nowMs: Long): String =
+        ReflectReplayReadPort.persistGateLine(rootPath, decisionId, nowMs)
+
     // ── 898 玩闹落点估计：只读出口（不进八阶段、不落账）──────────────────────
 
     /**

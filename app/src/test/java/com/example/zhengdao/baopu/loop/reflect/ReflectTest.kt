@@ -52,8 +52,8 @@ internal class ReflectTest {
         assertEquals(0, a.diffCount())
         assertTrue(ReflectionGate.violations(a).isEmpty())
         val root = ws()
-        val r1 = ReflectionService.replayAndRecord(root, tr, 1_000L)
-        val r2 = ReflectionService.replayAndRecord(root, tr, 1_000L)
+        val r1 = (ReflectionService.replayAndRecord(root, tr, 1_000L) as ReplayRecordOutcome.Recorded).report
+        val r2 = (ReflectionService.replayAndRecord(root, tr, 1_000L) as ReplayRecordOutcome.Recorded).report
         assertEquals(r1, r2)
         val stored = ReflectLedger(root).records()
         assertEquals(2, stored.size)

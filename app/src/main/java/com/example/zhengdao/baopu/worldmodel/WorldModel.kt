@@ -405,6 +405,16 @@ internal object WorldModel {
         SimStep.reflectReplayLine(rootPath, decisionId, nowMs)
 
     /**
+     * reflectReplayGate 口（1465 · 1445 回放落盘门禁）：只转发 SimStep.reflectReplayGateLine
+     * （state/simulate/SimStep.kt:reflectReplayGateLine → ReflectReplayReadPort.persistGateLine →
+     * loop/reflect/ReflectHistoryService.persistGateLine → 回放账）。
+     * 只读回显「已落盘 / 落盘失败 / absent」；append 当口的真结局由 ReplayOutcome.PersistFailed 给出。
+     * 不进八阶段、不落账、不改判定。
+     */
+    fun reflectReplayGate(rootPath: String?, decisionId: String, nowMs: Long): String =
+        SimStep.reflectReplayGateLine(rootPath, decisionId, nowMs)
+
+    /**
      * playfulLanding 口（898）：玩闹落点与后果估计的只读转发口，只转发
      * SimStep.playfulLanding（state/simulate/SimStep.kt:playfulLanding →
      * state/impact/PlayfulLanding.kt:PlayfulLanding.evaluate；内部调 727 ImpactTable.impact）。

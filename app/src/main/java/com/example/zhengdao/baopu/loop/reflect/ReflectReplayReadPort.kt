@@ -15,4 +15,10 @@ internal object ReflectReplayReadPort {
         if (rootPath.isNullOrBlank()) return "[反思回放] absent｜无工作区｜不记无差量"
         return ReflectHistoryService.replayLine(File(rootPath), decisionId, nowMs)
     }
+
+    /** 1465 落盘门禁只读口：只转发 ReflectHistoryService.persistGateLine（不落账、不重放 append）。 */
+    fun persistGateLine(rootPath: String?, decisionId: String, nowMs: Long): String {
+        if (rootPath.isNullOrBlank()) return "[反思回放] absent｜无工作区｜不记无差量"
+        return ReflectHistoryService.persistGateLine(File(rootPath), decisionId, nowMs)
+    }
 }
