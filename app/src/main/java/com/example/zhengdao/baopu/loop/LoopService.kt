@@ -18,6 +18,7 @@ import com.example.zhengdao.baopu.loop.evo.EvoLedger
 import com.example.zhengdao.baopu.loop.evo.EvoParamKey
 import com.example.zhengdao.baopu.loop.reflect.ReplayOutcome
 import com.example.zhengdao.baopu.loop.reflect.ReflectHistoryService
+import com.example.zhengdao.baopu.loop.reflect.RuleVersionSource
 import com.example.zhengdao.baopu.worldmodel.WorldSimRuntime
 import com.example.zhengdao.core.RunLog
 import java.io.File
@@ -63,7 +64,9 @@ internal object LoopService {
         if (read != null) events += appendWorldEvent(ledger, read, time, nowMs)
         val sim = recordSim(ledger, queues, read?.sim, time, nowMs)
         events += sim.eventsAdded
-        val replay = runCatching {
+        // 1464：规则首次生效/真变更时落 规则版本.jsonl；空账不再静默回落基线，缺路 ⇒ Absent。
+        val ruleRecorded = runCatching { RuleVersionSource.ensureRecorded(wsRoot, nowMs) }.getOrDefault(false)
+        val replay = ruleRecorded && runCatching {
             ReflectHistoryService.settleReplay(wsRoot, nowMs, sim.check, time) is ReplayOutcome.Reported
         }.isSuccess
         val conflicts = ledger.conflicts()

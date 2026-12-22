@@ -1,10 +1,14 @@
 // 独立开发声明：本文件为本项目原创，不含对第三方源码的拷贝。
 //
 // 第一千四百四十五批 · 776 反思回放「真实历史快照」：把回放两端拆成三路独立真源——
-//   ① 实际决策时保存的输入快照（决策快照.jsonl，append-only）
+//   ① 实际决策时保存的输入快照（决策快照.jsonl，append-only，含判断时刻原始输入）
 //   ② 真源当时可见版本（world_fact 双时间 currentFacts(validMs, txMs)）
-//   ③ 实际生效规则版本（规则版本.jsonl，append-only；无账用声明基线 v1）
+//   ③ 实际生效规则版本（规则版本.jsonl，append-only；生产在规则首次生效/变更时真写）
 // 旧 simVerdictTrace 把两端设成同一个值 ⇒ 三类差量必然无差量（自证），本件取而代之。
+// 第一千四百六十四批返修：1445 的 truthAt 读到的正是本轮 recordVerdict() 刚写的 verdict 事实
+// （world_fact 里 origin="verdict"），两端仍是同一次判定。现按 WorldFact.origin 分账：
+// 真源只认既有独立事实（candidate/ledger/world-state 等），明确排除 origin="verdict"；
+// 空账不再静默回落基线，缺一路 ⇒ absent/unknown，不记「无差量」。
 // 任一路读不到 ⇒ absent/unknown，不记「无差量」。既有 ReflectionGate / Reconciler / Schema 一字未改。
 package com.example.zhengdao.baopu.loop.reflect
 
@@ -16,7 +20,10 @@ import com.example.zhengdao.core.RunLog
 import java.io.File
 import org.json.JSONObject
 
-/** 决策时保存的输入快照（真历史一端）。recordedAtTxMs＝实际落账时刻，与决策自报的 decisionTxMs 分开。 */
+/**
+ * 决策时保存的输入快照（真历史一端）。recordedAtTxMs＝实际落账时刻，与决策自报的 decisionTxMs 分开。
+ * rawInput＝判断时刻的原始输入（verdict + reason + 冲突明细），不是只留一个结论 verdict。
+ */
 internal data class DecisionSnapshot(
     val decisionId: String,
     val stepId: String,
@@ -26,6 +33,7 @@ internal data class DecisionSnapshot(
     val decisionTxMs: Long,
     val recordedAtTxMs: Long,
     val sourceRef: String,
+    val rawInput: String = "",
 )
 
 /** 决策快照账：append-only，落 <工作区>/记忆/智能闭环/决策快照.jsonl。 */
@@ -65,6 +73,7 @@ internal class DecisionSnapshotLedger(private val wsRoot: File) {
             decisionTxMs = o.optLong("tx", 0L),
             recordedAtTxMs = o.optLong("at", 0L),
             sourceRef = o.optString("ref"),
+            rawInput = o.optString("raw"),
         )
     }
 
@@ -82,15 +91,22 @@ internal class DecisionSnapshotLedger(private val wsRoot: File) {
             .put("tx", s.decisionTxMs)
             .put("at", s.recordedAtTxMs)
             .put("ref", s.sourceRef)
+            .put("raw", s.rawInput)
     }
 }
 
-/** 实际生效规则版本：append-only 的 规则版本.jsonl；空账用声明基线，未知规则 ⇒ null（unknown）。 */
+/**
+ * 实际生效规则版本：append-only 的 规则版本.jsonl。
+ * 1445 的空账静默回落 BASELINE 已被拆掉：账里没有就是 null（unknown），回放必须 absent。
+ * 生产在规则首次生效 / 版本变更时由 [ensureRecorded] 真写一条，无变化则不重复记。
+ */
 internal object RuleVersionSource {
 
     const val FILE = "规则版本.jsonl"
     const val DEFAULT_RULE_ID = "loop.conflict.sim"
-    val BASELINE: RuleVersion = RuleVersion(DEFAULT_RULE_ID, "v1")
+    /** 代码里当前规则口径的版本；改判据结构/口径必须抬这一格，生产下次生效即落账。 */
+    const val CURRENT_VERSION = "v1"
+    val BASELINE: RuleVersion = RuleVersion(DEFAULT_RULE_ID, CURRENT_VERSION)
 
     fun effectiveAt(wsRoot: File, ruleId: String, txMs: Long): RuleVersion? {
         val f = File(LedgerFiles.dirOf(wsRoot), FILE)
@@ -104,7 +120,21 @@ internal object RuleVersionSource {
                 if (id == ruleId && version.isNotBlank() && at in 0..txMs) found = RuleVersion(id, version)
             }
         }
-        return found ?: if (ruleId == DEFAULT_RULE_ID) BASELINE else null
+        return found
+    }
+
+    /**
+     * 生产写入口：规则首次生效（空账）写基线，声明版本与账里现行版本不同（真实变更）写新版本；
+     * 无变化不写、不伪造差量。返回 true 表示账里在 txMs 时已有声明版本。
+     */
+    fun ensureRecorded(
+        wsRoot: File,
+        nowMs: Long,
+        declaredVersion: String = CURRENT_VERSION,
+        ruleId: String = DEFAULT_RULE_ID,
+    ): Boolean {
+        if (effectiveAt(wsRoot, ruleId, nowMs)?.version == declaredVersion) return true
+        return record(wsRoot, ruleId, declaredVersion, nowMs)
     }
 
     @Synchronized
@@ -120,12 +150,18 @@ internal object RuleVersionSource {
     }.isSuccess
 }
 
-/** 真源当时可见版本（从 world_fact 双时间读出，不是拿同一值构造）。 */
+/**
+ * 真源当时可见版本（从 world_fact 既有独立事实双时间读出，不是拿同一值构造）。
+ * subject/predicate/value/factId 四件齐全，truth 记录可追到事实 ID，不再指源码文件位置。
+ */
 internal data class TruthReading(
     val value: String,
     val validFromMs: Long,
     val validToMs: Long?,
     val factId: String,
+    val subject: String,
+    val predicate: String,
+    val origin: String,
 )
 
 /** 回放输入：Ready＝三路真源齐；Absent＝任一路缺，不记无差量。 */
@@ -146,26 +182,39 @@ internal sealed class ReplayOutcome {
     data class Absent(val reason: String) : ReplayOutcome()
 }
 
-/** 三路真源读口：所有 file:行 在 [SNAPSHOT_SOURCE] / [TRUTH_SOURCE] / [RULE_SOURCE]。 */
+/** 三路真源读口：定位用账本/事实 ID，不再拿源码文件位置冒充真源。 */
 internal object ReflectReplaySource {
 
-    const val SNAPSHOT_SOURCE = "app/src/main/java/com/example/zhengdao/baopu/loop/reflect/ReflectHistory.kt:DecisionSnapshotLedger"
-    const val TRUTH_SOURCE = "app/src/main/java/com/example/zhengdao/baopu/loop/LoopWorldProto.kt:45"
-    const val RULE_SOURCE = "app/src/main/java/com/example/zhengdao/baopu/loop/reflect/ReflectHistory.kt:RuleVersionSource"
+    const val SNAPSHOT_SOURCE = "决策快照.jsonl"
+    const val TRUTH_SOURCE = "world_fact"
+    const val RULE_SOURCE = RuleVersionSource.FILE
+    /** 本轮判定自己写进 world_fact 的 origin；真源必须排除这一路，否则又是同一次判定。 */
+    const val OWN_VERDICT_ORIGIN = "verdict"
 
-    /** 真源当时可见版本：world_fact 的 currentFacts(validMs, txMs)，缺 / 不可见 ⇒ null。 */
+    /**
+     * 真源当时可见版本：world_fact 既有独立事实的 currentFacts(validMs, txMs)。
+     * 明确排除 origin="verdict"（本轮 recordVerdict 写的事实），缺 / 不可见 ⇒ null。
+     */
     fun truthAt(wsRoot: File, subject: String, predicate: String, validMs: Long, txMs: Long): TruthReading? {
-        val fact = WorldProtoStore(wsRoot).currentFacts(validMs, txMs)
-            .filter { it.subject == subject && it.predicate == predicate }
-            .maxByOrNull { it.recordedAtMs }
+        // 先在双时间轴上排除本轮判定，再取现行：不能等 currentFacts 合并完再过滤，
+        // 否则同 tx 的本轮判定会在分组里顶掉独立事实，真源又变回同一次判定。
+        val seen = WorldProtoStore(wsRoot).factsAsOf(validMs, txMs)
+            .filter { it.subject == subject && it.predicate == predicate && it.origin != OWN_VERDICT_ORIGIN }
+        val knownIds = seen.map { it.id }.toSet()
+        val superseded = seen.filter { it.supersededById != null && it.supersededById in knownIds }.map { it.id }.toSet()
+        val fact = seen.filter { it.id !in superseded }.maxByOrNull { it.recordedAtMs }
             ?: return null
-        return TruthReading(fact.value, fact.validFromMs, fact.validToMs, fact.id)
+        return TruthReading(
+            fact.value, fact.validFromMs, fact.validToMs, fact.id,
+            fact.subject, fact.predicate, fact.origin,
+        )
     }
 
     /** 三路独立读：快照 / 真源 / 规则，任何一路缺就 Absent。 */
     fun traceOf(wsRoot: File, decisionId: String, nowMs: Long): ReplayInput {
         val snap = DecisionSnapshotLedger(wsRoot).read(decisionId)
             ?: return ReplayInput.Absent("无历史快照（$decisionId）")
+        if (snap.rawInput.isBlank()) return ReplayInput.Absent("快照缺判断时刻原始输入（$decisionId）")
         val truth = truthAt(wsRoot, "world-sim", "verdict", snap.decisionValidMs, snap.decisionTxMs)
             ?: return ReplayInput.Absent("真源当时不可见（valid=${snap.decisionValidMs} tx=${snap.decisionTxMs}）")
         val rule = RuleVersionSource.effectiveAt(wsRoot, snap.ruleUsed.ruleId, snap.decisionTxMs)
@@ -203,20 +252,26 @@ internal object ReflectHistoryService {
         decisionTxMs: Long,
         recordedAtTxMs: Long,
         sourceRef: String,
+        rawInput: String,
     ): Boolean = DecisionSnapshotLedger(wsRoot).record(
         DecisionSnapshot(
-            decisionId, stepId, ruleUsed, valueUsed, decisionValidMs, decisionTxMs, recordedAtTxMs, sourceRef,
+            decisionId, stepId, ruleUsed, valueUsed, decisionValidMs, decisionTxMs, recordedAtTxMs, sourceRef, rawInput,
         ),
     )
 
     /**
-     * 收工判定：先按真实输入录一份决策快照，再回放读三路真源。
-     * 值/规则/时点各自独立落盘；回放端不拿同一值构造双端。缺快照/真源 ⇒ Absent 不记无差量。
+     * 收工判定：先按真实输入录一份决策快照（含判断时刻原始输入），再回放读三路真源。
+     * 规则版本账缺 ⇒ Absent，不静默落基线；真源只认独立事实，不取本轮 recordVerdict() 的判定。
      */
     fun settleReplay(wsRoot: File, nowMs: Long, check: ConflictCheck, time: BItemp): ReplayOutcome {
         val decisionId = "verdict:$nowMs"
         val ruleUsed = RuleVersionSource.effectiveAt(wsRoot, RuleVersionSource.DEFAULT_RULE_ID, nowMs)
-            ?: RuleVersionSource.BASELINE
+            ?: return ReplayOutcome.Absent("规则版本不可知（${RuleVersionSource.DEFAULT_RULE_ID}）")
+        val rawInput = buildString {
+            append("verdict=").append(check.verdict.cn)
+            append("｜reason=").append(check.reason)
+            append("｜conflicts=").append(check.conflicts.joinToString(",") { it.id + "@" + it.code })
+        }
         snapshotAtDecision(
             wsRoot = wsRoot,
             decisionId = decisionId,
@@ -227,6 +282,7 @@ internal object ReflectHistoryService {
             decisionTxMs = time.transactionTimeMs,
             recordedAtTxMs = nowMs,
             sourceRef = ReflectReplaySource.TRUTH_SOURCE,
+            rawInput = rawInput,
         )
         return replayFromHistory(wsRoot, decisionId, nowMs)
     }
@@ -246,9 +302,12 @@ internal object ReflectHistoryService {
         is ReplayInput.Absent -> "[反思回放] absent｜${input.reason}｜不记无差量"
         is ReplayInput.Ready -> {
             val report = ReflectReconciler.reconcile(input.trace)
+            val truth = input.truth
             "[反思回放] step=${input.snapshot.stepId}｜规则 ${input.snapshot.ruleUsed.label()}→${input.ruleInForce.label()}" +
-                "｜取值 ${input.snapshot.valueUsed}→${input.truth.value}｜差量 ${report.diffCount()}" +
-                "｜快照 ${ReflectReplaySource.SNAPSHOT_SOURCE}｜真源 ${ReflectReplaySource.TRUTH_SOURCE}"
+                "｜取值 ${input.snapshot.valueUsed}→${truth.value}｜差量 ${report.diffCount()}" +
+                "｜快照 ${ReflectReplaySource.SNAPSHOT_SOURCE}#${input.snapshot.decisionId}" +
+                "｜真源 ${truth.subject}/${truth.predicate}#${truth.factId}=${truth.value}（${truth.origin}）" +
+                "｜规则账 ${ReflectReplaySource.RULE_SOURCE}#${input.ruleInForce.label()}"
         }
     }
 }
