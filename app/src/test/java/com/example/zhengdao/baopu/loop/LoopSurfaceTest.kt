@@ -263,8 +263,10 @@ internal class LoopSurfaceTest {
         assertEquals("生效档2：不往决策中心塞卡", 0, out.surfaced)
         assertTrue(OpinionConflicts.readAll(products).isEmpty())
         assertFalse("治理中心只读详情同步生效档", LoopGovernance.snapshot(ws).contains("上浮门槛：CONFLICT 未消解"))
-        // 反向：默认档 1 的同一账仍上浮（把生效行删掉即回默认）
+        // 反向：默认档 1 仍上浮——须同时去掉生效行与已批记录：1446 的 settle 先 recover，
+        // 只删生效行时已落盘 approved=true 会作提交点把档2 生效行补回。
         assertTrue(EvoLedger(ws).file(EvoFiles.EFFECTIVE).delete())
+        assertTrue(EvoLedger(ws).file(EvoFiles.APPROVALS).delete())
         val again = LoopService.settle(ws, 3_000L, 7L, world = { world(sim) })
         assertTrue("默认档 1 行为不变", again.escalation.contains(EscalationThreshold.CONFLICT_UNRESOLVED))
     }

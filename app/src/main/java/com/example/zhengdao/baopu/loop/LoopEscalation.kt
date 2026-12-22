@@ -53,7 +53,7 @@ internal object LoopEscalation {
     /**
      * CONFLICT 未消解上浮条数门槛（1447）：默认 1 条，等于段C 注册表当前档。
      * 人批改档后由生效参数 CONFLICT_SURFACE_MIN 覆盖；档 2/3 时 1 条冲突不再上浮。
-     * 与 unknownLimit 同属门槛值，不进判据结构、不进 786。
+     * 与 unknownLimit 同属门槛值，不进判据结构、不进评分器。
      */
     const val CONFLICT_SURFACE_MIN_DEFAULT: Int = 1
 
