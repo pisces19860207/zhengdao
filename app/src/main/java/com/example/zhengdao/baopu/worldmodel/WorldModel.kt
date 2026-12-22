@@ -379,6 +379,9 @@ internal object WorldModel {
     /** 957 装配入口（1437）：场景全量显式十一档 → AfterglowCase；转发 SimStep.afterglowCaseFrom。 */
     fun afterglowCaseFrom(facts: AfterglowSceneFacts?): AfterglowCase? = SimStep.afterglowCaseFrom(facts)
 
+    /** 1468 默认场景四字段真源只读行：转发 SimStep.defaultSceneInputsLine（门面可读＋SimStep 可达）。 */
+    fun defaultSceneInputs(): String = SimStep.defaultSceneInputsLine()
+
     /**
      * drive 口（826）：性欲档与梦遗（个体差异）只读转发，
      * 转发 SimStep.driveView（state/simulate/SimStep.kt:driveView →

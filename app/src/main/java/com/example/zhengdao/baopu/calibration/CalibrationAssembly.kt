@@ -31,6 +31,7 @@ import com.example.zhengdao.baopu.state.workscope.WorkScopeStore
 import com.example.zhengdao.baopu.state.readback.ReadbackLines
 import com.example.zhengdao.baopu.worldmodel.SceneSpatialPoseReading
 import com.example.zhengdao.baopu.worldmodel.SceneSpatialPoseSource
+import com.example.zhengdao.baopu.worldmodel.DefaultSceneInputs
 import java.io.File
 import java.util.Locale
 import org.json.JSONObject
@@ -182,6 +183,9 @@ internal object CalibrationAssembly {
         // 与 1369  Physiological 读数同一套管法（作用域闸 + 卡归属 + source/asOf 齐），缺档 ⇒ null
         // ⇒ 默认场景源那一拍不写 pose 口、不造单位位姿（fail-closed 仍归 1428 poseVerdict）。
         SceneSpatialPoseSource.install { spatialPoseReading() }
+        // 1468：默认场景四字段里的 penile/prostate 真源缝——卡同目录《场景输入.json》，
+        // 与 1369《生理读数.json》同一套卡归属与作用域闸；缺卡/缺档/坏档 ⇒ 对应字段 null。
+        DefaultSceneInputs.install { sceneInputReading() }
         CalibrationWiring.entryProvider = { zones -> entries(zones) }
         CalibrationWiring.notesObserver = { notes -> observe(notes) }
         // ③ FactsProvider：711 索引 / 719 事实片 / 723 变体的取数（只读原文，解析在 738 那侧复用）。
@@ -226,6 +230,9 @@ internal object CalibrationAssembly {
      */
     private fun spatialPoseReading(): SceneSpatialPoseReading? =
         SpatialPoseCardSource.reading(workspaceProvider?.invoke(), scopeSlug(), roleId())
+    /** 1468 · 场景输入真源唯一取数口（被 DefaultSceneInputs 的缝现读，不进指纹、不缓存）。 */
+    private fun sceneInputReading(): SceneInputReading? =
+        SceneInputCardSource.reading(workspaceProvider?.invoke(), scopeSlug(), roleId())
 
     /** 真源原文：文件不在/读不动 ⇒ 空串（解析端拿到空表，不编条目）。 */
     fun factsJson(name: String): String {
@@ -249,6 +256,7 @@ internal object CalibrationAssembly {
         CalibrationPhysiology.sceneProvider = null
         CalibrationPhysiology.needProvider = null
         SceneSpatialPoseSource.detach()
+        DefaultSceneInputs.detach()
         ProportionRuntime.resetForTest()
         GenitalShapeRuntime.resetForTest()
         CalibrationGovernance.resetForTest()

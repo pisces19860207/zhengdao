@@ -92,6 +92,8 @@ import com.example.zhengdao.baopu.shadow.ProxyTierProducer
 import com.example.zhengdao.baopu.state.zone.ZoneState
 import com.example.zhengdao.baopu.loop.reflect.ReflectReplayReadPort
 import com.example.zhengdao.baopu.worldmodel.CoordWiring
+import com.example.zhengdao.baopu.worldmodel.DefaultSceneInputs
+import com.example.zhengdao.baopu.worldmodel.WorldSimSceneSource
 import com.example.zhengdao.baopu.worldmodel.SpatialQueryWiring
 import com.example.zhengdao.baopu.worldmodel.PelvicWiring
 import com.example.zhengdao.baopu.worldmodel.RankDirection
@@ -991,6 +993,9 @@ internal object SimStep {
 
     /** 957 装配入口：场景全量显式十一档 → AfterglowCase；缺任一档 ⇒ null（只读查询）。 */
     fun afterglowCaseFrom(facts: AfterglowSceneFacts?): AfterglowCase? = SceneAfterglowSource.caseFrom(facts)
+
+    /** 1468 默认场景四字段真源的只读出口（不改上方 1437 五装配入口语义、不进八阶段）。 */
+    fun defaultSceneInputsLine(): String = DefaultSceneInputs.line(WorldSimSceneSource.truePhysio())
 
     // ── 826 性欲档与梦遗（个体差异）：只读出口（不进八阶段、不落账）────────────
 

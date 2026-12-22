@@ -21,14 +21,16 @@
 // 缺输入三态一律 null：无真源 / 无出处 / 解析抛错——由 WorldSimRuntime.lines() 出 absent，
 // 绝不返回合成基线（PhysioInputs.BASELINE 只出现在测试夹具，生产侧一步都不碰）。
 //
+// 第一千四百六十八批 · 真实输入扩展：由 [DefaultSceneInputs.beatOf] 把四字段的既有真源汇成一拍——
+// stimulusReading（1369/1440）、sexualDrive（1436）、penile（810/731）、surface.prostate（735）；
+// 缺项仍一律 null，不造默认档/不造位姿；1437 已接的 1419 真实链由此能被默认场景喂全。
+//
 // 全 internal（硬规七：公开面零变化）。
 package com.example.zhengdao.baopu.worldmodel
 
 import com.example.zhengdao.baopu.calibration.CalibrationPhysiology
 import com.example.zhengdao.baopu.state.simulate.SceneState
-import com.example.zhengdao.baopu.state.simulate.SimBeat
 import com.example.zhengdao.baopu.state.simulate.SimClock
-import com.example.zhengdao.baopu.state.simulate.SurfaceTick
 
 /**
  * 把真实场景事实翻译成一次推演的输入（1367 门面的三参形状）。
@@ -39,20 +41,17 @@ import com.example.zhengdao.baopu.state.simulate.SurfaceTick
 internal object WorldSimSceneSource {
 
     /** 真源：卡 + 《生理读数.json》六维档（1369），由 CalibrationAssembly 接好；null ⇒ 无真源。 */
-    private fun truePhysio() = runCatching { CalibrationPhysiology.sceneProvider?.invoke() }
+    internal fun truePhysio() = runCatching { CalibrationPhysiology.sceneProvider?.invoke() }
         .getOrNull()
         ?.takeIf { it.source.isNotBlank() && it.asOf.isNotBlank() }
 
     /**
-     * 本轮真实场景输入：一拍，来自角色卡的六维生理档；起点空场（无快照）。
+     * 本轮真实场景输入：一拍，来自角色卡的六维生理档 ＋ 1468 四字段真源；起点空场（无快照）。
      * 缺真源 ⇒ null（读源抛错、缺出处、无角色/作品同样在此收敛为 null）。
      */
     fun scene(): WorldSimRuntime.SceneInput? {
         val physio = truePhysio() ?: return null
-        val beat = SimBeat(
-            surface = SurfaceTick(physiology = physio.inputs),
-            pose = SceneSpatialPoseSource.poseForScene(),
-        )
+        val beat = DefaultSceneInputs.beatOf(physio).copy(pose = SceneSpatialPoseSource.poseForScene())
         return WorldSimRuntime.SceneInput(
             initial = SceneState.start(),
             beats = listOf(beat),
@@ -67,10 +66,7 @@ internal object WorldSimSceneSource {
      */
     fun sceneFrom(initial: SceneState): WorldSimRuntime.SceneInput? {
         val physio = truePhysio() ?: return null
-        val beat = SimBeat(
-            surface = SurfaceTick(physiology = physio.inputs),
-            pose = SceneSpatialPoseSource.poseForScene(),
-        )
+        val beat = DefaultSceneInputs.beatOf(physio).copy(pose = SceneSpatialPoseSource.poseForScene())
         return WorldSimRuntime.SceneInput(
             initial = initial,
             beats = listOf(beat),
