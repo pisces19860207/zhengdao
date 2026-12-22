@@ -1492,6 +1492,14 @@ internal object BaopuRuntime {
             },
             trace = { line -> RunLog.log(line) },
         )
+        // 第一千四百六十七批 · 1441 预测编码生产接线（全进程只此一处 install）：
+        // 真实推演收口后按上一拍已给档 → 下一拍实际档 → 惊异分级，预测账落 <工作区>/记忆/智能闭环/预测账.jsonl；
+        // 只报不裁决，缺数据 absent，不进八阶段、不改档。
+        com.example.zhengdao.baopu.inspect.PredictiveWiring.install(
+            root = { workspaceRoot(appCtx) },
+            now = { System.currentTimeMillis() },
+            sink = { line -> RunLog.log(line) },
+        )
         return engine
     }
 

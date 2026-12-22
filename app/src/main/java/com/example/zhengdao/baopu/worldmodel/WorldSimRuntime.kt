@@ -135,6 +135,9 @@ internal object WorldSimRuntime {
         val run = runCatching { WorldModel.simulate(input.initial, input.beats, input.maxSteps) }
             .getOrNull()
             ?: return emit(absent("推演未产出 SimRun"))
+        // 1467：真实推演收口后走预测编码生产环（上一拍已给档 → 下一拍实际档 → 惊异分级）；
+        // 旁路只报不裁决，未装/缺数据 absent，异常不外带（与上方读源同口径）。
+        runCatching { com.example.zhengdao.baopu.inspect.PredictiveWiring.onSimRun(input.initial, run) }
         return emit(render(run))
     }
 

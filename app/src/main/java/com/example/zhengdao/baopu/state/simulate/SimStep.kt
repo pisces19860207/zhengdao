@@ -36,6 +36,7 @@ import com.example.zhengdao.baopu.state.anatomy.ShapePrimitive
 import com.example.zhengdao.baopu.state.anatomy.TopologyRelations
 import com.example.zhengdao.baopu.science.bio.circulation.ErectHemodynamics
 import com.example.zhengdao.baopu.science.bio.circulation.HemodynamicReading
+import com.example.zhengdao.baopu.predictive.PredictiveHistoryReadPort
 import com.example.zhengdao.baopu.predictive.PredictiveLevel
 import com.example.zhengdao.baopu.predictive.PredictiveReporter
 import com.example.zhengdao.baopu.predictive.SurpriseReading
@@ -776,6 +777,13 @@ internal object SimStep {
      * 不改 [run] 八段次序、不写任何 SimLevel。
      */
     fun predictiveCoding(): String = PredictiveReporter.shared.snapshotLine()
+
+    /**
+     * 1467 预测账只读出口，供世界模型门面读（WorldModel.kt:predictiveHistory 转发本函数）。
+     * 只回显预测账最近一条历史（无记录 ⇒ `[预测账] absent`）；不押、不兑现、不写盘、
+     * 不进八阶段、不改任何 SimLevel（预测账落盘在 inspect/PredictiveHistoryLedger.kt）。
+     */
+    fun predictiveHistory(): String = PredictiveHistoryReadPort.line()
 
     /**
      * 1441 预测编码的「押一步 + 兑现 + 上行」入口（旁路，不在 [run] 八段里调）。

@@ -261,6 +261,15 @@ internal object WorldModel {
     fun predictiveCoding(): String = SimStep.predictiveCoding()
 
     /**
+     * predictiveHistory 口（1467）：预测历史账最近一条的只读回显口，
+     * 只转发 SimStep.predictiveHistory（state/simulate/SimStep.kt:predictiveHistory →
+     * predictive/PredictiveHistory.kt:PredictiveHistoryReadPort.line）。
+     * 一条含预测 id / 预测 / 实际 / 偏差 / 时间；无记录 ⇒ `[预测账] absent`。
+     * 本口只读、不进八阶段、不改任何档、不裁决。
+     */
+    fun predictiveHistory(): String = SimStep.predictiveHistory()
+
+    /**
      * ejaculation 口：只读转发 1419 射精链（state/simulate/SimStep.kt:ejaculationChain →
      * state/ejaculation/EjaculationChain.kt）。不改四口门面语义，只是世界模型多一条只读查询。
      */
