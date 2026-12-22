@@ -24,15 +24,18 @@ import java.io.File
 
 internal data class EvoSubmitResult(
     val status: EvoProposalStatus,
-    val review: ReviewOutcome,
+    /** 双审结论；1463 重复 ID 在双审之前即被拒收，此时为 null。 */
+    val review: ReviewOutcome?,
     val violations: List<EvoViolation>,
     val escalations: List<EscalationThreshold>,
     val surfaced: Int,
     val fail: EvoSubmitFail? = null,
 )
 
-/** 提交写盘失败原因（任一写失败不得报告已落盘/待批）。 */
+/** 提交写盘/拒收失败原因（任一失败不得报告已落盘/待批）。 */
 internal enum class EvoSubmitFail(val cn: String) {
+    /** 1463：proposalId 已存在（任何状态），拒收且不写任何新行；重提须换新 ID。 */
+    DUPLICATE_ID("提案 ID 已存在，重提须用新 ID"),
     REVIEW_NOT_PERSISTED("双审记录未落盘"),
     PROPOSAL_NOT_PERSISTED("提案未落盘"),
 }
@@ -65,11 +68,22 @@ internal object EvoGovernance {
         val warn = if (LeniencyReminder.of(flags, limit) != null) "需提醒" else "正常"
         return "待批 $pending · 连续全批 $tail/$limit（$warn）"
     }
+
+    /** 1463 只读口：该提案 ID 是否已入提案账（任何状态）；路径空/读盘失败 ⇒ false，不写盘。 */
+    fun proposalIdTaken(rootPath: String?, proposalId: String): Boolean {
+        if (rootPath.isNullOrBlank() || proposalId.isBlank()) return false
+        return runCatching { EvoLedger(File(rootPath)).hasProposal(proposalId) }.getOrDefault(false)
+    }
 }
 
 internal object EvoService {
 
-    /** 提交一条提案：硬闸不过 → BLOCKED；双审任一否 → VETOED 并上浮；都过 → PENDING_HUMAN。写盘失败 → UNSAVED。 */
+    /**
+     * 提交一条提案：开头先查重（1463：proposalId 已存在，任何状态都一律拒收，不写任何新行，
+     * 重提必须换新 ID）→ 硬闸不过 → BLOCKED；双审任一否 → VETOED 并上浮；
+     * 都过 → PENDING_HUMAN。写盘失败 → UNSAVED。
+     */
+    @Synchronized
     fun submit(
         wsRoot: File,
         proposal: EvoProposal,
@@ -79,6 +93,11 @@ internal object EvoService {
         nowMs: Long,
         ledger: EvoLedger = EvoLedger(wsRoot),
     ): EvoSubmitResult {
+        if (ledger.hasProposal(proposal.id)) {
+            return EvoSubmitResult(
+                EvoProposalStatus.DUPLICATE, null, emptyList(), emptyList(), 0, EvoSubmitFail.DUPLICATE_ID,
+            )
+        }
         val bad = EvoGuard.violations(proposal)
         if (bad.isNotEmpty()) {
             if (!save(ledger, proposal, EvoProposalStatus.BLOCKED, false, nowMs)) {

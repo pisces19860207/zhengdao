@@ -35,6 +35,7 @@
 //   conflictInjury → state/simulate/SimStep.kt:conflictInjury
 //                      （899 成年人肢体冲突受伤谱只读口；生产构造点 state/impact/ConflictInjury.kt:evaluate）
 //   conflictSurfaceMin → state/simulate/SimStep.kt:conflictSurfaceMin （1447 生效参数只读口）
+//   evoProposalIdTaken → state/simulate/SimStep.kt:evoProposalIdTaken （1463 提案 ID 唯一性只读口）
 //
 // 边界：本件不写任何判定、不重排阶段、不加减系数；simulate 只转发 892.advance，
 // 1347/1357/835/825 的调度都在 892 的 SimStep 里，门面不重复一遍。
@@ -444,4 +445,13 @@ internal object WorldModel {
      * 不消费、不写盘、不进八阶段、不改判定。
      */
     fun loopQueue(rootPath: String?): String = SimStep.loopQueueLine(rootPath)
+
+    /**
+     * evoProposalIdTaken 口（1463 · 776 提案 ID 唯一性）：只转发 SimStep.evoProposalIdTaken
+     * （state/simulate/SimStep.kt:evoProposalIdTaken → EvoProposalReadPort.taken →
+     * loop/evo/EvoGovernance.proposalIdTaken）。只读查该 ID 是否已入提案账（任何状态）；
+     * 不写盘、不进八阶段、不改任何状态；路径空或读盘失败 ⇒ false。
+     */
+    fun evoProposalIdTaken(rootPath: String?, proposalId: String): Boolean =
+        SimStep.evoProposalIdTaken(rootPath, proposalId)
 }

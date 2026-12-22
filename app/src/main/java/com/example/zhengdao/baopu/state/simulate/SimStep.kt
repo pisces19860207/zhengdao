@@ -1047,6 +1047,18 @@ internal object SimStep {
      */
     fun evoApprovalTxnLine(rootPath: String?): String = EvoApprovalReadPort.line(rootPath)
 
+    // ── 1463 提案 ID 唯一性：只读出口（不进八阶段、不落账、不写任何行）──────────
+
+    /**
+     * 第一千四百六十三批 · 776 提案 ID 唯一性的只读出口。
+     * 经中性口 [EvoProposalReadPort] 转发到 loop/evo/EvoGovernance.proposalIdTaken：
+     * 只读查该 ID 是否已入提案账（任何状态）；不写盘、不进八阶段、不改任何状态；
+     * 路径空或读盘失败 ⇒ false。门面 WorldModel.evoProposalIdTaken 只转发本出口
+     * （state/simulate/SimStep.kt:evoProposalIdTaken）。
+     */
+    fun evoProposalIdTaken(rootPath: String?, proposalId: String): Boolean =
+        EvoProposalReadPort.taken(rootPath, proposalId)
+
     // ── 899 成年人肢体冲突受伤谱：只读出口（不进八阶段、不落账）──────────────
 
     /**

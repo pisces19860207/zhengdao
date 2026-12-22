@@ -55,6 +55,9 @@ internal class EvoLedger(
         return map.values.toList()
     }
 
+    /** 1463：该提案 ID 是否已在提案账出现（任何状态）——submit 查重的唯一真相源。 */
+    fun hasProposal(proposalId: String): Boolean = proposals().any { it.id == proposalId }
+
     fun reviews(): List<EvoReviewRecord> = readLines(EvoFiles.REVIEWS).mapNotNull(::parseReview)
 
     fun approvals(): List<EvoApprovalRecord> = readLines(EvoFiles.APPROVALS).mapNotNull(::parseApproval)
