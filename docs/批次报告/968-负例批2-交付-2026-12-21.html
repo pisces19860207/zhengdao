@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>968 负例批2 交付</title><style>
+:root{--fg:#1a1a1a;--muted:#5b6470;--bg:#ffffff;--line:#e3e7ec;--accent:#0b63c5;
+--code-bg:#f5f7fa;--warn-bg:#fff8e6;--warn-line:#e6b445;--ok:#177245;--bad:#b3261e;}
+*{box-sizing:border-box}
+body{margin:0;padding:0;background:#eef1f5;color:var(--fg);
+font:15px/1.75 -apple-system,"Segoe UI","Noto Sans SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:1040px;margin:0 auto;background:var(--bg);padding:48px 56px 72px;
+box-shadow:0 1px 3px rgba(16,24,40,.08),0 12px 32px rgba(16,24,40,.06)}
+h1{font-size:27px;line-height:1.35;margin:0 0 18px;padding-bottom:14px;border-bottom:3px solid var(--accent)}
+h2{font-size:21px;margin:38px 0 14px;padding-left:11px;border-left:4px solid var(--accent)}
+h3{font-size:17px;margin:26px 0 10px;color:#243447}
+h4{font-size:15px;margin:20px 0 8px}
+p{margin:10px 0}
+hr{border:0;border-top:1px solid var(--line);margin:34px 0}
+a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(11,99,197,.3)}
+code{font-family:"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace;font-size:13px;
+background:var(--code-bg);border:1px solid var(--line);border-radius:4px;padding:1px 5px}
+pre{background:#0f1720;color:#dbe4ee;padding:16px 18px;border-radius:8px;overflow:auto;
+font-size:12.5px;line-height:1.6;margin:14px 0}
+pre code{background:none;border:0;padding:0;color:inherit;font-size:inherit}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:13.5px}
+th,td{border:1px solid var(--line);padding:8px 11px;text-align:left;vertical-align:top}
+th{background:#f2f5f9;font-weight:600;white-space:nowrap}
+tbody tr:nth-child(even){background:#fbfcfd}
+blockquote{margin:16px 0;padding:12px 16px;background:var(--warn-bg);
+border-left:4px solid var(--warn-line);border-radius:0 6px 6px 0}
+blockquote p{margin:6px 0}
+ul,ol{margin:10px 0;padding-left:26px}
+li{margin:5px 0}
+del{color:var(--muted)}
+.meta{color:var(--muted);font-size:13.5px}
+@media print{body{background:#fff}.wrap{box-shadow:none;max-width:none;padding:0}}
+</style></head><body><div class="wrap"><p>DONE · test(968): 判定函数负例批次2——三函数4条夹具与逐条变异红（该红就红）</p>
+<h1>968 · 判定函数负例覆盖扩面 · 批次 2 · 交付报告（2026-12-21）</h1>
+<p>分支 <code>feat/neg-cov-batch2</code>｜树 <code>wt-968</code>｜基线 <code>origin/main</code> <code>96225861f</code>（2026-12-21 21:15）｜本地提交（未 push，交 DSH 验收）。</p>
+<p><strong>性质说明</strong>：本批全部落点在 <code>app/src/test/</code>（JVM 单测源集）＋仓内文档。<strong>生产源集零改动，不进 APK</strong>；作用是补齐 905 盘点 / 947 批次 1 之后余下的三座判定函数负例缺口，防止「撤红分支仍全绿」类漏测复发。</p>
+<h2>一、交付物</h2>
+<table><thead><tr><th>落点</th><th>内容</th></tr></thead><tbody><tr><td><code>app/src/test/java/com/example/zhengdao/baopu/checkred/CheckRed968Batch2Test.kt</code></td><td>4 条负例夹具：<code>SkillApplicability.assess</code> 1 · <code>Containment.judge</code> 2 · <code>SpecGuard.check</code> 1</td></tr><tr><td><code>docs/负例覆盖基线.md</code></td><td>追加「批次 2（968）」账：三函数盘点表（函数｜红分支数｜负例数｜批次 2｜变异读数）＋逐条变异读数＋V1–V3＋F1–F5＋门禁读数</td></tr><tr><td><code>docs/批次报告/968-负例批2-交付-2026-12-21.md</code></td><td>本报告</td></tr></tbody></table>
+<h2>二、夹具清单（断言精确到码＋原话，零 isEmpty 充负例）</h2>
+<table><thead><tr><th>#</th><th>夹具</th><th>函数 · 红分支</th><th>坏在哪一处</th><th>断言要点</th></tr></thead><tbody><tr><td>S01</td><td><code>S01_验收未过即使契约全满足也不得入选自动</code></td><td><code>SkillApplicability.assess</code> · <code>!acceptanceOk</code> 早退闸</td><td>契约三段齐且域名匹配（对照 MATCHED），但 <code>acceptanceOk=false</code></td><td>fit=UNMATCHED、<code>autoSelectable=false</code>、checks 0 条、默认话「验收未过：不自动选中，可手动点名跑」、自定义 note 原样透传、已读契约仍回带</td></tr><tr><td>C01</td><td><code>C01_开口位置不合必须判进不去</code></td><td><code>Containment.judge</code> · <code>OPENING_POSITION_CONFLICT</code></td><td>伏姿（只认前开口）配侧开口（对照前开口 FIT）</td><td>state=NOFIT、reasons 恰为 <code>[OPENING_POSITION_CONFLICT]</code>、text=「进不去：受限原因＝开口位置不合」</td></tr><tr><td>C02</td><td><code>C02_姿态合法性未证明不得说进得去</code></td><td><code>Containment.judge</code> · <code>LEGALITY_UNPROVEN</code></td><td>跪姿台账 LIMIT=UNPROVEN（其余全过、空间宽裕）</td><td>state=MARGINAL、reasons 恰为 <code>[LEGALITY_UNPROVEN]</code>、text=「勉强：受限原因＝姿态合法性未证明（限位）」、<code>audit.allPass=false</code></td></tr><tr><td>G01</td><td><code>G01_胸肌止点超域必须拒</code></td><td><code>SpecGuard.check</code> · <code>checkParts</code> 的 <code>pec_insertion</code> 守卫</td><td>默认 spec 不抛（对照）；<code>PartsSpec(pecInsertion = 99.0)</code> 超口径表 0.0..1.0</td><td>抛出 <code>IllegalArgumentException</code>，消息逐字＝「pec_insertion 超域 0.0..1.0，得 99.0」</td></tr></tbody></table>
+<h2>三、逐条变异读数（M1–M4：关分支 ⇒ 跑类 ⇒ 恰好 1 红 ⇒ 还原）</h2>
+<p>口径：临时改生产一行关掉该红分支 → <code>build-lock.ps1 -Run &#x27;:app:testDebugUnitTest --tests …CheckRed968Batch2Test&#x27;</code> → JUnit XML <code>tests=4 failures=1</code> 且失败者恰为本夹具 → <code>git checkout -- &lt;生产文件&gt;</code> → <code>git status</code> 对照。全程 E-210（变异在树上期间零并发 Gradle 任务）。</p>
+<table><thead><tr><th>变异</th><th>关掉哪一行</th><th>读数</th></tr></thead><tbody><tr><td>M1</td><td><code>SkillContract.kt</code> <code>if (!acceptanceOk)</code>（临时 <code>&amp;&amp; false</code>）</td><td>4 跑 1 红（S01：<code>expected:&lt;UNMATCHED&gt; but was:&lt;MATCHED&gt;</code>），其余 3 绿；还原</td></tr><tr><td>M2</td><td><code>Containment.kt</code> <code>if (space.opening !in demand.openings) out += OPENING_POSITION_CONFLICT</code>（注释掉）</td><td>4 跑 1 红（C01：<code>expected:&lt;NOFIT&gt; but was:&lt;FIT&gt;</code>），其余 3 绿；还原</td></tr><tr><td>M3</td><td><code>Containment.kt</code> <code>AuditState.UNPROVEN -&gt; out += LEGALITY_UNPROVEN</code>（改 <code>Unit</code>）</td><td>4 跑 1 红（C02：<code>IllegalArgumentException: 655 未判过四项 ⇒ 不许说进得去</code>——软原因抹掉后落到构造器防线），其余 3 绿；还原</td></tr><tr><td>M4</td><td><code>SpecGuard.kt</code> 摘掉 <code>p.pecInsertion to props.part(&quot;pec_insertion&quot;)</code></td><td>4 跑 1 红（G01：<code>expected java.lang.IllegalArgumentException to be thrown, but nothing was thrown</code>），其余 3 绿；还原</td></tr></tbody></table>
+<p>四次全部还原，生产树零残留；V3（改生产逻辑 ⇒ 红）即由这四次构成。</p>
+<h2>四、V1/V2/V3 演练与 F1–F5 自检</h2>
+<ul><li><strong>V1 删负例</strong>：按函数计数常态 <code>S=1 C=2 G=1</code>；内存副本删 S01 后 <code>S=0 C=2 G=1</code> ⇒ F1 判红（<code>SkillApplicability.assess</code> 零负例）；真文件未动。</li><li><strong>V2 不做变异</strong>：基线 §七 两表逐行核对——未填读数态＝红；4 条夹具均带 M1–M4 读数后复核＝0 ⇒ 绿。</li><li><strong>V3 改生产逻辑</strong>：M1–M4 四次全红（每次恰好本夹具 1 红、其余 3 绿），全部还原。</li></ul>
+<table><thead><tr><th>门禁</th><th>读数</th></tr></thead><tbody><tr><td>F1 某函数零负例 ⇒ RED</td><td>V1 实证红；常态 <code>S=1 C=2 G=1</code> 全非零 ⇒ 绿</td></tr><tr><td>F2 没变异 ⇒ RED</td><td>V2 实证读数缺位即红态；逐条带读数 ⇒ 绿</td></tr><tr><td>F3 <code>assertTrue(x.isEmpty())</code> 充负例 ⇒ RED</td><td>夹具文件 `grep isEmpty</td><td>empty()` 仅 1 处＝第 6 行注释原文；代码零 isEmpty 断言 ⇒ 绿</td></tr><tr><td>F4 改生产 ⇒ RED</td><td>生产源集零改动；diff 仅 test 新夹具＋两份文档 ⇒ 绿</td></tr><tr><td>F5 三函数各 ≥1 条且逐条变异红 ⇒ GREEN</td><td><strong>达成</strong>：终局清树 run <code>tests=4 failures=0 errors=0</code>，<code>detektWall</code> PASS（188 ≤ 189）</td></tr></tbody></table>
+<h2>五、边界核验</h2>
+<ul><li><strong>禁区</strong>：<code>CheckRed947Batch1Test.kt</code>、<code>CheckRed905Test.kt</code> 一字未动；947 批次 1 未合并。</li><li><strong>M4 只改 test 源集</strong>：生产 <code>src/main</code> 零改动；M1–M4 全部还原。</li><li><strong>不追求每红分支一条</strong>：三函数各补 1/2/1 条；<code>Containment.heightReason</code> 的 <code>HEIGHT_SHORT</code> 臂在当前 <code>StanceTable</code> 下不可达（伏姿唯一 <code>BendAllowance.NONE</code>，但其高度需求已是最小档 SMALL，差不出正档差），按边界不改生产，仅记于基线账。</li><li><strong>不可注入登记</strong>：无——三函数均可注入（<code>assess</code> 吃 body 文本、<code>judge</code> 吃档/台账值对象、<code>SpecGuard.check</code> 吃 props/table 参数）。</li><li><strong>WorldModel / SimStep</strong>：三函数当前不在 <code>WorldModel.kt</code>／<code>SimStep.kt</code> 调用链（grep 0 命中）；本单 M4 禁止改生产，故未新增接线（非本批范围）。</li><li>未新增工具；变异为行级临时编辑＋git 还原。</li></ul>
+<h2>六、门禁读数（2026-12-21）</h2>
+<ul><li><strong>detekt ≤189</strong>：<code>:app:detektWall</code> PASS，<code>detekt-wall.xml</code> 实测 <strong>188 条 CyclomaticComplexMethod</strong>（≤189；本批只动 test 源集）。</li><li><strong>水位 ≤315</strong>：<code>python tools/check-test-temp.py</code> PASS——测试自建临时目录 <strong>0 个 ≤ 315</strong>（范围化 run 不产沙盒；基线 295 未动）。</li><li><strong>单测</strong>：范围化口径——本夹具类终局 <code>tests=4 failures=0 errors=0</code>（2026-12-21 22:08）；全量 <code>testDebugUnitTest</code> 未跑（如实注明，验收侧可全量复跑）。</li><li><strong>lint（0/0）</strong>：<strong>未取得读数（如实标未验）</strong>——<code>:app:lintDebug</code> 于 22:11 启动，在 <code>:app:lintAnalyzeDebugUnitTest</code> 停更（日志 22:17:35 后 32 分钟无进展；主机上有 wt-1438 全量构建并发争用，free 约 1.5GB），已停止并 <code>build-lock -Release -Slot 1</code> 释放槽位，未产出 0/0 读数。本批只改 test 源集、生产零改动，生产 lint 面不变；与 947 批次 1「未跑 lint」同口径。空闲时验收侧可重跑：<code>:app:lintDebug</code>。</li><li><strong>F4 终态 diff</strong>：生产源集零改动；本批改动仅 <code>app/src/test/java/com/example/zhengdao/baopu/checkred/CheckRed968Batch2Test.kt</code>、<code>docs/负例覆盖基线.md</code>、<code>docs/批次报告/968-负例批2-交付-2026-12-21.md</code>。</li></ul></div></body></html>
