@@ -308,6 +308,13 @@ internal object WorldModel {
     fun spatialPose(probe: SpatialPoseProbe): SpatialPoseReading = SimStep.spatialPoseVerdict(probe)
 
     /**
+     * spatialPoseSource 口（1452 · 1428 默认场景源的空间探针给源）：只转发
+     * SimStep.spatialPoseSourceLine（state/simulate/SimStep.kt → SceneSpatialPoseSource.line）。
+     * 只读回显一行：真源在场给出处/帧数，缺则 absent；不进八阶段、不写状态、不改 1428 判定。
+     */
+    fun spatialPoseSource(): String = SimStep.spatialPoseSourceLine()
+
+    /**
      * userValues 口（1430 · 931 用户画像真源）：只转发 SimStep.userValuesLine
      * （state/simulate/SimStep.kt:userValuesLine → userprofile 包中性只读口 → 真源）。
      * 八轴画像只从用户实际表达（自述／回话）取，缺轴 ⇒ absent 行（不造默认档、不借 persona／280）。

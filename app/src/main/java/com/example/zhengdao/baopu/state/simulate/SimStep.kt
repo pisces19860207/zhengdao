@@ -910,6 +910,13 @@ internal object SimStep {
     fun spatialPoseVerdict(probe: SpatialPoseProbe): SpatialPoseReading =
         SpatialQueryWiring.poseVerdict(probe)
 
+    /**
+     * 1452 · 默认场景源的空间探针给源只读出口：转发 SceneSpatialPoseSource.line。
+     * 只读一行、不进八阶段、不落账；门面 WorldModel.spatialPoseSource 读的就是它。
+     */
+    fun spatialPoseSourceLine(): String =
+        com.example.zhengdao.baopu.worldmodel.SceneSpatialPoseSource.line()
+
     // ── 1430 用户画像真源：只读出口（不进八阶段、不落账）────────────────────
 
     /**

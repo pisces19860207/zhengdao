@@ -49,7 +49,10 @@ internal object WorldSimSceneSource {
      */
     fun scene(): WorldSimRuntime.SceneInput? {
         val physio = truePhysio() ?: return null
-        val beat = SimBeat(surface = SurfaceTick(physiology = physio.inputs))
+        val beat = SimBeat(
+            surface = SurfaceTick(physiology = physio.inputs),
+            pose = SceneSpatialPoseSource.poseForScene(),
+        )
         return WorldSimRuntime.SceneInput(
             initial = SceneState.start(),
             beats = listOf(beat),
@@ -64,7 +67,10 @@ internal object WorldSimSceneSource {
      */
     fun sceneFrom(initial: SceneState): WorldSimRuntime.SceneInput? {
         val physio = truePhysio() ?: return null
-        val beat = SimBeat(surface = SurfaceTick(physiology = physio.inputs))
+        val beat = SimBeat(
+            surface = SurfaceTick(physiology = physio.inputs),
+            pose = SceneSpatialPoseSource.poseForScene(),
+        )
         return WorldSimRuntime.SceneInput(
             initial = initial,
             beats = listOf(beat),

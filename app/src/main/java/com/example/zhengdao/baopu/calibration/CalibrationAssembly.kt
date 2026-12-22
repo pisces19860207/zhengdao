@@ -29,6 +29,8 @@ import com.example.zhengdao.baopu.state.readback.BodyReadback
 import com.example.zhengdao.baopu.state.workscope.WorkScopeIndex
 import com.example.zhengdao.baopu.state.workscope.WorkScopeStore
 import com.example.zhengdao.baopu.state.readback.ReadbackLines
+import com.example.zhengdao.baopu.worldmodel.SceneSpatialPoseReading
+import com.example.zhengdao.baopu.worldmodel.SceneSpatialPoseSource
 import java.io.File
 import java.util.Locale
 import org.json.JSONObject
@@ -176,6 +178,10 @@ internal object CalibrationAssembly {
         //      · 缺卡/缺档/越界/无出处一律 null ⇒ 消费者原样留「未接入」，绝不拿 BASELINE 顶上。
         //    只接这一根既有缝：658 求解器与 722 状态行格式一个字未动。
         CalibrationPhysiology.sceneProvider = { physioScene() }
+        // 1452 · 空间姿态真源缝：卡同目录《空间姿态.json》→ SceneSpatialPoseReading → 1428 探针。
+        // 与 1369  Physiological 读数同一套管法（作用域闸 + 卡归属 + source/asOf 齐），缺档 ⇒ null
+        // ⇒ 默认场景源那一拍不写 pose 口、不造单位位姿（fail-closed 仍归 1428 poseVerdict）。
+        SceneSpatialPoseSource.install { spatialPoseReading() }
         CalibrationWiring.entryProvider = { zones -> entries(zones) }
         CalibrationWiring.notesObserver = { notes -> observe(notes) }
         // ③ FactsProvider：711 索引 / 719 事实片 / 723 变体的取数（只读原文，解析在 738 那侧复用）。
@@ -214,6 +220,13 @@ internal object CalibrationAssembly {
     private fun physioScene(): PhysioScene? =
         PhysioCardSource.scene(workspaceProvider?.invoke(), scopeSlug(), roleId())
 
+    /**
+     * 1452 · 空间姿态真源：卡同目录《空间姿态.json》→ SceneSpatialPoseReading。
+     * 现读、不缓存；缺卡/缺档/越界/无出处一律 null ⇒ 默认场景源那一拍不写 pose 口。
+     */
+    private fun spatialPoseReading(): SceneSpatialPoseReading? =
+        SpatialPoseCardSource.reading(workspaceProvider?.invoke(), scopeSlug(), roleId())
+
     /** 真源原文：文件不在/读不动 ⇒ 空串（解析端拿到空表，不编条目）。 */
     fun factsJson(name: String): String {
         val root = workspaceProvider?.invoke() ?: return ""
@@ -235,6 +248,7 @@ internal object CalibrationAssembly {
         roleProvider = { null }
         CalibrationPhysiology.sceneProvider = null
         CalibrationPhysiology.needProvider = null
+        SceneSpatialPoseSource.detach()
         ProportionRuntime.resetForTest()
         GenitalShapeRuntime.resetForTest()
         CalibrationGovernance.resetForTest()
