@@ -429,4 +429,12 @@ internal object WorldModel {
      * 没批过或账读不出 ⇒ 默认 1（行为不变）。不进八阶段、不写状态、不改四口门面语义。
      */
     fun conflictSurfaceMin(rootPath: String?): Int = SimStep.conflictSurfaceMin(rootPath)
+
+    /**
+     * loopQueue 口（1451 · 776 队列消费闭环）：只转发 SimStep.loopQueueLine
+     * （state/simulate/SimStep.kt:loopQueueLine → LoopQueueReadPort.line → loop/LoopQueueStatus.line）。
+     * 只读回显错题/缺口两队列生命周期计数（待处理/处理中/已解/驳回）；
+     * 不消费、不写盘、不进八阶段、不改判定。
+     */
+    fun loopQueue(rootPath: String?): String = SimStep.loopQueueLine(rootPath)
 }

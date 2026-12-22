@@ -21,6 +21,7 @@ internal object LoopWiring {
             RunLog.log(
                 "智能闭环：收工入账 事件+" + outcome.eventsAdded + " 冲突+" + outcome.conflictsAdded +
                     " 错题+" + outcome.wrongAdded + " 缺口+" + outcome.gapAdded +
+                    " 出队+" + (outcome.queueResolved + outcome.queueRejected) + " 重入+" + outcome.queueRequeued +
                     " 判态=" + outcome.verdict.cn + " 上浮=" + outcome.escalation.size,
             )
             outcome

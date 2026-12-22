@@ -32,6 +32,9 @@ internal data class SettleOutcome(
     val surfaced: Int,
     val escalation: List<EscalationThreshold>,
     val replaysAdded: Int = 0,
+    val queueResolved: Int = 0,
+    val queueRejected: Int = 0,
+    val queueRequeued: Int = 0,
 )
 
 /** 智能闭环段A 的全部生产动作都从这两个函数进出（收工入账 / 候选提议）。 */
@@ -78,9 +81,16 @@ internal object LoopService {
             }.getOrDefault(0)
         } else 0
         events += recordEscalation(ledger, reasons, unresolved.size, time)
+        // 1451：收工旁路消费两队列——已可收束的（补证/裁定）claim→出队，失败回待处理重入；不改主判定
+        val queueReport = runCatching { LoopQueueClose.consume(wsRoot, nowMs, decisions) }
+            .onFailure { runCatching { RunLog.log("智能队列：消费闭环失败（" + it.javaClass.simpleName + ": " + it.message + "）") } }
+            .getOrDefault(QueueConsumeReport())
         return SettleOutcome(
             sim.verdict, events, sim.conflictsAdded, sim.wrongAdded, sim.gapAdded, surfaced, reasons,
             if (replay) 1 else 0,
+            queueResolved = queueReport.resolved,
+            queueRejected = queueReport.rejected,
+            queueRequeued = queueReport.requeued,
         )
     }
 

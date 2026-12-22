@@ -79,8 +79,50 @@ internal class LoopLedger(private val wsRoot: File) {
 
     fun records(): List<LoopRecord> {
         val evs = proto.evidence().associateBy { it.id }
-        return proto.facts().filter { it.origin == "ledger" }.map { toLoopRecord(it, evs) }
+        return latestById(proto.facts().filter { it.origin == "ledger" }).map { toLoopRecord(it, evs) }
     }
+
+    /** 同一 id 只取事务时间最新的一版（补证追加新版本事实行后不重复计数）。 */
+    private fun latestById(facts: List<WorldFact>): List<WorldFact> {
+        val byId = LinkedHashMap<String, WorldFact>()
+        facts.forEach { f ->
+            val prev = byId[f.id]
+            if (prev == null || f.recordedAtMs >= prev.recordedAtMs) byId[f.id] = f
+        }
+        return byId.values.toList()
+    }
+
+    /**
+     * 第一千四百五十一批 · 用户补证：在原候选后追加证据（同 id 追加新版本事实行，最新版生效；
+     * 旧版本仍可供按事务时间回放）。状态 / 批准位 / 值一律不改（不改主判定）；证据必须可跳；
+     * 写失败返回 false（不抛）。
+     */
+    @Synchronized
+    fun amendEvidence(recordId: String, extra: List<Evidence>, nowMs: Long): Boolean {
+        if (recordId.isBlank() || extra.isEmpty() || nowMs < 0L) return false
+        if (extra.any { !LoopRefs.jumpable(it.locator()) }) return false
+        val existing = records().firstOrNull { it.id == recordId } ?: return false
+        val latestFact = proto.findFact(recordId) ?: return false
+        if (latestFact.origin != "ledger") return false
+        val added = ArrayList<Evidence>()
+        extra.forEach { ev ->
+            if (existing.evidence.none { same(it, ev) } && added.none { same(it, ev) }) added += ev
+        }
+        if (added.isEmpty()) return true
+        val updated = existing.copy(
+            evidence = existing.evidence + added,
+            time = BItemp(existing.time.validTimeMs, nowMs),
+        )
+        val base = existing.evidence.size
+        val evsOk = added.withIndex().all { (offset, ev) ->
+            proto.importEvidence(protoEvidenceOf(updated, ev, base + offset))
+        }
+        if (!evsOk) return false
+        return proto.importFact(toProtoFact(updated))
+    }
+
+    private fun same(a: Evidence, b: Evidence): Boolean =
+        a.kind == b.kind && a.ref == b.ref && a.line == b.line && a.digest == b.digest
 
     fun beliefs(): List<BeliefRecord> = readLines(LedgerFiles.BELIEFS).mapNotNull(::parseBelief)
 
@@ -205,8 +247,13 @@ internal class LoopLedger(private val wsRoot: File) {
     fun eventsAsOf(validMs: Long, txMs: Long): List<LoopEvent> =
         events().filter { it.time.validTimeMs <= validMs && it.time.transactionTimeMs <= txMs }
 
-    fun recordsAsOf(validMs: Long, txMs: Long): List<LoopRecord> =
-        records().filter { it.time.validTimeMs <= validMs && it.time.transactionTimeMs <= txMs }
+    fun recordsAsOf(validMs: Long, txMs: Long): List<LoopRecord> {
+        val evs = proto.evidence().associateBy { it.id }
+        val known = proto.facts().filter {
+            it.origin == "ledger" && it.validFromMs <= validMs && it.recordedAtMs <= txMs
+        }
+        return latestById(known).map { toLoopRecord(it, evs) }
+    }
 
     /**
      * 某 subject+predicate 在 (validMs, txMs) 这一刻的现行记录：

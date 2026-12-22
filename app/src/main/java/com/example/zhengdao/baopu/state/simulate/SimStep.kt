@@ -1062,5 +1062,15 @@ internal object SimStep {
      * 只做一次只读转发，不改变 [run] 的八段次序、不新增 stage、不写任何 SimLevel。
      */
     fun conflictSurfaceMin(rootPath: String?): Int = LoopParamReadPort.conflictSurfaceMin(rootPath)
+
+    // ── 1451 队列消费闭环：只读出口（不进八阶段、不消费、不落账）────────────────
+
+    /**
+     * 第一千四百五十一批 · 776 队列消费闭环的只读出口。
+     * 经中性口 [LoopQueueReadPort] 转发到 loop/LoopQueueStatus.line：
+     * 只读回显错题/缺口两队列生命周期计数（待处理/处理中/已解/驳回）；不消费、不写盘、不进八阶段。
+     * 门面 WorldModel.loopQueue 只转发本出口（state/simulate/SimStep.kt:loopQueueLine）。
+     */
+    fun loopQueueLine(rootPath: String?): String = LoopQueueReadPort.line(rootPath)
 }
 
