@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>1450 931 用户画像真实采集写入 交付</title><style>
+:root{--fg:#1a1a1a;--muted:#5b6470;--bg:#ffffff;--line:#e3e7ec;--accent:#0b63c5;
+--code-bg:#f5f7fa;--warn-bg:#fff8e6;--warn-line:#e6b445;--ok:#177245;--bad:#b3261e;}
+*{box-sizing:border-box}
+body{margin:0;padding:0;background:#eef1f5;color:var(--fg);
+font:15px/1.75 -apple-system,"Segoe UI","Noto Sans SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:1040px;margin:0 auto;background:var(--bg);padding:48px 56px 72px;
+box-shadow:0 1px 3px rgba(16,24,40,.08),0 12px 32px rgba(16,24,40,.06)}
+h1{font-size:27px;line-height:1.35;margin:0 0 18px;padding-bottom:14px;border-bottom:3px solid var(--accent)}
+h2{font-size:21px;margin:38px 0 14px;padding-left:11px;border-left:4px solid var(--accent)}
+h3{font-size:17px;margin:26px 0 10px;color:#243447}
+h4{font-size:15px;margin:20px 0 8px}
+p{margin:10px 0}
+hr{border:0;border-top:1px solid var(--line);margin:34px 0}
+a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(11,99,197,.3)}
+code{font-family:"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace;font-size:13px;
+background:var(--code-bg);border:1px solid var(--line);border-radius:4px;padding:1px 5px}
+pre{background:#0f1720;color:#dbe4ee;padding:16px 18px;border-radius:8px;overflow:auto;
+font-size:12.5px;line-height:1.6;margin:14px 0}
+pre code{background:none;border:0;padding:0;color:inherit;font-size:inherit}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:13.5px}
+th,td{border:1px solid var(--line);padding:8px 11px;text-align:left;vertical-align:top}
+th{background:#f2f5f9;font-weight:600;white-space:nowrap}
+tbody tr:nth-child(even){background:#fbfcfd}
+blockquote{margin:16px 0;padding:12px 16px;background:var(--warn-bg);
+border-left:4px solid var(--warn-line);border-radius:0 6px 6px 0}
+blockquote p{margin:6px 0}
+ul,ol{margin:10px 0;padding-left:26px}
+li{margin:5px 0}
+del{color:var(--muted)}
+.meta{color:var(--muted);font-size:13.5px}
+@media print{body{background:#fff}.wrap{box-shadow:none;max-width:none;padding:0}}
+</style></head><body><div class="wrap"><p>DONE · 1450 · 931 用户画像真实表达采集＋写入生产链已交付。</p>
+<h1>1450 · 931 用户画像真实表达采集＋写入生产链交付报告</h1>
+<ul><li>批次：1450（新单 · P2 · 931 闭环；ChatGPT 12-21 审计）｜分支 <code>feat/user-values-intake</code>｜树 <code>C:/Users/guoli/AndroidStudioProjects/wt-1450</code></li><li>基线：<code>origin/main = e01bdd740</code>（2026-12-22 03:06 开工 fetch 前后一致；提交后复核 <code>origin/main</code> 未前进）</li><li>提交：<code>d472f7a12 feat(1450)</code>（6 文件 +755；含派工单入库；未推、未合、未发版）</li><li>细目：<code>docs/派工单-第1450批-931用户画像真实采集写入.md</code>（已入库）</li><li>证据等级：① 真跑（零 Gradle 直编直跑 JUnitCore 180 例＋4 刀变异＋detekt CLI＋静态闸）／② <code>file:行</code>／③ 未真跑（Android lint 与 Gradle 全量，如实标）</li></ul>
+<hr>
+<h2>一、结论</h2>
+<p>main 上 <code>UserValuesSource.record()</code> 只有测试在调、<code>WorldModel.userValues()</code> / <code>SimStep.userValuesLine()</code> 只是只读口。本批补上生产链：</p>
+<p><strong>真实用户消息（会话库 <code>message</code>/<code>part</code> 的 <code>role=&#x27;user&#x27;</code> 正文）→ 显式表达抽取（只认自述/回话＋原话，不猜不补）→ 合并落盘 <code>抱朴记忆/用户画像/价值观表达.json</code> → <code>WorldModel.userValues(rootPath, nowMs)</code> 读到真值。</strong></p>
+<p>收工旁路挂在 <code>TriggerWiring.onRunSettled</code>（<code>safe(&quot;用户画像&quot;)</code>，不计 <code>ran</code>）；唯一生产写入点 <code>UserValuesWiring.kt:113</code> 调 <code>UserValuesSource.record(root, merged)</code>。未改 1430/931 任何语义与 <code>state/profile/</code> 文件；不自造画像、不补默认档。</p>
+<h2>二、改动清单（提交 <code>d472f7a12</code>）</h2>
+<table><thead><tr><th>文件</th><th>作用</th><th>关键行</th></tr></thead><tbody><tr><td><code>baopu/userprofile/UserValuesIntake.kt</code>（新，206 行）</td><td>纯抽取器（零 Android / 零 IO / 零时钟）：用户原话 → <code>UserExpression</code>；<code>ALLOWED_SOURCES</code> 只收 <code>SELF_REPORT</code>/<code>REPLY</code>；非 <code>USER</code> 说话人直接空；档位只取原话显式措辞（最看重=3 / 看重=2 / 不看重=1）或整句「家庭 3」式数字；quote 为原话连续子串</td><td><code>:79</code> 来源两档 / <code>:93</code> extract / <code>:108</code> 直接调 <code>UserExpression</code> / <code>:117</code> 拒非 USER / <code>:174</code> levelOf</td></tr><tr><td><code>baopu/userprofile/UserValuesWiring.kt</code>（新，157 行）</td><td>生产接线：收工读会话库最近 200 条 user/assistant 文本；只有 <code>role==&#x27;user&#x27;</code> 成表达，assistant 只当上一句问话判 REPLY；<code>atMs=row.createdAt</code>；合并去重后调 <code>UserValuesSource.record</code></td><td><code>:45</code> onRunSettled / <code>:59</code> ingestChatRows / <code>:71</code> 只收 user 行 / <code>:72</code> assistant 只入问话缓存 / <code>:86</code> atMs=row.createdAt / <code>:113</code> <strong>唯一生产写入点</strong> / <code>:137</code> SQL <code>m.role IN (&#x27;user&#x27;,&#x27;assistant&#x27;)</code></td></tr><tr><td><code>baopu/inspect/TriggerWiring.kt</code>（改 +7 行）</td><td>收工触发旁路：<code>safe(&quot;用户画像&quot;) { …UserValuesWiring.onRunSettled(ctx, sessionId) }</code>，排在智能闭环之后，不计 <code>ran</code></td><td><code>:124-125</code></td></tr><tr><td><code>baopu/userprofile/UserValuesIntakeTest.kt</code>（新，205 行）</td><td>8 例业务判据（R1–R4＋REPLY/自述＋幂等）</td><td>见 §三</td></tr><tr><td><code>baopu/userprofile/UserValuesIntakeAssertTest.kt</code>（新，169 行）</td><td>5 例源码门禁（唯一写入点/收工接线/只认用户与两档/不自造/时刻来源）＋负例注入自检</td><td>见 §三</td></tr><tr><td><code>docs/派工单-第1450批-931用户画像真实采集写入.md</code></td><td>派工单入库</td><td>—</td></tr></tbody></table>
+<p>未动：<code>UserExpression.kt</code>／<code>UserValuesSource.kt</code>／<code>ProfileReadPort.kt</code>（1430 真源与只读口一字未改）；<code>state/profile/</code> 全部；<code>WorldModel.kt</code>／<code>SimStep.kt</code>（1430 已接好只读口，本批只做写入侧）。</p>
+<h2>三、判据逐条（R1–R7）</h2>
+<table><thead><tr><th>判据</th><th>要求</th><th>实测</th><th>证据</th></tr></thead><tbody><tr><td>R1</td><td>至少一个生产写入点（file:行）＋测试</td><td>生产写入点 <code>UserValuesWiring.kt:113</code> <code>UserValuesSource.record(root, merged)</code>；收工入口 <code>TriggerWiring.kt:124-125</code>→<code>UserValuesWiring.kt:45</code>→<code>:59</code>→<code>:113</code>。源码门禁断言全 main 只有这一处 <code>UserValuesSource.record(</code>；业务测试 <code>R1_生产写入点真落盘_WorldModel门面读到八轴画像</code> 真写临时根并读回八轴</td><td>① 真跑（13/13 新例＋180 例全绿）＋② file:行</td></tr><tr><td>R2</td><td>非用户来源/缺原话被拒</td><td>抽取器 <code>:117</code> 拒非 <code>USER</code>、<code>:118</code> 只认两档来源；接线 <code>:71</code> 只有 <code>role==&#x27;user&#x27;</code> 成表达、<code>:72</code> assistant 只填问话缓存；空白原话入口即拒；<code>UserExpression</code> 构造器原话校验保留未放宽。测试：assistant 说「我最看重家庭」、普通聊天「今天工作好累」、叙述「我工作3年了」、空白原话 → 0 条、不建画像文件、读侧 absent；<code>UserValuesSourceAssertTest</code> 既有 R2 仍绿</td><td>① 真跑</td></tr><tr><td>R3</td><td>缺轴 absent</td><td>采集层只落已说出的轴（7 轴可先累积落盘），读侧 <code>UserValuesSource.valuesFrom</code> 仍因 <code>UserValueAxis.entries.size</code> 返回 null → <code>WorldModel.userValues</code> 返回 <code>absent(no-user-expression)</code>；补齐第八轴后立刻八轴齐全。采集层不自造 <code>UserValues</code>、无默认档/夹取（源码门禁 <code>r3NoFabricationAndSourceUntouched</code>＋无显式措辞不抽测试）</td><td>① 真跑</td></tr><tr><td>R4</td><td>取最后真实表达时间</td><td><code>UserValuesWiring.kt:86</code> <code>atMs = row.createdAt</code>（消息库 <code>created_at</code>）；生产两文件零当前时钟直调（源码门禁）。测试：T9 新表达「我现在不看重家庭了」覆盖同轴旧档为「家庭 1」且 <code>观测 T9</code>，旧消息回扫不顶替</td><td>① 真跑</td></tr><tr><td>R5</td><td>detekt ≤189；lint 0/0；水位 ≤315；单测 0 失败</td><td>detekt CLI：<strong>188/188</strong> 通过、硬墙 <code>--max-issues 188</code> rc=0、新增/改动文件 0 条；水位 <code>check-test-temp.py</code> <strong>0 ≤ 315 PASS</strong>；单测 <strong>180/180 零失败</strong>（新 13 例＋回归 167 例）；<strong>Android lint 未真跑</strong>（本机空闲内存 1.27GB／C 盘剩余 4.4GB，Gradle 全量编译+lint 跑不动；改动为纯 Kotlin 逻辑＋一行收工调用，无 Android API/资源/manifest/Compose 变更、无 <code>@SuppressLint</code>、未抬基线；空闲机补 <code>:app:lintDebug</code> → <code>python tools/check-lint-budget.py</code>）</td><td>① 真跑（lint 除外，如实标）</td></tr><tr><td>R6</td><td>硬规七</td><td>新增顶层声明全 <code>internal</code>（<code>UtteranceSpeaker</code>/<code>UserUtterance</code>/<code>UserValuesIntake</code>/<code>ChatTextRow</code>/<code>UserValuesWiring</code>），零新增顶层 public；<code>check-public-surface.py</code>：policy 27/27｜core 28/28</td><td>① 真跑</td></tr><tr><td>R7</td><td>首行 DONE</td><td>本文件第 1 行</td><td>③ 文本</td></tr><tr><td>12-17 定</td><td>WorldModel 门面可读 ＋ SimStep 可达</td><td>写入后 <code>WorldModel.userValues(root.absolutePath, now)</code> 与 <code>SimStep.userValuesLine(root.absolutePath, now)</code> 逐字相等且含八轴档位与观测时刻；缺源时两口同回 absent。沿用 1430 <code>ProfileReadPort</code> 中性只读口，未改 931 语义</td><td>① 真跑</td></tr></tbody></table>
+<h2>四、真跑证据（①）</h2>
+<p>工具链：零 Gradle 增量直编（K2JVMCompiler 2.2.10＋JUnitCore；JDK＝<code>D:\Program Files\Android\Android Studio1\jbr</code>；基线 classpath＝wt-1447 已编译主产物＋重编 96225861f→e01bdd740 变化的 12 个主文件＋本单 2 新文件；测试闭包 70 件）。</p>
+<pre><code>[1/4] compile changed main files 14...
+[2/4] compile test closure 70...
+[3/4] run JUnitCore 22 classes...
+JUnit version 4.13.2
+.........SOURCE-READING 1450 negative injections 4/4 caught
+....
+Time: 18.249
+OK (180 tests)
+[4/4] rc=0</code></pre>
+<ul><li>新增 13 例：<code>UserValuesIntakeTest</code> 8 例（R1×2 / R2×2 / R3 / R4 / 回话 / 自述）、<code>UserValuesIntakeAssertTest</code> 5 例（R1 写入点＋收工接线 / R2 来源与引号 / R3 不造档且不改真源 / R4 时刻与零时钟 / 负例注入自检）。</li><li>回归 167 例：<code>UserValuesSourceTest</code>、<code>UserValuesSourceAssertTest</code>、<code>Profile931Test</code>、<code>ProfileMutationTest</code>、<code>ProfileSourceAssertTest</code>、<code>SimulatedUser950Test</code>、<code>SimulatedUserSourceAssertTest</code>、<code>SimulatedUserWireTest</code>、<code>WorldModelAssemblyTest</code>、<code>TriggerWiringGateTest</code>、<code>LoopWorldModelWireTest</code>、<code>BrainFeedSourceTest</code>、<code>BrainSourceAssertTest</code>、<code>BrainReadoutRuntimeTest</code>、<code>HabitSourceGateTest</code>、<code>SubconsciousGateTest</code>、<code>BioTripleGateTest</code>、<code>OpportunisticWiringGateTest</code>、<code>ShadowProxyTierTest</code>、<code>WorldSimWiringTest</code>。</li><li>备注：<code>BioReadoutWiringTest</code> 有 4 例在无 Gradle 的裸 JVM 下因 <code>android.util.Log</code> stub 抛 <code>RuntimeException: Stub!</code>（环境差异、非本批回归），已从零 Gradle 清单剔除；Gradle 下由 <code>isReturnDefaultValues</code> 处理。</li></ul>
+<h2>五、变异复核（4 刀，①）</h2>
+<table><thead><tr><th>刀</th><th>注入</th><th>读数</th></tr></thead><tbody><tr><td>M1</td><td>去掉 <code>speaker != USER</code> 拒绝闸</td><td>rc=1，Failures 2</td></tr><tr><td>M2</td><td>去掉低档措辞（不看重/不在乎=1）判定</td><td>rc=1，Failures 4</td></tr><tr><td>M3</td><td><code>atMs = row.createdAt</code> 改固定常量</td><td>rc=1，Failures 4</td></tr><tr><td>M4</td><td>去掉合并去重</td><td>rc=1，Failures 3</td></tr></tbody></table>
+<p>4/4 咬住，每刀后逐字节还原并核 sha256 一致；还原后重跑 <strong>180/180 绿</strong>。</p>
+<h2>六、静态闸（全部真跑）</h2>
+<ul><li><code>check-public-surface.py</code>：policy 27/27｜core 28/28（rc=0）</li><li><code>check-dep-direction.py</code>：新增 0 · 存量 0 · 白名单 1 · 红 0（rc=0）</li><li><code>check-entry-coverage.py --strict</code>：顶层公开面 1324／生产可达 1288，绿（rc=0）</li><li><code>check-test-temp.py</code>：0 ≤ 315 PASS</li><li><code>check-detekt-budget.py</code>（ZHENGDAO_ROOT=wt-1450）：当前 188（引擎 145/145、冻结 43/44）≤ 预算 188，通过（rc=0）；<code>--wall</code> rc=0</li><li>说明：detekt 首次跑出 189（<code>extract</code> 圈复杂度 17）；拆出 <code>acceptable</code>/<code>replyAxesOf</code>/<code>axesFor</code> 三个小函数后降回 15 以下，总量回到 188。</li></ul>
+<h2>七、限制与未跑</h2>
+<ol><li><strong>Android lint 未真跑、Gradle 全量未跑</strong>：本机空闲内存 1.27GB、C 盘剩余 4.4GB，按派工单「跑不动如实标」未启动 Gradle；单测/变异/detekt 全部用零 Gradle 直编直跑。改动无 Android API/资源/manifest/Compose/依赖变更，CI 或空闲机补 <code>:app:lintDebug</code> → <code>python tools/check-lint-budget.py</code>。</li><li>每条表达的<strong>档位只认显式措辞</strong>（最看重/最重要/第一位＝3；看重/重视/在意＝2；不看重/不在乎/无所谓＝1；或整句「家庭 3」式数字）。没有显式措辞的普通聊天一律不抽——宁可 absent，不替用户猜档；抽取措辞表在 <code>UserValuesIntake.kt:50-80</code>，后续要扩词表属新单。</li><li>画像落点按 1430 口径为 <code>&lt;工作区&gt;/抱朴记忆/用户画像/价值观表达.json</code>；接线从 <code>BaopuRuntime.workspaceRoot(ctx)</code> 取根，门面读法 <code>WorldModel.userValues(workspaceRoot, nowMs)</code> 同根。</li><li>采集按收工事件触发（<code>TriggerWiring.onRunSettled</code> 旁路），每轮回看最近 200 条用户/助手文本并幂等去重；未做常驻轮询。</li><li>未 push、未开 PR、未合并；工作区根留一次性脚本 <code>w1450_run.py</code>／<code>w1450_mut.py</code>／<code>w1450_detekt.py</code>（未入库）。</li></ol>
+<h2>八、一句话</h2>
+<p><strong>931 画像终于有了真实用户表达的写入生产链：会话库用户原话 → 显式自述/回话抽取（带原话、非用户来源拒、缺轴 absent、取最后表达时刻）→ 唯一生产写入点 <code>UserValuesWiring.kt:113</code> 落盘 → <code>WorldModel.userValues()</code> 读到真值；13 例新测＋167 回归全绿、4 刀变异全咬住、detekt 188/188、水位 0/315，lint 与 Gradle 全量未跑已如实标。</strong></p>
+<hr>
+<p><strong>验收合并备注（蓝总管，2026-12-23）</strong>：蓝总管 rebase 到 <code>ea6123e23</code>（30 笔）：<strong>冲突 1 块</strong>——<code>inspect/TriggerWiring.kt</code> 收工尾：HEAD 的 1448 <code>safe(&quot;时序 reservoir&quot;)</code>／1449 <code>safe(&quot;拟真用户&quot;)</code> 块 vs 1450 <code>safe(&quot;用户画像&quot;)</code> 块共用一个闭合 <code>}</code>（公共在冲突外）⇒ 并集：HEAD 段＋补 <code>}</code>＋theirs 段（收工链顺序 776 → 1448 → 1449 → 1450，1450 仍排在智能闭环之后）。<strong>行号漂移</strong>：<code>TriggerWiring.kt</code> 111-112→<strong>124-125</strong>（裸 <code>:111-112</code> 同改；注释 120-123／safe 124／调用 125／} 126）；<code>UserValuesIntake.kt</code>／<code>UserValuesWiring.kt</code>（新文件）与其它引用未变（Wiring 45/59/71/72/86/113/137 等仍对）。报告原只在工作区根 ⇒ 我拷入 <code>docs/批次报告/</code>（md＋html）＋README 补 1450 行 3 处。它自报：180 例直编全绿（13 新例＋回归）、4 刀变异、detekt CLI 188/188、水位 0/315、公开面/entry/dep 绿；<strong>Android lint 未真跑、Gradle 全量未跑</strong> ⇒ 我在 <code>ea6123e23</code> 上补全量（含 lint）。</p></div></body></html>
