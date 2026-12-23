@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>1467 1441 预测编码生产接线 交付</title><style>
+:root{--fg:#1a1a1a;--muted:#5b6470;--bg:#ffffff;--line:#e3e7ec;--accent:#0b63c5;
+--code-bg:#f5f7fa;--warn-bg:#fff8e6;--warn-line:#e6b445;--ok:#177245;--bad:#b3261e;}
+*{box-sizing:border-box}
+body{margin:0;padding:0;background:#eef1f5;color:var(--fg);
+font:15px/1.75 -apple-system,"Segoe UI","Noto Sans SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:1040px;margin:0 auto;background:var(--bg);padding:48px 56px 72px;
+box-shadow:0 1px 3px rgba(16,24,40,.08),0 12px 32px rgba(16,24,40,.06)}
+h1{font-size:27px;line-height:1.35;margin:0 0 18px;padding-bottom:14px;border-bottom:3px solid var(--accent)}
+h2{font-size:21px;margin:38px 0 14px;padding-left:11px;border-left:4px solid var(--accent)}
+h3{font-size:17px;margin:26px 0 10px;color:#243447}
+h4{font-size:15px;margin:20px 0 8px}
+p{margin:10px 0}
+hr{border:0;border-top:1px solid var(--line);margin:34px 0}
+a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(11,99,197,.3)}
+code{font-family:"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace;font-size:13px;
+background:var(--code-bg);border:1px solid var(--line);border-radius:4px;padding:1px 5px}
+pre{background:#0f1720;color:#dbe4ee;padding:16px 18px;border-radius:8px;overflow:auto;
+font-size:12.5px;line-height:1.6;margin:14px 0}
+pre code{background:none;border:0;padding:0;color:inherit;font-size:inherit}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:13.5px}
+th,td{border:1px solid var(--line);padding:8px 11px;text-align:left;vertical-align:top}
+th{background:#f2f5f9;font-weight:600;white-space:nowrap}
+tbody tr:nth-child(even){background:#fbfcfd}
+blockquote{margin:16px 0;padding:12px 16px;background:var(--warn-bg);
+border-left:4px solid var(--warn-line);border-radius:0 6px 6px 0}
+blockquote p{margin:6px 0}
+ul,ol{margin:10px 0;padding-left:26px}
+li{margin:5px 0}
+del{color:var(--muted)}
+.meta{color:var(--muted);font-size:13.5px}
+@media print{body{background:#fff}.wrap{box-shadow:none;max-width:none;padding:0}}
+</style></head><body><div class="wrap"><p>DONE · 1467 · 1441 预测编码生产接线——真实上一拍/下一拍入环＋预测账 JSONL 持久化＋PredictiveLevel 档域/重复维校验；分支 <code>feat/predictive-prod-wiring</code>｜树 <code>wt-1467</code>｜基线 <code>origin/main 09d1873f6</code>（2026-12-23 00:12 开工 fetch 后取最新）；<strong>未推、未合并、未发版</strong>，交 DSH 验收。</p>
+<h2>证据等级</h2>
+<ul><li>① 真跑（云主机直编＋本机 Windows Gradle 9.6.0 离线）：云主机零 Gradle 直编（K2JVMCompiler 2.2.10）生产定向 573 文件 0 error；<strong>本机 Windows <code>gradlew.bat --offline :app:testDebugUnitTest --tests &quot;com.example.zhengdao.baopu.predictive.*&quot;</code> BUILD SUCCESSFUL（28m18s，74 tasks）</strong>，XML 实测 5 套件 <strong>44/44 零失败 0 error 0 skip</strong>（<code>PredictiveCodingTest</code> 13、<code>PredictiveReporterTest</code> 6、<code>PredictiveWireTest</code> 5、<code>PredictiveSourceAssertTest</code> 11＝1441 既有 35 例；<code>PredictiveProdWiringTest</code> 9）；<code>SimSourceAssertTest</code> 12/12（云主机直编）；<strong>本机 Windows <code>gradlew.bat --offline :app:lintDebug</code> BUILD SUCCESSFUL（23m01s）</strong>，<code>check-lint-budget.py</code>：<code>total=0 errors=0 warnings=0 infos=0</code>（另 2 条网络/版本类不计预算）、无压制、基线未抬高、<strong>未超基线 0/0</strong> rc=0；detekt CLI 1.23.8 全量 <code>app/src/main/java</code> <strong>188/188</strong>（CyclomaticComplexMethod 188，LongMethod 176 仅提示），硬墙 <code>--max-issues 188</code> rc=0；<code>check-public-surface</code> 27/27·28/28；<code>check-dep-direction</code> 新增 0／红 0；<code>check-test-temp</code> 0 ≤ 315。</li><li>② <code>文件:行</code>：见下表。</li><li>③ 未跑（如实标）：Gradle 全量单测未跑（仅定向 <code>com.example.zhengdao.baopu.predictive.*</code>）；真机安装未跑。云主机直编用了 6 个构建期 stub（RunLog / MemoryLayout / 四个只读端口的直编替身，仅在 <code>/home/user/zd-1467-build/stubs</code>，<strong>未入仓</strong>），生产文件本身按仓内真源 import；本机 Windows Gradle 验证未使用任何 stub（真源编测全绿）。</li></ul>
+<h2>判据对照</h2>
+<table><thead><tr><th>#</th><th>判据</th><th>结果</th><th>实现位置与证据</th></tr></thead><tbody><tr><td>R1</td><td>生产调用点（file:行＋测试）</td><td>PASS</td><td>生产唯一推演调用点 <code>WorldSimRuntime.kt:140</code> 在 <code>WorldModel.simulate(...)</code>（<code>:135</code>）之后真调 <code>PredictiveWiring.onSimRun(input.initial, run)</code>；初始化装配唯一处 <code>BaopuRuntime.kt:1498</code> <code>PredictiveWiring.install(root={workspaceRoot(appCtx)}, now={System.currentTimeMillis()}, sink={RunLog.log(it)})</code>；环体 <code>inspect/PredictiveWiring.kt:61 onSimRun</code>。测试 <code>PredictiveProdWiringTest.kt:78</code> 断言两处源码调用＋调用次序；<code>:94</code> 经 <code>WorldSimRuntime.lines()</code> 端到端真跑（<code>SIM-OK</code>）并抓到 <code>[预测编码] … 高惊异</code>。</td></tr><tr><td>R2</td><td>真实上一拍/下一拍＋预测账持久化（file:行＋测试）</td><td>PASS</td><td><code>PredictiveWiring.kt:61 onSimRun</code>：<code>prev = initial.levels</code>（有则用上一拍真实已给档，空则接上一轮真实终态 <code>lastLevels</code>）→ 逐拍 <code>actual = mergeLevels(prev, step.wrote)</code>（本拍实测档）→ <code>SimStep.predictiveObserve(beat, prev, actual, sink)</code> → <code>PredictiveHistoryLedger.append</code>（<code>PredictiveHistoryLedger.kt:24</code>）落 <code>&lt;工作区&gt;/记忆/智能闭环/预测账.jsonl</code>，字段五样齐：<code>id / predicted / actual / delta / at</code>（<code>预测</code>/<code>实际</code>/<code>偏差</code>/<code>时间</code>），行同带 <code>beat/tier</code>；读回 <code>all()</code>（<code>:50</code>）坏行/越界/重复/UNKNOWN 跳过。世界模型门面：<code>WorldModel.kt:261 predictiveCoding()</code>、<code>:269 predictiveHistory()</code> → <code>SimStep.kt:779/786</code> → <code>PredictiveHistory.kt:43 PredictiveHistoryReadPort.line()</code>。测试 <code>PredictiveProdWiringTest.kt:94</code> 断言真实 <code>ENV_SWEAT=0 → 下一拍实际≥3</code> 判高惊异、sink 上行 1 行、<code>预测账.jsonl</code> 真落盘且五字段齐（id 前缀 <code>pred-1-&lt;at&gt;-</code>）；<code>:146</code> 跨轮真环（首轮缺上一拍 absent，次轮以首轮真终态为上一拍兑现，偏差 0 记 NONE）。</td></tr><tr><td>R3</td><td>缺数据 absent</td><td>PASS</td><td><code>PredictiveWiring.kt:61</code>：未安装/<code>SimRun.Refused</code>/上一拍空/实际空一律 0 条、不调 observer、不写账（absent，不造）；<code>PredictiveHistory.kt:43</code> 回显缺省 <code>[预测账] absent</code>；<code>PredictiveCoding</code>/<code>PredictiveReporter</code> 既有 absent 口径不动。测试 <code>:146</code>（首轮空档表 → <code>[预测编码] absent</code>＋<code>[预测账] absent</code>＋账文件不存在）、<code>:173</code>（空拍 → absent＋不写账）。</td></tr><tr><td>R4</td><td>档位越界/重复维度负例测试</td><td>PASS</td><td><code>PredictiveModel.kt:18 PredictiveLevel</code>：对应 <code>SimDim</code> 闭集维按 <code>SimDim.low..high</code> 校验（ENV_SWEAT 0..4、SENSE_FEEL 0..3、JOINT_ANGLE 1..5…），闭集外占位维名只拒负档（保留 1441 单测 A/B 占位名，35 例不回归）；<code>PredictiveModel.kt:31 Prediction</code> 拒绝重复维度；<code>PredictiveCoding.predict</code> 继承同校验，坏输入构造期 <code>IllegalArgumentException</code>，共享 <code>PredictiveReporter</code> 不被写脏；<code>PredictiveHistory.kt:8 PredictiveRecord</code> 拒绝重复维度/缺预测/缺实际/UNKNOWN 入账。测试 <code>PredictiveProdWiringTest.kt:185</code> 越界 6 负例、<code>:197</code> 重复维度 4 负例并断言 reporter 计数 0 与快照 absent、<code>:210</code> 坏账行 4 负例全跳过。</td></tr><tr><td>R5</td><td>1441 既有 35 例不回归</td><td>PASS</td><td>1441 四套件 <code>PredictiveCodingTest</code>（13）＋<code>PredictiveReporterTest</code>（6）＋<code>PredictiveWireTest</code>（5）＋<code>PredictiveSourceAssertTest</code>（11）＝<strong>35/35 全绿</strong>（云主机 JUnitCore ＋ 本机 Windows Gradle 实跑 XML 均一致）；四生产件中 <code>PredictiveCoding.kt</code>/<code>PredictiveReporter.kt</code>/<code>PredictiveTiers.kt</code> 零改动，<code>PredictiveModel.kt</code> 仅加 R3/R4 要求的构造期校验，<code>PredictivePolicy</code> 阈值/上报档/文案零改。</td></tr><tr><td>R6</td><td>detekt ≤189；lint 0/0；水位 ≤315；单测 0 失败</td><td>PASS</td><td>单测 <strong>44/44 零失败</strong>（本机 Windows Gradle 离线实跑，5 个 XML：tests=44 failures=0 errors=0 skipped=0）＋<code>SimSourceAssertTest</code> 12/12；<strong>Android lint 本机 Windows Gradle 离线实跑 BUILD SUCCESSFUL，<code>check-lint-budget.py</code> total=0 errors=0 warnings=0 infos=0（0/0，另 2 条网络/版本类不计预算），无压制、基线未抬高，rc=0</strong>；detekt 全量 <strong>188/188</strong>（≤189，预算闸通过，硬墙 rc=0；改动/新增生产文件 0 条 detekt 问题，唯一 SimStep 提示为既有 <code>stagePose</code> 63 行 LongMethod）；水位 <code>check-test-temp.py</code> <strong>0 ≤ 315</strong> PASS。</td></tr><tr><td>R7</td><td>硬规七</td><td>PASS</td><td>新增 3 个生产文件全 <code>internal</code>：<code>predictive/PredictiveHistory.kt</code>（<code>PredictiveRecord</code>/<code>PredictiveHistoryReadPort</code>）、<code>inspect/PredictiveWiring.kt</code>（<code>PredictiveWiring</code>）、<code>inspect/PredictiveHistoryLedger.kt</code>（<code>PredictiveHistoryLedger</code>）；改动文件只加 internal/只读口；<code>check-public-surface</code> 27/27·28/28；<code>check-dep-direction</code> 新增 0/红 0；新文件零 Android 依赖、只报不裁决；<code>PredictiveSourceAssertTest</code> 4 条源码闸全绿。</td></tr><tr><td>R8</td><td>首行 DONE</td><td>PASS</td><td>本文件第 1 行。</td></tr><tr><td>12-17 定</td><td>WorldModel 门面可读＋SimStep 可达（≥1 file:行）</td><td>PASS</td><td><code>WorldModel.kt:261 → SimStep.kt:779</code>、<code>WorldModel.kt:270 → SimStep.kt:786</code>；测试 <code>PredictiveProdWiringTest.kt:134</code> 钉源并真读两门面；<code>预测账</code>持久化在 <code>inspect/PredictiveHistoryLedger.kt</code>，<code>state/simulate</code> 仅经中性只读口取回显，不写盘、不进八阶段、不改 <code>SimRun</code>。</td></tr></tbody></table>
+<h2>边界与只报不裁决</h2>
+<ul><li>不做更复杂预测算法：沿用 1441 惯性延续基线；惊异仍走 <code>PredictivePolicy</code>（0/1/2/≥3 四档，仅 HIGH 上行）。</li><li>不进八阶段裁决：<code>WorldSimRuntime.kt:140</code> 只在 <code>WorldModel.simulate</code> 返回后旁路观察；不改 <code>SimStep.run</code> 八段次序、不改任何 <code>SimLevel</code>/阈值、不回写 <code>SimRun</code>；异常/缺数据吞成 absent，不带进 738。</li><li>改动面：<code>BaopuRuntime.kt</code>（仅装配）、<code>WorldSimRuntime.kt</code>（仅收口后旁路调用）、<code>WorldModel.kt</code>（仅加只读口）、<code>SimStep.kt</code>（仅加只读口）、<code>PredictiveModel.kt</code>（仅构造期校验）＋新增 3 生产文件＋新增 1 测试文件。</li></ul>
+<h2>复验</h2>
+<pre><code># 生产直编（K2JVMCompiler 2.2.10；573 文件 0 error）
+/home/user/zd-1467-build/compile6.sh
+# 测试直编＋JUnitCore（44/44）
+/home/user/zd-1467-build/compile_test.sh
+cd /home/user/wt-1467/app &amp;&amp; java -cp &quot;&lt;test-classes&gt;:&lt;classes&gt;:$JARS&quot; org.junit.runner.JUnitCore \
+  com.example.zhengdao.baopu.predictive.PredictiveCodingTest \
+  com.example.zhengdao.baopu.predictive.PredictiveReporterTest \
+  com.example.zhengdao.baopu.predictive.PredictiveWireTest \
+  com.example.zhengdao.baopu.predictive.PredictiveSourceAssertTest \
+  com.example.zhengdao.baopu.predictive.PredictiveProdWiringTest
+# detekt 188/188＋预算闸
+python3 tools/check-detekt-budget.py
+# 静态闸
+python3 tools/check-public-surface.py &amp;&amp; python3 tools/check-dep-direction.py &amp;&amp; python3 tools/check-test-temp.py
+# 本机 Windows Gradle 离线实跑（JAVA_HOME=D:\Program Files\Android\Android Studio1\jbr，ANDROID_HOME=C:\Users\guoli\AppData\Local\Android\Sdk）
+gradlew.bat --offline :app:testDebugUnitTest --tests &quot;com.example.zhengdao.baopu.predictive.*&quot; --console=plain
+gradlew.bat --offline :app:lintDebug --console=plain
+python tools/check-lint-budget.py   # total=0 errors=0 warnings=0 infos=0；未超基线 0/0 rc=0</code></pre>
+<hr>
+<p><strong>验收合并备注（蓝总管，2026-12-23）</strong>：蓝总管 rebase 到 <code>4c759235a</code>（30 笔），<strong>零冲突</strong>自动应用。<strong>行号漂移</strong>：<code>BaopuRuntime.kt</code> 1494→<strong>1498</strong>、<code>WorldModel.kt</code> 260→<strong>261</strong>、269→<strong>270</strong> ⇒ 改报告；其余引用（<code>WorldSimRuntime.kt:135/140</code>、<code>PredictiveWiring.kt:61</code>、<code>PredictiveHistoryLedger.kt:24/50</code>、<code>PredictiveHistory.kt:8/43</code>、<code>PredictiveModel.kt:18/31</code>、<code>SimStep.kt:779/786</code>、<code>PredictiveProdWiringTest.kt</code> 各例）未变。报告原提交有<strong>两份</strong>（仓库根＋<code>docs/批次报告/</code>，逐字节相同）且<strong>无 html</strong> ⇒ 我删根目录重复、保留 docs 的 md、重生成 html；派工单入库；README 补 <strong>1467 行 3 处</strong>（原 0）；同步工作区根副本。它自报：云主机直编 573 文件 0 error、本机 Windows Gradle 离线 <code>predictive.*</code> 定向 <strong>44/44</strong>（5 套件：PredictiveCodingTest 13、PredictiveReporterTest 6、PredictiveWireTest 5、PredictiveSourceAssertTest 11、PredictiveProdWiringTest 9）、SimSourceAssertTest 12/12、detekt 全量 <strong>188/188</strong>＋硬墙 rc=0、<strong>lint 0/0（23m01s 真跑）</strong>、公开面 27/27·28/28、dep 红 0、水位 0≤315；未跑：Gradle 全量单测、真机安装 ⇒ 我补全量（含 detekt/lint 复验）。提交链：rebase feat <code>e16a151a7</code> → docs（本提交；amend 后哈希以 main 为准）。</p></div></body></html>
