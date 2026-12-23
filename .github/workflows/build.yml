@@ -3,10 +3,12 @@
 # 参考资料：GitHub Actions 官方文档（workflow syntax / runner images / upload-artifact）。
 #
 # 触发：推送到 main 分支，或在 Actions 页面手动触发（workflow_dispatch）。
-# 产物（构建完成后在本页 Artifacts 区下载，按用途分三个目录）：
+# 产物（构建完成后在本页 Artifacts 区下载，按用途分两个目录）：
 #   - apk-debug/zhengdao-<版本>-debug.apk      应用调试包（开发者用；未混淆、体积大、可被调试）
 #   - apk-release/zhengdao-<版本>-release.apk  正式包（最终用户用；R8 混淆 + 资源收缩）
-#   - rootfs-files/debian-13.7-base-arm64.tar.zst  RootFS 包 + .sha256（M1.1 真机测试用）
+#
+# 本仓不构建、不发布 RootFS：终端已随 2026-10-28 拆到 zhengdao-term，RootFS 由终端仓的
+# .github/workflows/rootfs.yml 构建并发布（本仓 2026-10-27 已删 rootfs/）。
 #
 # ⚠️ 本流水线**不再构建 proot**。原来那一步从上游 proot-me/proot master 自编译出
 #    rootfs-files/proot-arm64，但那个文件在应用代码里 0 引用——App 真正的 proot 是
@@ -21,25 +23,14 @@
 #    见 docs/ERRATA.md E-013。
 #
 # 说明：
-#   - RootFS 步骤在 x86_64 runner 上经 qemu-user-static 交叉构建 arm64，
-#     受模拟开销影响约需 30–90 分钟；该步失败不阻塞 APK 产物上传（continue-on-error）。
 #   - local.properties 是本机文件，CI 上无效且有害，构建前删除。
 #
 # ⚠️ 步骤顺序有讲究（2026-10-08 修，见 docs/ERRATA.md E-029 / E-030）：
-#    编译 Release APK → 校验产物签名 → 收集 APK → **发布 APK 到 Releases** →
-#    编译 Debug APK → 构建 RootFS → 发布 RootFS 包 →（诊断）。
+#    编译 Release APK → 校验产物签名 → 收集 APK → **发布 APK 到 Releases** → 编译 Debug APK →（诊断）。
 #    原则：**凡是用户能下载到的东西，挡在它前面的步骤越少越好**。
-#    「发布」绝不能再排在 30–90 分钟的 RootFS 后面：本工作流有
-#    `cancel-in-progress: true`（同一 ref 只留最新一次），任何人一推送就会把正在跑的
-#    run 掐死，排在长步骤后面的发布步骤因此**永远走不到**——2026-10-08 当天所有修复
-#    都没能进滚动版 latest，下载页一直停在 10-07 的包，根因就在这个顺序（E-029）。
-#    同理，Debug APK（开发者用，实测 54 秒）与那份 keystore 诊断（实测 154 秒，
-#    E-014 排查期留下的常驻诊断）都挪到了发布**之后**：它们只影响 Actions 页的
-#    artifact 与排查，不该挡在用户下载前面（E-030）。
-#
-# ⚠️ RootFS 也不再每次推送都重建：只有 `rootfs/` 有改动、或手动触发（workflow_dispatch）、
-#    或拿不到 `github.event.before`（tag 推送/强制推送，保守处理）时才重建；纯 App 代码
-#    与文档改动会跳过它，省下 30–90 分钟。判定见「判断本次推送要不要重建 RootFS」。
+#    以前发布排在 30–90 分钟的 RootFS 构建后面，会被 run 取消掐死、发布永远走不到（E-029）；
+#    Debug APK（实测 54 秒）与 keystore 诊断（实测 154 秒）也因此在发布**之后**（E-030）。
+#    RootFS 已随终端搬去 zhengdao-term，本仓不再有这一步。
 #
 # ⚠️ 必须配置签名 secret（两把钥匙，见 docs/ERRATA.md E-014 / E-099）：
 #    ① **正式包**用 `RELEASE_KEYSTORE_B64` + `RELEASE_KEYSTORE_PASSWORD` + `RELEASE_KEY_ALIAS`
@@ -75,20 +66,7 @@ jobs:
       contents: write   # 允许 CI 把产物发布到 Releases 页
     steps:
       - name: 检出代码
-        # fetch-depth: 0 —— 下面那步要拿 `github.event.before` 和本次 sha 做 `git diff`
-        # 判断 `rootfs/` 有没有变。默认的浅克隆里没有 before 提交，判定会退化成"每次都重建"。
         uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-
-      - name: 判断本次推送要不要重建 RootFS
-        # 2026-10-28：**RootFS 构建已随终端搬去 zhengdao-term**（本仓 rootfs/ 已删）。
-        # 这里恒输出 false：既避免手动触发时去跑一个不存在的 build-rootfs.sh（A-P1-5/B-2），
-        # 也保留这条判定步骤的位置与输出名，下游 if 条件不用改（以后真要回来再恢复判定逻辑）。
-        id: rootfs_needed
-        run: |
-          echo "rootfs=false" >> "$GITHUB_OUTPUT"
-          echo "本次是否需要重建 RootFS：false（RootFS 已随终端搬去 zhengdao-term，本仓不再构建）"
 
       - name: 安装 JDK 21（Gradle 启动器用；守护进程按项目配置经 foojay 自动供给 JDK 25）
         uses: actions/setup-java@v6
@@ -300,14 +278,13 @@ jobs:
           echo "✅ 产物签名 = 正式 release key（$EXPECTED_SHA256），可以发布。"
 
       - name: 收集 APK 产物（此刻只收 release —— 发布路径越短越好）
-        # 三个目录各司其职：apk-debug 只给开发者从 Actions 页面下，
-        # apk-release 才进 Releases 页，rootfs-files 是 RootFS 包。
+        # 两个目录各司其职：apk-debug 只给开发者从 Actions 页面下，apk-release 才进 Releases 页。
         # 混在一个目录里，下面的 gh release upload 就会把 debug 包一起推出去（E-013）。
-        # ⚠️ 这一步必须排在「发布 APK 到 Releases」之前，而发布又必须排在 RootFS 与
-        #    Debug APK 之前（E-029/E-030）：此刻 debug 包还没编，先建空目录占位，
-        #    等发布之后那步「收集 Debug APK 产物」再补进去（artifact 上传时才有它）。
+        # ⚠️ 这一步必须排在「发布 APK 到 Releases」之前，而发布又必须排在 Debug APK 之前
+        #    （E-029/E-030）：此刻 debug 包还没编，先建空目录占位，等发布之后那步
+        #    「收集 Debug APK 产物」再补进去（artifact 上传时才有它）。
         run: |
-          mkdir -p apk-debug apk-release rootfs-files
+          mkdir -p apk-debug apk-release
           cp app/build/outputs/apk/release/zhengdao-*-release.apk apk-release/
           ls -la apk-release/
 
@@ -330,9 +307,8 @@ jobs:
           cat build-identity.json
 
       - name: 发布 APK 到 Releases（最终用户从这里下载，和太墟一样的姿势）
-        # ⚠️ E-029：这一步**刻意排在 RootFS 构建之前**。它以前排在 30–90 分钟的 qemu
-        #    构建后面，于是任何一次新推送都会被 concurrency.cancel-in-progress 掐死在
-        #    RootFS 那一步，发布永远走不到（2026-10-08：当天修复全都没进 latest）。
+        # ⚠️ E-029/E-030：发布必须排在 Debug APK 与诊断之前（以前还排在 30–90 分钟的
+        #    RootFS 后面，会被 run 取消掐死、发布永远走不到——2026-10-08：当天修复全都没进 latest）。
         #    签名硬关卡（上面「校验 release 包的签名真的是存量那把 key」）已经在它之前跑过，
         #    所以"先发 APK"是安全的。
         # 仅 main 分支更新滚动版 latest；推 tag 时不更新（正式版由 release job 创建）。
@@ -376,7 +352,6 @@ jobs:
           path: |
             apk-debug/
             apk-release/
-            rootfs-files/
             build-identity.json
           retention-days: 14
           if-no-files-found: error
@@ -524,7 +499,7 @@ jobs:
           prerelease: false
 
       # 2026-11-18（713）：**删掉「补挂该版本的 RootFS 资产」这一步。**
-      # 终端已随 2026-10-28 拆到 zhengdao-term（本仓 rootfs/ 已删、构建步骤恒 false），
+      # 终端已随 2026-10-28 拆到 zhengdao-term（本仓 rootfs/ 已删、不再构建），
       # 但这一步仍在把滚动版 `latest` 里**旧时代的 rootfs 资产**搬进每个 tag 的 Release ——
       # 结果 v2.3.0 的 Release 挂上了 190.9 MB 的终端镜像，与 README「本仓不提供终端」冲突。
       # 历史 Release 不动（已有人下载）；从下一版起，正式版资产只有 APK。

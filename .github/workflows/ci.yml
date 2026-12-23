@@ -2,8 +2,8 @@
 # 独立开发声明：本文件为本项目原创，不含对第三方源码的拷贝。
 #
 # 与 build.yml 的分工：
-#   - build.yml   = 产物流水线（APK + RootFS + Releases 发布，重；发布路径已压到约 3 分钟，
-#                   RootFS 只在 rootfs/ 有改动时才重建 —— 见 ERRATA E-029/E-030）
+#   - build.yml   = 产物流水线（APK + Releases 发布；发布路径已压到约 3 分钟；
+#                   RootFS 由终端仓 zhengdao-term 自建，本仓不构建）
 #   - ci.yml      = 质量验证（编译 + 全量单测 + Rust 单测 + R8 冒烟 + lint 报告，轻；
 #                   main 上约 3.5 分钟；R8 冒烟在 main 上交给 build.yml，只在 PR/手动时跑）
 #                   ＋ supply-chain job（第四十三批：SBOM/OSV/许可报告，report-only 不拦 CI）
