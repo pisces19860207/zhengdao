@@ -31,17 +31,26 @@ enum class SilhouettePosition(val label: String) {
     WAIST("腰线"),
     CROTCH("裆缝"),
     THIGH("大腿根"),
+
+    /** 687 五分区补齐：胸前（胸上/下截面中点处的胸前隆起）。 */
+    CHEST("胸前"),
+
+    /** 687 五分区补齐：肩背（660 高度场未建肩背隆起 ⇒ H=0.0，待 660 补）。 */
+    SHOULDER_BACK("肩背"),
 }
 
 /**
  * 姿态标签：坐/蹲布料张紧，有效弯曲长度 ×0.85（作者裁定，对齐设计报告 12.6
  * 「坐时角度变、布料张力升」；蹲与坐同档处理）。判据④要求姿态影响确定性：
  * 同 H/C 下坐姿比站姿更易显，方向由标签唯一决定，不掺随机。
+ * 687 起增 弯腰/抬手；687 分区模型不叠 tensionFactor，姿态统一走 H 变化份表。
  */
 enum class SilhouettePosture(val label: String, val tensionFactor: Double) {
     STAND("站", 1.0),
     SIT("坐", 0.85),
     SQUAT("蹲", 0.85),
+    BEND("弯腰", 0.85),
+    RAISE_ARM("抬手", 0.9),
 }
 
 /**
@@ -136,6 +145,19 @@ object Silhouette {
         val sentence = "${fabric.name}，凸起${mm(bumpHeightCm)}mm ⇒ ${tier.label}" +
             "（${position.label}·${posture.label}）"
         return SilhouetteVerdict.Graded(tier, ratio, sentence)
+    }
+
+    /**
+     * 687 复用：只按 r 与阈值表分档，不叠姿态系数（687 的姿态效应走 H 变化份表）。
+     * 阈值缺失直接拒绝，不在本方法里兜底。
+     */
+    fun tierOfRatio(
+        ratio: Double,
+        thresholds: SilhouetteThresholds = SilhouetteThresholds.DEFAULT,
+    ): SilhouetteTier {
+        require(ratio.isFinite() && ratio >= 0.0) { "r 须为非负有限值：$ratio" }
+        require(thresholds.isComplete()) { "阈值表缺失，拒绝分档（fail-closed）" }
+        return tierOf(ratio, thresholds)
     }
 
     /** 分档只由 r 与阈值表决定；阈值不在本方法里兜底——缺表在上游已拒绝。 */

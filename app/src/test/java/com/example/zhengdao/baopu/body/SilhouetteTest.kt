@@ -173,9 +173,9 @@ class SilhouetteTest {
 
     @Test
     fun fixtureHeightFieldWiring() {
-        // 夹具三位置读数固定且互异（腰线 1.2 / 裆缝 3.5 / 大腿根 2.8）。
+        // 夹具五位置读数固定且互异（腰线 1.2 / 裆缝 3.5 / 大腿根 2.8 / 胸前 2.5 / 肩背 0.8；687 补后两区）。
         val heights = SilhouettePosition.entries.map { SilhouetteWire.FIXTURE.bumpHeightCm(it) }
-        assertEquals(listOf(1.2, 3.5, 2.8), heights)
+        assertEquals(listOf(1.2, 3.5, 2.8, 2.5, 0.8), heights)
         val verdict = SilhouetteWire.grade(SilhouetteWire.FIXTURE, "10oz斜纹", SilhouettePosition.CROTCH, SilhouettePosture.STAND)
         val graded = verdict as SilhouetteVerdict.Graded
         assertEquals(SilhouetteTier.FAINT, graded.tier) // r=3.5/4.4≈0.80

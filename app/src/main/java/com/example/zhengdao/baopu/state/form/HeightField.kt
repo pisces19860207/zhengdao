@@ -295,10 +295,25 @@ class BodyHeightField(
         return FactRange("thigh.relief", s.low * r, s.high * r, "cm", s.source, s.asOf, s.evidence)
     }
 
-    /** 666 侧影比值模型的输入：只产 h，不乘清晰度（面料归 666）。 */
+    /** 胸前：胸上/下截面中点处的胸前隆起（687 五分区补齐；不改 660 前侧公式）。 */
+    private fun chestRelief(): FactRange {
+        val up = section("chest_upper")
+        val lo = section("chest_lower")
+        return reliefNear((up.yCm + lo.yCm) / 2.0)
+    }
+
+    /**
+     * 肩背：660 只建了前侧胸/腹与后侧臀隆起，未建肩背隆起 —— 如实返回 0.0，不编数；
+     * 687 测试用夹具肩背 H=0.8 走通路径；待 660 补肩背隆起后只换实现、不动接口。
+     */
+    private fun shoulderBackRelief(): Double = 0.0
+
+    /** 666 侧影比值模型 + 687 分区模型的输入：只产 h，不乘清晰度（面料归 666/687）。 */
     override fun bumpHeightCm(position: SilhouettePosition): Double = when (position) {
         SilhouettePosition.WAIST -> reliefNear(section("waist").yCm).mid()
         SilhouettePosition.CROTCH -> genital.bulgeCm
         SilhouettePosition.THIGH -> thighRelief().mid()
+        SilhouettePosition.CHEST -> chestRelief().mid()
+        SilhouettePosition.SHOULDER_BACK -> shoulderBackRelief()
     }
 }

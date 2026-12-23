@@ -4,7 +4,11 @@
 // 第六百六十批 · 体表高度场核验：体脂升⇒隆起降且区间变宽・部件档・网格步长・等值线・666 三位置。
 package com.example.zhengdao.baopu.state.form
 
+import com.example.zhengdao.baopu.body.FabricVisibility
+import com.example.zhengdao.baopu.body.FabricVisibilityVerdict
+import com.example.zhengdao.baopu.body.Silhouette
 import com.example.zhengdao.baopu.body.SilhouettePosition
+import com.example.zhengdao.baopu.body.SilhouettePosture
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -120,6 +124,30 @@ class HeightFieldTest {
         val r = frame.radii.getValue("thigh").value
         val thigh = f.bumpHeightCm(SilhouettePosition.THIGH)
         assertTrue("大腿根隆起须落表区间", thigh in s.low * r..s.high * r)
+    }
+
+    @Test
+    fun `接687五分区_胸前取胸隆起中点_肩背如实为0`() {
+        val f = field()
+        val mid = (sectionY(f, "chest_upper") + sectionY(f, "chest_lower")) / 2.0
+        assertEquals(f.reliefNear(mid).mid(), f.bumpHeightCm(SilhouettePosition.CHEST), 1e-12)
+        assertTrue("胸前隆起须为正", f.bumpHeightCm(SilhouettePosition.CHEST) > 0.0)
+        assertEquals("660 未建肩背隆起 ⇒ 如实 0.0", 0.0, f.bumpHeightCm(SilhouettePosition.SHOULDER_BACK), 0.0)
+    }
+
+    @Test
+    fun `接687同源_687分区读数与660高度场逐位一致`() {
+        val f = field()
+        val verdict = FabricVisibility.grade(f, "10oz斜纹", SilhouettePosture.STAND)
+        val table = (verdict as FabricVisibilityVerdict.Graded).table
+        assertEquals(5, table.zones.size)
+        for (z in table.zones) {
+            val h = f.bumpHeightCm(z.zone)
+            assertEquals("687 须取同源 H：${z.zone}", h / 4.4, z.ratioHigh, 0.0)
+            assertEquals(h / 4.4, z.ratioLow, 0.0)
+            assertEquals(Silhouette.tierOfRatio(h / 4.4), z.tier)
+        }
+        assertEquals("裆缝同源于 660 生殖器凸起", f.genital.bulgeCm, f.bumpHeightCm(SilhouettePosition.CROTCH), 0.0)
     }
 
     @Test

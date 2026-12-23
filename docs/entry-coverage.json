@@ -168,50 +168,26 @@
    },
    {
     "debug_only_refs": [],
-    "file": "app/src/main/java/com/example/zhengdao/baopu/body/SilhouetteWire.kt",
+    "file": "app/src/main/java/com/example/zhengdao/baopu/body/FabricVisibility.kt",
     "file_mates_wired": true,
     "kind": "object",
-    "line": 14,
+    "line": 386,
     "list": "B",
     "member_scan": [],
     "member_scan_more": 0,
-    "note": "谁接：666 派工单明写「接线：把 silhouette(H,C,pos,pose) 接到 660 的高度场输出」——660 几何内核尚未交付，故本单只交接缝（HeightFieldSource）＋夹具高度场（腰线/裆缝/大腿根），生产侧换成实测高度场即生效；核心 Silhouette.kt 是纯函数，不依赖接缝。用途：形轨.轮廓可见度（三态＋一句话），解决 12.9 记的「轮廓该不该看得出」实际故障。",
+    "note": "谁接：687 派工单的并行边界明写共享总装（WorldModel/SimStep/LoopService/ZhengdaoApp）归 1469 在改、本单不得碰，故本单只落接缝 FabricVisibilityWire（HeightFieldSource→FabricVisibility 五分区×四因素档），并用夹具高度场独立成测；待 1469 合入后由后续接线批把 WorldModel/SimStep 的 H 输入接到本缝。用途：形轨.布料与着装可见度（五分区/湿衰减/深色不透）。",
     "package": "com.example.zhengdao.baopu.body",
     "proguard_hits": [],
     "self_file_refs": 0,
-    "symbol": "SilhouetteWire",
+    "symbol": "FabricVisibilityWire",
     "test_refs": [
      {
-      "file": "app/src/test/java/com/example/zhengdao/baopu/bio/InsulaTest.kt",
-      "line": 11
+      "file": "app/src/test/java/com/example/zhengdao/baopu/body/FabricVisibilityTest.kt",
+      "line": 18
      },
      {
-      "file": "app/src/test/java/com/example/zhengdao/baopu/bio/InsulaTest.kt",
-      "line": 26
-     },
-     {
-      "file": "app/src/test/java/com/example/zhengdao/baopu/bio/InsulaTest.kt",
-      "line": 27
-     },
-     {
-      "file": "app/src/test/java/com/example/zhengdao/baopu/body/SilhouetteTest.kt",
-      "line": 177
-     },
-     {
-      "file": "app/src/test/java/com/example/zhengdao/baopu/body/SilhouetteTest.kt",
-      "line": 179
-     },
-     {
-      "file": "app/src/test/java/com/example/zhengdao/baopu/body/SilhouetteTest.kt",
-      "line": 179
-     },
-     {
-      "file": "app/src/test/java/com/example/zhengdao/baopu/body/SilhouetteTest.kt",
-      "line": 184
-     },
-     {
-      "file": "app/src/test/java/com/example/zhengdao/baopu/body/SilhouetteTest.kt",
-      "line": 185
+      "file": "app/src/test/java/com/example/zhengdao/baopu/body/FabricVisibilityTest.kt",
+      "line": 295
      }
     ],
     "verdict": "wired",
@@ -2558,7 +2534,7 @@
   "C": 3,
   "gates_with_write_path": 6,
   "not_wired": 30,
-  "production_top_level_public": 1322,
-  "wired": 1286
+  "production_top_level_public": 1342,
+  "wired": 1306
  }
 }

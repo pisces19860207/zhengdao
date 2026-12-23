@@ -13,12 +13,14 @@ fun interface HeightFieldSource {
 /** 666 接线：高度场 → 核心模型 → 三态＋一句话。C 一律查实测表，本缝不传数值型 C。 */
 object SilhouetteWire {
 
-    /** 夹具高度场：固定读数（腰线 1.2 / 裆缝 3.5 / 大腿根 2.8，cm），确定性、可单测。 */
+    /** 夹具高度场：固定读数（腰线 1.2 / 裆缝 3.5 / 大腿根 2.8 / 胸前 2.5 / 肩背 0.8，cm），确定性、可单测。 */
     val FIXTURE: HeightFieldSource = HeightFieldSource { position ->
         when (position) {
             SilhouettePosition.WAIST -> 1.2
             SilhouettePosition.CROTCH -> 3.5
             SilhouettePosition.THIGH -> 2.8
+            SilhouettePosition.CHEST -> 2.5
+            SilhouettePosition.SHOULDER_BACK -> 0.8
         }
     }
 

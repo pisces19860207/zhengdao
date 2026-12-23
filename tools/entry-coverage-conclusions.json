@@ -126,14 +126,14 @@
         "decl": "app/src/main/java/com/example/zhengdao/baopu/state/environment/EnvironmentSolver.kt:10",
         "prod_refs": [],
         "test_refs": [
+          "app/src/test/java/com/example/zhengdao/baopu/predictive/PredictiveProdWiringTest.kt:12",
+          "app/src/test/java/com/example/zhengdao/baopu/predictive/PredictiveProdWiringTest.kt:40",
           "app/src/test/java/com/example/zhengdao/baopu/state/causal/CausalScenarios.kt:11",
           "app/src/test/java/com/example/zhengdao/baopu/state/causal/CausalScenarios.kt:32",
           "app/src/test/java/com/example/zhengdao/baopu/state/environment/EnvironmentSolverTest.kt:31",
           "app/src/test/java/com/example/zhengdao/baopu/state/environment/EnvironmentSolverTest.kt:48",
           "app/src/test/java/com/example/zhengdao/baopu/state/environment/EnvironmentSolverTest.kt:75",
-          "app/src/test/java/com/example/zhengdao/baopu/state/environment/EnvironmentSolverTest.kt:78",
-          "app/src/test/java/com/example/zhengdao/baopu/state/environment/EnvironmentSolverTest.kt:81",
-          "app/src/test/java/com/example/zhengdao/baopu/state/environment/EnvironmentSourceAssertTest.kt:166"
+          "app/src/test/java/com/example/zhengdao/baopu/state/environment/EnvironmentSolverTest.kt:78"
         ],
         "self_file_refs": 0
       }
@@ -154,26 +154,6 @@
           "app/src/test/java/com/example/zhengdao/baopu/intake/IntakeProfileTest.kt:44",
           "app/src/test/java/com/example/zhengdao/baopu/intake/IntakeProfileTest.kt:51",
           "app/src/test/java/com/example/zhengdao/baopu/intake/IntakeProfileTest.kt:52"
-        ],
-        "self_file_refs": 0
-      }
-    },
-    "SilhouetteWire": {
-      "verdict": "wired",
-      "note": "谁接：666 派工单明写「接线：把 silhouette(H,C,pos,pose) 接到 660 的高度场输出」——660 几何内核尚未交付，故本单只交接缝（HeightFieldSource）＋夹具高度场（腰线/裆缝/大腿根），生产侧换成实测高度场即生效；核心 Silhouette.kt 是纯函数，不依赖接缝。用途：形轨.轮廓可见度（三态＋一句话），解决 12.9 记的「轮廓该不该看得出」实际故障。",
-      "auto": {
-        "scan": "B",
-        "decl": "app/src/main/java/com/example/zhengdao/baopu/body/SilhouetteWire.kt:14",
-        "prod_refs": [],
-        "test_refs": [
-          "app/src/test/java/com/example/zhengdao/baopu/bio/InsulaTest.kt:11",
-          "app/src/test/java/com/example/zhengdao/baopu/bio/InsulaTest.kt:26",
-          "app/src/test/java/com/example/zhengdao/baopu/bio/InsulaTest.kt:27",
-          "app/src/test/java/com/example/zhengdao/baopu/body/SilhouetteTest.kt:177",
-          "app/src/test/java/com/example/zhengdao/baopu/body/SilhouetteTest.kt:179",
-          "app/src/test/java/com/example/zhengdao/baopu/body/SilhouetteTest.kt:179",
-          "app/src/test/java/com/example/zhengdao/baopu/body/SilhouetteTest.kt:184",
-          "app/src/test/java/com/example/zhengdao/baopu/body/SilhouetteTest.kt:185"
         ],
         "self_file_refs": 0
       }
@@ -213,7 +193,7 @@
         "prod_refs": [],
         "test_refs": [
           "app/src/test/java/com/example/zhengdao/baopu/state/cavity/CompoundBaselineSnapshotTest.kt:9",
-          "app/src/test/java/com/example/zhengdao/baopu/state/cavity/CompoundBaselineSnapshotTest.kt:61",
+          "app/src/test/java/com/example/zhengdao/baopu/state/cavity/CompoundBaselineSnapshotTest.kt:63",
           "app/src/test/java/com/example/zhengdao/baopu/state/cavity/CompoundWiringTest.kt:21",
           "app/src/test/java/com/example/zhengdao/baopu/state/cavity/CompoundWiringTest.kt:203",
           "app/src/test/java/com/example/zhengdao/baopu/state/cavity/CompoundWiringTest.kt:216",
@@ -289,8 +269,8 @@
         "test_refs": [
           "app/src/test/java/com/example/zhengdao/baopu/checkred/CheckRed905Test.kt:26",
           "app/src/test/java/com/example/zhengdao/baopu/checkred/CheckRed905Test.kt:73",
-          "app/src/test/java/com/example/zhengdao/baopu/state/cavity/CompoundBaselineSnapshotTest.kt:50",
-          "app/src/test/java/com/example/zhengdao/baopu/state/cavity/CompoundBaselineSnapshotTest.kt:58",
+          "app/src/test/java/com/example/zhengdao/baopu/state/cavity/CompoundBaselineSnapshotTest.kt:52",
+          "app/src/test/java/com/example/zhengdao/baopu/state/cavity/CompoundBaselineSnapshotTest.kt:60",
           "app/src/test/java/com/example/zhengdao/baopu/state/cavity/CompoundWiringTest.kt:331",
           "app/src/test/java/com/example/zhengdao/baopu/state/cavity/ProxyLegalityTest.kt:39",
           "app/src/test/java/com/example/zhengdao/baopu/state/cavity/ProxyLegalityTest.kt:56",
@@ -325,13 +305,13 @@
         "prod_refs": [],
         "test_refs": [
           "app/src/test/java/com/example/zhengdao/baopu/state/geometry/PoseOutputGateSourceAssertTest.kt:53",
+          "app/src/test/java/com/example/zhengdao/baopu/state/motion/ConcaveCoverageTest.kt:161",
+          "app/src/test/java/com/example/zhengdao/baopu/state/motion/ConcavePartsWiringTest.kt:150",
           "app/src/test/java/com/example/zhengdao/baopu/state/motion/MotionKeyframesTest.kt:11",
           "app/src/test/java/com/example/zhengdao/baopu/state/motion/MotionKeyframesTest.kt:17",
           "app/src/test/java/com/example/zhengdao/baopu/state/motion/MotionKeyframesTest.kt:18",
           "app/src/test/java/com/example/zhengdao/baopu/state/motion/MotionKeyframesTest.kt:19",
-          "app/src/test/java/com/example/zhengdao/baopu/state/motion/MotionKeyframesTest.kt:20",
-          "app/src/test/java/com/example/zhengdao/baopu/state/motion/MotionKeyframesTest.kt:33",
-          "app/src/test/java/com/example/zhengdao/baopu/state/motion/MotionKeyframesTest.kt:34"
+          "app/src/test/java/com/example/zhengdao/baopu/state/motion/MotionKeyframesTest.kt:20"
         ],
         "self_file_refs": 0
       }
@@ -671,6 +651,20 @@
         ],
         "self_file_refs": 0
       }
+    },
+    "FabricVisibilityWire": {
+      "verdict": "wired",
+      "note": "谁接：687 派工单的并行边界明写共享总装（WorldModel/SimStep/LoopService/ZhengdaoApp）归 1469 在改、本单不得碰，故本单只落接缝 FabricVisibilityWire（HeightFieldSource→FabricVisibility 五分区×四因素档），并用夹具高度场独立成测；待 1469 合入后由后续接线批把 WorldModel/SimStep 的 H 输入接到本缝。用途：形轨.布料与着装可见度（五分区/湿衰减/深色不透）。",
+      "auto": {
+        "scan": "B",
+        "decl": "app/src/main/java/com/example/zhengdao/baopu/body/FabricVisibility.kt:386",
+        "prod_refs": [],
+        "test_refs": [
+          "app/src/test/java/com/example/zhengdao/baopu/body/FabricVisibilityTest.kt:18",
+          "app/src/test/java/com/example/zhengdao/baopu/body/FabricVisibilityTest.kt:295"
+        ],
+        "self_file_refs": 0
+      }
     }
   },
   "C": {
@@ -707,11 +701,27 @@
       "note": "原 C 区理由（459 批：App 内没有写口，唯一开启路径是 adb 改 SP）由本批兑现，故条目从 C 区移到这里留档",
       "auto": {
         "scan": "wired",
-        "decl": "app/src/main/java/com/example/zhengdao/baopu/promptexport/PromptExport.kt:224",
+        "decl": "app/src/main/java/com/example/zhengdao/baopu/promptexport/PromptExport.kt:92",
         "prod_refs": [
-          "app/src/main/java/com/example/zhengdao/ui/baopu/BaopuSettingsScreen.kt:389"
+          "app/src/main/java/com/example/zhengdao/baopu/BaopuRuntime.kt:87",
+          "app/src/main/java/com/example/zhengdao/baopu/BaopuRuntime.kt:1236",
+          "app/src/main/java/com/example/zhengdao/baopu/BaopuRuntime.kt:1241",
+          "app/src/main/java/com/example/zhengdao/baopu/promptexport/PromptExportReceiver.kt:34",
+          "app/src/main/java/com/example/zhengdao/baopu/promptexport/PromptExportReceiver.kt:38",
+          "app/src/main/java/com/example/zhengdao/ui/baopu/BaopuSettingsScreen.kt:100",
+          "app/src/main/java/com/example/zhengdao/ui/baopu/BaopuSettingsScreen.kt:358",
+          "app/src/main/java/com/example/zhengdao/ui/baopu/BaopuSettingsScreen.kt:361"
         ],
-        "test_refs": [],
+        "test_refs": [
+          "app/src/test/java/com/example/zhengdao/baopu/promptexport/PromptExportPrivacyTest.kt:64",
+          "app/src/test/java/com/example/zhengdao/baopu/promptexport/PromptExportPrivacyTest.kt:69",
+          "app/src/test/java/com/example/zhengdao/baopu/promptexport/PromptExportPrivacyTest.kt:75",
+          "app/src/test/java/com/example/zhengdao/baopu/promptexport/PromptExportPrivacyTest.kt:83",
+          "app/src/test/java/com/example/zhengdao/baopu/promptexport/PromptExportPrivacyTest.kt:134",
+          "app/src/test/java/com/example/zhengdao/baopu/promptexport/PromptExportPrivacyTest.kt:139",
+          "app/src/test/java/com/example/zhengdao/baopu/promptexport/PromptExportPrivacyTest.kt:143",
+          "app/src/test/java/com/example/zhengdao/baopu/promptexport/PromptExportPrivacyTest.kt:154"
+        ],
         "self_file_refs": 0
       }
     },
@@ -1056,17 +1066,17 @@
         "decl": "app/src/main/java/com/example/zhengdao/baopu/state/containment/Containment.kt:14",
         "prod_refs": [
           "app/src/main/java/com/example/zhengdao/baopu/state/scenegraph/SceneJudge.kt:16",
-          "app/src/main/java/com/example/zhengdao/baopu/state/scenegraph/SceneJudge.kt:131"
+          "app/src/main/java/com/example/zhengdao/baopu/state/scenegraph/SceneJudge.kt:143"
         ],
         "test_refs": [
+          "app/src/test/java/com/example/zhengdao/baopu/checkred/CheckRed968Batch2Test.kt:16",
+          "app/src/test/java/com/example/zhengdao/baopu/checkred/CheckRed968Batch2Test.kt:85",
+          "app/src/test/java/com/example/zhengdao/baopu/checkred/CheckRed968Batch2Test.kt:90",
+          "app/src/test/java/com/example/zhengdao/baopu/checkred/CheckRed968Batch2Test.kt:100",
           "app/src/test/java/com/example/zhengdao/baopu/state/containment/ContainmentBoundaryTest.kt:78",
           "app/src/test/java/com/example/zhengdao/baopu/state/containment/ContainmentBoundaryTest.kt:133",
           "app/src/test/java/com/example/zhengdao/baopu/state/containment/ContainmentBoundaryTest.kt:134",
-          "app/src/test/java/com/example/zhengdao/baopu/state/containment/ContainmentBoundaryTest.kt:153",
-          "app/src/test/java/com/example/zhengdao/baopu/state/containment/ContainmentBoundaryTest.kt:154",
-          "app/src/test/java/com/example/zhengdao/baopu/state/containment/ContainmentBoundaryTest.kt:163",
-          "app/src/test/java/com/example/zhengdao/baopu/state/containment/ContainmentCouplingTest.kt:20",
-          "app/src/test/java/com/example/zhengdao/baopu/state/containment/ContainmentCouplingTest.kt:52"
+          "app/src/test/java/com/example/zhengdao/baopu/state/containment/ContainmentBoundaryTest.kt:153"
         ],
         "self_file_refs": 0
       },
@@ -1082,7 +1092,7 @@
         "decl": "app/src/main/java/com/example/zhengdao/baopu/state/capacity/CapacityRule.kt:11",
         "prod_refs": [
           "app/src/main/java/com/example/zhengdao/baopu/state/scenegraph/SceneJudge.kt:12",
-          "app/src/main/java/com/example/zhengdao/baopu/state/scenegraph/SceneJudge.kt:165"
+          "app/src/main/java/com/example/zhengdao/baopu/state/scenegraph/SceneJudge.kt:177"
         ],
         "test_refs": [
           "app/src/test/java/com/example/zhengdao/baopu/state/capacity/CapacityRuleTest.kt:36",
@@ -1103,12 +1113,73 @@
     "FrameGraph": {
       "left_ledger_at": "919（2026-12-18 重跑；G1 骨盆帧装配单接线，scan 判定已有生产引用，不再进 B）",
       "wired_at": "state/anatomy/PelvicFrame.kt + RegionFrames.kt：PelvicFrame.edge=FrameEdge(WORLD,PART(pelvis))、RegionFrames.validate→FrameGraph.validate、RegionAnchor→PointRef(frameId,Vec3)；经 PelvicWiring→WorldModel.pelvicFrame()/SimStep.stagePose 可达",
-      "fact": "真接线，生产可达：原 note 写在 B（916 草案，后续装配单），本批 919 即为该装配单——骨盆参考系与区域锚点用 FrameGraph 防环、PointRef 带帧锚点，两者已由生产代码引用"
+      "fact": "真接线，生产可达：原 note 写在 B（916 草案，后续装配单），本批 919 即为该装配单——骨盆参考系与区域锚点用 FrameGraph 防环、PointRef 带帧锚点，两者已由生产代码引用",
+      "auto": {
+        "scan": "wired",
+        "decl": "app/src/main/java/com/example/zhengdao/baopu/state/geometry/FrameId.kt:69",
+        "prod_refs": [
+          "app/src/main/java/com/example/zhengdao/baopu/state/anatomy/RegionFrames.kt:10",
+          "app/src/main/java/com/example/zhengdao/baopu/state/anatomy/RegionFrames.kt:51",
+          "app/src/main/java/com/example/zhengdao/baopu/state/anatomy/RegionFrames.kt:51"
+        ],
+        "test_refs": [
+          "app/src/test/java/com/example/zhengdao/baopu/state/anatomy/PelvicFrameContractTest.kt:84",
+          "app/src/test/java/com/example/zhengdao/baopu/state/geometry/CoordContractTest.kt:255",
+          "app/src/test/java/com/example/zhengdao/baopu/state/geometry/CoordContractTest.kt:267",
+          "app/src/test/java/com/example/zhengdao/baopu/state/geometry/CoordContractTest.kt:274",
+          "app/src/test/java/com/example/zhengdao/baopu/state/worldmodel/SpatialPoseConsumptionTest.kt:81"
+        ],
+        "self_file_refs": 0
+      }
     },
     "PointRef": {
       "left_ledger_at": "919（2026-12-18 重跑；G1 骨盆帧装配单接线，scan 判定已有生产引用，不再进 B）",
       "wired_at": "state/anatomy/PelvicFrame.kt + RegionFrames.kt：PelvicFrame.edge=FrameEdge(WORLD,PART(pelvis))、RegionFrames.validate→FrameGraph.validate、RegionAnchor→PointRef(frameId,Vec3)；经 PelvicWiring→WorldModel.pelvicFrame()/SimStep.stagePose 可达",
-      "fact": "真接线，生产可达：原 note 写在 B（916 草案，后续装配单），本批 919 即为该装配单——骨盆参考系与区域锚点用 FrameGraph 防环、PointRef 带帧锚点，两者已由生产代码引用"
+      "fact": "真接线，生产可达：原 note 写在 B（916 草案，后续装配单），本批 919 即为该装配单——骨盆参考系与区域锚点用 FrameGraph 防环、PointRef 带帧锚点，两者已由生产代码引用",
+      "auto": {
+        "scan": "wired",
+        "decl": "app/src/main/java/com/example/zhengdao/baopu/state/geometry/Pose3.kt:34",
+        "prod_refs": [
+          "app/src/main/java/com/example/zhengdao/baopu/state/anatomy/RegionAnchor.kt:9",
+          "app/src/main/java/com/example/zhengdao/baopu/state/anatomy/RegionAnchor.kt:21",
+          "app/src/main/java/com/example/zhengdao/baopu/state/anatomy/RegionAnchor.kt:29",
+          "app/src/main/java/com/example/zhengdao/baopu/state/anatomy/RegionAnchor.kt:34",
+          "app/src/main/java/com/example/zhengdao/baopu/state/geometry/query/ClosestPointQuery.kt:27",
+          "app/src/main/java/com/example/zhengdao/baopu/state/geometry/query/ClosestPointQuery.kt:29",
+          "app/src/main/java/com/example/zhengdao/baopu/state/geometry/query/DistanceQuery.kt:29",
+          "app/src/main/java/com/example/zhengdao/baopu/state/geometry/query/DistanceQuery.kt:30"
+        ],
+        "test_refs": [
+          "app/src/test/java/com/example/zhengdao/baopu/state/anatomy/PelvicFrameSourceAssertTest.kt:108",
+          "app/src/test/java/com/example/zhengdao/baopu/state/geometry/CoordContractTest.kt:39",
+          "app/src/test/java/com/example/zhengdao/baopu/state/geometry/CoordSourceAssertTest.kt:83"
+        ],
+        "self_file_refs": 0
+      }
+    },
+    "SilhouetteWire": {
+      "left_ledger_at": "687（2026-12-24 重跑；scan 判定已有生产引用，不再进 B）",
+      "wired_at": "body/FabricVisibilityWire.kt：FIXTURE get() = SilhouetteWire.FIXTURE（687 五分区模型复用 666 夹具高度场）",
+      "fact": "真接线，生产可达：687 的 FabricVisibilityWire 生产侧引用 SilhouetteWire.FIXTURE；666 原接线与三位置读数不变",
+      "note": "原 B 区理由（666：660 高度场未交付，只交接缝＋夹具）继续成立；687 起 FabricVisibilityWire 生产侧引用它，故从 B 区移到这里",
+      "auto": {
+        "scan": "wired",
+        "decl": "app/src/main/java/com/example/zhengdao/baopu/body/SilhouetteWire.kt:14",
+        "prod_refs": [
+          "app/src/main/java/com/example/zhengdao/baopu/body/FabricVisibility.kt:387"
+        ],
+        "test_refs": [
+          "app/src/test/java/com/example/zhengdao/baopu/bio/InsulaTest.kt:11",
+          "app/src/test/java/com/example/zhengdao/baopu/bio/InsulaTest.kt:26",
+          "app/src/test/java/com/example/zhengdao/baopu/bio/InsulaTest.kt:27",
+          "app/src/test/java/com/example/zhengdao/baopu/body/FabricVisibilityTest.kt:282",
+          "app/src/test/java/com/example/zhengdao/baopu/body/FabricVisibilityTest.kt:288",
+          "app/src/test/java/com/example/zhengdao/baopu/body/FabricVisibilityTest.kt:294",
+          "app/src/test/java/com/example/zhengdao/baopu/body/FabricVisibilityTest.kt:299",
+          "app/src/test/java/com/example/zhengdao/baopu/body/FabricVisibilityTest.kt:299"
+        ],
+        "self_file_refs": 0
+      }
     }
   }
 }
