@@ -66,9 +66,10 @@ internal object LoopService {
         events += sim.eventsAdded
         // 1464：规则首次生效/真变更时落 规则版本.jsonl；空账不再静默回落基线，缺路 ⇒ Absent。
         val ruleRecorded = runCatching { RuleVersionSource.ensureRecorded(wsRoot, nowMs) }.getOrDefault(false)
+        // 1464 验收修复：runCatching{…}.isSuccess 只是「没抛异常」，Absent 也会被当成功；必须取里面的 Reported 布尔。
         val replay = ruleRecorded && runCatching {
             ReflectHistoryService.settleReplay(wsRoot, nowMs, sim.check, time) is ReplayOutcome.Reported
-        }.isSuccess
+        }.getOrDefault(false)
         val conflicts = ledger.conflicts()
         val decisions = RoyalDecisionLedger.replay()
         val unresolved = LoopEscalation.unresolved(conflicts, decisions)

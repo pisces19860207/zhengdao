@@ -50,7 +50,8 @@ internal class LoopWorldProtoWireTest {
         val sim = WorldSimRuntime.SimReading(SimCodes.CONFLICT, 1, 7, listOf(simConflict()), 0, 2)
         val out = LoopService.settle(root, 1_000L, 7L, world = { world(sim) })
         assertEquals(ConflictVerdict.CONFLICT, out.verdict)
-        assertEquals(1, out.replaysAdded)
+        // 1464 验收修复：该场景 world_fact 只有 origin="verdict" 的本轮判定（真源必须排除）⇒ 回放 Absent，不是 Reported。
+        assertEquals(0, out.replaysAdded)
         val store = WorldProtoStore(root)
         val facts = store.facts()
         val wsFacts = facts.filter { it.origin == "world-state" }
@@ -77,15 +78,13 @@ internal class LoopWorldProtoWireTest {
         )
         // 段A 候选账过滤：投影事实不混进候选记录
         assertTrue(LoopLedger(root).records().isEmpty())
-        // 段B 回放账也落了一行（同轮判定无差量）
-        val refl = ReflectLedger(root).records().single()
-        assertEquals("verdict:1000", refl.decisionId)
-        assertEquals(0, refl.lines.count { it.hasDiff })
+        // 段B 回放：真源只认独立事实，只有本轮判定 ⇒ Absent，不落回放账、不记「无差量」
+        assertTrue("Absent 不许落回放账", ReflectLedger(root).records().isEmpty())
         // 治理中心只读快照扩到世界账/回放/待批
         val snap = LoopGovernance.snapshot(root)
         assertTrue(snap, snap.contains("世界账 实体"))
         assertTrue(snap, snap.contains("事实"))
-        assertTrue(snap, snap.contains("｜回放 1｜"))
+        assertTrue(snap, snap.contains("｜回放 0｜"))
         assertTrue(snap, snap.contains("待批 0"))
     }
 
