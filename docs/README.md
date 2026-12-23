@@ -172,4 +172,8 @@
   `metrics-registry.md`、`METRICS.md`、`geometry-semantics.md`、`harness-audit-registry.md`、`capabilities.*`、
   `facts/*.json`、`L3-红线底账.md`、`事故回流表.md` 等）留在原位；要改名，先全仓搜 `docs/<名>` 并同步 tools / 测试。
 - 仓根只保留仓库标准文件（README 等）与 [制度总账.md](../制度总账.md)。
+- **放错了也有兜底（2026-12-23 起）**：`.github/workflows/docs-autoroute.yml` 在每次推 main 改到 `docs/**` 或根级 `.md/.html` 后
+  自动跑 `tools/docs-autoroute.py --apply`，把可定类的（交付/对账/回改报告、派工单、写法令、事实账、UI）搬回上面的目录并提交回 main。
+  被引用的机检锚点与 keep 名单（`tools/docs-autoroute-keep.txt`，如 1222 旧名标本）不搬；目标已有同名文件不覆盖（只打 warning 留给人）。
+  专题/设计/裁定类没有可靠规则，仍请人工放 `专题/`；自动收纳不是放宽，只是兜底。
 
