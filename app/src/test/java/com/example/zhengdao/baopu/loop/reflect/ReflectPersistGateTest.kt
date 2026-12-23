@@ -54,6 +54,8 @@ internal class ReflectPersistGateTest {
             sourceRef = ReflectReplaySource.TRUTH_SOURCE,
             rawInput = "verdict=$valueUsed｜reason=测试夹具｜conflicts=",
         )
+        // 1464 后 traceOf 还要规则版本在账（不再静默回落基线）——夹具一并把规则版本落上。
+        assertTrue("前提：规则版本须已落账", RuleVersionSource.ensureRecorded(root, 1000L))
     }
 
     private fun trace() = DecisionTrace(
