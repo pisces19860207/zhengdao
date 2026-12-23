@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>1470 SNN跨进程状态持久化 交付</title><style>
+:root{--fg:#1a1a1a;--muted:#5b6470;--bg:#ffffff;--line:#e3e7ec;--accent:#0b63c5;
+--code-bg:#f5f7fa;--warn-bg:#fff8e6;--warn-line:#e6b445;--ok:#177245;--bad:#b3261e;}
+*{box-sizing:border-box}
+body{margin:0;padding:0;background:#eef1f5;color:var(--fg);
+font:15px/1.75 -apple-system,"Segoe UI","Noto Sans SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:1040px;margin:0 auto;background:var(--bg);padding:48px 56px 72px;
+box-shadow:0 1px 3px rgba(16,24,40,.08),0 12px 32px rgba(16,24,40,.06)}
+h1{font-size:27px;line-height:1.35;margin:0 0 18px;padding-bottom:14px;border-bottom:3px solid var(--accent)}
+h2{font-size:21px;margin:38px 0 14px;padding-left:11px;border-left:4px solid var(--accent)}
+h3{font-size:17px;margin:26px 0 10px;color:#243447}
+h4{font-size:15px;margin:20px 0 8px}
+p{margin:10px 0}
+hr{border:0;border-top:1px solid var(--line);margin:34px 0}
+a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(11,99,197,.3)}
+code{font-family:"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace;font-size:13px;
+background:var(--code-bg);border:1px solid var(--line);border-radius:4px;padding:1px 5px}
+pre{background:#0f1720;color:#dbe4ee;padding:16px 18px;border-radius:8px;overflow:auto;
+font-size:12.5px;line-height:1.6;margin:14px 0}
+pre code{background:none;border:0;padding:0;color:inherit;font-size:inherit}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:13.5px}
+th,td{border:1px solid var(--line);padding:8px 11px;text-align:left;vertical-align:top}
+th{background:#f2f5f9;font-weight:600;white-space:nowrap}
+tbody tr:nth-child(even){background:#fbfcfd}
+blockquote{margin:16px 0;padding:12px 16px;background:var(--warn-bg);
+border-left:4px solid var(--warn-line);border-radius:0 6px 6px 0}
+blockquote p{margin:6px 0}
+ul,ol{margin:10px 0;padding-left:26px}
+li{margin:5px 0}
+del{color:var(--muted)}
+.meta{color:var(--muted);font-size:13.5px}
+@media print{body{background:#fff}.wrap{box-shadow:none;max-width:none;padding:0}}
+</style></head><body><div class="wrap"><p>DONE · 1470 · SNN 跨进程状态持久化已交付：<code>ShadowCarry</code> 按账根把五类跨轮状态（V/θ/不应期/lastSpikes/spikes）落盘到 <code>&lt;账根&gt;/脑影状态.json</code>（v1，原子写），重启懒恢复逐位一致；支持 v0 迁移、未来版本/坏档隔离、30 天 TTL 与 byRoot 过期清理；默认关零落盘、零载入；WorldModel.snnCarry → SimStep.snnCarry 只读可达；定向 78/78 单测绿、detekt 188（墙过）、公开面/依赖方向/入口覆盖/水位闸全过；Android lint 未真跑（如实标）</p>
+<h1>1470 · SNN 跨进程状态持久化（1440 派生）</h1>
+<ul><li>批次：1470（P3 · 类脑；ChatGPT 第 2 轮审计，main 51b17a0，2026-12-22）</li><li>分支 <code>feat/snn-carry-persistence</code>｜树 <code>C:/Users/guoli/AndroidStudioProjects/wt-1470</code></li><li>基线：<code>origin/main fdaee5ec8</code>（开工 fetch 未前进）</li><li>代码提交 <code>6ff146c0f</code>（13 文件 +1053/-28）＋ 派工单/报告入库提交（分支 HEAD），<strong>未 push、未合并</strong></li><li>细目：<code>docs/派工单-第1470批-SNN跨进程状态持久化.md</code></li><li>证据等级：① 真跑（零 Gradle 直编 K2JVMCompiler＋JUnitCore 78 例＋detekt CLI/硬墙/预算＋公开面/入口覆盖/依赖方向/水位）／② <code>file:行</code>／③ 未真跑（Android lint、全量单测；如实标）</li></ul>
+<hr>
+<h2>一、结论一句话</h2>
+<p><code>ShadowCarry</code> 的 <code>byRoot</code> 从纯进程内 <code>HashMap</code> 升级为<strong>按账根落盘的跨进程承载层</strong>：轮末有活跃步才把本账根所有物类的 V/θ/不应期/lastSpikes/spikes 写进 <code>脑影状态.json</code>（v1，临时文件原子替换），进程重启后首次触碰账根懒加载并按 <code>savedAtMs</code> 判 TTL；v0 旧档补默认字段迁 v1，不兼容/坏档隔离 <code>.bad</code>、单区坏档只丢该区；统一 30 天 TTL 清理内存 <code>byRoot</code> 桶与过期文件；<code>brain_shadow</code> 默认关语义逐字节不变，SNN 仍是影子/排序，不裁决。</p>
+<h2>二、设计定案与落点（②）</h2>
+<table><thead><tr><th>议题</th><th>定案</th><th>file:行</th></tr></thead><tbody><tr><td>存档文件</td><td><code>&lt;账根&gt;/脑影状态.json</code>（与 <code>脑影.jsonl</code> 同级、独立文件；原子写 tmp→<code>REPLACE_EXISTING</code>，同卷优先 <code>ATOMIC_MOVE</code>）</td><td><code>ShadowRecorder.kt:54</code>（文件名）、<code>:72</code>（writeState）、<code>:63</code>（readState）</td></tr><tr><td>保存时机/频率</td><td>每轮收工有活跃步才写一次；一轮一账根一文件；安静轮跳过；v0 迁移待写回时安静轮也写一次</td><td><code>BrainShadow.kt:126-129</code>（落盘判定）、<code>:181</code>（netFor+nowMs）</td></tr><tr><td>恢复一致</td><td>64 维 V/θ 用 <code>Double.toString</code> 可逆十进制逐位保存；refractory/spikes/lastSpikes 同档保存；zones 按 zoneId 排序</td><td><code>ShadowCarryFormat.kt:45</code>（encode）、<code>ShadowCarry.kt:70</code>（save）、<code>LifNeuron.kt:154/158</code>、<code>ShadowNet.kt:70</code></td></tr><tr><td>版本/迁移</td><td><code>CURRENT_VERSION=1</code>；v0（无 version、仅 v/θ/spikes）补 refractory=0、lastSpikes=0、seed=0x5eed 迁 v1；版本∉0..1 不兼容隔离；坏 JSON 隔离；单区坏档（维度/非有限/seed/重复）只丢该区</td><td><code>ShadowCarryFormat.kt:82</code>（decode）、<code>:128-182</code>（区校验）、<code>ShadowCarry.kt:127-175</code>（load/隔离）</td></tr><tr><td>过期清理</td><td>TTL=30 天；载入按 savedAtMs 过期删档；每轮收工/显式 <code>pruneExpired</code> 按 lastAccessMs 清内存桶并删过期文件</td><td><code>ShadowCarry.kt:20</code>（TTL）、<code>:88</code>（pruneExpired）、<code>BrainShadow.kt:115</code>（轮末自动清理）</td></tr><tr><td>只读出口</td><td><code>WorldModel.snnCarry()</code> → <code>SimStep.snnCarry()</code> → <code>BrainShadow.carryStateLine()</code> → <code>ShadowCarry.statusLine()</code></td><td><code>WorldModel.kt:415</code>、<code>SimStep.kt:1034</code>、<code>BrainShadow.kt:85</code>、<code>ShadowCarry.kt:104</code></td></tr><tr><td>接线传墙钟</td><td><code>TriggerWiring</code> 原样传 <code>nowMs</code>（brain 包仍零时钟）</td><td><code>TriggerWiring.kt:74</code></td></tr><tr><td>默认关</td><td><code>onRoundEnd</code> 首行 <code>if (!enabled) return 0</code>：不建目录、不读不写不载入；<code>getBoolean(&quot;brain_shadow&quot;, false)</code> 未动</td><td><code>BrainShadow.kt:110</code>、<code>TriggerWiring.kt:68</code></td></tr></tbody></table>
+<h2>三、改动清单（提交 <code>6ff146c0f</code>）</h2>
+<ul><li>新增：<code>brain/ShadowCarryFormat.kt</code>（v1 编解码/迁移/校验）、<code>brain/ShadowCarryJson.kt</code>（brain 包零依赖极简严格 JSON 读器）、<code>ShadowCarryPersistenceTest.kt</code></li><li>修改：<code>brain/ShadowCarry.kt</code>（持久化/在途恢复/TTL/byRoot 清理/只读状态行）、<code>brain/BrainShadow.kt</code>（轮末 prune+save、nowMs、carryStateLine）、<code>brain/ShadowRecorder.kt</code>（状态文件唯一读写口）、<code>brain/LifNeuron.kt</code>（NeuronCarry 存取）、<code>brain/ShadowNet.kt</code>（lastSpikes internal 以便编解码）、<code>inspect/TriggerWiring.kt</code>（传 nowMs）、<code>state/simulate/SimStep.kt</code>＋<code>worldmodel/WorldModel.kt</code>（snnCarry 只读口）、<code>BrainSourceAssertTest.kt</code>＋<code>BrainReadoutRuntimeTest.kt</code>（新契约同步：SimStep 两个只读出口、onRoundEnd 尾参 nowMs）</li></ul>
+<h2>四、验证记录（①）</h2>
+<ul><li><strong>定向单测</strong>（零 Gradle：K2JVMCompiler 编译本批 10 个 main 文件 + 31 个测试闭包文件 → JUnitCore 11 个测试类）：<strong>78 例，0 失败</strong>（含新增 <code>ShadowCarryPersistenceTest</code> 11 例：R1 生产读写/门面锚点、R2 重启逐项一致与全字段往返、R3 v0 迁移/未来版本隔离/坏 JSON/单区坏档、R4 TTL/byRoot 清理/轮末自动清理/保存频率、R5 默认关零落盘与排序器零引用）。</li><li><strong>detekt</strong>（缓存 CLI 1.23.8 + JDK21 直跑）：<code>detekt-wall</code> 188 条 ≤188（rc=0）；<code>check-detekt-budget.py</code>：当前 188 / 预算 188，通过；本批新增 CCM 已拆掉（<code>ShadowCarryJson.numberValue</code> 19→拆分后不可复现）。</li><li><strong>门禁</strong>：<code>check-public-surface.py</code> policy 27/27 · core 28/28（rc=0，硬规七新增对外面 0）；<code>check-entry-coverage.py</code> rc=0（顶层公开面 1324：接线 1288｜A 4｜B 32｜C 3）；<code>check-dep-direction.py</code> 新增 0/红 0；<code>check-test-temp.py</code> 0 ≤ 315（本树零 Gradle，沙盒自清；沙盒名 <code>zd1470-*</code> 均由 TempSandbox 收尾）。</li><li><strong>未真跑（如实标）</strong>：Android lint（本机内存吃紧且另有 Gradle 构建在跑，未起 Gradle；本批纯 JVM Kotlin，无 Android API/资源改动，minSdk 36 覆盖 <code>java.nio.file.Files</code>）；全量单测（同上，只跑定向 11 类）。</li></ul>
+<h2>五、边界核对</h2>
+<ul><li>64 规模/模型/参数未动：<code>LifParams</code>、<code>ShadowNet</code> 拓扑与权重、<code>MapToTier</code> 切点、<code>EventEncode</code> 均零改动（<code>ShadowNet.kt</code> 仅 <code>lastSpikes</code> 可见性改 <code>internal</code>）。</li><li>不做训练；不改 1440 feed 语义（<code>ShadowFeed</code> 四字段未动，<code>onRoundEnd</code> 仅加默认尾参 <code>nowMs=-1</code>）。</li><li>默认关行为不变：既有 <code>BrainShadowTest</code>、<code>BrainFeedSourceTest</code>、<code>ShadowWiringTest</code>、<code>BrainReadoutRuntimeTest</code> 全绿；<code>onRoundEnd(enabled=false)</code> 零文件、零载入。</li></ul>
+<hr>
+<p><strong>验收合并备注（蓝总管，2026-12-24）</strong>：合入前 <code>git fetch</code>：<code>origin/main=fdaee5ec8</code>，分支 HEAD <code>7f1a35dfe</code> 正落在其上（left/right=0/2）⇒ <strong>无需 rebase、无冲突</strong>。报告 §二/§三 的 <code>file:行</code> 我逐项 grep 复核（ShadowRecorder 54/63/72；BrainShadow 85/115/126-130/181；ShadowCarry 20/70/88/104/127；ShadowCarryFormat 45/82/128-182；LifNeuron 154/158；ShadowNet 70；TriggerWiring 68/74；SimStep 1034；WorldModel 415）<strong>全对</strong>。审读：按账根独立文件 <code>脑影状态.json</code>（v1，tmp→<code>REPLACE_EXISTING</code>，同卷 <code>ATOMIC_MOVE</code>）轮末有活跃步/待迁移才写一次；懒加载恢复五类状态（Double.toString 逐位往返）；v0 迁移补默认并写回；未来版本/坏 JSON 隔离 <code>.bad</code>、单区坏档只丢该区；TTL 30 天＋<code>pruneExpired</code> 清桶删档；<code>nowMs</code> 由 TriggerWiring 墙钟原样注入；默认关在碰盘前 <code>if (!enabled) return 0</code>；新顶层声明全 internal、排序器零引用、只读口只读。<strong>口径校正</strong>：作者自报「新增 ShadowCarryPersistenceTest 11 例」实为 <strong>12 个 @Test</strong>（我数该文件 <code>@Test</code>=12；定向 11 类合计 78 与自报总数一致）⇒ 新例按 <strong>12</strong> 记，全量增量以本轮实测为准。</p>
+<p><strong>验收实测（蓝总管，2026-12-24）</strong>：待本轮全量后补。</p></div></body></html>
