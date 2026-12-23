@@ -121,18 +121,33 @@ internal object SimulatedUserStore {
 
     fun fileIn(root: File): File = File(dirIn(root), FILE_NAME)
 
+    /** 测试专用写失败闸：按 op 强制 appendRow 返回 false；传 null 清除（生产不调用）。 */
+    @Volatile
+    private var appendFailureForTest: ((String) -> Boolean)? = null
+
+    fun installAppendFailureForTest(predicate: ((String) -> Boolean)?) {
+        appendFailureForTest = predicate
+    }
+
     /** 唯一落盘口：追加一行；目录不存在就建；写失败只记日志返回 false（不抛进主链）。 */
     @Synchronized
-    fun appendRow(root: File, row: JSONObject): Boolean = runCatching {
-        val file = fileIn(root)
-        file.parentFile?.mkdirs()
-        file.appendText(row.toString() + "\n", Charsets.UTF_8)
-        true
-    }.getOrElse {
-        com.example.zhengdao.core.RunLog.log(
-            "拟真用户账：没落上（${row.optString("op")}）——${it.javaClass.simpleName}: ${it.message}",
-        )
-        false
+    fun appendRow(root: File, row: JSONObject): Boolean {
+        val op = row.optString("op")
+        if (appendFailureForTest?.invoke(op) == true) {
+            com.example.zhengdao.core.RunLog.log("拟真用户账：测试注入写失败（$op）")
+            return false
+        }
+        return runCatching {
+            val file = fileIn(root)
+            file.parentFile?.mkdirs()
+            file.appendText(row.toString() + "\n", Charsets.UTF_8)
+            true
+        }.getOrElse {
+            com.example.zhengdao.core.RunLog.log(
+                "拟真用户账：没落上（${row.optString("op")}）——${it.javaClass.simpleName}: ${it.message}",
+            )
+            false
+        }
     }
 
     fun appendPrediction(root: File, p: SimPrediction): Boolean = appendRow(

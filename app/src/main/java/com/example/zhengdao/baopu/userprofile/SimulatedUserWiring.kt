@@ -39,6 +39,7 @@ import com.example.zhengdao.core.RunLog
 import com.example.zhengdao.baopu.inspect.OpinionConflict
 import com.example.zhengdao.baopu.state.profile.CalibrationAction
 import com.example.zhengdao.baopu.state.profile.CalibrationActionKind
+import com.example.zhengdao.baopu.state.profile.CalibrationReport
 import com.example.zhengdao.baopu.state.profile.Confidence
 import com.example.zhengdao.baopu.state.profile.DissentCase
 import com.example.zhengdao.baopu.state.profile.LearningTarget
@@ -63,7 +64,9 @@ import java.time.ZoneOffset
 internal data class UserMessageRow(val id: Long, val createdAt: Long, val text: String)
 
 /** 一轮闭环收工的读数（日志/测试用）。 */
-internal data class LoopTickReport(val wrote: Int, val summary: String)
+internal data class LoopTickReport(val wrote: Int, val summary: String, val failed: Int = 0) {
+    val ok: Boolean get() = failed == 0
+}
 
 /** 从真实用户消息里扫「显式理由词」：只认既有八类词表里的词，扫不到返回空（不猜）。 */
 internal object UserReasonScanner {
@@ -92,6 +95,11 @@ internal object SimulatedUserWiring {
     @Volatile
     private var traceSink: ((String) -> Unit)? = null
 
+    private data class WriteResult(val wrote: Int, val failed: Int) {
+        operator fun plus(other: WriteResult): WriteResult =
+            WriteResult(wrote + other.wrote, failed + other.failed)
+    }
+
     /** 生产初始化唯一装配点（BaopuRuntime.build）：登记落点 provider 与留痕口。 */
     fun install(
         root: () -> File? = { DecisionLedger.installedRoot() },
@@ -105,6 +113,7 @@ internal object SimulatedUserWiring {
     fun resetForTest() {
         rootProvider = null
         traceSink = null
+        SimulatedUserStore.installAppendFailureForTest(null)
     }
 
     fun currentRoot(): File? = runCatching { rootProvider?.invoke() }.getOrNull() ?: DecisionLedger.installedRoot()
@@ -120,13 +129,13 @@ internal object SimulatedUserWiring {
      */
     fun onUserVerdict(cardKey: String, verdict: RoyalVerdict, suggestion: String, nowMs: Long): Boolean {
         val root = currentRoot() ?: return false
-        val wrote = synchronized(lock) {
+        val outcome = synchronized(lock) {
             val changed = applyVerdict(root, cardKey, verdict, suggestion, nowMs)
             refreshView(root)
             changed
         }
-        if (wrote) traceSink?.invoke("拟真用户闭环：御批 ${verdict.cn} → 回看/漏否/异见已落账（$cardKey）")
-        return wrote
+        if (outcome.wrote > 0) traceSink?.invoke("拟真用户闭环：御批 ${verdict.cn} → 回看/漏否/异见已落账（$cardKey）")
+        return outcome.wrote > 0
     }
 
     /**
@@ -137,11 +146,41 @@ internal object SimulatedUserWiring {
         val root = currentRoot() ?: return null
         val since = SimulatedUserStore.load(root).lastMessageId
         val rows = runCatching { readMessageRows(ctx, since) }.getOrDefault(emptyList())
-        val reasons = rows.flatMap { UserReasonScanner.reasonsIn(it.text, it.createdAt) }
         val productsDir = runCatching { MemoryLayout.productsDir(BaopuRuntime.workspaceRoot(ctx)) }.getOrNull()
-        val report = tick(root, productsDir, reasons, nowMs)
-        if (rows.isNotEmpty()) SimulatedUserStore.appendCursor(root, rows.maxOf { it.id })
-        return report
+        return settleRows(root, productsDir, rows, nowMs)
+    }
+
+    /**
+     * 逐消息收工：一条消息的理由/学习/回看等必要写入全成功才推进游标；
+     * 任一写失败就停在这条之前，下次从同一游标重读，已落半笔由各写入点幂等补齐。
+     */
+    fun settleRows(
+        root: File,
+        productsDir: File?,
+        rows: List<UserMessageRow>,
+        nowMs: Long,
+    ): LoopTickReport = synchronized(lock) {
+        var cursor = SimulatedUserStore.load(root).lastMessageId
+        val pending = rows.sortedBy { it.id }.filter { it.id > cursor }
+        if (pending.isEmpty()) return@synchronized tickLocked(root, productsDir, emptyList(), nowMs)
+        var wrote = 0
+        var failed = 0
+        var lastSummary = ""
+        for (row in pending) {
+            val reasons = UserReasonScanner.reasonsIn(row.text, row.createdAt)
+            val report = tickLocked(root, productsDir, reasons, nowMs)
+            wrote += report.wrote
+            failed += report.failed
+            lastSummary = report.summary
+            if (report.failed > 0) break
+            if (!SimulatedUserStore.appendCursor(root, row.id)) {
+                failed += 1
+                break
+            }
+            cursor = row.id
+        }
+        val summary = "$lastSummary | 游标至 $cursor（待推进 ${pending.size} 条，写失败+$failed）"
+        LoopTickReport(wrote, summary, failed)
     }
 
     /**
@@ -153,53 +192,77 @@ internal object SimulatedUserWiring {
         productsDir: File?,
         userReasons: List<ExplicitReason>,
         nowMs: Long,
-    ): LoopTickReport = synchronized(lock) {
+    ): LoopTickReport = synchronized(lock) { tickLocked(root, productsDir, userReasons, nowMs) }
+
+    private fun tickLocked(
+        root: File,
+        productsDir: File?,
+        userReasons: List<ExplicitReason>,
+        nowMs: Long,
+    ): LoopTickReport {
         val reasonWrites = ingestReasons(root, userReasons)
         val verdictWrites = syncDecisions(root, productsDir)
         val predictionWrites = writePredictions(root, productsDir, nowMs)
         val weekly = runWeekly(root, nowMs)
         val monthly = runMonthly(root, nowMs)
         refreshView(root)
-        val wrote = reasonWrites + verdictWrites + predictionWrites + weekly + monthly
-        val summary = "拟真用户闭环：理由+$reasonWrites 回看/漏否/异见+$verdictWrites 预测+$predictionWrites " +
-            "周求证+$weekly 月校准+$monthly"
-        if (wrote > 0) traceSink?.invoke(summary)
-        LoopTickReport(wrote, summary)
+        val wrote = reasonWrites.wrote + verdictWrites.wrote + predictionWrites.wrote + weekly.wrote + monthly.wrote
+        val failed = reasonWrites.failed + verdictWrites.failed + predictionWrites.failed + weekly.failed +
+            monthly.failed
+        val summary = "拟真用户闭环：理由+${reasonWrites.wrote} 回看/漏否/异见+${verdictWrites.wrote} " +
+            "预测+${predictionWrites.wrote} 周求证+${weekly.wrote} 月校准+${monthly.wrote}" +
+            if (failed > 0) " 写失败+$failed" else ""
+        if (wrote > 0 || failed > 0) traceSink?.invoke(summary)
+        return LoopTickReport(wrote, summary, failed)
     }
 
     // ── ① 用户显式理由 → 证据 ＋ applyLearning(PROFILE) 真落画像层 ──────────
 
-    private fun ingestReasons(root: File, reasons: List<ExplicitReason>): Int {
+    private fun ingestReasons(root: File, reasons: List<ExplicitReason>): WriteResult {
         var wrote = 0
+        var failed = 0
         for (reason in reasons) {
             val state = SimulatedUserStore.load(root)
-            val seen = state.explicitReasons.any {
-                it.reason == reason.reason && it.quote == reason.quote && it.atMs == reason.atMs
+            val seen = reasonSeen(state, reason)
+            if (!seen) {
+                if (!SimulatedUserStore.appendReason(root, reason)) {
+                    failed++
+                    continue
+                }
+                wrote++
             }
-            if (seen) continue
-            if (SimulatedUserStore.appendReason(root, reason)) wrote++
             val claim = "不要「${reason.reason.label}」"
             val learned = SimulatedUserLoop.applyLearning(LearningTarget.PROFILE, "口味：$claim", reason.atMs)
-            if (!learned.applied) continue
+            if (!learned.applied || claimSeen(state, claim, reason.atMs)) continue
             val ok = SimulatedUserStore.appendLearn(
                 root, LearningTarget.PROFILE, ProfileLayer.TASTE, claim, reason.quote, reason.atMs,
             )
-            if (ok) wrote++
+            if (ok) wrote++ else failed++
         }
-        return wrote
+        return WriteResult(wrote, failed)
     }
+
+    private fun reasonSeen(state: SimulatedUserState, reason: ExplicitReason): Boolean =
+        state.explicitReasons.any {
+            it.reason == reason.reason && it.quote == reason.quote && it.atMs == reason.atMs
+        }
+
+    private fun claimSeen(state: SimulatedUserState, claim: String, atMs: Long): Boolean =
+        state.profileClaims.any {
+            it.layer == ProfileLayer.TASTE && it.text == claim && it.observedAtMs == atMs
+        }
 
     // ── ② 真实御批同步（落盘补账 + 实时入口共用同一口径）────────────────
 
-    private fun syncDecisions(root: File, productsDir: File?): Int {
+    private fun syncDecisions(root: File, productsDir: File?): WriteResult {
         val conflicts = readConflicts(productsDir)
         val rulings = runCatching { OpinionWiring.replay() }.getOrDefault(emptyList())
-        var wrote = 0
+        var total = WriteResult(0, 0)
         for (decision in RoyalDecisionLedger.replay().sortedBy { it.atMs }) {
             val suggestion = suggestionOf(conflicts, rulings, decision)
-            if (applyVerdict(root, decision.cardKey, decision.verdict, suggestion, decision.atMs)) wrote++
+            total += applyVerdict(root, decision.cardKey, decision.verdict, suggestion, decision.atMs)
         }
-        return wrote
+        return total
     }
 
     private fun applyVerdict(
@@ -208,40 +271,65 @@ internal object SimulatedUserWiring {
         verdict: RoyalVerdict,
         suggestion: String,
         nowMs: Long,
-    ): Boolean {
-        if (verdict == RoyalVerdict.HOLD || cardKey.isBlank()) return false
+    ): WriteResult {
+        if (verdict == RoyalVerdict.HOLD || cardKey.isBlank()) return WriteResult(0, 0)
         val state = SimulatedUserStore.load(root)
         val pid = predictionIdOf(cardKey)
-        val pending = state.predictions.firstOrNull { it.id == pid && it.outcome == LookbackOutcome.PENDING }
-        var wrote = false
-        if (pending != null) {
-            wrote = reviewPending(root, pending, verdict, nowMs) || wrote
-        } else if (verdict == RoyalVerdict.REJECT && state.predictions.none { it.id == pid }) {
-            wrote = recordMissIfNew(root, state, cardKey, nowMs) || wrote
+        val existing = state.predictions.firstOrNull { it.id == pid }
+        val pending = existing?.takeIf { it.outcome == LookbackOutcome.PENDING }
+        var total = WriteResult(0, 0)
+        when {
+            pending != null -> total += reviewPending(root, state, pending, verdict, nowMs)
+            existing != null -> total += ensureProbeForReviewed(root, state, existing, verdict, nowMs)
+            verdict == RoyalVerdict.REJECT -> total += recordMissIfNew(root, state, cardKey, nowMs)
         }
-        wrote = recordDissentIfNew(root, state, suggestion, verdict, nowMs) || wrote
-        return wrote
+        total += recordDissentIfNew(root, state, suggestion, verdict, nowMs)
+        return total
     }
 
-    /** 有预测：记 +/− 求证回答（recordProbeAnswer）＋回看记账（命中/误否），两笔都落盘。 */
-    private fun reviewPending(root: File, pending: SimPrediction, verdict: RoyalVerdict, nowMs: Long): Boolean {
+    /** 有预测：记 +/− 求证回答（recordProbeAnswer）＋回看记账（命中/误否）；半写可重试幂等。 */
+    private fun reviewPending(
+        root: File,
+        state: SimulatedUserState,
+        pending: SimPrediction,
+        verdict: RoyalVerdict,
+        nowMs: Long,
+    ): WriteResult {
         val rejected = verdict == RoyalVerdict.REJECT
         val answer = if (rejected) ProbeAnswer.PLUS else ProbeAnswer.MINUS
-        val record: ProbeRecord = SimulatedUserLoop.recordProbeAnswer(pending.id, answer, nowMs)
-        var wrote = false
-        if (SimulatedUserStore.appendProbe(root, record)) wrote = true
+        val probeSeen = state.probes.any { it.predictionId == pending.id && it.answer == answer }
+        var wrote = if (probeSeen) 0 else 1
+        if (!probeSeen) {
+            val record: ProbeRecord = SimulatedUserLoop.recordProbeAnswer(pending.id, answer, nowMs)
+            if (!SimulatedUserStore.appendProbe(root, record)) return WriteResult(0, 1)
+        }
         val feedback = if (rejected) SimUserFeedback.REJECTED else SimUserFeedback.ACCEPTED
         val reviewed = PredictionLedger.review(pending, feedback, nowMs)
-        if (reviewed.outcome != LookbackOutcome.PENDING) {
-            if (SimulatedUserStore.appendReview(root, pending.id, feedback, nowMs)) wrote = true
-        }
-        return wrote
+        if (reviewed.outcome == LookbackOutcome.PENDING) return WriteResult(wrote, 0)
+        if (SimulatedUserStore.appendReview(root, pending.id, feedback, nowMs)) wrote++ else return WriteResult(wrote, 1)
+        return WriteResult(wrote, 0)
     }
 
-    private fun recordMissIfNew(root: File, state: SimulatedUserState, cardKey: String, nowMs: Long): Boolean {
-        if (state.misses.any { it.target == cardKey }) return false
+    /** 已有回看结果但缺求证回答的半写：按已落回看结果补 probe，不重复 review。 */
+    private fun ensureProbeForReviewed(
+        root: File,
+        state: SimulatedUserState,
+        prediction: SimPrediction,
+        verdict: RoyalVerdict,
+        nowMs: Long,
+    ): WriteResult {
+        val expected = if (verdict == RoyalVerdict.REJECT) LookbackOutcome.HIT else LookbackOutcome.FALSE_REJECT
+        if (prediction.outcome != expected) return WriteResult(0, 0)
+        val answer = if (verdict == RoyalVerdict.REJECT) ProbeAnswer.PLUS else ProbeAnswer.MINUS
+        if (state.probes.any { it.predictionId == prediction.id && it.answer == answer }) return WriteResult(0, 0)
+        val record = SimulatedUserLoop.recordProbeAnswer(prediction.id, answer, nowMs)
+        return if (SimulatedUserStore.appendProbe(root, record)) WriteResult(1, 0) else WriteResult(0, 1)
+    }
+
+    private fun recordMissIfNew(root: File, state: SimulatedUserState, cardKey: String, nowMs: Long): WriteResult {
+        if (state.misses.any { it.target == cardKey }) return WriteResult(0, 0)
         val miss: MissedReject = PredictionLedger.recordMiss(nowMs, cardKey, RejectReason.UNKNOWN, "用户驳：$cardKey")
-        return SimulatedUserStore.appendMiss(root, miss)
+        return if (SimulatedUserStore.appendMiss(root, miss)) WriteResult(1, 0) else WriteResult(0, 1)
     }
 
     private fun recordDissentIfNew(
@@ -250,34 +338,41 @@ internal object SimulatedUserWiring {
         suggestion: String,
         verdict: RoyalVerdict,
         nowMs: Long,
-    ): Boolean {
+    ): WriteResult {
         // 实时入口（御批账回调）不知道建议原文 ⇒ 留给下一轮收工按真实旁证补（syncDecisions 带建议）。
         val text = suggestion.trim()
-        if (text.isEmpty()) return false
-        val seen = state.dissents.any { it.suggestion == text && it.userDecision == verdict.cn && it.atMs == nowMs }
-        if (seen) return false
+        if (text.isEmpty()) return WriteResult(0, 0)
+        val seen = state.dissents.any { it.userDecision == verdict.cn && it.atMs == nowMs }
+        if (seen) return WriteResult(0, 0)
         val dissent = DissentCase(text, verdict.cn, nowMs)
-        return SimulatedUserStore.appendDissent(root, dissent)
+        return if (SimulatedUserStore.appendDissent(root, dissent)) WriteResult(1, 0) else WriteResult(0, 1)
     }
 
     // ── ① 预测账生产写入：已上浮待拍板的真实冲突卡 ──────────────────────
 
-    private fun writePredictions(root: File, productsDir: File?, nowMs: Long): Int {
+    private fun writePredictions(root: File, productsDir: File?, nowMs: Long): WriteResult {
         val state = SimulatedUserStore.load(root)
-        val prior = reasonPriorOf(state) ?: return 0
+        val prior = reasonPriorOf(state) ?: return WriteResult(0, 0)
         val decided = RoyalDecisionLedger.replay()
             .filter { it.verdict == RoyalVerdict.APPROVE || it.verdict == RoyalVerdict.REJECT }
             .map { it.cardKey }
             .toSet()
+        val known = state.predictions.map { it.id }.toMutableSet()
         var wrote = 0
+        var failed = 0
         for (conflict in readConflicts(productsDir)) {
             if (conflict.id in decided) continue
             val pid = predictionIdOf(conflict.id)
-            if (state.predictions.any { it.id == pid }) continue
+            if (pid in known) continue
             val prediction: SimPrediction = PredictionLedger.record(pid, prior.first, prior.second, nowMs)
-            if (SimulatedUserStore.appendPrediction(root, prediction)) wrote++
+            if (SimulatedUserStore.appendPrediction(root, prediction)) {
+                wrote++
+                known += pid
+            } else {
+                failed++
+            }
         }
-        return wrote
+        return WriteResult(wrote, failed)
     }
 
     /** 真实理由先验：取最近一条用户显式理由；置信按该理由证据条数（≥3 高 / 2 中 / 1 低）。 */
@@ -294,32 +389,33 @@ internal object SimulatedUserWiring {
 
     // ── ③ 周触发：每周抽 3 条高置信求证（落 PROBE_ROUND）────────────────
 
-    private fun runWeekly(root: File, nowMs: Long): Int {
+    private fun runWeekly(root: File, nowMs: Long): WriteResult {
         val state = SimulatedUserStore.load(root)
-        if (!state.hasData) return 0
+        if (!state.hasData) return WriteResult(0, 0)
         val week = weekKeyOf(nowMs)
-        if (state.probeRounds.any { it.week == week }) return 0
+        if (state.probeRounds.any { it.week == week }) return WriteResult(0, 0)
         val probes = SimulatedUserLoop.weeklyHighConfidence(state.predictions)
         val round = ProbeRound(week, probes.map { it.predictionId }, probes.map { it.question }, nowMs)
-        return if (SimulatedUserStore.appendProbeRound(root, round)) 1 else 0
+        return if (SimulatedUserStore.appendProbeRound(root, round)) WriteResult(1, 0) else WriteResult(0, 1)
     }
 
     // ── ③④ 月触发：异见重放 ＋ 月度三率校准（<70% 先修词表并落动作记录）──
 
-    private fun runMonthly(root: File, nowMs: Long): Int {
+    private fun runMonthly(root: File, nowMs: Long): WriteResult {
         val state = SimulatedUserStore.load(root)
-        if (!state.hasData) return 0
+        if (!state.hasData) return WriteResult(0, 0)
         val month = monthKeyOf(nowMs)
-        if (state.calibrations.any { it.month == month }) return 0
-        val replay = SimulatedUserLoop.monthlyDissentReplay(state.dissents, nowMs)
+        if (state.calibrations.any { it.month == month }) return WriteResult(0, 0)
         var wrote = 0
-        if (SimulatedUserStore.appendReplayRound(root, ReplayRound(month, replay.cases.size, nowMs))) wrote++
-        val report = PredictionLedger.calibrate(state.ledger, state.actions)
-        val action = if (report.findings().any { it.code == SimulatedUserChecks.S6_HIT_LOW_NO_FIX }) {
-            applyVocabFix(root, report.rates.hitPct, nowMs)
-        } else {
-            "none"
+        var failed = 0
+        if (state.replayRounds.none { it.month == month }) {
+            val replay = SimulatedUserLoop.monthlyDissentReplay(state.dissents, nowMs)
+            if (SimulatedUserStore.appendReplayRound(root, ReplayRound(month, replay.cases.size, nowMs))) wrote++
+            else failed++
         }
+        val report = PredictionLedger.calibrate(state.ledger, state.actions)
+        val action = resolveMonthlyAction(root, state, report, month, nowMs)
+        if (action == null) return WriteResult(wrote, failed + 1)
         val round = CalibrationRound(
             month = month,
             hitPct = report.rates.hitPct,
@@ -329,18 +425,41 @@ internal object SimulatedUserWiring {
             action = action,
             atMs = nowMs,
         )
-        if (SimulatedUserStore.appendCalibration(root, round)) wrote++
-        return wrote
+        if (SimulatedUserStore.appendCalibration(root, round)) wrote++ else failed++
+        return WriteResult(wrote, failed)
     }
 
-    /** 命中率 <70% ⇒ 先修词表：applyLearning(VOCAB) 真落词表修订 ＋ VOCAB_FIX 动作记录；不加大置信。 */
-    private fun applyVocabFix(root: File, hitPct: Int, nowMs: Long): String {
+    private fun resolveMonthlyAction(
+        root: File,
+        state: SimulatedUserState,
+        report: CalibrationReport,
+        month: String,
+        nowMs: Long,
+    ): String? {
+        val lowHit = report.findings().any { it.code == SimulatedUserChecks.S6_HIT_LOW_NO_FIX }
+        if (lowHit) return applyVocabFix(root, report.rates.hitPct, nowMs)
+        val fixedThisMonth = state.actions.any {
+            it.kind == CalibrationActionKind.VOCAB_FIX && monthKeyOf(it.atMs) == month
+        }
+        return if (fixedThisMonth) "vocab_fix" else "none"
+    }
+
+    /**
+     * 命中率 <70% ⇒ 先修词表：applyLearning(VOCAB) 真落词表修订 ＋ VOCAB_FIX 动作记录；不加大置信。
+     * 两笔各自看落盘返回值，任一失败返回 null（调用方不落 calibration，不改报 vocab_fix）。
+     */
+    private fun applyVocabFix(root: File, hitPct: Int, nowMs: Long): String? {
         val note = "命中率 ${hitPct}% < ${PredictionLedger.HIT_FLOOR_PCT}%：先修词表与证据源，不加大置信"
         val learned = SimulatedUserLoop.applyLearning(LearningTarget.VOCAB, note, nowMs)
         if (!learned.applied) return "none"
-        val action = CalibrationAction(nowMs, CalibrationActionKind.VOCAB_FIX, note)
-        SimulatedUserStore.appendAction(root, action)
-        SimulatedUserStore.appendLearn(root, LearningTarget.VOCAB, null, note, null, nowMs)
+        val state = SimulatedUserStore.load(root)
+        if (note !in state.vocabNotes) {
+            if (!SimulatedUserStore.appendLearn(root, LearningTarget.VOCAB, null, note, null, nowMs)) return null
+        }
+        if (state.actions.none { it.kind == CalibrationActionKind.VOCAB_FIX && it.note == note }) {
+            val action = CalibrationAction(nowMs, CalibrationActionKind.VOCAB_FIX, note)
+            if (!SimulatedUserStore.appendAction(root, action)) return null
+        }
         return "vocab_fix"
     }
 

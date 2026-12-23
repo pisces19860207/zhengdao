@@ -88,41 +88,52 @@ internal object RoyalDecisionLedger {
 
     private val memory = ArrayList<RoyalDecision>()
 
-    /** 落一条裁定。 */
-    @Synchronized
+    /** 落一条裁定：先确认权威账落盘，成功后才更内存、通知 950；写失败返回 null 且不通知。 */
     fun record(
         opinionId: String,
         verdict: RoyalVerdict,
         now: Long = System.currentTimeMillis(),
         cardKey: String = opinionId,
+        suggestion: String = "",
     ): RoyalDecision? {
         if (opinionId.isBlank()) {
             RunLog.log("抱朴御批：意见 id 为空，不落账")
             return null
         }
         val row = RoyalDecision(opinionId, verdict, now, cardKey.ifBlank { opinionId })
-        memory.add(row)
-        if (memory.size > MEMORY_CAP) memory.removeAt(0)
-        root()?.let { r ->
-            runCatching {
-                val f = fileIn(r)
-                f.parentFile?.mkdirs()
-                f.appendText(row.toJson().toString() + "\n", Charsets.UTF_8)
-            }.onFailure {
-                RunLog.log("抱朴御批：账没落上（${row.opinionId}）——${it.javaClass.simpleName}")
+        val persisted = synchronized(this) {
+            val r = root()
+            if (r == null) {
+                RunLog.log("抱朴御批：未装配落点，不落账（${row.opinionId}）")
+                false
+            } else if (appendToDisk(r, row)) {
+                memory.add(row)
+                if (memory.size > MEMORY_CAP) memory.removeAt(0)
+                true
+            } else {
+                false
             }
         }
+        if (!persisted) return null
         RunLog.log(logLine(row))
-        // 第一千四百四十九批：真实御批（批/驳/搁置）是同一条真实反馈入口——通知 950 拟真用户闭环
-        // 回看记账（有预测⇒命中/误否＋求证回答；无预测的驳⇒漏否）。只读裁定结果、不改裁定；
-        // 未装配落点/闭环层异常一律吞掉（御批账落盘不受影响）。
+        // 第一千四百四十九批＋第一千四百七十二批：真实御批（批/驳/搁置）的唯一反馈调用点——
+        // 权威账已落盘后才通知 950 拟真用户闭环回看记账（有预测⇒命中/误否＋求证回答；无预测的驳⇒漏否）。
+        // 只读裁定结果、不改裁定；闭环层异常吞掉（御批账落盘不受影响）。
         runCatching {
             com.example.zhengdao.baopu.userprofile.SimulatedUserWiring.onUserVerdict(
-                row.cardKey, row.verdict, "", row.atMs,
+                row.cardKey, row.verdict, suggestion, row.atMs,
             )
         }
         return row
     }
+
+    private fun appendToDisk(root: File, row: RoyalDecision): Boolean = runCatching {
+        val f = fileIn(root)
+        f.parentFile?.mkdirs()
+        f.appendText(row.toJson().toString() + "\n", Charsets.UTF_8)
+    }.onFailure {
+        RunLog.log("抱朴御批：账没落上（${row.opinionId}）——${it.javaClass.simpleName}")
+    }.isSuccess
 
     /** 回放（新→旧；不设时间窗）。 */
     @Synchronized

@@ -1,0 +1,301 @@
+// 独立开发声明：本文件为本项目原创，不含对第三方源码的拷贝。
+//
+// 第一千四百七十二批 · 950 拟真用户反馈写入一致性（P1，776/950 返修）：
+//   R1 游标逐消息推进：学习写失败停在成功消息，重试补齐且不重复；
+//   R2 reason/learn、probe/review 半写可识别补写、重试幂等；
+//   R3 御批权威账落盘成功才更内存/通知 950，写失败不通知，重复御批不重复记；
+//   R4 applyVocabFix 两笔追加均看返回值，写失败不虚报 vocab_fix。
+package com.example.zhengdao.baopu.userprofile
+
+import com.example.zhengdao.baopu.DecisionLedger
+import com.example.zhengdao.baopu.agent.ConflictRoyalWiring
+import com.example.zhengdao.baopu.agent.OpinionWiring
+import com.example.zhengdao.baopu.agent.RoyalDecisionLedger
+import com.example.zhengdao.baopu.agent.RoyalVerdict
+import com.example.zhengdao.baopu.inspect.OpinionConflict
+import com.example.zhengdao.baopu.inspect.OpinionConflictSide
+import com.example.zhengdao.baopu.inspect.Severity
+import com.example.zhengdao.baopu.inspect.Source
+import com.example.zhengdao.baopu.state.profile.CalibrationActionKind
+import com.example.zhengdao.baopu.state.profile.Confidence
+import com.example.zhengdao.baopu.state.profile.LearningTarget
+import com.example.zhengdao.baopu.state.profile.LookbackOutcome
+import com.example.zhengdao.baopu.state.profile.PredictionLedger
+import com.example.zhengdao.baopu.state.profile.ProbeAnswer
+import com.example.zhengdao.baopu.state.profile.ProfileLayer
+import com.example.zhengdao.baopu.state.profile.RejectReason
+import com.example.zhengdao.baopu.state.profile.SimUserFeedback
+import com.example.zhengdao.baopu.state.profile.SimulatedUserLoop
+import com.example.zhengdao.baopu.state.profile.SimulatedUserReading
+import java.io.File
+import java.nio.file.Files
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+
+internal class SimulatedUserWriteConsistencyTest {
+
+    private companion object {
+        const val BASE = 1_796_875_200_000L
+        const val DAY = 24L * 60L * 60L * 1000L
+    }
+
+    private lateinit var root: File
+    private lateinit var productsDir: File
+    private var previousRoot: File? = null
+
+    @Before
+    fun setUp() {
+        root = Files.createTempDirectory("zd1472-mem").toFile()
+        productsDir = Files.createTempDirectory("zd1472-products").toFile()
+        previousRoot = DecisionLedger.installedRoot()
+        DecisionLedger.install(root)
+        SimulatedUserWiring.resetForTest()
+        SimulatedUserReading.resetViewForTest()
+        RoyalDecisionLedger.resetForTest()
+        OpinionWiring.resetForTest()
+        OpinionWiring.installConflictProducts { productsDir }
+    }
+
+    @After
+    fun tearDown() {
+        SimulatedUserWiring.resetForTest()
+        SimulatedUserStore.installAppendFailureForTest(null)
+        SimulatedUserReading.resetViewForTest()
+        RoyalDecisionLedger.resetForTest()
+        OpinionWiring.resetForTest()
+        DecisionLedger.uninstallForTest()
+        previousRoot?.let { DecisionLedger.install(it) }
+        root.deleteRecursively()
+        productsDir.deleteRecursively()
+    }
+
+    private fun conflict(key: String): OpinionConflict =
+        OpinionConflict(
+            eventKey = "ev:1472:$key",
+            a = OpinionConflictSide("太假", Severity.MAJOR, Source.AUDIT),
+            b = OpinionConflictSide("太套路", Severity.MAJOR, Source.PATROL),
+            at = BASE - 10_000L,
+            evidence = listOf("event:$key"),
+        )
+
+    private fun state(): SimulatedUserState = SimulatedUserStore.load(root)
+
+    private fun ledgerText(): String = SimulatedUserStore.fileIn(root).readText(Charsets.UTF_8)
+
+    private fun opLines(op: String): Int = ledgerText().lines().count { it.contains("\"op\":\"$op\"") }
+
+    @Test
+    fun R1_游标逐消息推进_学习失败停在成功消息_重试不丢不重() {
+        val rows = listOf(
+            UserMessageRow(10L, BASE - 3_000L, "太假，受不了"),
+            UserMessageRow(11L, BASE - 2_000L, "太套路"),
+        )
+        var learnCalls = 0
+        SimulatedUserStore.installAppendFailureForTest { op ->
+            op == SimulatedUserStore.OP_LEARN && ++learnCalls == 2
+        }
+        val first = SimulatedUserWiring.settleRows(root, productsDir, rows, BASE)
+        assertTrue("第二条学习写失败必须上报 failed：${first.summary}", first.failed > 0)
+        val mid = state()
+        assertEquals("游标停在已成功的第一条", 10L, mid.lastMessageId)
+        assertEquals("两条理由均已识别（不在失败处丢表达）", 2, mid.explicitReasons.size)
+        assertEquals("只有第一条画像学习已落盘", 1, mid.profileClaims.size)
+        assertTrue("失败的那条学习未落盘", mid.profileClaims.none { it.text == "不要「太套路」" })
+        assertEquals("游标行只落第一条", 1, opLines(SimulatedUserStore.OP_CURSOR))
+
+        SimulatedUserStore.installAppendFailureForTest(null)
+        val second = SimulatedUserWiring.settleRows(root, productsDir, rows, BASE + 1_000L)
+        assertEquals("重试不再有写失败：${second.summary}", 0, second.failed)
+        val done = state()
+        assertEquals("游标推进到第二条", 11L, done.lastMessageId)
+        assertEquals("理由不重复", 2, done.explicitReasons.size)
+        assertEquals("画像学习补齐且不重复", 2, done.profileClaims.size)
+        assertTrue(done.profileClaims.any { it.text == "不要「太套路」" })
+        assertEquals("已落盘理由行仅两笔", 2, opLines(SimulatedUserStore.OP_REASON))
+        assertEquals("已落盘学习行仅两笔", 2, opLines(SimulatedUserStore.OP_LEARN))
+        assertEquals("游标行两条", 2, opLines(SimulatedUserStore.OP_CURSOR))
+
+        SimulatedUserWiring.settleRows(root, productsDir, rows, BASE + 2_000L)
+        val again = state()
+        assertEquals(11L, again.lastMessageId)
+        assertEquals(2, again.explicitReasons.size)
+        assertEquals(2, again.profileClaims.size)
+        assertEquals(2, opLines(SimulatedUserStore.OP_CURSOR))
+    }
+
+    @Test
+    fun R2_理由与学习半写双向可恢复且不重复() {
+        // 半写 A：只有理由行，学习行缺失
+        val reasonAt = BASE - 6_000L
+        val reason = ExplicitReason(RejectReason.TOO_SLOW, "太慢", reasonAt)
+        assertTrue(SimulatedUserStore.appendReason(root, reason))
+        val report = SimulatedUserWiring.tick(root, productsDir, listOf(reason), BASE)
+        assertEquals("缺学习半笔可补写：${report.summary}", 0, report.failed)
+        var s = state()
+        assertEquals(1, s.explicitReasons.size)
+        assertEquals(1, s.profileClaims.size)
+        assertEquals("不要「太慢」", s.profileClaims.single().text)
+        SimulatedUserWiring.tick(root, productsDir, listOf(reason), BASE + 1_000L)
+        s = state()
+        assertEquals("重试不重复理由", 1, s.explicitReasons.size)
+        assertEquals("重试不重复学习", 1, s.profileClaims.size)
+
+        // 半写 B：只有学习行，理由行缺失（清掉账文件换一题重来）
+        assertTrue(SimulatedUserStore.fileIn(root).delete())
+        val reasonAt2 = BASE - 5_000L
+        val reason2 = ExplicitReason(RejectReason.TOO_FAKE, "太假", reasonAt2)
+        assertTrue(
+            SimulatedUserStore.appendLearn(
+                root, LearningTarget.PROFILE, ProfileLayer.TASTE, "不要「太假」", "太假", reasonAt2,
+            ),
+        )
+        val report2 = SimulatedUserWiring.tick(root, productsDir, listOf(reason2), BASE)
+        assertEquals("缺理由半笔可补写：${report2.summary}", 0, report2.failed)
+        s = state()
+        assertEquals(1, s.explicitReasons.size)
+        assertEquals(1, s.profileClaims.size)
+        assertEquals(RejectReason.TOO_FAKE, s.explicitReasons.single().reason)
+        SimulatedUserWiring.tick(root, productsDir, listOf(reason2), BASE + 1_000L)
+        s = state()
+        assertEquals(1, s.explicitReasons.size)
+        assertEquals(1, s.profileClaims.size)
+    }
+
+    @Test
+    fun R2_求证与回看半写双向可恢复且不重复() {
+        // 半写 A：预测 + 求证回答已落，回看缺失
+        val cProbe = conflict("half-probe")
+        val pid = SimulatedUserWiring.predictionIdOf(cProbe.id)
+        assertTrue(
+            SimulatedUserStore.appendPrediction(
+                root, PredictionLedger.record(pid, RejectReason.TOO_FAKE, Confidence.LOW, BASE - 5_000L),
+            ),
+        )
+        assertTrue(
+            SimulatedUserStore.appendProbe(
+                root, SimulatedUserLoop.recordProbeAnswer(pid, ProbeAnswer.PLUS, BASE),
+            ),
+        )
+        assertNotNull(ConflictRoyalWiring.record(cProbe, RoyalVerdict.REJECT, BASE))
+        var s = state()
+        assertEquals(LookbackOutcome.HIT, s.predictions.single { it.id == pid }.outcome)
+        assertEquals("求证回答不重复", 1, s.probes.count { it.predictionId == pid })
+        assertEquals("回看补齐一笔", 1, opLines(SimulatedUserStore.OP_REVIEW))
+        assertNotNull(ConflictRoyalWiring.record(cProbe, RoyalVerdict.REJECT, BASE))
+        s = state()
+        assertEquals("重复御批不重复求证", 1, s.probes.count { it.predictionId == pid })
+        assertEquals("重复御批不重复回看", 1, opLines(SimulatedUserStore.OP_REVIEW))
+
+        // 半写 B：预测 + 回看已落，求证回答缺失
+        val cReview = conflict("half-review")
+        val pid2 = SimulatedUserWiring.predictionIdOf(cReview.id)
+        val now2 = BASE + 1_000L
+        assertTrue(
+            SimulatedUserStore.appendPrediction(
+                root, PredictionLedger.record(pid2, RejectReason.TOO_FAKE, Confidence.LOW, now2 - 5_000L),
+            ),
+        )
+        assertTrue(SimulatedUserStore.appendReview(root, pid2, SimUserFeedback.REJECTED, now2))
+        assertNotNull(ConflictRoyalWiring.record(cReview, RoyalVerdict.REJECT, now2))
+        s = state()
+        assertEquals(LookbackOutcome.HIT, s.predictions.single { it.id == pid2 }.outcome)
+        assertEquals("缺的求证回答补齐一笔", 1, s.probes.count { it.predictionId == pid2 })
+        assertTrue(s.probes.any { it.predictionId == pid2 && it.answer == ProbeAnswer.PLUS })
+        assertEquals("回看不重复补写", 2, opLines(SimulatedUserStore.OP_REVIEW))
+    }
+
+    @Test
+    fun R3_权威账写失败不更内存不通知_恢复后落账且反馈只记一笔() {
+        val ledgerPath = RoyalDecisionLedger.fileIn(root)
+        assertTrue("用同名目录强制御批账追加失败", ledgerPath.mkdirs())
+        val c = conflict("ledger-fail")
+        assertNull("御批账未落盘不得返回裁定", ConflictRoyalWiring.record(c, RoyalVerdict.REJECT, BASE))
+        assertTrue("replay 不得显示未落盘裁定", RoyalDecisionLedger.replay().isEmpty())
+        assertTrue("压制表不得看幽灵裁定", RoyalDecisionLedger.suppressedIds(BASE).isEmpty())
+        assertTrue("208 不得先于权威账落盘", DecisionLedger.read(root).isEmpty())
+        assertFalse("950 不得收到未落盘裁定的反馈", SimulatedUserStore.fileIn(root).exists())
+
+        assertTrue(ledgerPath.delete())
+        assertNotNull("强制失败解除后同笔可重试", ConflictRoyalWiring.record(c, RoyalVerdict.REJECT, BASE))
+        assertTrue("御批权威账真落盘", ledgerPath.isFile)
+        assertEquals(1, RoyalDecisionLedger.replay().size)
+        assertEquals("208 随后落一笔", 1, DecisionLedger.read(root).size)
+        var s = state()
+        assertEquals("漏否记一笔", 1, s.misses.size)
+        assertEquals("异见记一笔", 1, s.dissents.size)
+        assertEquals(1, opLines(SimulatedUserStore.OP_MISS))
+        assertEquals(1, opLines(SimulatedUserStore.OP_DISSENT))
+
+        SimulatedUserWiring.tick(root, productsDir, emptyList(), BASE + 1_000L)
+        s = state()
+        assertEquals("收工同步回放不重复漏否", 1, s.misses.size)
+        assertEquals("收工同步回放不重复异见", 1, s.dissents.size)
+        assertEquals(1, opLines(SimulatedUserStore.OP_MISS))
+        assertEquals(1, opLines(SimulatedUserStore.OP_DISSENT))
+    }
+
+    @Test
+    fun R4_修词表落盘失败不虚报_两次追加失败均可重试补齐() {
+        val t0 = BASE - 20_000L
+        for (i in 0 until 8) {
+            val pid = "p:h$i"
+            assertTrue(
+                SimulatedUserStore.appendPrediction(
+                    root, PredictionLedger.record(pid, RejectReason.TOO_FAKE, Confidence.LOW, t0),
+                ),
+            )
+            assertTrue(SimulatedUserStore.appendReview(root, pid, SimUserFeedback.REJECTED, t0 + 500L))
+        }
+        for (i in 8 until 11) {
+            val pid = "p:f$i"
+            assertTrue(
+                SimulatedUserStore.appendPrediction(
+                    root, PredictionLedger.record(pid, RejectReason.TOO_FAKE, Confidence.LOW, t0),
+                ),
+            )
+            assertTrue(SimulatedUserStore.appendReview(root, pid, SimUserFeedback.ACCEPTED, t0 + 500L))
+        }
+        assertTrue(
+            SimulatedUserStore.appendMiss(
+                root, PredictionLedger.recordMiss(t0 + 600L, "late", RejectReason.UNKNOWN, "用户驳：late"),
+            ),
+        )
+        val nextMonth = BASE + 41L * DAY
+        val month = SimulatedUserWiring.monthKeyOf(nextMonth)
+
+        // 1) learn 追加失败：不得落 action，也不得落 calibration 假称 vocab_fix
+        SimulatedUserStore.installAppendFailureForTest { it == SimulatedUserStore.OP_LEARN }
+        val failLearn = SimulatedUserWiring.tick(root, productsDir, emptyList(), nextMonth)
+        assertTrue("learn 失败须上报", failLearn.failed > 0)
+        var s = state()
+        assertEquals("learn 失败不落 action", 0, s.actions.size)
+        assertEquals("learn 失败无词表修订", 0, s.vocabNotes.size)
+        assertTrue("learn 失败不落 calibration", s.calibrations.none { it.month == month })
+
+        // 2) action 追加失败：learn 可先落，但不得虚报 vocab_fix
+        SimulatedUserStore.installAppendFailureForTest { it == SimulatedUserStore.OP_ACTION }
+        val failAction = SimulatedUserWiring.tick(root, productsDir, emptyList(), nextMonth + 1_000L)
+        assertTrue("action 失败须上报", failAction.failed > 0)
+        s = state()
+        assertEquals("action 失败不落动作", 0, s.actions.size)
+        assertEquals("learn 半笔可识别", 1, s.vocabNotes.size)
+        assertTrue("action 失败不落 calibration", s.calibrations.none { it.month == month })
+
+        // 3) 解除失败：补 action 与 calibration，词表修订不重复
+        SimulatedUserStore.installAppendFailureForTest(null)
+        val ok = SimulatedUserWiring.tick(root, productsDir, emptyList(), nextMonth + 2_000L)
+        assertEquals("重试成功：${ok.summary}", 0, ok.failed)
+        s = state()
+        assertEquals("动作只一笔", 1, s.actions.size)
+        assertEquals(CalibrationActionKind.VOCAB_FIX, s.actions.single().kind)
+        assertEquals("词表修订只一笔", 1, s.vocabNotes.size)
+        val cal = s.calibrations.single { it.month == month }
+        assertEquals("成功后才报 vocab_fix", "vocab_fix", cal.action)
+    }
+}

@@ -79,22 +79,34 @@ internal class SimulatedUserLoopSourceAssertTest {
         assertTrue("拟真用户闭环须排在智能闭环之后（读到本轮已上浮的冲突）", loopAt in 0 until suAt)
         assertFalse("旁路不进 ran 计数", trigger.substring(suAt).substringBefore("return ran").contains("ran++"))
 
-        // 御批账落账即真实反馈入口（UI 御案页签与冲突卡都经它）：同一条裁定同一时刻
+        // 1472：御批账落盘成功后是 950 唯一反馈调用点；冲突入口只递建议、不再重复回调
         val royal = stripComments(raw(royalPath))
         assertEquals("御批账回调反馈入口唯一一处", 1, count(royal, "SimulatedUserWiring.onUserVerdict("))
         assertTrue(
-            "御批账用同一条裁定的 cardKey/verdict/atMs 喂反馈入口",
-            royal.contains("row.cardKey, row.verdict, \"\", row.atMs"),
+            "御批账用同一条裁定的 cardKey/verdict/suggestion/atMs 喂反馈入口",
+            royal.contains("row.cardKey, row.verdict, suggestion, row.atMs"),
         )
         val conflict = stripComments(raw(conflictPath))
-        assertEquals("冲突御批入口补建议原文真调反馈入口", 1, count(conflict, "SimulatedUserWiring.onUserVerdict("))
+        assertEquals("冲突御批不再重复回调反馈入口", 0, count(conflict, "SimulatedUserWiring.onUserVerdict("))
+        assertEquals(
+            "全生产仅一个权威反馈调用点",
+            1,
+            count(royal, "SimulatedUserWiring.onUserVerdict(") + count(conflict, "SimulatedUserWiring.onUserVerdict("),
+        )
         assertTrue(
-            "冲突御批用同一时刻（同一条裁定不因毫秒差记两笔）",
-            conflict.contains("RoyalDecisionLedger.record(conflict.id, verdict, now)"),
+            "冲突御批用同一时刻并经御批账带建议（不因毫秒差记两笔）",
+            conflict.contains("RoyalDecisionLedger.record(conflict.id, verdict, now, suggestion = suggestion) ?: return null"),
         )
         assertTrue(
             "冲突御批带真实建议对照（两方 gist）",
             conflict.contains("conflict.a.gist") && conflict.contains("conflict.b.gist"),
+        )
+        val diskAt = royal.indexOf("appendToDisk(r, row)")
+        val memoryAt = royal.indexOf("memory.add(row)")
+        val notifyAt = royal.indexOf("SimulatedUserWiring.onUserVerdict(")
+        assertTrue(
+            "先确认权威账落盘，再更内存，最后通知 950",
+            diskAt in 0 until memoryAt && memoryAt < notifyAt,
         )
     }
 
