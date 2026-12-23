@@ -40,7 +40,8 @@ internal class ReflectPersistGateTest {
             WorldFact(
                 id = id, term = "EVENT", subject = "world-sim", predicate = "verdict", value = value,
                 validFromMs = validMs, validToMs = null, recordedAtMs = txMs,
-                status = ProtoStatus.UNKNOWN, provenance = "system", origin = "verdict",
+                // 1464 后 truthAt 排除 origin=="verdict"（本轮判定自证）；夹具须用独立来源的事实。
+                status = ProtoStatus.UNKNOWN, provenance = "system", origin = "candidate",
             ),
         )
     }
@@ -51,6 +52,7 @@ internal class ReflectPersistGateTest {
             ruleUsed = RuleVersionSource.BASELINE, valueUsed = valueUsed,
             decisionValidMs = 1000L, decisionTxMs = 1000L, recordedAtTxMs = 1000L,
             sourceRef = ReflectReplaySource.TRUTH_SOURCE,
+            rawInput = "verdict=$valueUsed｜reason=测试夹具｜conflicts=",
         )
     }
 
@@ -134,6 +136,8 @@ internal class ReflectPersistGateTest {
     fun `R2_settleReplay给上层的结局也不混成Reported`() {
         val root = ws()
         putVerdictTruth(root, "冲突", 1000L, 1000L)
+        // 1464 后规则版本账不再静默回落基线：先让生产入口把规则版本落上，否则 settleReplay 直接 Absent。
+        assertTrue("前提：规则版本须已落账", RuleVersionSource.ensureRecorded(root, 1000L))
         blockLedger(root)
         val outcome = ReflectHistoryService.settleReplay(
             root, 1000L, ConflictCheck(ConflictVerdict.CONFLICT), BItemp(1000L, 1000L),
