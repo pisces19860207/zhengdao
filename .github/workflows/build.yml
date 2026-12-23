@@ -66,7 +66,12 @@ jobs:
       contents: write   # 允许 CI 把产物发布到 Releases 页
     steps:
       - name: 检出代码
+        # fetch-depth: 0 —— Release 的 versionCode 由 `git rev-list --count HEAD` 算（app/build.gradle.kts）；
+        # 浅克隆数不到全历史会在 assembleRelease 直接报「浅克隆数不出提交总数」。
+        # 2026-12-23：6b3a8c28d 清 RootFS 残留时连这条一并删了 → build #2810 编译 Release APK 红，恢复。
         uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
 
       - name: 安装 JDK 21（Gradle 启动器用；守护进程按项目配置经 foojay 自动供给 JDK 25）
         uses: actions/setup-java@v6
