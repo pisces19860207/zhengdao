@@ -8,11 +8,14 @@
 // JSONObject 的键序在 Android 实现里是插入序、在别处不保证——一旦换实现，同一轮账
 // 就不是同一串字节了。这里键序、小数位、布尔字面量全部写死，换环境也一样。
 //
-// 边界：只**追加**，不读、不改、不删；一轮一物类一行，写失败只抛出给接线层兜底
+// 边界：账本只**追加**，不读、不改、不删；一轮一物类一行，写失败只抛出给接线层兜底
 // （接线层按"没有它"处理，绝不影响主链）。
+// 第一千四百七十批：跨进程状态文件（脑影状态.json）的读写也归这里——保持"brain 包唯一写盘口"。
 package com.example.zhengdao.baopu.brain
 
 import java.io.File
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.util.Locale
 
 /** 影子账本：一行一条对照记录。 */
@@ -46,6 +49,61 @@ internal class ShadowRecorder(private val file: File) {
 
         /** 建档口：调用方给抱朴记忆根，本文件不自己找根（零 android 依赖）。 */
         fun under(globalRoot: File): ShadowRecorder = ShadowRecorder(File(globalRoot, FILE_NAME))
+
+        /** 1470：跨进程跨轮状态文件名（放在同一抱朴记忆根下，与 脑影.jsonl 同级不同文件）。 */
+        const val STATE_FILE_NAME = "脑影状态.json"
+
+        /** 1470：不兼容/损坏状态文件的隔离后缀（不再自动读回）。 */
+        const val STATE_BAD_SUFFIX = ".bad"
+
+        /** 1470：状态文件路径。 */
+        fun stateFile(globalRoot: File): File = File(globalRoot, STATE_FILE_NAME)
+
+        /** 1470：读状态原文（无文件 ⇒ null；读失败抛出，由调用方兜底）。 */
+        fun readState(globalRoot: File): String? {
+            val file = stateFile(globalRoot)
+            return if (file.isFile) file.readText(Charsets.UTF_8) else null
+        }
+
+        /**
+         * 1470：原子写状态（临时文件 → REPLACE_EXISTING；同卷优先 ATOMIC_MOVE）。
+         * 失败返回 false 不抛给收工链；brain 包唯一写盘口仍是本文件。
+         */
+        fun writeState(globalRoot: File, text: String): Boolean = runCatching {
+            globalRoot.mkdirs()
+            val target = stateFile(globalRoot)
+            val tmp = File(globalRoot, STATE_FILE_NAME + ".tmp")
+            tmp.writeText(text, Charsets.UTF_8)
+            replaceState(tmp, target)
+            true
+        }.getOrDefault(false)
+
+        /** 1470：不兼容/损坏档移到 .bad 隔离（原文件不在 ⇒ false）。 */
+        fun quarantineState(globalRoot: File): Boolean {
+            val target = stateFile(globalRoot)
+            if (!target.isFile) return false
+            return runCatching {
+                val bad = File(globalRoot, STATE_FILE_NAME + STATE_BAD_SUFFIX)
+                Files.move(target.toPath(), bad.toPath(), StandardCopyOption.REPLACE_EXISTING)
+                true
+            }.getOrDefault(false)
+        }
+
+        /** 1470：过期清理删状态文件（不存在 ⇒ false）。 */
+        fun deleteState(globalRoot: File): Boolean = stateFile(globalRoot).delete()
+
+        /** 1470：原子替换：同卷 ATOMIC_MOVE，平台不支持就退回 REPLACE_EXISTING。 */
+        private fun replaceState(tmp: File, target: File) {
+            val atomic = runCatching {
+                Files.move(
+                    tmp.toPath(), target.toPath(),
+                    StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE,
+                )
+            }.isSuccess
+            if (!atomic) {
+                Files.move(tmp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
+            }
+        }
 
         /**
          * 一行账的纯文本（不落盘、无 IO）。键序与位宽即定稿 §七。

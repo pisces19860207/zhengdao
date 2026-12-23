@@ -85,6 +85,17 @@ internal object LifParams {
 }
 
 /**
+ * 第一千四百七十批 · 单个神经元的可落盘跨轮状态（V／θ／不应期剩余步／累计放电）。
+ * 只用于状态导出与恢复；模型参数与动力学（[step]）一字不改。
+ */
+internal data class NeuronCarry(
+    val potential: Double,
+    val threshold: Double,
+    val refractory: Int,
+    val spikes: Int,
+)
+
+/**
  * 一个电流型 LIF 神经元（带自适应阈值）。
  *
  * 动力学（Euler，dt = [LifParams.DT_MS]）：
@@ -137,6 +148,18 @@ internal class LifNeuron(val excitatory: Boolean, val bias: Double) {
         val rate = dtMs / LifParams.TAU_ADAPT_MS
         threshold -= rate * (threshold - LifParams.THETA_BASE)
         if (threshold < LifParams.THETA_BASE) threshold = LifParams.THETA_BASE
+    }
+
+    /** 1470：导出跨轮状态（膜电位、阈值、不应期剩余步、累计放电）。 */
+    internal fun carryState(): NeuronCarry =
+        NeuronCarry(potential, threshold, refractory, spikes)
+
+    /** 1470：从持久化状态恢复；范围与维度校验由调用方（状态编解码）先做。 */
+    internal fun restoreCarry(state: NeuronCarry) {
+        potential = state.potential
+        threshold = state.threshold
+        refractory = state.refractory
+        spikes = state.spikes
     }
 
     /** 放电：复位、阈值抬 a、进不应期。 */

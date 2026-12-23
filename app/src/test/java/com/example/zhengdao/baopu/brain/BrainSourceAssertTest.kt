@@ -61,7 +61,9 @@ class BrainSourceAssertTest {
         val shadowSymbols = listOf(
             "BrainShadow", "ShadowFeed", "ZoneShadow", "ShadowNet", "ShadowRound",
             "ShadowRecorder", "MapToTier", "LifNeuron", "LifParams", "Encode",
-            "EventEncode", "ShadowEvent", "ShadowCarry",
+            "EventEncode", "ShadowEvent", "ShadowCarry", "ShadowCarryFormat",
+            "ShadowCarryJson", "ZoneCarryState", "CarrySnapshot", "CarryReadResult",
+            "CarryReadStatus", "NeuronCarry",
         )
         // 933：排序器是 788 同包新增件，只许被 931 画像包四个桥接文件引用（不改旧影子边界）。
         val rankSymbols = listOf(
@@ -163,7 +165,7 @@ class BrainSourceAssertTest {
             listOf(
                 "com/example/zhengdao/baopu/brain/BrainShadow.kt=1",
                 "com/example/zhengdao/baopu/inspect/TriggerWiring.kt=1",
-                "com/example/zhengdao/baopu/state/simulate/SimStep.kt=1",
+                "com/example/zhengdao/baopu/state/simulate/SimStep.kt=2",
             ),
             brainShadowCounts,
         )
@@ -176,6 +178,16 @@ class BrainSourceAssertTest {
             "1440：SimStep 对 BrainShadow 只许只读出口 snapshotLine",
             1,
             Regex("\\bBrainShadow\\.snapshotLine\\s*\\(").findAll(simStepCode).count(),
+        )
+        assertEquals(
+            "1470：SimStep 对 BrainShadow 只许新增一个只读出口 carryStateLine",
+            1,
+            Regex("\\bBrainShadow\\.carryStateLine\\s*\\(").findAll(simStepCode).count(),
+        )
+        assertEquals(
+            "1440+1470：SimStep 对 BrainShadow 只许这两个只读出口",
+            setOf("snapshotLine", "carryStateLine"),
+            Regex("\\bBrainShadow\\.(\\w+)\\s*\\(").findAll(simStepCode).map { it.groupValues[1] }.toSet(),
         )
         assertFalse("SimStep 不许调 BrainShadow.onRoundEnd", "BrainShadow.onRoundEnd" in simStepCode)
         assertFalse("SimStep 不许调 BrainShadow.runZone", "BrainShadow.runZone" in simStepCode)
@@ -220,12 +232,12 @@ class BrainSourceAssertTest {
             .map { argument -> argument.replace(Regex("\\s+"), "") }
         assertEquals(
             "写入回调必须原样转发 root 并返回真实写入数",
-            listOf("root", "round", "feeds", "enabled=true"),
+            listOf("root", "round", "feeds", "enabled=true", "nowMs=nowMs"),
             brainArguments,
         )
         assertEquals(
             "写入回调必须原样转发 root 并返回真实写入数",
-            "BrainShadow.onRoundEnd(root,round,feeds,enabled=true)",
+            "BrainShadow.onRoundEnd(root,round,feeds,enabled=true,nowMs=nowMs)",
             runCode.substringAfter("->").trim().replace(Regex("\\s+"), ""),
         )
         assertShadowDoesNotCount(src, settled)

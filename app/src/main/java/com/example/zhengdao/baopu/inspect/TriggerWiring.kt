@@ -59,6 +59,8 @@ internal object TriggerWiring {
         // 第一千四百四十批：补齐轮次/物类/时长生产给源（BrainFeedSource）——账根＝抱朴记忆根，
         // 轮次＝本会话用户轮计数，物类＝731 十三区读数，刺激档＝本轮生理读数活动和情绪取高档，
         // 时长＝本轮真实耗时。影子仍默认关：关着时这三个 provider 一次都不调，与"没有本单"逐字节一致。
+        // 第一千四百七十批：把本轮的墙钟 nowMs 原样传给脑影（brain 包不读时钟），用于状态 TTL 过期清理；
+        // 默认关时仍一步都不进（onRoundEnd 先判 enabled，再碰盘）。
         safe("脑影") {
             ShadowWiring.onRunSettled(
                 enabledProvider = {
@@ -69,7 +71,7 @@ internal object TriggerWiring {
                 round = { BrainFeedSource.roundOf(ctx, sessionId) },
                 feeds = { BrainFeedSource.feedsOf(ctx, sessionId, nowMs) },
                 run = { root, round, feeds ->
-                    BrainShadow.onRoundEnd(root, round, feeds, enabled = true)
+                    BrainShadow.onRoundEnd(root, round, feeds, enabled = true, nowMs = nowMs)
                 },
             )
         }

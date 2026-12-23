@@ -66,8 +66,8 @@ internal class ShadowNet(val zoneId: String, seed: Long = LifParams.SEED) {
         DoubleArray(LifParams.FAN_IN)
     }
 
-    /** 上一步谁放了电（一步突触延迟）。 */
-    private var lastSpikes = BooleanArray(LifParams.N_TOTAL)
+    /** 上一步谁放了电（一步突触延迟）；1470：状态编解码可读写（跨进程恢复用）。 */
+    internal var lastSpikes = BooleanArray(LifParams.N_TOTAL)
 
     /** 这一步的输入电流暂存（避免每步开数组）。 */
     private val current = DoubleArray(LifParams.N_TOTAL)

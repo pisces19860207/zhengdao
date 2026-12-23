@@ -407,6 +407,14 @@ internal object WorldModel {
     fun snnShadow(): String = SimStep.snnShadow()
 
     /**
+     * snnCarry 口（1470）：SNN 跨进程承载状态只读回显口，只转发 SimStep.snnCarry()
+     * （state/simulate/SimStep.kt:snnCarry → brain/BrainShadow.kt:carryStateLine →
+     * brain/ShadowCarry.kt:statusLine）。默认关/未触碰 ⇒ `[SNN跨进程] absent`。
+     * 只读，不进八阶段、不落盘、不改档。
+     */
+    fun snnCarry(): String = SimStep.snnCarry()
+
+    /**
      * reflectReplay 口（1445 · 776 真历史回放）：只转发 SimStep.reflectReplayLine
      * （state/simulate/SimStep.kt:reflectReplayLine → ReflectReplayReadPort.line →
      * loop/reflect/ReflectHistoryService.replayLine → 三路真源）。

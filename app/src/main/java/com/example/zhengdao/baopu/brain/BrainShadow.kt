@@ -9,6 +9,9 @@
 //
 // 静默开关：默认开（定稿 §五③），关掉时**一个字节都不写**、不碰盘、不留空文件。
 //
+// 1470：轮末收工时把本账根的跨轮状态落盘（有活跃步才写一次，安静轮跳过），
+// 重启后首次触碰该账根懒恢复；nowMs 由接线层传入（brain 包不读墙钟）。
+//
 // 挂线（属装配单，本单按落点约束不动机既有文件）：在 `TriggerWiring.onRunSettled` 末尾
 // 加一行，形状与 714 六体读数同款——
 //     safe("脑影") { BrainShadow.onRoundEnd(账根, 轮号, 只读上下文) }
@@ -78,6 +81,9 @@ internal object BrainShadow {
     /** 1440：门面只读出口（未跑/关 ⇒ `[SNN影子] absent`）。 */
     fun snapshotLine(): String = snapshot
 
+    /** 1470：跨进程承载状态只读出口（未触碰/已清 ⇒ `[SNN跨进程] absent`）。 */
+    fun carryStateLine(): String = ShadowCarry.statusLine()
+
     /** 测试收尾：清读数与跨轮状态（生产不调）。 */
     fun resetForTest() {
         snapshot = ABSENT
@@ -90,12 +96,15 @@ internal object BrainShadow {
      * 返回值为本轮成功追加的账行数（0..feeds.size）；任一行失败只跳过该行并返回少一行，
      * 绝不把异常抛给收工链（65/89 口径：收尾不许被后台活带下去）。
      * 1440：同一账根同一物类跨轮复用 [ShadowCarry] 的网（状态延续，见 ShadowCarry 注释）。
+     * 1470：[nowMs] 是接线层给的墙钟（缺省 -1＝不判过期）；本轮有活跃步或刚从 v0 迁移时
+     * 落盘一次（原子写），写失败不影响本轮回账。
      */
     fun onRoundEnd(
         globalRoot: File,
         round: Long,
         feeds: List<ShadowFeed>,
         enabled: Boolean = ENABLED_DEFAULT,
+        nowMs: Long = ShadowCarry.NO_TIME,
     ): Int {
         snapshot = ABSENT
         if (!enabled) return 0
@@ -103,18 +112,24 @@ internal object BrainShadow {
         // 先清空再判 feeds —— 本轮一个物类都没跑，读数层就该看见"缺"，而不是上一轮的残值。
         latestSamples = emptyList()
         if (feeds.isEmpty()) return 0
+        ShadowCarry.pruneExpired(nowMs)
         val recorder = ShadowRecorder.under(globalRoot)
         var wrote = 0
         var active = 0
         var quiet = 0
         for (feed in feeds) {
-            val shadow = runCatching { recordOne(recorder, globalRoot, round, feed) }.getOrNull() ?: continue
+            val shadow = runCatching { recordOne(recorder, globalRoot, round, feed, nowMs) }.getOrNull() ?: continue
             wrote++
             active += shadow.activeSteps
             if (shadow.eventCount == 0) quiet++
         }
+        val persist = if (active > 0 || ShadowCarry.pendingUpgrade(globalRoot)) {
+            if (ShadowCarry.save(globalRoot, nowMs)) "已存" else "失败"
+        } else {
+            "跳过"
+        }
         snapshot = "$SNAPSHOT_HEAD 轮=$round｜写=$wrote｜活跃步=$active｜安静跳过=$quiet" +
-            "｜跨轮=${ShadowCarry.heldZones(globalRoot)}"
+            "｜跨轮=${ShadowCarry.heldZones(globalRoot)}｜落盘=$persist"
         return wrote
     }
 
@@ -161,8 +176,9 @@ internal object BrainShadow {
         globalRoot: File,
         round: Long,
         feed: ShadowFeed,
+        nowMs: Long,
     ): ZoneShadow {
-        val shadow = runOn(ShadowCarry.netFor(globalRoot, feed.zoneId), feed)
+        val shadow = runOn(ShadowCarry.netFor(globalRoot, feed.zoneId, nowMs), feed)
         recorder.record(
             round = round,
             zone = feed.zoneId,

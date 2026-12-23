@@ -1024,6 +1024,15 @@ internal object SimStep {
      */
     fun snnShadow(): String = BrainShadow.snapshotLine()
 
+    // ── 1470 SNN 跨进程状态持久化：只读出口（不进八阶段、不落账、不改档）──────────
+
+    /**
+     * 第一千四百七十批 · SNN 跨进程承载状态的只读回显口。
+     * 只转发 [BrainShadow.carryStateLine]（ShadowCarry 状态摘要：版本/物类/落盘/状态/TTL；
+     * 未触碰/已清 ⇒ `[SNN跨进程] absent`）。只读、不进八阶段、不写盘、不改判定。
+     */
+    fun snnCarry(): String = BrainShadow.carryStateLine()
+
     // ── 1445 真历史回放：只读出口（不进八阶段、不落账）────────────────────────
     /**
      * 第一千四百四十五批 · 776 真历史回放的只读出口。

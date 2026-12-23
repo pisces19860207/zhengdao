@@ -78,7 +78,11 @@ class BrainReadoutRuntimeTest {
         val src = SrcRoots.find("app/src/main/java/com/example/zhengdao/baopu/inspect/TriggerWiring.kt").readText()
         assertTrue("守卫锚点必须还在", "// 第八百二十九批：" in src)
         assertTrue("旁路说明必须还在", "影子是旁路，不参与产出计数" in src)
-        assertTrue("唯一写入调用必须还在", "BrainShadow.onRoundEnd(root, round, feeds, enabled = true)" in src)
+        // 1470：写入调用新增尾参 nowMs（接线层墙钟）——锚点仍在，只多这一个参数。
+        assertTrue(
+            "唯一写入调用必须还在",
+            "BrainShadow.onRoundEnd(root, round, feeds, enabled = true, nowMs = nowMs)" in src,
+        )
     }
 
     // ── R7：端到端抓到该行 ─────────────────────────────────────────────────
