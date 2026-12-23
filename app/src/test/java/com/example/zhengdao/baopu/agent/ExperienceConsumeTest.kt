@@ -32,6 +32,7 @@ import com.example.zhengdao.baopu.policy.VerdictExperienceRuntime
 import com.example.zhengdao.baopu.policy.VerdictExperienceSnapshot
 import java.io.File
 import java.nio.file.Files
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -303,18 +304,24 @@ class ExperienceConsumeTest {
         val writing = java.util.concurrent.atomic.AtomicBoolean(true)
         val traces = mutableListOf<List<Long>>()
         val pool = Executors.newFixedThreadPool(4)
+        // 1465 CI 红修（flake）：主线程等 4 个 reader 都至少读过一版再开写。
+        // 迟到线程可能还没进 while(writing) 主线程就写完了 ⇒ seen 空 ⇒ seen.first() 抛 NoSuchElementException。
+        val started = CountDownLatch(4)
         // 4 个"判决线程"读到写侧结束为止；主线程同时每次信号折一张新表
         val readers = (1..4).map {
             pool.submit<List<Long>> {
                 val seen = ArrayList<Long>()
+                var first = true
                 while (writing.get()) {
                     val snap = VerdictExperienceRuntime.current()
                     seen += snap.seq
+                    if (first) { first = false; started.countDown() }
                     snap.suppresses(clsPath, now + seen.size)
                 }
                 seen
             }
         }
+        assertTrue("4 个 reader 须都先各读一版（防迟到线程 seen 空）", started.await(20, java.util.concurrent.TimeUnit.SECONDS))
         repeat(50) { i -> LearnWiring.onUserSignal(UserSignal.DISMISS, clsPath, "ref:$i", now + i, "并发写 $i") }
         writing.set(false)
         pool.shutdown()
