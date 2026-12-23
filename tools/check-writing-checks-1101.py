@@ -35,7 +35,7 @@ import tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PKG = os.path.join(ROOT, "skills", "writing-style")
 DOC = os.path.join(ROOT, "docs", "文风Skill包.md")
-REPORT = os.path.join(ROOT, "docs", "1101-交付-2026-12-03.md")
+REPORT = os.path.join(ROOT, "docs", "批次报告", "1101-交付-2026-12-03.md")
 
 COLUMNS = ["位置", "层", "类型", "证据", "建议", "置信度", "需人确认"]
 LAYERS = {"L1", "L2", "L3", "L4", "L5"}

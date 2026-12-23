@@ -3,7 +3,7 @@
 """973·三类欠账 校验器（纯标准库）。
 
 模式：
-  --check     验 docs/973-三类欠账-交付-2026-11-29.md ＋ docs/索引-按域.md 标记（F6 绿）
+  --check     验 docs/批次报告/973-三类欠账-交付-2026-11-29.md ＋ docs/索引-按域.md 标记（F6 绿）
   --selftest  内置夹具 F1–F6＋变异 V1–V3 自测（该红的红，负例没咬中＝自测红）
 
 判据（T1–T5）：
@@ -25,7 +25,7 @@ import tempfile
 sys.stdout.reconfigure(encoding='utf-8')
 
 WT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-REPORT = os.path.join(WT, 'docs', '973-三类欠账-交付-2026-11-29.md')
+REPORT = os.path.join(WT, 'docs', '批次报告', '973-三类欠账-交付-2026-11-29.md')
 INDEX = os.path.join(WT, 'docs', '索引-按域.md')
 
 # 三类名单钉死快照（2026-11-29 wt-971 重跑批1 --scan，与 013ece69d 分布逐项一致；改此名单＝改判，须先过批2扩扫）

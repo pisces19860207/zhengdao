@@ -19,7 +19,7 @@ if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(errors="replace")
 
 DOC = "docs/物候与地形口径-1195.md"
-REPORT = "docs/1195-交付-2026-12-06.md"
+REPORT = "docs/批次报告/1195-交付-2026-12-06.md"
 SEASON_DIR = "app/src/main/java/com/example/zhengdao/baopu/state/season/"
 TERRAIN_DIR = "app/src/main/java/com/example/zhengdao/baopu/state/terrain/"
 SEASON_FILES = [SEASON_DIR + "SeasonGrades.kt", SEASON_DIR + "PhenologyCatalog.kt"]

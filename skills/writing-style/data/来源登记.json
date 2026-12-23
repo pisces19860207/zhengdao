@@ -165,7 +165,7 @@
     {
       "id": "1012/台账#12",
       "name": "1012 台账 actor 表 occKnows 行",
-      "file": "docs/写法令细则-N2b-职业约束四类与编制档.md",
+      "file": "docs/写法令/写法令细则-N2b-职业约束四类与编制档.md",
       "line": 141,
       "anchor": "occKnows",
       "covers": "1012 台账 actor 表 occKnows 字段契约（角色能获知的信息范围）；仓内已入仓的字段行。",
@@ -173,7 +173,7 @@
         {
           "ref": "occKnows",
           "match": ["occKnows"],
-          "file": "docs/写法令细则-N2b-职业约束四类与编制档.md",
+          "file": "docs/写法令/写法令细则-N2b-职业约束四类与编制档.md",
           "line": 141,
           "anchor": "occKnows",
           "kind": "contract",

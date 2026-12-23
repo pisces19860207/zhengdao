@@ -4,7 +4,7 @@
 //
 // 只做「度量口径 + 三个读数」：decisionRounds / redundantInference / suppressedPops。
 // 不改左右相与调解器的任何判定；不新增综合评分；不做用户可见的「效率报告」。
-// 口径原文：docs/决策负载度量.md；判据引用：docs/派工单-第九百三十二批-决策负载度量.md。
+// 口径原文：docs/决策负载度量.md；判据引用：docs/派工单/派工单-第九百三十二批-决策负载度量.md。
 //
 // 零 Android / 零 IO / 零时钟 / 零浮点：观测与 now 由调用方传入；分数只用整数约分。
 package com.example.zhengdao.baopu.state.profile

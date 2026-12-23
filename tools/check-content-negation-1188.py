@@ -35,7 +35,7 @@ from pathlib import Path
 DEFAULT_TREE = Path(__file__).resolve().parent.parent
 MODES = "app/src/main/java/com/example/zhengdao/baopu/agent/content/ContentModes.kt"
 WMODE = "app/src/main/java/com/example/zhengdao/baopu/agent/WorkMode.kt"
-REPORT = "docs/1188-交付-2026-12-06.md"
+REPORT = "docs/批次报告/1188-交付-2026-12-06.md"
 FROZEN_990 = [
     "app/src/main/java/com/example/zhengdao/baopu/agent/WorkMode.kt",
     "app/src/main/java/com/example/zhengdao/baopu/agent/AnswerGate.kt",

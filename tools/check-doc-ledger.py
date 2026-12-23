@@ -60,7 +60,8 @@ except Exception:  # noqa: BLE001 - reconfigure 是尽力而为
 
 ERRATA_REL = "docs/ERRATA.md"
 LEDGER_REL = "docs/FEATURE-LEDGER.md"
-WORKORDER_GLOB = "docs/派工单-*.md"
+# 2026-12-23 收纳：派工单从 docs/ 根搬进 docs/派工单/；旧位置也留着扫（只删不增，兼容旧树）。
+WORKORDER_GLOBS = ("docs/派工单-*.md", "docs/派工单/*.md")
 ALLOWLIST_REL = "tools/doc-ledger-allowlist.txt"
 
 # ERRATA 的 E 标题：`## E-001 …` / `### E-005 修订（…）…`（仓内无 #### 级 E 标题，
@@ -278,7 +279,8 @@ def check_d4(repo: Path) -> list[Finding]:
     只判「存在」是 33 批最初的写法，它在公开仓库面前不成立（E-162）：本地对象库里
     躺着大量已删支线的悬空 commit，本地绿、CI 红，而且两边的 allowlist 语义互相打架。
     一次 --batch-check 批量校验（不逐个起进程）。"""
-    targets = [repo / LEDGER_REL] + sorted(repo.glob(WORKORDER_GLOB))
+    workorders = sorted({p for g in WORKORDER_GLOBS for p in repo.glob(g)})
+    targets = [repo / LEDGER_REL] + workorders
     hits: list[tuple[str, int, str, str]] = []  # (rel, lineno, sha, 上下文)
     shas: list[str] = []
     for p in targets:

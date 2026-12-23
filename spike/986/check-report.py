@@ -7,7 +7,7 @@
 （把未验证写成已验证 / 删成本记录 / 结论写模糊）自证"真的会红"。
 
 用法：
-    python spike/986/check-report.py docs/986-验证工具链-交付-2026-11-30.md
+    python spike/986/check-report.py docs/批次报告/986-验证工具链-交付-2026-11-30.md
     python spike/986/check-report.py --selftest      # 三条变异必须红
 
 退出码：0 全绿；1 有红；2 用法错。

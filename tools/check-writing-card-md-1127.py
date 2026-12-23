@@ -34,7 +34,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PKG = os.path.join(ROOT, "skills", "writing-style")
 CHECKS = os.path.join(PKG, "checks")
 DATA = os.path.join(PKG, "data")
-REPORT = os.path.join(ROOT, "docs", "1127-交付-2026-12-04.md")
+REPORT = os.path.join(ROOT, "docs", "批次报告", "1127-交付-2026-12-04.md")
 GATE_1101 = os.path.join(ROOT, "tools", "check-writing-checks-1101.py")
 
 # 短句 83.3% / 长句 16.7% / 中位 4 —— R2 出带、R3 落提取带内但违反覆盖值。

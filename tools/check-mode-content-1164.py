@@ -24,7 +24,7 @@ DEFAULT_TREE = Path(__file__).resolve().parent.parent
 MODES = "app/src/main/java/com/example/zhengdao/baopu/agent/content/ContentModes.kt"
 PROFILES = "app/src/main/java/com/example/zhengdao/baopu/agent/content/ContentProfiles.kt"
 ENGINE = "app/src/main/java/com/example/zhengdao/baopu/agent/RunEngine.kt"
-REPORT = "docs/1164-交付-2026-12-05.md"
+REPORT = "docs/批次报告/1164-交付-2026-12-05.md"
 FROZEN_990 = [
     "app/src/main/java/com/example/zhengdao/baopu/agent/WorkMode.kt",
     "app/src/main/java/com/example/zhengdao/baopu/agent/AnswerGate.kt",
