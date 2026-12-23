@@ -198,7 +198,9 @@ internal object ShadowCarryFormat {
         val list = fields[key] as? List<*> ?: throw IllegalArgumentException("$zone 缺 $key 数组")
         require(list.size == LifParams.N_TOTAL) { "$zone $key 长度=${list.size} 必须 ${LifParams.N_TOTAL}" }
         return DoubleArray(list.size) { index ->
-            list[index] as? Double ?: throw IllegalArgumentException("$zone $key[$index] 不是数")
+            // 1470 验收补：JSON 的整数写法（如 v:[0,…]）会被读成 Long；数值字段须一并接受，不能只认 Double。
+            val value = list[index] as? Number ?: throw IllegalArgumentException("$zone $key[$index] 不是数")
+            value.toDouble()
         }
     }
 

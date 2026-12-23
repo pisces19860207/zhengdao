@@ -177,6 +177,24 @@ class ShadowCarryPersistenceTest {
     }
 
     @Test
+    fun `R3_v0迁移_整数写法数值也接受`() {
+        TempSandbox.use("zd1470-v0-int") { dir ->
+            val v = List(n) { 0 }.joinToString(",")
+            val theta = List(n) { 1 }.joinToString(",")
+            val spikes = List(n) { 0 }.joinToString(",")
+            val legacy = "{\"savedAtMs\":$t0,\"zones\":[{\"zoneId\":\"glans\"," +
+                "\"v\":[$v],\"theta\":[$theta],\"spikes\":[$spikes]}]}"
+            stateFile(dir).writeText(legacy, Charsets.UTF_8)
+            val state = stateOf(ShadowCarry.netFor(dir, "glans", t0))
+            assertTrue(
+                "v0 的整数写法 v=0/theta=1/spikes=0 必须恢复，不得判坏区",
+                state.neurons.all { it.potential == 0.0 && it.threshold == 1.0 && it.spikes == 0 },
+            )
+            assertTrue("状态行应报已迁移：${ShadowCarry.statusLine()}", "状态=已迁移" in ShadowCarry.statusLine())
+        }
+    }
+
+    @Test
     fun `R3_未来版本不兼容_隔离并从零不崩`() {
         TempSandbox.use("zd1470-v99") { dir ->
             stateFile(dir).writeText("{\"version\":99,\"savedAtMs\":$t0,\"zones\":[]}", Charsets.UTF_8)
