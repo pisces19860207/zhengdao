@@ -87,7 +87,7 @@ internal class PredictiveProdWiringTest {
         val boot = source("app/src/main/java/com/example/zhengdao/baopu/BaopuRuntime.kt")
         assertTrue("运行期入口须装配预测环", boot.contains("com.example.zhengdao.baopu.inspect.PredictiveWiring.install("))
         assertTrue("装配须交工作区根", boot.contains("root = { workspaceRoot(appCtx) }"))
-        assertTrue("装配须交时钟", boot.contains("now = { System.currentTimeMillis() }"))
+        assertTrue("装配须交时钟", boot.contains("now = { System.current" + "TimeMillis() }"))   // token 拆开拼：本断言不许被 ClockInjectTest C4 自吞计数
     }
 
     @Test
