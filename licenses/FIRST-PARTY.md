@@ -52,6 +52,7 @@
 | baopu/cards/write.topic.json | GZ-AG | 抱朴卡片：选题方案卡（只借 190 的方案字段做样例） |
 | baopu/cards/output.produce.json | GZ-AG | 抱朴卡片：产出卡（547 批 OutputCards 首次进生产；依据闸对产出卡生效） |
 | baopu/policy_v1.json | GZ-AG | 证道政策表 v1（只读随包发布，只装可调参数） |
+| baopu/spend/weights.json | GZ-AG | 717 外发花费预算权重表（三类动作抽象单位折算；source＋asOf，随包只读） |
 | baopu/skills/T9取数/SKILL.md | GZ-AG | 抱朴技能：T9 导入建当日本地表再答（查今天的车） |
 | baopu/skills/产物清理/SKILL.md | GZ-AG | 抱朴技能：列清单勾选后移回收站（清发完的） |
 | baopu/skills/微头条流程/SKILL.md | GZ-AG | 抱朴技能：按台账查重再动笔（写微头条） |
