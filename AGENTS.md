@@ -22,16 +22,6 @@
 4. **先核最新，再动手。** 凡是涉及第三方 API / SDK / 模型 / 平台政策 / 安全边界的活，开工前先搜**官方文档/changelog**（用当前日期，别拿训练语料当依据），把来源链接＋版本/日期写进交付报告；没有官方来源就标“未核最新”。报告缺这一节，验收不销账。
    - 同时先查**现成方案/官方库**：能复用就不重造（FTS5、WorkManager、MediaStore、Markdown 渲染、JSON Schema、MCP SDK 等）；但云服务/重运行时（Temporal/LangGraph/Playwright/React）不硬搬，先写“为什么不用”。
 
-## 产品代码语言分工：Rust 内核 + Kotlin 薄壳 + Compose UI（2026-12-24 用户定）
-
-> 与微澜 T-46 同口径；主仓证道按这条收口，后续新增与迁移都按此执行。
-
-1. **第一方产品代码只允许**：Rust 内核（`rust/**`）+ Kotlin 薄壳（`app/src/**`）+ Jetpack Compose UI。
-2. **Rust 承载核心逻辑**：状态机、业务规则、解析/校验、数据模型、提示词组装、持久化与 IO 边界等确定性、可单测部分优先落 Rust，经手写 C ABI/JNI 薄桥暴露；不再继续把业务规则堆进 Kotlin。
-3. **Kotlin 只保留薄壳与 UI**：Application/Activity/Service 生命周期、Compose 界面与主题/导航/动画、Android 平台适配（权限、文件选择、WebView、通知等）、手写 JNI/FFI 薄桥与极薄的状态投影；UI 不持有第二份权威状态。
-4. **增量迁移，不搞一次性大重构**：先盘点 Kotlin 业务层并按模块拆单，逐块迁到 Rust；能共用的一条规则只保留一份。遇到平台 API 无 Rust 等价物或边界不清的，先记录并交出清单，不硬迁。
-5. **现有门禁继续守**：Rust 改动后按既有规矩重编入库 `.so`、16KB 对齐与 JNI 符号检查、Rust 单测进 CI 不得绕过；新增 Kotlin 仍受 detekt/lint 预算约束。
-
 ## 开工前跑这条命令（唯一入口，纯 Python 标准库）
 
 ```powershell
