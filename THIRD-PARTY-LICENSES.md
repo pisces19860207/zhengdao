@@ -675,3 +675,33 @@ NOTICES 段）、`recheck_so.py`（复算进 .so 集合）；中间产物 `crate
     which is released under Apache 2.0 license. Check `terminal-view` and `terminal-emulator`
     libraries.」
 
+## §10 本地离线 ASR：sherpa-onnx 与内置中文声学模型（第六百九十三批）
+
+本节两个组件均 **Apache-2.0**，正文随包：[`licenses/Apache-2.0.txt`](licenses/Apache-2.0.txt)
+（已在 `StageLicenseAssetsTask.PACKAGED` 内；App「开源许可」页也有同一条登记）。
+
+### 10.1 sherpa-onnx 引擎（Android AAR 2.0.4）
+
+- 引擎版本：**sherpa-onnx 2.0.4**（官方 release tag `v2.0.4`）
+- 来源：<https://github.com/k2-fsa/sherpa-onnx> release `v2.0.4` 资产 `sherpa-onnx-2.0.4.aar`
+- 许可证：**Apache-2.0**（上游 LICENSE）；AAR 原件字节未修改，落在 `app/libs/sherpa-onnx-2.0.4.aar`
+- 用途：`VoiceSource.LOCAL` 的流式本地识别。App 只调 Kotlin API `OnlineRecognizer` /
+  `OnlineStream`（`newFromFile` 读私有目录绝对路径），不联网、不下载、不上传
+- 包内 ABI：`abiFilters` 只留 `arm64-v8a`；4 个 `.so`（`libonnxruntime.so`、
+  `libsherpa-onnx-c-api.so`、`libsherpa-onnx-cxx-api.so`、`libsherpa-onnx-jni.so`）的
+  PT_LOAD `p_align` 均为 `0x4000`，满足 16KB 页设备（过 `tools/check-native-so.py --artifact`）
+- Apache-2.0 §4(a)/(c)/(d)：随包正文已给；未修改上游二进制，版权/归属声明原样保留；
+  上游 AAR 的 `META-INF` 无 NOTICE 文件，§4(d) 不适用
+
+### 10.2 声学模型 sherpa-onnx-streaming-zipformer-small-ctc-zh-int8-2025-04-01
+
+- 来源：<https://huggingface.co/csukuangfj/sherpa-onnx-streaming-zipformer-small-ctc-zh-int8-2025-04-01>
+  （模型卡 `license: apache-2.0`）；上游 PyTorch 导出脚本见
+  <https://huggingface.co/csukuangfj/icefall-streaming-zipformer-small-ctc-zh-2025-04-01> （同为 Apache-2.0）
+- 许可证：**Apache-2.0**；三份文件逐件登记在 [`licenses/ASSETS.md`](licenses/ASSETS.md)
+  （`asr/model.int8.onnx.gz.bin` / `asr/tokens.txt` / `asr/bbpe.model`），体积与 sha256 同源可核
+- 随包方式：`app/src/main/assets/asr/`（不进 ABI 目录）；合计 20,266,783 B ≤ 25 MiB 预算；
+  首启由 `AsrModelInstaller` 解压到 `filesDir/asr/` 并逐件 sha256 校验，
+  清单见第一方 `app/src/main/assets/asr/manifest.json`（`licenses/FIRST-PARTY.md`）
+- 用途与隐私：只读、离线；音频只走内存环形缓冲、转写完清零，不落盘、不出机
+

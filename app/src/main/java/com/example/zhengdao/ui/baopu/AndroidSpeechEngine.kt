@@ -10,6 +10,8 @@ import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import androidx.core.content.ContextCompat
+import com.example.zhengdao.baopu.voice.AsrModelCatalog
+import com.example.zhengdao.baopu.voice.AsrModelState
 import com.example.zhengdao.baopu.voice.AudioRingBuffer
 import com.example.zhengdao.baopu.voice.LocalModelAvailability
 import com.example.zhengdao.baopu.voice.MicPermissionState
@@ -41,6 +43,7 @@ internal class AndroidSpeechEngine(private val ctx: Context) :
     MicPermissionState {
 
     private val audio = AudioRingBuffer(CAPACITY_BYTES)
+    private val modelInstaller = AsrModelInstaller(ctx.applicationContext)
     private var recognizer: SpeechRecognizer? = null
     private var callback: SpeechCallback? = null
 
@@ -48,8 +51,20 @@ internal class AndroidSpeechEngine(private val ctx: Context) :
     override fun available(): Boolean =
         runCatching { SpeechRecognizer.isRecognitionAvailable(ctx) }.getOrDefault(false)
 
-    /** 派工单②：没装就是没装，绝不造一个假目录。 */
-    override fun installed(): Boolean = localModelFile().isFile
+    /**
+     * 派工单②／693：没装好就是没装好，绝不造一个假目录。
+     * 693 起「装好」＝随包模型已解压到私有目录且三份文件 sha256 全对（[AsrModelState.READY]）；
+     * 空文件 / 损坏 / 校验不过一律 false ⇒ 本地档灰掉并提示，不静默回退系统档。
+     */
+    override fun installed(): Boolean = AsrModelCatalog.installed(modelInstaller.state())
+
+    /** 首启落位（装配层只在这里调一次）；返回真实状态供界面提示。 */
+    fun ensureLocalModel(): AsrModelState = modelInstaller.ensureInstalled()
+
+    /** 当前状态与私有目录路径（只有 READY 时才拿去构造 [LocalSpeechEngine]）。 */
+    fun localState(): AsrModelState = modelInstaller.state()
+
+    fun localPaths(): Map<String, String> = modelInstaller.paths()
 
     override fun granted(): Boolean = micGranted(ctx)
 
@@ -90,9 +105,6 @@ internal class AndroidSpeechEngine(private val ctx: Context) :
     fun ledger(): VoiceLedger = VoiceLedger(
         File(File(ctx.filesDir, VoiceLedger.DIR_NAME), VoiceLedger.FILE_NAME),
     )
-
-    private fun localModelFile(): File =
-        File(File(ctx.filesDir, VoiceLedger.DIR_NAME), LOCAL_MODEL_FILE)
 
     /** 只要离线识别；不声明任何语言偏好以外的联网参数。 */
     private fun offlineIntent(): Intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
@@ -149,7 +161,6 @@ internal class AndroidSpeechEngine(private val ctx: Context) :
     companion object {
         /** 32 KiB 定长内存环：够接住系统回调的 PCM，且不会无限增长。 */
         const val CAPACITY_BYTES = 32 * 1024
-        const val LOCAL_MODEL_FILE = "model.bin"
 
         /** 只判状态，不发起申请（申请点在输入框的引导行）。 */
         fun micGranted(ctx: Context): Boolean = runCatching {

@@ -50,4 +50,6 @@
     <string name="voice_send_confirm_body">When on, releasing the mic sends the current input after transcription instead of waiting for your confirmation. Turn it on only if recognition is reliable for you.</string>
     <string name="voice_send_confirm_enable">Turn on</string>
     <string name="voice_send_confirm_cancel">Cancel</string>
+    <!-- Batch 693 - bundled offline model is empty, corrupt, or failed checksum (no silent fallback) -->
+    <string name="voice_local_unavailable">Local recognition is unavailable: the bundled model is empty, corrupt, or failed its checksum. The app will not silently fall back to system recognition; switch explicitly in Settings.</string>
 </resources>

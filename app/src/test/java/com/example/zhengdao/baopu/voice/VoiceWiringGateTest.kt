@@ -73,7 +73,7 @@ class VoiceWiringGateTest {
         val en = stringKeys("src/main/res/values-en/strings_voice.xml")
         assertTrue("中文语音文案一个都没读到", zh.isNotEmpty())
         assertEquals("中英键集合必须完全一致", zh, en)
-        assertEquals("633 的 18 条 ＋ 680 的停止 2 条 ＋ 失败 4 档 ＋ 700 的 5 条 ＋ 679 的 17 条", 46, zh.size)
+        assertEquals("633 的 18 条 ＋ 680 的停止 2 条 ＋ 失败 4 档 ＋ 700 的 5 条 ＋ 679 的 17 条 ＋ 693 的 1 条", 47, zh.size)
     }
 
     @Test

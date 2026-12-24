@@ -20,7 +20,11 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.example.zhengdao.baopu.voice.AsrModelCatalog
+import com.example.zhengdao.baopu.voice.AsrModelState
 import com.example.zhengdao.baopu.voice.ChannelSwitch
+import com.example.zhengdao.baopu.voice.SpeechPortSelector
+import com.example.zhengdao.baopu.voice.SpeechSessionPort
 import com.example.zhengdao.baopu.voice.VoiceChannels
 import com.example.zhengdao.baopu.voice.VoiceCause
 import com.example.zhengdao.baopu.voice.VoiceDecision
@@ -58,7 +62,7 @@ internal data class VoiceUi(
     val probe: VoiceProbe?,
     /** 连续失败次数；到了 [VoiceRetryPolicy.LIMIT] 就只留手动入口（[VoiceRetryPolicy.gaveUp]）。 */
     val streak: Int,
-    /** 「切换识别通道」入口；693 未合入时 [ChannelSwitch.enabled] 恒 false。 */
+    /** 「切换识别通道」入口；693 接上后按 [localState] 与模型是否就绪决定能不能点。 */
     val channelSwitch: ChannelSwitch,
     /** 第六百七十九批：按住说话的录音条状态（波形 / 计时 / 取消区）。 */
     val hold: VoiceHoldState,
@@ -66,6 +70,8 @@ internal data class VoiceUi(
     val holdNotice: VoiceHoldNotice?,
     /** 679：失败细分原因（识别不可用 / 网络不可用 / 无中文包）。 */
     val cause: VoiceCause?,
+    /** 693：内置离线模型的真实状态（READY 才允许本地档起步）。 */
+    val localState: AsrModelState,
     val onStart: () -> Unit,
     val onStop: () -> Unit,
     val onCancel: () -> Unit,
@@ -90,6 +96,7 @@ internal data class VoiceUi(
  */
 internal class VoiceController(
     private val engine: AndroidSpeechEngine,
+    private val ports: SpeechPortSelector,
     private val scheduler: MainHandlerScheduler,
     private val onText: (String) -> Unit,
     private val onPhase: (VoicePhase) -> Unit,
@@ -131,21 +138,17 @@ internal class VoiceController(
 
     fun start(source: VoiceSource, baseline: String): Boolean {
         if (session?.active == true) return false
-        val granted = engine.granted()
-        val available = engine.available()
-        val blocked = when {
-            !granted -> VoiceFailure.PERMISSION
-            !available -> VoiceFailure.NO_RESPONSE
-            else -> null
-        }
-        val blockedCause = if (blocked == VoiceFailure.NO_RESPONSE) {
+        // 693：本地档坏/缺 ⇒ portFor 返回 null，本轮直接拒绝起步，绝不改走系统 ASR。
+        val port = ports.portFor(source) ?: return false
+        val blocked = ports.blockedFor(source, engine.granted(), engine.available())
+        val blockedCause = if (source == VoiceSource.SYSTEM && blocked == VoiceFailure.NO_RESPONSE) {
             VoiceCause.SYSTEM_UNAVAILABLE
         } else {
             VoiceCause.NONE
         }
         val next = VoiceSession(
             draft = VoiceDraft(baseline),
-            port = engine,
+            port = port,
             source = source,
             ledger = engine.ledger(),
             clock = clock,
@@ -211,6 +214,27 @@ internal fun rememberVoiceBridge(
     var source by remember { mutableStateOf(VoicePrefs.getSource(ctx)) }
     var hold by remember { mutableStateOf(VoiceHoldState()) }
     var holdNotice by remember { mutableStateOf<VoiceHoldNotice?>(null) }
+    // 693：首启把随包模型解压到私有目录并做 sha256 校验；状态是界面「本地识别不可用」的唯一来源。
+    var localState by remember { mutableStateOf(engine.ensureLocalModel()) }
+    LaunchedEffect(Unit) { localState = engine.ensureLocalModel() }
+    val localEngine = remember(localState) {
+        if (AsrModelCatalog.installed(localState)) {
+            LocalSpeechEngine(
+                ctx = ctx.applicationContext,
+                paths = engine.localPaths(),
+                granted = { engine.granted() },
+            )
+        } else {
+            null
+        }
+    }
+    val ports = remember(engine, localEngine) {
+        SpeechPortSelector(
+            systemPort = engine,
+            localPort = localEngine,
+            localState = { engine.localState() },
+        )
+    }
 
     // 与相机权限同款房型：回执不信 result，重读系统状态（部分 ROM 会静默掉弹窗）。
     val requestMic = rememberLauncherForActivityResult(
@@ -220,9 +244,10 @@ internal fun rememberVoiceBridge(
         deniedBefore = !result && !granted
     }
 
-    val controller = remember(engine, scheduler) {
+    val controller = remember(engine, ports, scheduler) {
         VoiceController(
             engine = engine,
+            ports = ports,
             scheduler = scheduler,
             onText = { sink.value(it) },
             onPhase = { phase = it },
@@ -257,6 +282,7 @@ internal fun rememberVoiceBridge(
         onDispose {
             controller.dispose()
             engine.release()
+            localEngine?.release()
         }
     }
 
@@ -312,8 +338,8 @@ internal fun rememberVoiceBridge(
         }
     }
 
-    // 本地档要两条线同时成立：模型装上了（文件在）＋ 通道接上了（693 合入）。
-    val localInstalled = remember { engine.installed() }
+    // 本地档要两条线同时成立：模型装好且 sha256 校验过（693）＋ 通道接上了（700 的闸）。
+    val localInstalled = AsrModelCatalog.installed(localState)
     val localUsable = localInstalled && VoiceChannels.LOCAL_CHANNEL_WIRED
     val decision = VoiceGate.decide(source, granted, engine.available(), localUsable)
     val channelSwitch = VoiceChannels.switchFrom(source, localInstalled)
@@ -332,6 +358,7 @@ internal fun rememberVoiceBridge(
         hold = hold,
         holdNotice = holdNotice,
         cause = cause,
+        localState = localState,
         onStart = { beginVoice(false) },
         onStop = { controller.finish() },
         onCancel = { controller.cancel() },
@@ -349,7 +376,7 @@ internal fun rememberVoiceBridge(
         },
         onRequestPermission = { requestMic.launch(Manifest.permission.RECORD_AUDIO) },
         onSwitchChannel = {
-            // 693 未合入时按钮是灰的，走不到这里；合入后这一句就是唯一的切换口。
+            // 模块型没就绪时按钮是灰的，走不到这里；这一句就是唯一的显式切换口。
             if (channelSwitch.enabled) {
                 VoicePrefs.setSource(ctx, channelSwitch.target)
                 source = channelSwitch.target

@@ -11,14 +11,18 @@ package com.example.zhengdao.baopu.voice
  *
  * 所以这里不写 `false` 散在各处，只留一个开关位 [LOCAL_CHANNEL_WIRED]：
  * 693 合入时改这一行并接上真引擎，界面自动亮起。
+ *
+ * 第六百九十三批：本地通道已接上（sherpa-onnx 流式中文，模型随包内置、首启 sha256 校验）。
+ * 开关只表示「代码里有真实现」；模型本身能不能用由 [AsrModelCatalog] 的状态判据决定，
+ * 两者都成立本地档才亮（见 [com.example.zhengdao.ui.baopu.VoiceBridge] 的 localUsable）。
  */
 internal object VoiceChannels {
 
     /**
      * 693（本地识别通道）是否已经接上。
-     * 未合入 ⇒ 切换入口只做展示、点不动，旁边写明「还没接上」。
+     * 693 已接上 ⇒ 切换入口可点；模型缺失/损坏时仍由 [AsrModelCatalog] 状态灰掉并提示。
      */
-    const val LOCAL_CHANNEL_WIRED = false
+    const val LOCAL_CHANNEL_WIRED = true
 
     /** 只有两档，所以「换一条」就是「另一档」；不新造第三档。 */
     fun other(current: VoiceSource): VoiceSource = when (current) {

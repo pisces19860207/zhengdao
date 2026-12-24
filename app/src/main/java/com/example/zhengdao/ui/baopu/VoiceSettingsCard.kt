@@ -13,6 +13,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -20,11 +21,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import android.content.res.Resources
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.example.zhengdao.R
+import com.example.zhengdao.baopu.voice.AsrModelCatalog
+import com.example.zhengdao.baopu.voice.AsrModelState
 import com.example.zhengdao.baopu.voice.VoiceChannels
 import com.example.zhengdao.baopu.voice.VoiceMode
 import com.example.zhengdao.baopu.voice.VoicePrefs
@@ -47,7 +51,10 @@ internal fun VoiceSettingsCard() {
     val ctx = LocalContext.current
     val res = LocalResources.current
     val engine = remember { AndroidSpeechEngine(ctx.applicationContext) }
-    val localInstalled = remember { engine.installed() }
+    // 693：首启解压 + sha256 校验；空文件/损坏/不兼容都在这里变成「本地档灰掉＋一句话」。
+    var localState by remember { mutableStateOf(engine.ensureLocalModel()) }
+    LaunchedEffect(Unit) { localState = engine.ensureLocalModel() }
+    val localInstalled = AsrModelCatalog.installed(localState)
     val localUsable = localInstalled && VoiceChannels.LOCAL_CHANNEL_WIRED
     var mode by rememberSaveable { mutableStateOf(VoicePrefs.getMode(ctx)) }
     var source by rememberSaveable { mutableStateOf(VoicePrefs.getSource(ctx)) }
@@ -77,18 +84,14 @@ internal fun VoiceSettingsCard() {
         VoiceOptionRow(
             label = stringResource(R.string.voice_source_local),
             value = if (!localUsable) {
-                res.getString(R.string.voice_local_not_installed)
+                localStateLabel(localState, res)
             } else if (source == VoiceSource.LOCAL) {
                 res.getString(R.string.voice_selected_mark)
             } else {
                 ""
             },
             enabled = localUsable,
-            note = when {
-                !VoiceChannels.LOCAL_CHANNEL_WIRED -> res.getString(R.string.voice_channel_local_unwired)
-                !localInstalled -> res.getString(R.string.voice_local_hint)
-                else -> ""
-            },
+            note = localStateNote(localState, res),
             onClick = {
                 VoicePrefs.setSource(ctx, VoiceSource.LOCAL)
                 source = VoiceSource.LOCAL
@@ -160,6 +163,19 @@ internal fun VoiceSettingsCard() {
             },
         )
     }
+}
+
+/** 灰掉时的话：缺模型写「未安装」，空/损坏/不兼容写「本地识别不可用」，不许静默。 */
+private fun localStateLabel(state: AsrModelState, res: Resources): String = when (state) {
+    AsrModelState.ABSENT -> res.getString(R.string.voice_local_not_installed)
+    AsrModelState.READY -> ""
+    else -> res.getString(R.string.voice_local_unavailable)
+}
+
+private fun localStateNote(state: AsrModelState, res: Resources): String = when (state) {
+    AsrModelState.READY -> ""
+    AsrModelState.ABSENT -> res.getString(R.string.voice_local_hint)
+    else -> res.getString(R.string.voice_local_unavailable)
 }
 
 @Composable

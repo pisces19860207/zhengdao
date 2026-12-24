@@ -79,3 +79,4 @@
 | facts/observable-index.md | GZ-AG | 可观察项索引人读版（1303 随包内置；docs/facts 同源） |
 | facts/silhouette-thresholds.md | GZ-AG | 轮廓阈值表（1303 随包内置；docs/facts 同源） |
 | facts/variants.json | GZ-AG | 变体表（1303 随包内置；docs/facts 同源） |
+| asr/manifest.json | GZ-AG | 693 内置离线 ASR 模型清单：schema／版本／逐件体积与 sha256（本仓自产，与 `AsrModelCatalog.kt` 同源） |

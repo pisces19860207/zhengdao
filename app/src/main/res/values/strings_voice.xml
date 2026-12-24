@@ -50,4 +50,6 @@
     <string name="voice_send_confirm_body">开启后，松手完成转写会直接发送当前输入框内容，不再停下等你确认。建议只在确认识别可靠时开启。</string>
     <string name="voice_send_confirm_enable">确认开启</string>
     <string name="voice_send_confirm_cancel">取消</string>
+    <!-- 第六百九十三批 · 内置离线模型坏/空/校验不过时的提示（不自动切回系统档） -->
+    <string name="voice_local_unavailable">本地识别不可用：内置模型为空、损坏或校验没过。不会自动改走系统识别，可在设置里显式切回。</string>
 </resources>

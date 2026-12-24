@@ -167,6 +167,17 @@ private val ENTRIES = listOf(
             "正文 = 仓库根 LICENSE 的构建期副本。",
     ),
     LicenseEntry(
+        title = "sherpa-onnx 与内置中文声学模型（693）",
+        asset = "licenses/Apache-2.0.txt",
+        covers = "sherpa-onnx 2.0.4 Android AAR（流式本地识别引擎）＋ 随包声学模型" +
+            " sherpa-onnx-streaming-zipformer-small-ctc-zh-int8-2025-04-01（model.int8.onnx /" +
+            " tokens.txt / bbpe.model）；两者各自许可均为 Apache-2.0，逐件登记见" +
+            " licenses/ASSETS.md 与 THIRD-PARTY-LICENSES.md §10",
+        obligation = "Apache-2.0 第 4(a) 条：随分发物给接收者许可证副本（即本页这份正文）；" +
+            "第 4(c) 条：保留上游版权与归属声明，AAR 与模型文件字节未修改；" +
+            "第 4(d) 条：上游 AAR 无 NOTICE 文件，不适用。模型只读、离线，音频不出机。",
+    ),
+    LicenseEntry(
         title = "正文来源与校验记录",
         asset = "licenses/README.md",
         covers = "随包每一份正文的来源 URL、取回日期、字节数、行数与 SHA256；" +

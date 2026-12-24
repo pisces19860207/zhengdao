@@ -219,9 +219,9 @@ class VoiceProbeTest {
     }
 
     @Test
-    fun `判据6_通道入口_693未合时灰掉并注明`() {
-        val blocked = VoiceChannels.switchFrom(VoiceSource.SYSTEM, localInstalled = true)
-        assertFalse("693 没合入就不许点", blocked.enabled)
+    fun `判据6_通道入口_未接线时灰掉并注明`() {
+        val blocked = VoiceChannels.switchFrom(VoiceSource.SYSTEM, localInstalled = true, localWired = false)
+        assertFalse("通道没接上就不许点", blocked.enabled)
         assertEquals(SwitchBlock.LOCAL_NOT_WIRED, blocked.block)
         assertEquals("换过去的仍是本地档", VoiceSource.LOCAL, blocked.target)
 
@@ -245,8 +245,17 @@ class VoiceProbeTest {
     }
 
     @Test
-    fun `判据6_通道开关位默认是未接入`() {
-        assertFalse("693 合并前这里必须是 false", VoiceChannels.LOCAL_CHANNEL_WIRED)
+    fun `判据6_通道开关位_693落地后是已接入_但接线判据仍可被负例咬住`() {
+        assertTrue("693 已接上真引擎，开关必须亮", VoiceChannels.LOCAL_CHANNEL_WIRED)
+        // 反向一条：开关亮不等于忽略「没接线」判据（避免只翻一个布尔就恒绿）
+        assertFalse(
+            "显式传未接线时仍必须灰掉",
+            VoiceChannels.switchFrom(VoiceSource.SYSTEM, true, localWired = false).enabled,
+        )
+        assertTrue(
+            "接线且模型装好必须能点",
+            VoiceChannels.switchFrom(VoiceSource.SYSTEM, true).enabled,
+        )
     }
 
     @Test

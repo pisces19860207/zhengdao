@@ -20,6 +20,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import com.example.zhengdao.R
+import com.example.zhengdao.baopu.voice.AsrModelState
 import com.example.zhengdao.baopu.voice.SwitchBlock
 import com.example.zhengdao.baopu.voice.VoiceCause
 import com.example.zhengdao.baopu.voice.VoiceFailure
@@ -190,7 +191,7 @@ private fun SwitchNote(block: SwitchBlock, res: Resources) {
 @Composable
 private fun GuideBlock(ui: VoiceUi, res: Resources) {
     val ctx = LocalContext.current
-    val message = guideMessage(ui.decision.guide, ui.deniedBefore, res)
+    val message = guideMessage(ui.decision.guide, ui.localState, ui.deniedBefore, res)
     val openSettings: () -> Unit = { openAppSettings(ctx) }
     val action = guideAction(ui.decision.guide, ui.deniedBefore, ui.onRequestPermission, openSettings)
     Column(
@@ -237,14 +238,24 @@ private fun failureText(
     null -> ""
 }
 
-private fun guideMessage(guide: VoiceGuide, deniedBefore: Boolean, res: Resources): String = when (guide) {
+private fun guideMessage(
+    guide: VoiceGuide,
+    localState: AsrModelState,
+    deniedBefore: Boolean,
+    res: Resources,
+): String = when (guide) {
     VoiceGuide.PERMISSION_DENIED -> if (deniedBefore) {
         res.getString(R.string.voice_denied_guide)
     } else {
         res.getString(R.string.voice_permission_guide)
     }
     VoiceGuide.SYSTEM_UNAVAILABLE -> res.getString(R.string.voice_system_unavailable)
-    VoiceGuide.LOCAL_NOT_INSTALLED -> res.getString(R.string.voice_local_missing)
+    // 693：缺模型沿用旧文案；空文件 / 校验不过 / 不兼容必须说「本地识别不可用」。
+    VoiceGuide.LOCAL_NOT_INSTALLED -> if (localState == AsrModelState.ABSENT) {
+        res.getString(R.string.voice_local_missing)
+    } else {
+        res.getString(R.string.voice_local_unavailable)
+    }
     VoiceGuide.NONE -> ""
 }
 

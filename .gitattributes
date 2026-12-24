@@ -32,3 +32,7 @@ app/src/main/assets/mermaid/* -text
 # 复跑配方做逐字对。同 285／637 的教训：-text 禁止 text=auto 在 checkout 时把 LF 改成
 # CRLF —— 多 3 个 \r 就等于指纹变了、"逐字相等"这句话当场变假。
 tools/fixtures/eval-adapter/* -text
+
+# 第六百九十三批：随包 ASR 的 tokens.txt 字节数与 sha256 写死在内置 manifest，
+# 禁止 text=auto 在本机 checkout 时转成 CRLF（会把 13366 B 变 14366 B）。
+app/src/main/assets/asr/* -text

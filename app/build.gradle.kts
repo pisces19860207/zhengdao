@@ -873,6 +873,11 @@ dependencies {
     implementation(libs.mikepenz.markdown)
     implementation(libs.mikepenz.markdown.m3)
     implementation(libs.mikepenz.markdown.code)
+    // 第六百九十三批 · 内置离线 ASR 引擎：sherpa-onnx 2.0.4（Apache-2.0，官方 Android AAR）。
+    // 本地 AAR 走 files(...)（许可政策门禁按「模块内依赖」处理，第三方义务仍逐条登记在
+    // THIRD-PARTY-LICENSES.md / licenses/ASSETS.md 与 App 开源许可页）。abiFilters 只留 arm64-v8a，
+    // 包内 4 个 .so 的 PT_LOAD p_align 全为 0x4000（16KB 页对齐，过 check-native-so.py --artifact）。
+    implementation(files("libs/sherpa-onnx-2.0.4.aar"))
     testImplementation(libs.junit)
     // 单元测试里的 org.json 真实实现（PluginManager 读写 opencode.json 用的就是它）：
     // Android 的 android.jar 只是 mockable stub，方法调用一律抛 "not mocked"，
