@@ -138,6 +138,11 @@ class FabricVisibilityTest {
         }
         FabricVisibility.validateSheer(ClothSheerTier.OPAQUE, ColorDepth.DARK)
         FabricVisibility.validateSheer(ClothSheerTier.SHEER, ColorDepth.LIGHT)
+        val light = table("雪纺/真丝薄料", colorDepth = ColorDepth.LIGHT)
+        assertTrue("浅色薄料应有透档", light.zones.any { it.sheerTier == ClothSheerTier.SHEER })
+        assertThrows("copy 成深色也要被构造校验咬住", IllegalArgumentException::class.java) {
+            light.copy(colorDepth = ColorDepth.DARK)
+        }
     }
 
     // ── 判据④ 姿态改变 ⇒ tensionTier 与分区态必须变（站 vs 蹲 至少一例不同）──
@@ -231,14 +236,15 @@ class FabricVisibilityTest {
             "Mesh", "mesh", "Render", "render", "Solver", "solver", "Verlet", "FEM",
             "Canvas", "OpenGL", "glDraw", "triangle", "simulateCloth", "drapeSolve",
         )
+        fun gateHits(text: String): List<String> = banned.filter { it in text }
         for (f in files) {
             val code = codeOf(f)
             assertTrue("$f 剥注释后不得为空", code.length > 200)
-            for (t in banned) assertTrue("$f（剥注释后）不得出现 $t", t !in code)
+            assertTrue("$f（剥注释后）不得出现禁词：${gateHits(code)}", gateHits(code).isEmpty())
         }
         // 闸有牙自检：注入 mesh/solver 必被咬住
         val injected = codeOf(files[0]) + "\nval solver = Mesh()\n"
-        assertTrue("注入 mesh/solver 后闸必须咬中", banned.any { it in injected })
+        assertTrue("注入 mesh/solver 后闸必须咬中", gateHits(injected).isNotEmpty())
     }
 
     // ── 判据⑧ 原七条保留：r 单调、分区不同、姿态/压迫标签、缺高度场回退、同源、总述 ≤40、缺表拒绝 ──

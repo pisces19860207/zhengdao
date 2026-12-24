@@ -38,6 +38,11 @@
       "bytes": 8119
     },
     {
+      "file": "fabric-visibility.md",
+      "sha256": "52e7b41b0c43288a49fbce49cb5da367b74ea5ad314a8aca23755f5549fce409",
+      "bytes": 4533
+    },
+    {
       "file": "fact-slices.json",
       "sha256": "1197e5eef6f42a17a8f7293835c966041d6d405a7866c4fd34ed970529ac4792",
       "bytes": 12287
@@ -64,8 +69,8 @@
     },
     {
       "file": "silhouette-thresholds.md",
-      "sha256": "f3c16822aa7519bb0d4b1c1bd8aea89aed6c3cb9a751cd612bcc238a453408db",
-      "bytes": 3847
+      "sha256": "4e663bfe6bc32ab0dc7c93f4ff251d7b8e07bb27767170ebd6c6ee6fcd5d195a",
+      "bytes": 4133
     },
     {
       "file": "variants.json",

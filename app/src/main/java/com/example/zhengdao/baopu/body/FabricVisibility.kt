@@ -216,6 +216,8 @@ data class VisibilityTable(
         require(zones.map { it.zone } == SilhouettePosition.entries.toList()) {
             "五分区不齐（缺或乱序）：${zones.map { it.zone }}"
         }
+        require(wetFilm in WetInput.MIN_WET_FILM..WetInput.MAX_WET_FILM) { "wetFilm 须在 0..3：$wetFilm" }
+        for (z in zones) FabricVisibility.validateSheer(z.sheerTier, colorDepth)
         require(summary.length <= FabricVisibility.SUMMARY_MAX) {
             "总述超 40 字（${summary.length}）：$summary"
         }
