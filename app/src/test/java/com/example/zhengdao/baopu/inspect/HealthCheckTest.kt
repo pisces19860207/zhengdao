@@ -435,8 +435,9 @@ class HealthCheckTest {
                 + "1094 单章补投影 novel_chapter_reproject ⇒ 122；"
                 + "1108 claim 残留清理 novel_claim_gc ⇒ 123；"
                 + "1109 镜像体检/批量补投影 novel_mirror_audit、novel_mirror_sync ⇒ 125；"
-                + "1344 真卡投影入口 projection_open ⇒ 126）",
-            126, tools.size,
+                + "1344 真卡投影入口 projection_open ⇒ 126；"
+                + "2026-12-24 S10-B 制卡三工具 card_build／card_inspect／card_export 下线 ⇒ 123）",
+            123, tools.size,
         )
         val organs = OrganCensus.HEALTH_PARTS.map { HealthCheck.organ(it) }
         val rows = tools.map { HealthCheck.tool(it) }
