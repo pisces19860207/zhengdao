@@ -1962,6 +1962,8 @@ internal fun BaopuScreen(
                     },
                 )
             }
+            // ── 717：外发花费预算「预算已用尽」卡（独立宿主文件，不新增 Dialog( 字面量）──
+            SpendBudgetCardHost()
                 }   // 131 批 UI-D4：新增的内容 Column（顶栏下缘以下）收尾
             }       // 131 批 UI-D4：ModalNavigationDrawer 内容 lambda 收尾
         }

@@ -33,6 +33,7 @@ internal object RunStateAssembler {
      * @param ledger 未办成单当前单（六器账；顺序即账行）
      * @param unlearned 未学会清单的问题（`NotLearnedStore` 的 items 顺序）
      * @param track 神轨（670）；null ＝ 没有神轨状态 ⇒ 摘要里不插那一行
+     * @param spendLine 717 外发花费读数；null ＝ 未接线/未安装 ⇒ 摘要里不插那一段
      */
     fun assemble(
         goal: String?,
@@ -41,6 +42,7 @@ internal object RunStateAssembler {
         ledger: List<UnfinishedItem> = emptyList(),
         unlearned: List<String> = emptyList(),
         track: CharacterTrack? = null,
+        spendLine: String? = null,
     ): RunState {
         val steps = plan.mapIndexed { i, item -> stepOf(i + 1, item) }
         val done = steps.count { it.state == StepState.DONE }
@@ -57,6 +59,7 @@ internal object RunStateAssembler {
             unlearned = unlearned.mapIndexed { i, question -> Note(question, Evidence.unlearned(i + 1)) },
             lastFailure = lastFailureIn(ledger),
             trackLine = trackLineOf(track),
+            spendLine = spendLine?.takeIf { it.isNotBlank() },
         )
     }
 

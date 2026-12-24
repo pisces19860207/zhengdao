@@ -116,6 +116,10 @@ import com.example.zhengdao.baopu.policy.PolicyRuntime
 import com.example.zhengdao.baopu.profile.ProfileIntakeWiring
 import com.example.zhengdao.baopu.profile.UserProfileBlackbox
 import com.example.zhengdao.baopu.profile.VerdictExperienceStore
+import com.example.zhengdao.baopu.spend.PrefsSpendBudgetStorage
+import com.example.zhengdao.baopu.spend.SpendBudgetRuntime
+import com.example.zhengdao.baopu.spend.SpendBudgetStore
+import com.example.zhengdao.baopu.spend.SpendWeights
 import com.example.zhengdao.core.RunLog
 import com.example.zhengdao.core.ZhengdaoDirs
 import com.example.zhengdao.core.kb.KnowledgeBase
@@ -170,6 +174,14 @@ internal object BaopuRuntime {
      */
     @Volatile
     private var mcpBudget: McpBudgetStore? = null
+
+    /** 第七百一十七单：外发花费账本（进程级一份；拨盘与三处外发闸共用）。 */
+    @Volatile
+    private var spendBudget: SpendBudgetStore? = null
+
+    /** 外发花费权重表（assets 读一次；读坏 ⇒ null ⇒ 报告里明说预算闸未安装，不猜权重）。 */
+    @Volatile
+    private var spendWeightsCache: SpendWeights? = null
 
     /** OAuth 授权流程（进程级单例；token 只在它背后的加密存储里）。 */
     // 同对象的 dbInstance/engineInstance/mcpSource 全有 @Volatile，唯独它漏了：装配线程
@@ -847,6 +859,40 @@ internal object BaopuRuntime {
         }
     }
 
+    /** 717：外发花费账本（进程级单例；设置页拨盘与三处外发闸共用同一份）。 */
+    internal fun spendBudgetStore(context: Context): SpendBudgetStore {
+        val appCtx = context.applicationContext
+        return spendBudget ?: synchronized(this) {
+            spendBudget ?: SpendBudgetStore(
+                PrefsSpendBudgetStorage(appCtx),
+                log = { RunLog.log(it) },
+            ).also { spendBudget = it }
+        }
+    }
+
+    /** 717：读随包权重表（读坏/校验不过 ⇒ null，绝不回落到代码里写死的权重）。 */
+    internal fun spendWeights(context: Context): SpendWeights? {
+        spendWeightsCache?.let { return it }
+        val text = runCatching {
+            context.applicationContext.assets.open(SpendWeights.ASSET_PATH)
+                .bufferedReader(Charsets.UTF_8).use { it.readText() }
+        }.getOrNull()
+        val parsed = text?.let { runCatching { SpendWeights.parse(it) }.getOrNull() }
+        if (parsed != null) spendWeightsCache = parsed
+        return parsed
+    }
+
+    /** 717：装配外发花费预算闸（三处外发路径统一经 [SpendBudgetRuntime] 查预算/记账）。 */
+    private fun installSpendBudget(appCtx: Context) {
+        val weights = spendWeights(appCtx)
+        if (weights == null) {
+            RunLog.log("外发花费预算：权重表读不到/校验失败（${SpendWeights.ASSET_PATH}），预算闸未安装")
+            return
+        }
+        SpendBudgetRuntime.install(spendBudgetStore(appCtx), weights)
+        RunLog.log("外发花费预算：权重来源=${weights.source} asOf=${weights.asOf}")
+    }
+
     /**
      * 工具开关存储（SharedPreferences 持久；进程级单例，注册表与设置页共用它）。
      *
@@ -1156,6 +1202,9 @@ internal object BaopuRuntime {
         // 装在这里的理由与上面那行一样：引擎一开跑就可能截图/生图，通道必须先可用；
         // 而「接 Android 的手只许有一只」⇒ ContentResolver 只经 MediaPublisher 这一处。
         installMedia(appCtx, wsRoot)
+        // 717：外发花费预算闸（生图/视觉/评测 V35 共用一份账本与权重表）——先于引擎装配，
+        // 引擎一开跑就可能触发这三类外发。
+        installSpendBudget(appCtx)
         val provider = provider(appCtx)
         val reg = registry(appCtx, provider)
         val pipeline = GuardPipeline(

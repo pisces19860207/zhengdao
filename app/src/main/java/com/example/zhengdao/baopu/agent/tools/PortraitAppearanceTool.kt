@@ -31,6 +31,9 @@ import com.example.zhengdao.baopu.LlmMessage
 import com.example.zhengdao.baopu.science.math.MathPolicy
 import com.example.zhengdao.baopu.Provider
 import com.example.zhengdao.baopu.VisionRules
+import com.example.zhengdao.baopu.spend.SpendAction
+import com.example.zhengdao.baopu.spend.SpendBudgetRuntime
+import com.example.zhengdao.baopu.spend.SpendVerdict
 import com.example.zhengdao.baopu.portrait.Extent
 import com.example.zhengdao.baopu.portrait.PortraitAccount
 import com.example.zhengdao.baopu.portrait.PortraitDecoder
@@ -375,6 +378,17 @@ internal object PortraitAppearanceTool {
         if (dataUrl == null) {
             return ToolOutcome.Failed("认不出图片格式（只发 png/jpg/webp）：$rel")
         }
+        // 717 花费预算闸（每次外发前查）：超预算不改本地动作、也不发请求——出「预算已用尽」卡。
+        val spend = SpendBudgetRuntime.guard(SpendAction.VISION_DESCRIBE, 1)
+        if (spend is SpendVerdict.Blocked) {
+            PortraitLedger.appendAccount(
+                root,
+                account(e, PortraitLedger.OP_DESCRIBE, rel, sentOut = false, ok = false, note = "预算已用尽"),
+            )
+            return ToolOutcome.Failed(spend.card.text())
+        }
+        // 717：视觉描述这一次外发真发生才记一行 usage（单位数取自权重表，动作名=视觉描述）。
+        SpendBudgetRuntime.record(SpendAction.VISION_DESCRIBE, "portrait_appearance describe $rel")
         val description = try {
             PortraitDescribeGate.clamp(e.port.describe(dataUrl, PortraitDescribeGate.PROMPT))
         } catch (t: Throwable) {

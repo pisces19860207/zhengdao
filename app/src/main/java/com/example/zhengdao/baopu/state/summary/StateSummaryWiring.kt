@@ -17,6 +17,7 @@ package com.example.zhengdao.baopu.state.summary
 import com.example.zhengdao.baopu.PlanRules.PlanItem
 import com.example.zhengdao.baopu.safety.DiaryEvent
 import com.example.zhengdao.baopu.scout.UnfinishedItem
+import com.example.zhengdao.baopu.spend.SpendBudgetRuntime
 import com.example.zhengdao.baopu.state.track.CharacterTrack
 
 /** 状态摘要的注入点（唯一：`update_plan` 的 ack 尾巴——模型每次更新计划即读到自己的状态）。 */
@@ -29,6 +30,7 @@ internal object StateSummaryWiring {
     @Volatile private var ledgerSource: (() -> List<UnfinishedItem>)? = null
     @Volatile private var unlearnedSource: (() -> List<String>)? = null
     @Volatile private var trackSource: (() -> CharacterTrack?)? = null
+    @Volatile private var spendSource: (() -> String?)? = null
 
     /**
      * 装账本读取口（`ZhengdaoApp.onCreate` 的 install 链；重复调用以最后一次为准）。
@@ -37,17 +39,20 @@ internal object StateSummaryWiring {
      * @param ledger 未办成单当前单
      * @param unlearned 未学会清单的问题文本
      * @param track 神轨实例（670）；**当前生产没有产生方** ⇒ 缺省恒 null（欠约束见交付报告）
+     * @param spend 外发花费读数（717）：缺省读 [SpendBudgetRuntime] 的同一份账本；没安装⇒null⇒不插段
      */
     fun attach(
         diary: () -> List<DiaryEvent>,
         ledger: () -> List<UnfinishedItem>,
         unlearned: () -> List<String>,
         track: () -> CharacterTrack? = { null },
+        spend: () -> String? = { SpendBudgetRuntime.summaryLine() },
     ) {
         diarySource = diary
         ledgerSource = ledger
         unlearnedSource = unlearned
         trackSource = track
+        spendSource = spend
     }
 
     /** 单测隔离用：拔掉全部读取口（拔掉后 [ackNote] 恒空串）。 */
@@ -56,6 +61,7 @@ internal object StateSummaryWiring {
         ledgerSource = null
         unlearnedSource = null
         trackSource = null
+        spendSource = null
     }
 
     /**
@@ -74,6 +80,7 @@ internal object StateSummaryWiring {
                     ledger = readOrEmpty(ledgerSource) ?: emptyList(),
                     unlearned = readOrEmpty(unlearnedSource) ?: emptyList(),
                     track = readOrEmpty(trackSource),
+                    spendLine = readOrEmpty(spendSource),
                 ),
             )
         }.getOrNull()

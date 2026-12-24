@@ -13,6 +13,9 @@ import com.example.zhengdao.baopu.LlmClient
 import com.example.zhengdao.baopu.LlmWire
 import com.example.zhengdao.baopu.MediaPublish
 import com.example.zhengdao.baopu.Provider
+import com.example.zhengdao.baopu.spend.SpendAction
+import com.example.zhengdao.baopu.spend.SpendBudgetRuntime
+import com.example.zhengdao.baopu.spend.SpendVerdict
 import com.example.zhengdao.core.RunLog
 import com.example.zhengdao.core.TimeFormats
 import java.io.File
@@ -172,6 +175,11 @@ internal object GenerateImageTool {
             mime to Base64.getEncoder().encodeToString(bytes)
         }
 
+        // 717 花费预算闸（每次外发前查）：按张数一次查足，超预算就停下并出「预算已用尽」卡，
+        // 不静默降级模型、不换成便宜的再发——钱的决策留给人。
+        val spend = SpendBudgetRuntime.guard(SpendAction.IMAGE_GENERATION, n)
+        if (spend is SpendVerdict.Blocked) return ToolOutcome.Failed(spend.card.text())
+
         // 模型不写死：先拉清单挑一把；清单里没有 Pro/3.1 ⇒ 如实报错，不回退 2.5。
         val (model, modelError) = resolveModel(e)
         if (model == null) return ToolOutcome.Failed(modelError ?: "挑不出可用的生图模型：稍后再试。")
@@ -259,6 +267,9 @@ internal object GenerateImageTool {
                 LlmWire.headersOf(e.provider).forEach { (k, v) -> header(k, v) }
             }
             .build()
+
+        // 717：这一张的请求真发出去才记一行 usage（单位数取自权重表，动作名=图像生成）。
+        SpendBudgetRuntime.record(SpendAction.IMAGE_GENERATION, "generate_image model=$model")
 
         val json = try {
             e.http.newCall(request).execute().use { resp ->

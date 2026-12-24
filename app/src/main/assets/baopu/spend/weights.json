@@ -1,0 +1,11 @@
+{
+  "schema": "zhengdao.spend-weights/v1",
+  "unitLabel": "单位",
+  "source": "717 派工单：外发花费一律按抽象「单位」记账，不绑定货币与真实价目；权重只表示同一把尺下的相对折算（图像生成按张、视觉描述按次、评测 V35 按例）",
+  "asOf": "2026-12-24",
+  "weights": {
+    "image_generation": 4,
+    "vision_describe": 1,
+    "eval_v35": 2
+  }
+}

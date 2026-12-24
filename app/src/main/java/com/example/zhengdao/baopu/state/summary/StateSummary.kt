@@ -29,6 +29,7 @@ internal object StateSummary {
     private const val ACTION_MAX = 24
     private const val REASON_MAX = 30
     private const val NOTE_MAX = 40
+    private const val SPEND_MAX = 70
 
     /** 待办最多列两条（多了对模型没用，反而挤掉「卡住」）。 */
     private const val MAX_TODO = 2
@@ -53,6 +54,7 @@ internal object StateSummary {
         "阶段：" + state.stage.text,
         state.justDone?.let { "刚完成：" + clip(it.text, ACTION_MAX) + evidenceOf(it) },
         todoSegment(state.steps),
+        state.spendLine?.takeIf { it.isNotBlank() }?.let { clip(it, SPEND_MAX) },
         state.lastFailure?.let {
             "卡住：" + clip(it.action, ACTION_MAX) +
                 "（原因:" + clip(it.reason, REASON_MAX) + "｜证据:" + it.evidence.text + "）"

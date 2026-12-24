@@ -15,6 +15,9 @@ import com.example.zhengdao.baopu.agent.ToolGroup
 import com.example.zhengdao.baopu.agent.ToolPermission
 import com.example.zhengdao.baopu.agent.ToolRegistry
 import com.example.zhengdao.baopu.agent.ToolSpec
+import com.example.zhengdao.baopu.spend.SpendAction
+import com.example.zhengdao.baopu.spend.SpendBudgetRuntime
+import com.example.zhengdao.baopu.spend.SpendVerdict
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -92,6 +95,24 @@ internal object EvalHarness {
     private const val EVAL_SESSION_ID = 1L
 
     fun runCase(case: EvalCase, cfg: EvalConfig): CaseResult {
+        // 717 花费预算闸（V35 评测通道每次外发前查）：超预算连临时目录都不建、一个请求不发，
+        // 失败原因就是「预算已用尽」卡全文（含本周用量＋本轮预计）。
+        val spend = SpendBudgetRuntime.guard(SpendAction.EVAL_V35, 1)
+        if (spend is SpendVerdict.Blocked) {
+            val card = spend.card.text()
+            return CaseResult(
+                id = case.id,
+                note = case.note,
+                ok = false,
+                steps = 0,
+                failures = listOf(card),
+                finalText = card,
+                toolCalls = emptyList(),
+                error = null,
+            )
+        }
+        // 717：真开跑这一例才记一行 usage（单位数取自权重表，动作名=评测 V35）。
+        SpendBudgetRuntime.record(SpendAction.EVAL_V35, "eval:${case.id}")
         val dir = kotlin.io.path.createTempDirectory("zd-eval-${case.id}-").toFile()
         return try {
             val before = seed(case, dir)

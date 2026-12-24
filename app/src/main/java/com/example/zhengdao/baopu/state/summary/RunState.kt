@@ -110,9 +110,12 @@ internal data class RunState(
     val unlearned: List<Note>,
     val lastFailure: Failure?,
     val trackLine: String?,
+    /** 717：外发花费读数（与 689 的 trackLine 同源同路：有才插，没有 null 不插）。 */
+    val spendLine: String? = null,
 ) {
-    /** 空状态（没目标、没计划、没账、没神轨）——摘要显示「无」，一个字不编（判据⑤）。 */
+    /** 空状态（没目标、没计划、没账、没神轨、没花费读数）——摘要显示「无」，一个字不编（判据⑤）。 */
     val isEmpty: Boolean
         get() = goal.isBlank() && steps.isEmpty() && decisions.isEmpty() &&
-            unlearned.isEmpty() && lastFailure == null && justDone == null && trackLine == null
+            unlearned.isEmpty() && lastFailure == null && justDone == null &&
+            trackLine == null && spendLine == null
 }

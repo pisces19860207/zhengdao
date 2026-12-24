@@ -62,6 +62,7 @@ import com.example.zhengdao.ui.baopu.BaopuSettingsScreen
 import com.example.zhengdao.ui.baopu.KnowledgeLibraryScreen
 import com.example.zhengdao.ui.baopu.McpBudgetDialRow
 import com.example.zhengdao.ui.baopu.ModelSheetDraft
+import com.example.zhengdao.ui.baopu.SpendBudgetDialRow
 import com.example.zhengdao.ui.baopu.TasteSettingsScreen
 import com.example.zhengdao.ui.theme.AppearancePrefs
 import com.example.zhengdao.ui.theme.rCard
@@ -275,6 +276,14 @@ fun SettingsScreen() {
                 ) { mcpOpen = true }
                 SettingsDivider()
                 McpBudgetDialRow()
+            }
+
+            // ── 外发花费预算（第七百一十七单 · 生图/视觉/评测的「烧额度」统一拨盘）──
+            // 与 630 的 MCP 上下文预算分工：那张管「装多少工具进上下文」，这张管「一次动作花多少」；
+            // 控件房型复用 640 的拨盘行（标题/副标题/Slider），落盘进 SpendBudgetStore 同一份账本。
+            // 文案同 640/674 口径写中文常量，不新增 <string> 键。
+            SectionCard(title = "外发花费预算") {
+                SpendBudgetDialRow()
             }
 
             // ── 「申请权限」集中卡（第二百一十批 · 入口与权限归位）─────────────
