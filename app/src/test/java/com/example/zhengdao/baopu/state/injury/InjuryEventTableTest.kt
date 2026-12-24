@@ -159,8 +159,11 @@ class InjuryEventTableTest {
         for (m in InjuryMechanism.entries) for (z in InjuryZone.entries) for (i in InjuryIntensity.entries) {
             val shallow = InjurySheet.evaluate(InjuryInput(m, z, i, DepthTier.SHALLOW))
             val deep = InjurySheet.evaluate(InjuryInput(m, z, i, DepthTier.DEEP))
-            assertTrue("$m/$z/$i 深在痕迹不得低于浅层", deep.trace.order >= shallow.trace.order)
-            assertTrue("$m/$z/$i 深在最多升一档", deep.trace.order <= (shallow.trace.order + 1).coerceAtMost(2))
+        assertEquals(
+            "$m/$z/$i 深在痕迹须恰升一档（封顶）",
+            (shallow.trace.order + 1).coerceAtMost(2),
+            deep.trace.order,
+        )
             assertEquals("$m/$z/$i 深在不应改色变", shallow.color, deep.color)
             assertEquals("$m/$z/$i 深在不应改肿起", shallow.swell, deep.swell)
             assertEquals("$m/$z/$i 深在不应改形态", shallow.shape, deep.shape)
