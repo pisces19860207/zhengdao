@@ -26,7 +26,7 @@ class WishGrayReleaseTest {
 
     @Test
     fun 未达阈值留在灰度() {
-        val record = GrayRecord("w3", WishProduct.CARD, uses = 1)
+        val record = GrayRecord("w3", WishProduct.SKILL, uses = 1)
         val result = WishGrayRelease.evaluate(record, selfCheckPassed = true)
         assertEquals(GrayState.GRAY, result.state)
     }

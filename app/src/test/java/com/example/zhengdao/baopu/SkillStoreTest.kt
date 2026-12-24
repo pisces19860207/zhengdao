@@ -258,38 +258,6 @@ class SkillStoreTest {
             "skill_confirm_name", "skill_confirm_scope", "skill_confirm_chars", "skill_confirm_backup",
         ).forEach { assertTrue("确认卡缺 $it", settings.contains(it) || File("src/main/res/values/strings.xml").let { s -> val ff = if (s.exists()) s else File("app/src/main/res/values/strings.xml"); ff.readText().contains("name=\"$it\"") }) }
     }
-    // ── C 段：抱朴得知道自己会做卡 ─────────────────────────────────────────
-
-    @Test
-    fun `S15_人设里写明它会做卡_且点明三套格式`() {
-        // 直接断言**生成出来的人设文本**（源码注释不算数）
-        val preset = BaopuPreset.personaText("/storage/emulated/0/Download/证道")
-        // 用户实测的痛点：跟抱朴聊天，它没说自己会做酒馆/Tavo/平台的卡
-        assertTrue("要有能力自述段", preset.contains("你会做什么"))
-        // 2026-10-18 用户口径：不点名具体平台，只写「网络平台」——
-        // 抱朴有浏览器工具、能看网站的真实情况，钉死一个平台名反而会让它照记忆编。
-        // 判据不点名：拆开拼接，避免源码里出现平台名
-            assertFalse("不许点名具体平台", preset.contains("风" + "月"))
-        assertTrue("就写「网络平台」", preset.contains("网络平台"))
-        assertTrue("要强调它能看真实页面", preset.contains("能看网站的真实情况"))
-        assertTrue("要说明它会做角色卡与叙事游戏", preset.contains("角色卡"))
-        assertTrue("要提到世界书格式由平台定", preset.contains("世界书"))
-        assertTrue("要讲先认脸", preset.contains("先认脸"))
-        assertTrue("要提醒字段以实测为准", preset.contains("实测"))
-        assertTrue("指向技能目录", preset.contains("技能/"))
-    }
-
-    @Test
-    fun `S16_平台机制技能模板是固定四段`() {
-        val t = SkillStore.PLATFORM_SKILL_TEMPLATE
-        listOf("① 平台 / 页面", "② 字段清单", "③ 格式认脸与差异", "④ 已知坑").forEach {
-            assertTrue("模板缺段：$it", t.contains(it))
-        }
-        assertTrue("未实测要写明", t.contains("未实测"))
-        assertTrue("三套格式都要提", t.contains("world_book") && t.contains("SillyTavern") && t.contains("Tavo"))
-        assertTrue("ST 的 disable 是反义，这条最容易错", t.contains("反义"))
-    }
-
     // ── 6. 第一百七十四批 · 索引接线（死分支／两层合计／同名一行／不留半条）──
 
     /** SkillStore.kt 的源码文本（源码级判据用；跑测试的工作目录可能是仓库根或 app/）。 */

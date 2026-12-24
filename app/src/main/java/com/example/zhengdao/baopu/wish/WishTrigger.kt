@@ -20,9 +20,9 @@ internal object WishTrigger {
      */
     private val WISH_REQUEST = Regex(
         "((我想要|我想要个|我想要一|给我做|帮我做).{0,20}(变成|转成|改成|换成).{0,36}" +
-            "的(东西|工具|技能|流程|助手|小工具|卡|卡片|世界书|文章|文案|帖子|模板|脚本|书|章|小说))" +
+            "的(东西|工具|技能|流程|助手|小工具|文章|文案|帖子|模板|脚本|书|章|小说))" +
             "|((把|将).{1,24}(变成|转成|改成|换成)" +
-            "(微头条|文章|文案|卡片|卡|世界书|小说|书|章|技能|流程|模板|脚本))",
+            "(微头条|文章|文案|小说|书|章|技能|流程|模板|脚本))",
     )
 
     /** 显式口令：句首「许愿」两个字就进（后面的原话整体当许愿文本）。 */
@@ -30,7 +30,7 @@ internal object WishTrigger {
 
     /** 确认回话：「许愿确认 [wishId] S1 S2」——wishId 可省（省了接最近一条未决许愿）。 */
     private val CONFIRM_REQUEST = Regex(
-        "^许愿确认\\s*(wish-[A-Za-z0-9\\-]+)?\\s*((?:[SCTN]\\d+[\\s，,、]*)+)$",
+        "^许愿确认\\s*(wish-[A-Za-z0-9\\-]+)?\\s*((?:[STN]\\d+[\\s，,、]*)+)$",
     )
 
     fun isWishRequest(text: String): Boolean {
@@ -41,7 +41,6 @@ internal object WishTrigger {
 
     /** 产物类型猜（contains 顺序＝猜序；都不命中 ⇒ SKILL——「东西/工具」的原型格）。 */
     fun productOf(text: String): WishProduct = when {
-        text.contains("卡") || text.contains("世界书") -> WishProduct.CARD
         text.contains("小说") || text.contains("书") || text.contains("章") -> WishProduct.NOVEL
         text.contains("微头条") || text.contains("文章") || text.contains("文案") ||
             text.contains("帖子") -> WishProduct.CONTENT
@@ -57,7 +56,7 @@ internal object WishTrigger {
         val ids = m.groupValues[2]
             .replace("，", " ").replace(",", " ").replace("、", " ")
             .trim().split(Regex("\\s+"))
-            .filter { it.matches(Regex("[SCTN]\\d+")) }
+            .filter { it.matches(Regex("[STN]\\d+")) }
         if (ids.isEmpty()) return null
         return Confirm(m.groupValues[1].takeIf { it.isNotBlank() }, ids.distinct())
     }

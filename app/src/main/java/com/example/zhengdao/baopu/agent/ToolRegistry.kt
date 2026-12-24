@@ -52,15 +52,15 @@ enum class ToolPermission {
  * 组的划分按**默认可见性 + 用途**，不按工具名前缀：§6 要求默认可见集合覆盖
  * 「读/写/改/列/搜/浏览器读页/ask_user/update_plan/图片改写/card」，而 §2 又硬卡
  * 「默认 tools ≤ 12（core+edit+capabilities）」——两条同时成立只有一个办法：把 §6 点名
- * 的那十件事放进 CORE / EDIT 两组（所以 browser_open / browser_snapshot / image_ops /
- * card_build 在 core/edit，而网页的**交互**四件在 browser）。交付报告里逐字记了这条取法。
+ * 的那十件事放进 CORE / EDIT 两组（所以 browser_open / browser_snapshot / image_ops
+ * 在 core/edit，而网页的**交互**四件在 browser）。交付报告里逐字记了这条取法。
  */
 enum class ToolGroup(val key: String, val oneLine: String, val dynamic: Boolean = false) {
     /** 默认就看得见：抱朴干活的最小闭环（§6 点名项）＋ 502 的 MCP 自配五件。 */
     CORE("core", "核心：读文件、列目录、搜内容、问用户、列计划、打开网页读它，以及配置外部 MCP 服务器"),
 
     /** 默认就看得见：写产物的最小闭环（§6 点名项）。 */
-    EDIT("edit", "写与改：写文件、改文件、处理图片、写卡"),
+    EDIT("edit", "写与改：写文件、改文件、处理图片"),
 
     /** 网页交互（会改页面状态），默认不可见。 */
     BROWSER("browser", "网页操作：点击、输入、滚动、截图"),
@@ -85,8 +85,8 @@ enum class ToolGroup(val key: String, val oneLine: String, val dynamic: Boolean 
      */
     DRAW("draw", "画板与表格：HTML/SVG 沙箱出图、柱状/折线图、表格，本地渲染（不烧生图额度、不联网、不跑脚本）"),
 
-    /** 格式层的体检与导出（写卡本体在 EDIT，理由见上面的第 3 条）。 */
-    CARD("card", "卡片格式：体检角色卡、导出酒馆 PNG"),
+    /** 立绘外貌两件（本地特征、外貌草稿/描述/进卡；保留原组名 card，默认不可见）。 */
+    CARD("card", "立绘外貌：立绘本地特征、外貌描述与进卡"),
 
     /** 技能与人设自写，默认不可见。 */
     SKILL("skill", "技能与人设：把学到的东西写成 SKILL.md、给自己的条款追加一份"),
@@ -284,14 +284,13 @@ internal object ToolGroupTable {
         // 262 批：证据快照归 BROWSER 组（默认不可见，capabilities 解锁——默认可见 12 条
         // 的上下文硬卡不许破，ProgressiveToolsTest B1；取证是巡按/纠察场景，用到再解锁）
         "browser_evidence" to ToolGroup.BROWSER,
-        // ── EDIT：写产物的最小闭环（写 / 改 / 图片 / 写卡）
+        // ── EDIT：写产物的最小闭环（写 / 改 / 图片）
         "write_file" to ToolGroup.EDIT,
         "edit_file" to ToolGroup.EDIT,
         "image_ops" to ToolGroup.EDIT,
-        "card_build" to ToolGroup.EDIT,
         // 小说工程三件（第一百五十五批）：随 LIBRARY 组——**不许进默认可见组**：
         // ProgressiveToolsTest B1 钉死「默认 tools ≤ 12」（§2 硬卡，上下文预算），
-        // novel 三件走 capabilities 解锁（与 kb/card 同款；DEFAULT_ENABLED 仍默认启用）
+        // novel 三件走 capabilities 解锁（与 kb/立绘外貌同款；DEFAULT_ENABLED 仍默认启用）
         "novel_create" to ToolGroup.LIBRARY,
         "novel_project" to ToolGroup.LIBRARY,
         "novel_continue" to ToolGroup.LIBRARY,
@@ -408,8 +407,6 @@ internal object ToolGroupTable {
         "render_artifact" to ToolGroup.DRAW,
         "draw_chart" to ToolGroup.DRAW,
         "draw_table" to ToolGroup.DRAW,
-        "card_inspect" to ToolGroup.CARD,
-        "card_export" to ToolGroup.CARD,
         // 597：立绘外貌两件（portrait_look 本地特征＋一致性只读；portrait_appearance
         // 草稿/视觉描述/进卡）——归 CARD（默认不可见，capabilities 解锁——B1 硬卡不破）
         "portrait_look" to ToolGroup.CARD,
@@ -816,9 +813,9 @@ data class ToolSpec(
      *
      * 口径是「改不改盘」，不是「改不改状态」：
      * - `write_file` / `edit_file` / `move_path` / `delete_path` / `image_ops` /
-     *   `convert_encoding` / `library_organize` / `card_export` / `card_build` ⇒ false（缺省）；
+     *   `convert_encoding` / `library_organize` ⇒ false（缺省）；
      * - `read_file` / `list_dir` / `search_in_files` / `find_files` / `book_outline` /
-     *   `file_info` / `card_inspect` / `library_list` ⇒ true；
+     *   `file_info` / `library_list` ⇒ true；
      * - **会改内存/界面状态但不动盘**的（`browser_*` 改页面、`preview_local_file` 切页签、
      *   `capabilities` 改会话解锁、`update_plan` 改计划卡、`ask_user` 弹卡等人）也标 true
      *   —— 它们是「只读盘」，但**不许并行**（见 [parallelSafe]）。
@@ -1684,10 +1681,6 @@ internal object BaopuToolCatalog {
         "draw_table",
         // 选项卡（2026-10-19）：不写盘、只问人，默认开；没有界面时回人话而不是干等
         "ask_user",
-        // 格式层（第三十九批 B）：inspect 只读；export 写 PNG 但**绝不覆盖**，且每次一张确认卡
-        "card_inspect",
-        "card_export",
-        "card_build",
         // 立绘外貌两件（597）：look FREE 只读图＋落一行账；appearance CONFIRM（描述=唯一外发、
         // merge 不覆盖）。默认开、默认不可见（CARD 组）——同 generate_image 口径，解锁即用。
         "portrait_look",
@@ -1922,11 +1915,6 @@ internal object BaopuToolCatalog {
         Entry("draw_table") { DrawTableTool.spec(it) },
         // 选项卡（2026-10-19）：落点在引擎（AskUserTool.sink），表里只放 spec
         Entry("ask_user") { AskUserTool.spec() },
-        // 格式层（第三十九批 B）：认脸＋体检（只读）／导出酒馆 PNG（不覆盖）
-        Entry("card_inspect") { CardTools.inspectSpec() },
-        Entry("card_export") { CardTools.exportSpec(it) },
-        // 写卡（第四十五批）：母档 → 三套产物（CONFIRM，不覆盖）
-        Entry("card_build") { CardTools.buildSpec(it) },
         // 立绘外貌两件（597）：本地特征＋一致性（FREE 只读图，账落 .appearance.jsonl）／
         // 草稿・视觉描述（唯一外发动作）・进卡（CONFIRM，不覆盖已有外貌）
         Entry("portrait_look") { PortraitAppearanceTool.lookSpec(it) },

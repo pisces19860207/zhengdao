@@ -44,7 +44,7 @@ internal object WishFlow {
         val confirm = WishTrigger.confirmRequest(text)
         if (confirm != null) {
             val wishId = confirm.wishId ?: lastPending
-                ?: return@withContext "没有待确认的许愿；先许一个（例：我想要一个能把长文变成卡片的工具）"
+                ?: return@withContext "没有待确认的许愿；先许一个（例：我想要一个能把长文变成微头条的工具）"
             return@withContext noticeOf(pipeline.confirm(wishId, confirm.ids))
         }
         noticeOf(pipeline.submit(text.trim(), WishTrigger.productOf(text)))

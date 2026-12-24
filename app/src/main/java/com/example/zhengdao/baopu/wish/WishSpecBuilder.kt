@@ -32,11 +32,6 @@ internal object WishSpecBuilder {
             CandidateCriterion("S2", "样例一致", "试跑输入输出与规格样例逐字一致"),
             CandidateCriterion("S3", "真文件不变", "试跑前后真文件 SHA-256 不变"),
         )
-        WishProduct.CARD -> listOf(
-            CandidateCriterion("C1", "卡能认脸", "CardFormat.recognize 返回已知格式"),
-            CandidateCriterion("C2", "必填齐类型对", "CardValidate.planOf 返回 enabled=true"),
-            CandidateCriterion("C3", "两次 build 一致", "同 spec 两次 build 产物字节相同"),
-        )
         WishProduct.CONTENT -> listOf(
             CandidateCriterion("T1", "依据非空", "OutputCitationGate.check 返回 Pass"),
             CandidateCriterion("T2", "字数结构合规", "字数在区间内且结构段齐全"),
@@ -51,21 +46,18 @@ internal object WishSpecBuilder {
 
     private fun inputOf(product: WishProduct): String = when (product) {
         WishProduct.SKILL -> "工作区文件（只读）＋用户给的样例输入"
-        WishProduct.CARD -> "母档 JSON（format/name/keywords/persona）"
         WishProduct.CONTENT -> "人设/知识库/搜索来源（465 闭集）"
         WishProduct.NOVEL -> "题材/篇幅/视角/大纲粒度＋设定表"
     }
 
     private fun outputOf(product: WishProduct): String = when (product) {
         WishProduct.SKILL -> "技能草稿（status=draft，不进生产）"
-        WishProduct.CARD -> "卡片草稿（不落成品目录）"
         WishProduct.CONTENT -> "内容草稿卡（不进台账）"
         WishProduct.NOVEL -> "草稿章（不进正文目录）"
     }
 
     private fun riskOf(product: WishProduct): String = when (product) {
         WishProduct.SKILL -> "草稿可能含危险操作（生成期拦）；试跑写操作只落副本"
-        WishProduct.CARD -> "母档格式非法或关键词单字（CardBuild.parseSpec 拦）"
         WishProduct.CONTENT -> "依据为空或台账重复（465 闸＋查重拦）"
         WishProduct.NOVEL -> "新造人物名或覆盖旧章（自检拦＋470 回滚）"
     }

@@ -554,18 +554,17 @@ class MetricsTest {
     }
 
     @Test
-    fun `不可逆动作占比_白名单含novel四支`() {
+    fun `不可逆动作占比_白名单含novel三支`() {
         val inputs = Metrics.Inputs(
             nowMs = now,
             requests = listOf(
                 req(step = 1, tool = "novel_create"),
                 req(step = 2, tool = "novel_continue"),
                 req(step = 3, tool = "book_outline"),
-                req(step = 4, tool = "card_build"),
-            ) + (5..12).map { req(step = it, tool = "read_file") },
+            ) + (4..12).map { req(step = it, tool = "read_file") },
         )
         val line = line(inputs, MetricKey.E1_IRREVERSIBLE)
-        assertEquals("裁定⑥：这套确实落文件", 4, line.ratio.num)
+        assertEquals("裁定⑥：这套确实落文件", 3, line.ratio.num)
         assertEquals(12, line.ratio.denom)
     }
 

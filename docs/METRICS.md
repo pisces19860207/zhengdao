@@ -183,14 +183,13 @@
 | 删除 | `move_path` | 源被移走＝原件没了（`GuardPipeline.kt` 注释原话） |
 | 外发 | `search_web` | 查询送出本机 |
 | 外发 | `generate_image` | 提示词出站（会烧额度） |
-| 外发 | `card_export` | 导出到外部 |
 | 外发 | `phone_dial` | 对外拨号 |
 | 覆盖写 | `write_file`／`edit_file`／`convert_encoding`／`image_ops` | **目标已存在**才算（v1 判不出，见 3.6） |
-| 覆盖写（**可能新建**） | `novel_create`／`novel_continue`／`book_outline`／`card_build` | 确实落文件；可能是新建、也可能是覆盖已有稿（v1 判不出，见 3.6） |
+| 覆盖写（**可能新建**） | `novel_create`／`novel_continue`／`book_outline` | 确实落文件；可能是新建、也可能是覆盖已有稿（v1 判不出，见 3.6） |
 
-> **2026-10-29 补齐（用户裁定⑥）**：`novel_create`／`novel_continue`／`book_outline`／`card_build` 是后补的四支，
+> **2026-10-29 补齐（用户裁定⑥）**：`novel_create`／`novel_continue`／`book_outline` 是后补的三支（原含 `card_build`，已随 S10-B 制卡模块移出主仓），
 > 它们确实落文件，所以进白名单；但它们**可能只是新建**，所以计入分子时同样受 3.6 的「含新建文件」上界约束——
-> 读数行的上界说明必须把这几支也覆盖进去，不许只按前面四支说话。
+> 读数行的上界说明必须覆盖这七支，不许只按前面四支说话。
 
 **明确不算**（写下来免得以后有人"顺手"加进去）：`clipboard_write`（本机剪贴板）、`browser_*`（页面内操作，不改本机文件）、
 `write_skill`／`teach_*`（技能库，有 208 回滚账）、`read_file`／`list_dir`／`find_files`／`file_info`／`search_in_files`（只读）、`notify`／`schedule_task`（可撤回）、`ask_user`（摆卡不算动手，它只进人介入率）。
@@ -201,8 +200,8 @@
    取数实现是**单独一条** `toolRequests()`（四元组聚合、时刻取 `MAX(started_at)`）；`runSteps()`（任务数）**没动**——平均纠偏次数的分母不在第一批里改（那是第二批的单位变更）。
    **它的窗口判据也同 #4：`MAX(started_at, ended_at) >= ?`**（2026-10-30 她裁定「与本批同源，并入本批」）。按 `started_at` 开窗会把批准补记那行（`started_at = 0`、`status = OK`）整条读丢 ⇒ 该请求的 `hasOk` 恒假 ⇒ **不可逆动作占比**把「摆了卡、批了、真执行了」的破坏动作全当成没执行，分子分母同少（率往哪边偏不一定，但覆盖度是假的）。**只改窗口过滤这一处**：时刻投影仍取 `MAX(started_at)`（同组的 `CONFIRM` 行有真起点），别的字段一字节没动。
 2. **缺口①「覆盖写」判不出**：`run_trace` 只存 `args_hash`、不存参数 ⇒ 读时不知道目标文件当时在不在。
-   v1 取**上界**（白名单里八支全算覆盖写，含后补的 `novel_create`／`novel_continue`／`book_outline`／`card_build`），
-   读数行备注「覆盖写上界：含新建文件」——**这句话对这八支都成立**，不许只对前四支说；要精确值得在落库时记一个 `overwrote` 标记（别的批）。
+   v1 取**上界**（白名单里七支全算覆盖写，含后补的 `novel_create`／`novel_continue`／`book_outline`），
+   读数行备注「覆盖写上界：含新建文件」——**这句话对这七支都成立**，不许只对前四支说；要精确值得在落库时记一个 `overwrote` 标记（别的批）。
 3. **缺口②「重启续跑」判不了**：见 3.1，v1 不判、备注写明。
 4. **run 级取数**：`runSummaries()` 把 `run_trace` 行按 `run_id` 聚合成一个 run——
    首行 `started_at` 作回滚归属起点、末次活动（`started_at`／`ended_at` 取大）作窗口依据、按 `id` 升序的状态序列作终态判定输入。

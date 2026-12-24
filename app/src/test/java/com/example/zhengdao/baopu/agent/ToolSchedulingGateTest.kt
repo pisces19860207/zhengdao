@@ -51,7 +51,7 @@ class ToolSchedulingGateTest {
         // 988：精确计算纯函数、零 IO，可与别的读并行
         "calc",
         "read_file", "list_dir", "search_in_files", "find_files",
-        "book_outline", "file_info", "library_list", "card_inspect",
+        "book_outline", "file_info", "library_list",
         // 第一百二十八批：kb_search 只读索引文件（不碰工作区、不写盘），与别的读可并行
         "kb_search",
         // 492 B②：index_browse/index_search 都是 search.db 只读（WAL 连接、不碰盘），与别的读可并行

@@ -59,28 +59,6 @@ class WishSelfCheckTest {
         assertTrue(WishSelfCheck.checkSkill(r) is SelfCheckVerdict.Fail)
     }
 
-    // ── 卡片自检（§七②） ──
-
-    @Test
-    fun 卡片_全通() {
-        val r = CardCheckReading(formatRecognized = true, formValid = true, deterministic = true)
-        assertTrue(WishSelfCheck.checkCard(r) is SelfCheckVerdict.Pass)
-    }
-
-    @Test
-    fun 卡片_认脸失败() {
-        val r = CardCheckReading(formatRecognized = false, formValid = true, deterministic = true)
-        assertTrue(WishSelfCheck.checkCard(r) is SelfCheckVerdict.Fail)
-    }
-
-    @Test
-    fun 卡片_两次build不一致() {
-        val r = CardCheckReading(formatRecognized = true, formValid = true, deterministic = false)
-        val v = WishSelfCheck.checkCard(r)
-        assertTrue(v is SelfCheckVerdict.Fail)
-        assertTrue((v as SelfCheckVerdict.Fail).reason.contains("一致"))
-    }
-
     // ── 内容自检（§七③） ──
 
     @Test
@@ -152,6 +130,6 @@ class WishSelfCheckTest {
     fun 按产物路由到对应判定() {
         val skill = SkillTrialReading(true, true, true)
         assertTrue(WishSelfCheck.check(WishProduct.SKILL, skill = skill) is SelfCheckVerdict.Pass)
-        assertTrue(WishSelfCheck.check(WishProduct.CARD) is SelfCheckVerdict.Fail)
+        assertTrue(WishSelfCheck.check(WishProduct.CONTENT) is SelfCheckVerdict.Fail)
     }
 }

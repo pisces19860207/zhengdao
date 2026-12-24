@@ -132,7 +132,7 @@ class WishUsageTest {
     fun `判据③_三类真实来源各算一次`() {
         val p = pipeline()
         val (wishTool, nameTool) = grayWish(p, "把工作区里的 .md 合并成一本")
-        val (wishCard, nameCard) = grayWish(p, "把长文拆成三条微头条", WishProduct.CARD)
+        val (wishCard, nameCard) = grayWish(p, "把长文拆成三条微头条", WishProduct.SKILL)
         val (wishLedger, nameLedger) = grayWish(p, "给我一套写周报的流程", WishProduct.CONTENT)
 
         val tool = WishUsageWiring.recordInto(root, p, WishUseEvent(WishUseSource.TOOL_HIT, nameTool, detail = "工具跑成"))

@@ -200,7 +200,7 @@ class PersonaPatchTest {
 
     @Test
     fun `P2_角色卡整卡被整批拒`() {
-        // SillyTavern 角色卡的典型字段——一个都不在白名单里
+        // 外部角色卡的典型字段——一个都不在白名单里
         val card = JSONArray().put(
             JSONObject()
                 .put("name", "小抱")

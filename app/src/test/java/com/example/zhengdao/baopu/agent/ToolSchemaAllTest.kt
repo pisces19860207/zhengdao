@@ -618,9 +618,6 @@ class ToolSchemaAllTest {
                     .put(JSONObject().put("label", "留着"))
                     .put(JSONObject().put("label", "删掉")),
             ),
-            "card_inspect" to JSONObject().put("path", "c.json"),
-            "card_export" to JSONObject().put("path", "c.json").put("out", "c.png"),
-            "card_build" to JSONObject(),
             // 597：立绘外貌两件（最小合法形状；文件存在性不归 schema 管）
             "portrait_look" to JSONObject().put(
                 "paths",

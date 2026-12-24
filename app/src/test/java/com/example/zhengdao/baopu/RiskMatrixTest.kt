@@ -57,7 +57,8 @@ class RiskMatrixTest {
         // 1109：镜像批量补投影两件入表（125 → 127：novel_mirror_audit R0 只读体检；
         // novel_mirror_sync R1＋必问——批量写只读镜像，同 1094 单章补投影）
         // 1344：projection_open 入表（R0 只读、只显示）⇒ 128
-        assertEquals("注册表工具数变了：先更新本批的工具→档表，再回来改这条", 128, names.size)
+        // S10-B：制卡三工具 card_inspect／card_export／card_build 下线（128 → 125）
+        assertEquals("注册表工具数变了：先更新本批的工具→档表，再回来改这条", 125, names.size)
         assertEquals(
             "这些注册工具没有风险档（fail-closed 门禁）：${RiskMatrix.uncovered(names)}",
             emptyList<String>(),
@@ -108,7 +109,7 @@ class RiskMatrixTest {
             "browser_snapshot" to RiskClass.R0,
             "preview_local_file" to RiskClass.R0,
             "write_file" to RiskClass.R1,
-            "card_build" to RiskClass.R1,
+            "render_artifact" to RiskClass.R1,
             "browser_screenshot" to RiskClass.R1,
             "delete_path" to RiskClass.R2,
             "browser_click" to RiskClass.R2,
@@ -220,11 +221,11 @@ class RiskMatrixTest {
         assertEquals(RiskDecision.PROCEED, ten.decision)
         assertEquals(RiskClass.R2, ten.risk)
 
-        val many = verdict("card_build", mapOf("out_dir" to "产物/卡", "files" to paths(21)))
+        val many = verdict("write_file", mapOf("path" to "产物/卡/产出.md", "files" to paths(21)))
         assertEquals(RiskDecision.MUST_ASK, many.decision)
         assertEquals(RiskCode.BATCH_OVER_20, many.reasonCode)
 
-        val twenty = verdict("card_build", mapOf("out_dir" to "产物/卡", "files" to paths(19)))
+        val twenty = verdict("write_file", mapOf("path" to "产物/卡/产出.md", "files" to paths(19)))
         assertEquals(RiskDecision.PROCEED, twenty.decision)
 
         val emptyTrash = verdict("delete_path", mapOf("empty_trash" to true))

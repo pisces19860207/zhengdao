@@ -1057,6 +1057,14 @@
     "symbol": "EnvironmentSolver",
     "test_refs": [
      {
+      "file": "app/src/test/java/com/example/zhengdao/baopu/predictive/PredictiveProdWiringTest.kt",
+      "line": 12
+     },
+     {
+      "file": "app/src/test/java/com/example/zhengdao/baopu/predictive/PredictiveProdWiringTest.kt",
+      "line": 40
+     },
+     {
       "file": "app/src/test/java/com/example/zhengdao/baopu/state/causal/CausalScenarios.kt",
       "line": 11
      },
@@ -1127,14 +1135,6 @@
      {
       "file": "app/src/test/java/com/example/zhengdao/baopu/state/smell/OdorJudgeTest.kt",
       "line": 22
-     },
-     {
-      "file": "app/src/test/java/com/example/zhengdao/baopu/state/smell/OdorJudgeTest.kt",
-      "line": 24
-     },
-     {
-      "file": "app/src/test/java/com/example/zhengdao/baopu/state/smell/OdorModelTest.kt",
-      "line": 3
      }
     ],
     "verdict": "wired",
@@ -1512,8 +1512,12 @@
       "line": 53
      },
      {
+      "file": "app/src/test/java/com/example/zhengdao/baopu/state/motion/ConcaveCoverageTest.kt",
+      "line": 161
+     },
+     {
       "file": "app/src/test/java/com/example/zhengdao/baopu/state/motion/ConcavePartsWiringTest.kt",
-      "line": 147
+      "line": 150
      },
      {
       "file": "app/src/test/java/com/example/zhengdao/baopu/state/motion/MotionKeyframesTest.kt",
@@ -1582,10 +1586,6 @@
      {
       "file": "app/src/test/java/com/example/zhengdao/baopu/state/motion/MotionKeyframesTest.kt",
       "line": 65
-     },
-     {
-      "file": "app/src/test/java/com/example/zhengdao/baopu/state/motion/MotionKeyframesTest.kt",
-      "line": 71
      }
     ],
     "verdict": "wired",
@@ -2213,7 +2213,7 @@
      {
       "delegates_to_class": false,
       "file": "app/src/main/java/com/example/zhengdao/baopu/state/impact/FractureChecks.kt",
-      "line": 60,
+      "line": 56,
       "wrapper": "tunicaTouchHits",
       "wrapper_external_refs": 0
      }
@@ -2312,7 +2312,7 @@
      },
      {
       "file": "app/src/test/java/com/example/zhengdao/baopu/state/subzone/SubzoneRefsTest.kt",
-      "line": 162
+      "line": 163
      }
     ],
     "verdict": "wired",
@@ -2558,7 +2558,7 @@
   "C": 3,
   "gates_with_write_path": 6,
   "not_wired": 30,
-  "production_top_level_public": 1324,
-  "wired": 1288
+  "production_top_level_public": 1322,
+  "wired": 1286
  }
 }

@@ -265,18 +265,18 @@ internal object Metrics {
      * 不用 `DecisionRecord.reversible = false`：那一列含 `read_scope`／`eval_verdict`／
      * `rollback_of`／`skill_demoted` 等非破坏动作，当成"不可逆"会多算。
      *
-     * 覆盖写那八支里，后四支（`novel_*`／`book_outline`／`card_build`）**可能只是新建**，
-     * 所以读数行永远带 [NOTE_OVERWRITE_UPPER]——上界说明对这八支都成立（裁定⑥）。
+     * 覆盖写那七支里，后三支（`novel_*`／`book_outline`）**可能只是新建**，
+     * 所以读数行永远带 [NOTE_OVERWRITE_UPPER]——上界说明对这七支都成立（裁定⑥）。
      */
     private val DANGER_TOOLS = setOf(
         // 删除
         "delete_path", "move_path",
         "bulk_move", "organize",
         // 外发
-        "search_web", "generate_image", "card_export", "phone_dial",
+        "search_web", "generate_image", "phone_dial",
         // 覆盖写（可能新建）
         "write_file", "edit_file", "convert_encoding", "image_ops",
-        "novel_create", "novel_continue", "book_outline", "card_build",
+        "novel_create", "novel_continue", "book_outline",
     )
 
     /** `sub_task.status` 的终态（与 `SubTaskStatus` 枚举名同字面量；门禁不许 import agent 包）。 */

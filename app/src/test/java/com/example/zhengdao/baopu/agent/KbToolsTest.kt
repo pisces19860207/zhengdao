@@ -231,7 +231,8 @@ class KbToolsTest {
         // 609：+小说资产读四件（novel_roster/novel_relations/novel_timeline/novel_annotations
         // 进工具级默认可见名单；写两件 DEFAULT_DISABLED 默认关，不在默认面）
         // 988：+calc（DATA 组但进免解锁名单，冷启即可调）⇒ 33
-        assertEquals(33, reg.visibleSpecs(ToolRegistry.NO_SESSION).size)
+        // S10-B：默认可见的制卡入口 card_inspect 下线（card_export／card_build 本就默认关）⇒ 32
+        assertEquals(32, reg.visibleSpecs(ToolRegistry.NO_SESSION).size)
     }
 
     @Test

@@ -124,7 +124,7 @@ class L6BoundaryGateTest {
             // 第五百一十六批：许愿流水线的三类取数 IO 接线（CARD/CONTENT/NOVEL 的 WishPorts
             // 真端口）。写只有三样：草稿落 `许愿/<wishId>/草稿/`（装配层传进来的工作区内路径）、
             // 试跑写军师副本（RehearsalSandbox 的 runDir，358 批判据管的）、转正把草稿搬进
-            // 真落点（产物／成品／正文；CardBuild 自带不覆盖闸、appendLedger 走 179 多写者协议）。
+            // 真落点（产物／成品／正文；写口自带不覆盖闸、appendLedger 走 179 多写者协议）。
             // 试跑期真项目只读（前后 hashTree 各称一次）；510 的 WishSideEffectGateTest 钉
             // 「许愿包除技能写口外没有生产写口」，所以本件住在 agent/（被扫的域）登记进场。
             "agent/WishIOWiring.kt" to setOf("mkdirs", "writeText"),
