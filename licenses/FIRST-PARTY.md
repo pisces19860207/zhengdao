@@ -71,6 +71,7 @@
 | facts/deictic-index.md | GZ-AG | 指示词索引人读版（1303 随包内置；docs/facts 同源） |
 | facts/fact-slices.json | GZ-AG | 事实切片表（1303 随包内置；docs/facts 同源） |
 | facts/facts.json | GZ-AG | 事实总账（1303 随包内置；docs/facts 同源） |
+| facts/fabric-visibility.md | GZ-AG | 687 布料与着装可见度口径表（docs/facts 同源） |
 | facts/male-body-v0.1.md | GZ-AG | 男性身体基准 v0.1（1303 随包内置；docs/facts 同源） |
 | facts/manifest.json | GZ-AG | facts 包清单：version＋逐件 sha256/字节数（LF 形态；tools/gen-facts-manifest.py 生成） |
 | facts/observable-index.json | GZ-AG | 可观察项索引（1303 随包内置；docs/facts 同源） |
