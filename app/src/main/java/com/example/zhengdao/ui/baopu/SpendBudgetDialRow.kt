@@ -29,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import com.example.zhengdao.baopu.BaopuRuntime
+import com.example.zhengdao.baopu.science.time.RealClock
 import com.example.zhengdao.baopu.spend.SpendBudgetRuntime
 import java.time.ZoneId
 
@@ -41,7 +42,7 @@ internal fun SpendBudgetDialRow() {
     var weekly by remember { mutableIntStateOf(SpendBudgetDial.clampWeekly(store.weeklyLimit())) }
     var enabled by remember { mutableStateOf(store.gateEnabled()) }
     val unit = remember { SpendBudgetRuntime.unitLabel() }
-    val now = System.currentTimeMillis()
+    val now = RealClock.nowMillis()
     val zone = ZoneId.systemDefault()
     val usage = SpendBudgetDial.usageText(
         dayUsed = store.usedDaily(now, zone),

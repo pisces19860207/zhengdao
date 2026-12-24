@@ -10,6 +10,7 @@
 // 旧路径逐字不变（与 689 StateSummaryWiring「没接线一个字不加」同口径）。
 package com.example.zhengdao.baopu.spend
 
+import com.example.zhengdao.baopu.science.time.RealClock
 import java.time.ZoneId
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -33,7 +34,7 @@ internal object SpendBudgetRuntime {
     fun install(
         store: SpendBudgetStore,
         weights: SpendWeights,
-        now: () -> Long = { System.currentTimeMillis() },
+        now: () -> Long = { RealClock.nowMillis() },
         zone: ZoneId = ZoneId.systemDefault(),
     ) {
         installed = Installed(store, weights, now, zone)
