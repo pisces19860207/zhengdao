@@ -25,13 +25,17 @@ internal object FaceGuard {
 
     /** 数值单位（拼接写）。 */
     private val UNIT_TOKENS: List<String> = listOf(
-        "厘" + "米", "毫" + "米", "角" + "度", "英" + "寸", "c" + "m", "m" + "m",
-        "\u0025", "\uFF05", "\u2103",
+        "厘" + "米", "毫" + "米", "角" + "度", "英" + "寸", "\u0025", "\uFF05", "\u2103",
     )
+    /** 英文单位缩写单独查时按词边界（不误咬 Tommy／summer）。 */
+    private val ASCII_UNIT_RE: Regex =
+        Regex("(?<![A-Za-z])(?:" + "c" + "m" + "|" + "m" + "m" + ")(?![A-Za-z])")
 
-    /** 颜值／医美评价词（单字走转义，免得源码门禁自咬）。 */
+    /** 颜值／医美评价词（单字「美／帅／丑」会误咬美食／元帅／小丑，故只列评价词，不列裸字）。 */
     private val EVAL_TOKENS: List<String> = listOf(
-        "帅" + "气", "\u5e05", "\u7f8e", "\u4e11", "好" + "看", "颜" + "值", "医" + "美",
+        "帅" + "气", "帅" + "哥", "很" + "帅", "太" + "帅", "真" + "帅", "好" + "帅",
+        "美" + "丽", "美" + "女", "很" + "美", "太" + "美", "真" + "美",
+        "丑" + "八" + "怪", "难" + "看", "好" + "看", "颜" + "值", "医" + "美",
         "整" + "容", "整" + "形", "完" + "美", "理" + "想" + "型", "男" + "神", "女" + "神", "漂" + "亮",
     )
 
@@ -75,7 +79,7 @@ internal object FaceGuard {
     fun firstHit(text: String, tokens: List<String>): String? = tokens.firstOrNull { text.contains(it) }
 
     fun unitHit(text: String): String? =
-        UNIT_RE.find(text)?.value ?: firstHit(text, UNIT_TOKENS)
+        UNIT_RE.find(text)?.value ?: firstHit(text, UNIT_TOKENS) ?: ASCII_UNIT_RE.find(text)?.value
 
     fun evalHit(text: String): String? = firstHit(text, EVAL_TOKENS)
 

@@ -434,8 +434,8 @@ internal enum class MouthShape(val order: Int, val label: String) {
     val lipShape: LipShape
         get() = when (this) {
             THIN, UPPER_THIN_LOWER_FULL -> LipShape.THIN
-            MID, UPPER_FULL_LOWER_THIN -> LipShape.MID
-            FULL -> LipShape.FULL
+            MID -> LipShape.MID
+            FULL, UPPER_FULL_LOWER_THIN -> LipShape.FULL
         }
 
     companion object {

@@ -245,6 +245,20 @@ class FaceChecksTest {
         assertTrue(hasDeny(FaceFixtures.base().copy(note = "他是个好看的人"), FaceChecks.GUARD_EVAL))
     }
 
+    @Test
+    fun 文字闸不误伤正常词_无纹身不扫纹身措辞() {
+        assertFalse("美食不是颜值评价", hasDeny(FaceFixtures.base().copy(note = "他爱吃美食"), FaceChecks.GUARD_EVAL))
+        assertFalse("美人尖不是颜值评价", hasDeny(FaceFixtures.base().copy(note = "额前留美人尖"), FaceChecks.GUARD_EVAL))
+        assertFalse("Tommy 里的 mm 不是长度单位", hasDeny(FaceFixtures.base().copy(note = "Tommy 来了"), FaceChecks.S6_NUMERIC))
+        assertFalse("summer 里的 mm 不是长度单位", hasDeny(FaceFixtures.base().copy(note = "summer"), FaceChecks.S6_NUMERIC))
+        assertFalse(
+            "无纹身写整个背不是纹身覆盖",
+            hasDeny(FaceFixtures.base().copy(note = "整个背都湿了"), FaceChecks.TATTOO_COVER),
+        )
+        assertFalse("无纹身写经文不是纹身指向", hasDeny(FaceFixtures.base().copy(note = "他念经文"), FaceChecks.TATTOO_TABOO))
+        assertTrue("帅气仍要咬", hasDeny(FaceFixtures.base().copy(note = "他真帅气"), FaceChecks.GUARD_EVAL))
+    }
+
     // ── 追加：眼镜与纹身 ──────────────────────────────────────────────────
 
     @Test
@@ -370,7 +384,19 @@ class FaceChecksTest {
         )
     }
 
-    // ── 对称性／年龄档／三态合成 ──────────────────────────────────────────
+@Test
+fun 腋毛分布与边界照1010两级矛盾() {
+    val noneStubble = FaceFixtures.base().copy(
+        axillary = FaceFixtures.axillary(density = DensityGrade.NONE, edge = EdgeGrade.STUBBLE),
+    )
+    assertTrue("无毛＋留茬必红", hasDeny(noneStubble, FaceChecks.AX_NO_STUBBLE))
+    val denseShaved = FaceFixtures.base().copy(
+        axillary = FaceFixtures.axillary(density = DensityGrade.DENSE, edge = EdgeGrade.SHAVED),
+    )
+    assertTrue("密＋剃过必红", hasDeny(denseShaved, FaceChecks.AX_SHAVED_DENSE))
+}
+
+// ── 对称性／年龄档／三态合成 ──────────────────────────────────────────
 
     @Test
     fun 对称性写无要有依据年龄档缺失给提示() {

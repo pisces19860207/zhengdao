@@ -42,6 +42,8 @@ internal object FaceChecks {
     const val TATTOO_COVER: String = "F-TATTOO-COVERAGE"
     const val TATTOO_TABOO: String = "F-TATTOO-TABOO"
     const val AX_SIDE: String = "F-AXILLARY-SIDE"
+    const val AX_NO_STUBBLE: String = "F-AXILLARY-NO-STUBBLE"
+    const val AX_SHAVED_DENSE: String = "F-AXILLARY-SHAVED-DENSE"
     const val S4_AX_AGE: String = "F-S4-AXILLARY-AGE"
     const val HINT_AX_AGE: String = "F-HINT-AXILLARY-AGE"
     const val AX_CHANGE: String = "F-AXILLARY-CHANGE"
@@ -386,7 +388,8 @@ internal object FaceChecks {
         val tattoo = claim.tattoo ?: return emptyList()
         val out = ArrayList<FaceFinding>(5)
         out += tattooSlotHints(claim, tattoo)
-        val text = claim.note + "｜" + tattoo.note
+        // 只有确实有纹身时才把整句描写纳入纹身措辞闸；无纹身者的「整个背都湿了」「念经文」不是纹身描写。
+        val text = if (tattoo.kind == TattooKind.NONE) "" else claim.note + "｜" + tattoo.note
         out += tattooCoverFindings(claim, tattoo, text)
         FaceGuard.tattooTabooHit(text)?.let { hit ->
             out += deny(TATTOO_TABOO, claim.roleId + "：纹身命中「" + hit + "」——" + FaceGuard.TATTOO_TABOO_REJECT)
@@ -438,6 +441,13 @@ internal object FaceChecks {
         val badSide = (ax.laterality == Laterality.SYMMETRIC) != (ax.side == Side.NONE)
         if (badSide) {
             out += deny(AX_SIDE, claim.roleId + "：腋毛左右——对称不带方向，不对称必须带左或右")
+        }
+        // 与 1010 HairChecks 的 C1/C2 同口径：无毛不能留茬，密不能同时剃过。
+        if (ax.density == DensityGrade.NONE && ax.edge == EdgeGrade.STUBBLE) {
+            out += deny(AX_NO_STUBBLE, claim.roleId + "：腋毛无毛＋边界留茬——矛盾组合")
+        }
+        if (ax.density == DensityGrade.DENSE && ax.edge == EdgeGrade.SHAVED) {
+            out += deny(AX_SHAVED_DENSE, claim.roleId + "：腋毛密＋边界剃过——矛盾组合")
         }
         axillaryAgeChecks(claim, ax)?.let { out += it }
         if (ax.pubertyTierHint(claim)) {
@@ -538,13 +548,18 @@ internal object FaceChecks {
     fun scene(claims: List<FaceClaim>): List<FaceFinding> {
         val main = claims.filter { it.main }
         val out = ArrayList<FaceFinding>(8)
+        // 原单②「多角色雷同」与「≥3 人组合」对全场角色生效；只有追加的五官形状差异下限限「主要角色」。
+        for (i in claims.indices) {
+            for (j in i + 1 until claims.size) {
+                out += repeatHints(claims[i], claims[j])
+            }
+        }
         for (i in main.indices) {
             for (j in i + 1 until main.size) {
-                out += repeatHints(main[i], main[j])
                 out += shapeDiffFindings(main[i], main[j])
             }
         }
-        if (main.size >= 3) sceneCombo(claims = main)?.let { out += it }
+        if (claims.size >= 3) sceneCombo(claims = claims)?.let { out += it }
         return out
     }
 
@@ -607,7 +622,7 @@ internal object FaceChecks {
         return linkedMapOf(
             ShapeGroup.EYE to listOf(eyes.shape.label, eyes.lid.label, eyes.canthus.label, eyes.depth.label),
             ShapeGroup.NOSE to listOf(nose.bridge.label, nose.tip.label, nose.alaWidth.label, nose.nostrilShow.label),
-            ShapeGroup.LIP to listOf(mouth.shape.label, mouth.cupidsBow.label, mouth.corner.label),
+            ShapeGroup.LIP to listOf(mouth.shape.lipShape.label, mouth.cupidsBow.label, mouth.corner.label),
             ShapeGroup.EAR to listOf(ears.protrude.label, ears.lobe.label),
             ShapeGroup.BROW to listOf(brows.shape.label, brows.weight.label),
             ShapeGroup.BONE to listOf(bone.cheekbone.label, bone.jawWidth.label, bone.chinShape.label),

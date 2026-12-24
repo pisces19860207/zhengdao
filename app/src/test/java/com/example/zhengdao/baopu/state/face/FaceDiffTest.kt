@@ -61,7 +61,15 @@ class FaceDiffTest {
         assertTrue("形状差 1 组且换了配件，给只靠配件提示", findings.any { it.code == FaceChecks.HINT_ACCESSORY })
 
         val extra = FaceFixtures.base("丙").copy(main = false)
-        assertTrue("非主要角色不进同场差异下限", scene(a, extra).isEmpty())
+        val extraFindings = scene(a, extra)
+        assertFalse(
+            "非主要角色不进五官形状差异下限",
+            extraFindings.any { it.code == FaceChecks.SHAPE_DIFF || it.code == FaceChecks.SHAPE_ALL_SAME },
+        )
+        assertTrue(
+            "原单②多角色雷同不限主要角色：非主要角色仍参与雷同提示",
+            extraFindings.any { it.code == FaceChecks.S2_REPEAT },
+        )
     }
 
     @Test
@@ -105,5 +113,31 @@ class FaceDiffTest {
         assertFalse("出口不许出现数值单位", first.contains("厘" + "米"))
         assertTrue("出口带三态前缀", first.contains("[红]") && first.contains("[须核]"))
         assertTrue("出口带汇总行", first.startsWith("过 "))
+    }
+
+    @Test
+    fun 唇组按lipShape三档口径_上唇厚下唇薄属厚() {
+        assertEquals("上唇厚下唇薄按上唇取厚", LipShape.FULL, MouthShape.UPPER_FULL_LOWER_THIN.lipShape)
+        assertEquals(LipShape.THIN, MouthShape.UPPER_THIN_LOWER_FULL.lipShape)
+        val a = FaceFixtures.base("甲")
+        val b = a.copy(
+            roleId = "乙",
+            eyes = FaceFixtures.eyes(shape = EyeShape.ROUND),
+            mouth = FaceFixtures.mouth(shape = MouthShape.THIN),
+        )
+        assertTrue(
+            "薄唇与上薄下厚同属薄唇类，唇组不算一项差异；只差眼一组应不足两顶红",
+            scene(a, b).any { it.code == FaceChecks.SHAPE_DIFF && it.verdict == Verdict.DENY },
+        )
+    }
+
+    @Test
+    fun 三人组合与非主要角色雷同提示仍生效() {
+        val a = FaceFixtures.base("甲")
+        val b = FaceFixtures.base("乙")
+        val c = FaceFixtures.base("丙").copy(main = false)
+        val findings = scene(a, b, c)
+        assertTrue("三人组合检查不因第三人是非主要角色被跳过", findings.any { it.code == FaceChecks.S2_SCENE_COMBO })
+        assertTrue("非主要角色仍参与两两雷同提示", findings.any { it.code == FaceChecks.S2_REPEAT })
     }
 }
