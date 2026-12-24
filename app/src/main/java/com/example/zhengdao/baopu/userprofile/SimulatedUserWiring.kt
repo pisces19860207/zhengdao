@@ -283,7 +283,7 @@ internal object SimulatedUserWiring {
             existing != null -> total += ensureProbeForReviewed(root, state, existing, verdict, nowMs)
             verdict == RoyalVerdict.REJECT -> total += recordMissIfNew(root, state, cardKey, nowMs)
         }
-        total += recordDissentIfNew(root, state, suggestion, verdict, nowMs)
+        total += recordDissentIfNew(root, state, cardKey, suggestion, verdict, nowMs)
         return total
     }
 
@@ -335,6 +335,7 @@ internal object SimulatedUserWiring {
     private fun recordDissentIfNew(
         root: File,
         state: SimulatedUserState,
+        cardKey: String,
         suggestion: String,
         verdict: RoyalVerdict,
         nowMs: Long,
@@ -342,7 +343,12 @@ internal object SimulatedUserWiring {
         // 实时入口（御批账回调）不知道建议原文 ⇒ 留给下一轮收工按真实旁证补（syncDecisions 带建议）。
         val text = suggestion.trim()
         if (text.isEmpty()) return WriteResult(0, 0)
-        val seen = state.dissents.any { it.userDecision == verdict.cn && it.atMs == nowMs }
+        // 1472 验收修：同一次御批在实时入口与收工同步两条路上可能一条带建议原文、一条回退成 cardKey；
+        // 仅「表态＋时刻」会把同毫秒同表态的不同卡误并掉 ⇒ 有建议原文时按原文精确判重，只有回退成 cardKey 时才按表态＋时刻兜底。
+        val seen = state.dissents.any {
+            it.userDecision == verdict.cn && it.atMs == nowMs &&
+                (it.suggestion == text || text == cardKey)
+        }
         if (seen) return WriteResult(0, 0)
         val dissent = DissentCase(text, verdict.cn, nowMs)
         return if (SimulatedUserStore.appendDissent(root, dissent)) WriteResult(1, 0) else WriteResult(0, 1)
@@ -410,8 +416,12 @@ internal object SimulatedUserWiring {
         var failed = 0
         if (state.replayRounds.none { it.month == month }) {
             val replay = SimulatedUserLoop.monthlyDissentReplay(state.dissents, nowMs)
-            if (SimulatedUserStore.appendReplayRound(root, ReplayRound(month, replay.cases.size, nowMs))) wrote++
-            else failed++
+            // 1472 验收修：重放写失败不得继续写 calibration——否则下一跳会被「本月已有校准」早退，
+            // 重放行就永久补不回来。这里立即返回失败，让本条消息停游标、下轮先补回放。
+            if (!SimulatedUserStore.appendReplayRound(root, ReplayRound(month, replay.cases.size, nowMs))) {
+                return WriteResult(wrote, failed + 1)
+            }
+            wrote++
         }
         val report = PredictionLedger.calibrate(state.ledger, state.actions)
         val action = resolveMonthlyAction(root, state, report, month, nowMs)

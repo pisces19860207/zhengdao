@@ -298,4 +298,56 @@ internal class SimulatedUserWriteConsistencyTest {
         val cal = s.calibrations.single { it.month == month }
         assertEquals("成功后才报 vocab_fix", "vocab_fix", cal.action)
     }
+
+    @Test
+    fun R2_同毫秒不同卡异见各留一条_同卡重放不双记() {
+        val cA = conflict("same-ms-a")
+        val cB = conflict("same-ms-b").copy(
+            a = OpinionConflictSide("太假B", Severity.MAJOR, Source.AUDIT),
+        )
+        assertNotNull(ConflictRoyalWiring.record(cA, RoyalVerdict.REJECT, BASE))
+        assertNotNull(ConflictRoyalWiring.record(cB, RoyalVerdict.REJECT, BASE))
+        var s = state()
+        assertEquals("同毫秒同裁定的不同卡必须各留一条异见", 2, s.dissents.size)
+        assertEquals(
+            setOf("太假／太套路", "太假B／太套路"),
+            s.dissents.map { it.suggestion }.toSet(),
+        )
+        assertNotNull("同卡同时刻重放不重复异见", ConflictRoyalWiring.record(cA, RoyalVerdict.REJECT, BASE))
+        s = state()
+        assertEquals("同卡同时刻重放不重复异见", 2, s.dissents.size)
+    }
+
+    @Test
+    fun R4_月重放写失败不得落校准_重试补齐两笔() {
+        val t0 = BASE - 20_000L
+        assertTrue(
+            SimulatedUserStore.appendPrediction(
+                root, PredictionLedger.record("p:replay", RejectReason.TOO_FAKE, Confidence.LOW, t0),
+            ),
+        )
+        assertTrue(
+            SimulatedUserStore.appendReview(root, "p:replay", SimUserFeedback.REJECTED, t0 + 500L),
+        )
+        val nextMonth = BASE + 41L * DAY
+        val month = SimulatedUserWiring.monthKeyOf(nextMonth)
+        SimulatedUserStore.installAppendFailureForTest { it == SimulatedUserStore.OP_REPLAY_ROUND }
+        val failed = SimulatedUserWiring.tick(root, productsDir, emptyList(), nextMonth)
+        assertTrue("回放写失败须上报：${failed.summary}", failed.failed > 0)
+        var s = state()
+        assertEquals("回放失败不落重放行", 0, s.replayRounds.size)
+        assertEquals("回放失败不得先落校准（否则下跳早退永久漏回放）", 0, s.calibrations.size)
+
+        SimulatedUserStore.installAppendFailureForTest(null)
+        val ok = SimulatedUserWiring.tick(root, productsDir, emptyList(), nextMonth + 1_000L)
+        assertEquals("重试成功：${ok.summary}", 0, ok.failed)
+        s = state()
+        assertEquals(1, s.replayRounds.size)
+        assertEquals(1, s.calibrations.size)
+        assertEquals(month, s.calibrations.single().month)
+        SimulatedUserWiring.tick(root, productsDir, emptyList(), nextMonth + 2_000L)
+        s = state()
+        assertEquals("重放不回潮", 1, s.replayRounds.size)
+        assertEquals("校准不重复", 1, s.calibrations.size)
+    }
 }
