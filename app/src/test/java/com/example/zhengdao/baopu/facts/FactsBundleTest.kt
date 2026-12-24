@@ -54,13 +54,13 @@ class FactsBundleTest {
     // ── R3：内置清单带版本 + sha256 ────────────────────────────────────────
 
     @Test
-    fun `R3 清单带版本和sha256且十四件逐字对上docs`() {
+    fun `R3 清单带版本和sha256且十五件逐字对上docs`() {
         val repo = repoRoot()
         val text = File(repo, "app/src/main/assets/facts/manifest.json").readText()
         val m = FactsBundle.parseManifest(text)
         assertEquals(1, m.version)
-        assertEquals(14, m.files.size)
-        assertEquals(14, m.files.map { it.file }.toSet().size)
+        assertEquals(15, m.files.size)
+        assertEquals(15, m.files.map { it.file }.toSet().size)
         for (e in m.files) {
             val asset = File(repo, "app/src/main/assets/facts/${e.file}").readBytes()
             val doc = File(repo, "docs/facts/${e.file}").readBytes()
@@ -111,34 +111,34 @@ class FactsBundleTest {
             })
         }
         // 正例兜底：原清单必须解析通过——上面七条红是判据真咬，不是解析器整体坏掉。
-        assertEquals(14, FactsBundle.parseManifest(base.toString()).files.size)
+        assertEquals(15, FactsBundle.parseManifest(base.toString()).files.size)
     }
 
-    // ── R1：清数据新装 ⇒ 首启后 14 文件齐 ──────────────────────────────────
+    // ── R1：清数据新装 ⇒ 首启后 15 文件齐 ──────────────────────────────────
 
     @Test
-    fun `R1清数据空工作根首启导出十四件且sha逐字对`() {
+    fun `R1清数据空工作根首启导出十五件且sha逐字对`() {
         val repo = repoRoot()
         val dir = root()
         try {
             assertFalse("前提：工作根下 facts 必须为空", File(dir, FactsBundle.REL_DIR).isDirectory)
             val result = FactsBundle.export(dir, assetReader(repo), this::writeAtomic)
-            assertEquals("本次新写应为 14 件", 14, result.written.size)
+            assertEquals("本次新写应为 15 件", 15, result.written.size)
             assertEquals(0, result.kept.size)
             assertTrue("校验/失败须为空：${result.rejected} ${result.failed}", result.ok)
 
             val out = File(dir, FactsBundle.REL_DIR)
             val names = (out.listFiles() ?: emptyArray()).map { it.name }.sorted()
-            assertEquals(14, names.size)
+            assertEquals(15, names.size)
             val manifest = FactsBundle.parseManifest(File(repo, "app/src/main/assets/facts/manifest.json").readText())
             for (e in manifest.files) {
                 assertTrue("缺件 ${e.file}", names.contains(e.file))
                 val bytes = File(out, e.file).readBytes()
                 assertEquals(e.sha256, sha(bytes))
             }
-            // 贴 ls 读数用的落地文本：14 个文件名 + 字节数，构造证据可直接打印。
+            // 贴 ls 读数用的落地文本：15 个文件名 + 字节数，构造证据可直接打印。
             val ls = names.joinToString("\n") { n -> "$n ${File(out, n).length()}B" }
-            assertTrue("ls 须含 14 行", ls.lines().size == 14)
+            assertTrue("ls 须含 15 行", ls.lines().size == 15)
         } finally {
             clean(dir)
         }
@@ -185,7 +185,7 @@ class FactsBundleTest {
             val userFile = File(out, "anatomy-zones.json").apply { writeText(userText, Charsets.UTF_8) }
             val result = FactsBundle.export(dir, assetReader(repo), this::writeAtomic)
             assertEquals("已有 1 件应 kept", 1, result.kept.size)
-            assertEquals("只应新写其余 13 件", 13, result.written.size)
+            assertEquals("只应新写其余 14 件", 14, result.written.size)
             assertEquals("用户改过的文件不得被覆盖", userText, userFile.readText())
             assertNotEquals("用户版本 sha 须与内置不同", sha(userText.toByteArray()), sha(File(repo, "app/src/main/assets/facts/anatomy-zones.json").readBytes()))
         } finally {
@@ -222,7 +222,7 @@ class FactsBundleTest {
                 },
                 this::writeAtomic,
             )
-            assertEquals("14 件应全部被拒", 14, result.rejected.size)
+            assertEquals("15 件应全部被拒", 15, result.rejected.size)
             assertEquals(0, result.written.size)
             assertFalse("被拒时不应留下 facts 文件", File(dir, FactsBundle.REL_DIR).listFiles()?.isNotEmpty() ?: false)
         } finally {
@@ -241,7 +241,7 @@ class FactsBundleTest {
                 if (calls == 1) false else { hook(target, text); true }
             }
             assertEquals(1, result.failed.size)
-            assertEquals(13, result.written.size)
+            assertEquals(14, result.written.size)
             assertFalse(result.ok)
         } finally {
             clean(dir)

@@ -141,26 +141,26 @@ class FactsReadinessTest {
         assertTrue(FactsGate.zones(root) is FactsGate.ZonesRead.Missing)
     }
 
-    // ── F2 / R3：换工作区后新工作根也有 14 件 ─────────────────────────────────
+    // ── F2 / R3：换工作区后新工作根也有 15 件 ─────────────────────────────────
 
     @Test
     fun `F2切工作区后新根没facts须红`() {
         val first = newDir()
         val second = newDir()
         FactsBundle.provision(first, assetReader(), ::writeAtomic)
-        assertEquals(14, factsFiles(first).size)
+        assertEquals(15, factsFiles(first).size)
 
         val switched = FactsBundle.provision(second, assetReader(), ::writeAtomic)
-        assertEquals("换根也要新写 14 件", 14, switched.written.size)
+        assertEquals("换根也要新写 15 件", 15, switched.written.size)
 
         val names = factsFiles(second)
-        assertEquals("新工作根必须有 14 件", 14, names.size)
+        assertEquals("新工作根必须有 15 件", 15, names.size)
         val manifest = FactsBundle.parseManifest(File(repoRoot(), "app/src/main/assets/facts/manifest.json").readText())
         for (e in manifest.files) {
             assertTrue("新根缺件 ${e.file}", names.contains(e.file))
             assertEquals("新根 ${e.file} 字节须与内置一致", e.sha256, sha(lf(File(second, FactsBundle.REL_DIR + "/" + e.file).readBytes())))
         }
-        // 贴 ls：构造证据直接打印（14 行）。
+        // 贴 ls：构造证据直接打印（15 行）。
         val out = File(second, FactsBundle.REL_DIR)
         println("[ls] ${out.absolutePath}")
         names.sorted().forEach { n -> println("  $n ${File(out, n).length()}B") }
@@ -198,7 +198,7 @@ class FactsReadinessTest {
         assertTrue("用户改过的件须记 kept", report.kept.contains("anatomy-zones.json"))
         assertEquals("坏件须被换回内置", listOf("deictic-index.json"), report.repaired)
         assertEquals("缺件须被补回", listOf("body-zones.json"), report.filled)
-        assertEquals("其余 11 件 + 用户改过的那件都算 kept", 12, report.kept.size)
+        assertEquals("其余 12 件 + 用户改过的那件都算 kept", 13, report.kept.size)
         assertTrue("回执必须 ok", report.ok)
         assertNotEquals(
             "前提：用户版本 sha 与内置不同",
@@ -226,7 +226,7 @@ class FactsReadinessTest {
             },
             ::writeAtomic,
         )
-        assertEquals("14 件应全部被拒", 14, bad.rejected.size)
+        assertEquals("15 件应全部被拒", 15, bad.rejected.size)
         assertEquals("被拒时一件都不写", 0, bad.touched.size)
         assertFalse("不许留下 facts 目录里的东西", File(root, FactsBundle.REL_DIR).listFiles()?.isNotEmpty() ?: false)
         assertFalse(bad.ok)

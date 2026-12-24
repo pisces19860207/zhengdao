@@ -1,6 +1,6 @@
 // 独立开发声明：本文件为本项目原创，不含对第三方源码的拷贝。
 //
-// 第一千三百零三批 · 源码门禁：随包 14 件 + 清单版本/sha256 + 与 1292 协作 + 硬规七。
+// 第一千三百零三批 · 源码门禁：随包 15 件 + 清单版本/sha256 + 与 1292 协作 + 硬规七。
 // 只扫源码/资源文本，零写盘；每条判据都带负例，防"文件含某字面量"恒真。
 package com.example.zhengdao.baopu.facts
 
@@ -19,13 +19,13 @@ class FactsBundleSourceAssertTest {
     private fun assets(): File = File(repoRoot(), "app/src/main/assets/facts")
     private fun factsSrc(): String = SrcRoots.find("app/src/main/java/com/example/zhengdao/baopu/facts/FactsBundle.kt").readText()
 
-    // ── R1/R3：14 件打进 assets/facts；清单带 version + sha256 ─────────────
+    // ── R1/R3：15 件打进 assets/facts；清单带 version + sha256 ─────────────
 
     @Test
-    fun `R1十四件随包资产与docs同名同字节`() {
+    fun `R1十五件随包资产与docs同名同字节`() {
         val docs = File(repoRoot(), "docs/facts")
         val docNames = (docs.listFiles() ?: emptyArray()).filter { it.isFile }.map { it.name }.sorted()
-        assertEquals(14, docNames.size)
+        assertEquals(15, docNames.size)
         for (n in docNames) {
             val a = File(assets(), n)
             assertTrue("assets/facts 缺 $n", a.isFile)
@@ -109,8 +109,8 @@ class FactsBundleSourceAssertTest {
     fun `R7报告首行DONE`() {
         val rel = ReportFixtures.reportFor("1303")
         if (rel == null) {
-            println("[读数] ${ReportFixtures.MISSING_NOTE}：14 件随包事实仍须同名同字节")
-            assertEquals("R7 降级：docs/facts 仍须 14 件", 14, File(repoRoot(), "docs/facts").listFiles()?.count { it.isFile })
+            println("[读数] ${ReportFixtures.MISSING_NOTE}：15 件随包事实仍须同名同字节")
+            assertEquals("R7 降级：docs/facts 仍须 15 件", 15, File(repoRoot(), "docs/facts").listFiles()?.count { it.isFile })
             return
         }
         ReportFixtures.assertDoneFirstLine(File(ReportFixtures.repoRoot(), rel))
