@@ -32,4 +32,22 @@
     <string name="voice_channel_local_unwired">本地识别通道还没接上（批次 693），暂时切不过去</string>
     <string name="voice_channel_local_missing">本地模型还没装，暂时切不过去</string>
     <string name="voice_streak_stop_retry">已经连续 %1$d 次没有响应：不再自动重试，请点麦克风手动再试</string>
+    <!-- 第六百七十九批 · 微信式按住说话：录音条、取消区、太短/中断提示、具体原因、松手即发送 -->
+    <string name="voice_hold_slide_cancel">上滑取消</string>
+    <string name="voice_hold_release_cancel">松开取消</string>
+    <string name="voice_hold_too_short">太短了，按住说</string>
+    <string name="voice_hold_interrupted_call">来电打断了录音，已取消这次录音</string>
+    <string name="voice_hold_interrupted_background">切到后台或锁屏，已取消这次录音</string>
+    <string name="voice_hold_cancelled">已取消这次录音</string>
+    <string name="voice_use_keyboard">改用键盘</string>
+    <string name="voice_cause_system_unavailable">识别不可用：本机没有可用的语音识别服务。可改用键盘输入。</string>
+    <string name="voice_cause_network_unavailable">网络不可用：系统语音识别服务报告网络错误（本应用不上传音频）。可改用键盘输入。</string>
+    <string name="voice_cause_no_chinese_pack">没有可用的中文语音识别包。可改用键盘输入。</string>
+    <string name="voice_send_on_release_title">松手即发送</string>
+    <string name="voice_send_on_release_off">已关闭（默认）</string>
+    <string name="voice_send_on_release_on">已开启</string>
+    <string name="voice_send_confirm_title">开启「松手即发送」？</string>
+    <string name="voice_send_confirm_body">开启后，松手完成转写会直接发送当前输入框内容，不再停下等你确认。建议只在确认识别可靠时开启。</string>
+    <string name="voice_send_confirm_enable">确认开启</string>
+    <string name="voice_send_confirm_cancel">取消</string>
 </resources>

@@ -32,4 +32,22 @@
     <string name="voice_channel_local_unwired">The local recognition channel is not wired yet (batch 693), so it cannot be selected.</string>
     <string name="voice_channel_local_missing">The local model is not installed yet, so it cannot be selected.</string>
     <string name="voice_streak_stop_retry">Automatic retry is off (no-response streak: %1$d) — tap the microphone to try again.</string>
+    <!-- Batch 679 - WeChat-style hold to talk: bar, cancel zone, notices, causes, send on release -->
+    <string name="voice_hold_slide_cancel">Slide up to cancel</string>
+    <string name="voice_hold_release_cancel">Release to cancel</string>
+    <string name="voice_hold_too_short">Too short, hold and speak</string>
+    <string name="voice_hold_interrupted_call">A call interrupted recording. This recording was cancelled.</string>
+    <string name="voice_hold_interrupted_background">App went to background or screen locked. This recording was cancelled.</string>
+    <string name="voice_hold_cancelled">Recording cancelled</string>
+    <string name="voice_use_keyboard">Use keyboard</string>
+    <string name="voice_cause_system_unavailable">Recognition unavailable: no system speech recognition service was found. You can switch to the keyboard.</string>
+    <string name="voice_cause_network_unavailable">Network unavailable: the system recognizer reported a network error (this app never uploads audio). You can switch to the keyboard.</string>
+    <string name="voice_cause_no_chinese_pack">No Chinese speech recognition package is available. You can switch to the keyboard.</string>
+    <string name="voice_send_on_release_title">Send on release</string>
+    <string name="voice_send_on_release_off">Off (default)</string>
+    <string name="voice_send_on_release_on">On</string>
+    <string name="voice_send_confirm_title">Turn on “Send on release”?</string>
+    <string name="voice_send_confirm_body">When on, releasing the mic sends the current input after transcription instead of waiting for your confirmation. Turn it on only if recognition is reliable for you.</string>
+    <string name="voice_send_confirm_enable">Turn on</string>
+    <string name="voice_send_confirm_cancel">Cancel</string>
 </resources>

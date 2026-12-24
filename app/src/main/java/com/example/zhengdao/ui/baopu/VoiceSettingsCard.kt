@@ -28,6 +28,7 @@ import com.example.zhengdao.R
 import com.example.zhengdao.baopu.voice.VoiceChannels
 import com.example.zhengdao.baopu.voice.VoiceMode
 import com.example.zhengdao.baopu.voice.VoicePrefs
+import com.example.zhengdao.baopu.voice.VoiceSendPolicy
 import com.example.zhengdao.baopu.voice.VoiceSource
 import com.example.zhengdao.ui.SectionCard
 import com.example.zhengdao.ui.theme.rDialog
@@ -51,6 +52,9 @@ internal fun VoiceSettingsCard() {
     var mode by rememberSaveable { mutableStateOf(VoicePrefs.getMode(ctx)) }
     var source by rememberSaveable { mutableStateOf(VoicePrefs.getSource(ctx)) }
     var modeDialog by remember { mutableStateOf(false) }
+    // 679：默认关；从关到开必须过二次确认弹窗，只关不弹。
+    var sendOnRelease by rememberSaveable { mutableStateOf(VoicePrefs.getSendOnRelease(ctx)) }
+    var sendConfirm by remember { mutableStateOf(false) }
 
     SectionCard(stringResource(R.string.voice_settings_card)) {
         VoiceOptionRow(
@@ -90,6 +94,22 @@ internal fun VoiceSettingsCard() {
                 source = VoiceSource.LOCAL
             },
         )
+        VoiceOptionRow(
+            label = stringResource(R.string.voice_send_on_release_title),
+            value = stringResource(
+                if (sendOnRelease) R.string.voice_send_on_release_on else R.string.voice_send_on_release_off,
+            ),
+            enabled = true,
+            note = "",
+            onClick = {
+                if (VoiceSendPolicy.needsConfirm(sendOnRelease, true)) {
+                    sendConfirm = true
+                } else {
+                    VoicePrefs.setSendOnRelease(ctx, false)
+                    sendOnRelease = false
+                }
+            },
+        )
         Text(
             text = stringResource(R.string.voice_settings_desc),
             style = MaterialTheme.typography.labelSmall,
@@ -115,6 +135,29 @@ internal fun VoiceSettingsCard() {
                 }
             },
             confirmButton = {},
+        )
+    }
+
+    if (sendConfirm) {
+        AlertDialog(
+            onDismissRequest = { sendConfirm = false },
+            shape = RoundedCornerShape(rDialog),
+            title = { Text(stringResource(R.string.voice_send_confirm_title)) },
+            text = { Text(stringResource(R.string.voice_send_confirm_body)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    VoicePrefs.setSendOnRelease(ctx, true)
+                    sendOnRelease = true
+                    sendConfirm = false
+                }) {
+                    Text(stringResource(R.string.voice_send_confirm_enable))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { sendConfirm = false }) {
+                    Text(stringResource(R.string.voice_send_confirm_cancel))
+                }
+            },
         )
     }
 }

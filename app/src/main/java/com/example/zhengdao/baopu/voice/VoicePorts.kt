@@ -18,6 +18,18 @@ internal interface SpeechCallback {
     fun onPartial(text: String)
     fun onFinal(text: String)
     fun onError(reason: VoiceFailure)
+
+    /**
+     * 第六百七十九批：带细分原因的报错。默认转回 [onError]，老实现不用改；
+     * 四档失败闭集仍是唯一档位来源。
+     */
+    fun onErrorDetail(reason: VoiceFailure, cause: VoiceCause) = onError(reason)
+
+    /**
+     * 第六百七十九批：识别端音量（归一 0..1，只在内存里走一趟，不落盘）。
+     * 默认空实现，老快照实现不受影响。
+     */
+    fun onAmplitude(level: Float) = Unit
 }
 
 /** 一次识别会话。音频缓冲由实现方持有在内存里，[release] 时清零。 */

@@ -33,6 +33,12 @@ internal class VoiceSession(
     private val probeTimeoutMs: Long = VoiceProbe.TIMEOUT_MS,
     /** 探测读数外送口（界面据此选「12 秒内无回调」那句文案）。 */
     private val onProbe: (VoiceProbe) -> Unit = {},
+    /** 第六百七十九批：失败细分原因（识别不可用 / 网络不可用 / 无中文包）。 */
+    private val onCause: (VoiceCause) -> Unit = {},
+    /** 第六百七十九批：收口结果快照（装配层判断「松手即发送」；默认关时不用）。 */
+    private val onOutcome: (VoiceOutcome) -> Unit = {},
+    /** 第六百七十九批：识别端振幅（0..1，纯内存，不落盘）。 */
+    private val onAmplitudeLevel: (Float) -> Unit = {},
 ) {
 
     private var startedAtMs = 0L
@@ -53,10 +59,14 @@ internal class VoiceSession(
      * 起一轮。[blockedBy] 是装配层在启动前查出来的前置失败（权限 / 服务不可用），
      * 传进来就**不起识别**，直接按那一档收口——不假装录上了。
      */
-    fun start(blockedBy: VoiceFailure? = null): Boolean {
+    fun start(
+        blockedBy: VoiceFailure? = null,
+        blockedCause: VoiceCause = VoiceCause.NONE,
+    ): Boolean {
         if (closed || phase != VoicePhase.IDLE) return false
         startedAtMs = clock()
         if (blockedBy != null) {
+            if (blockedCause != VoiceCause.NONE) onCause(blockedCause)
             settle(blockedBy, success = false, restore = true)
             return false
         }
@@ -121,12 +131,28 @@ internal class VoiceSession(
         override fun onError(reason: VoiceFailure) {
             if (closed) return
             noteCallback()
-            // 已经听到半句就按「超时口径」落地，别把用户说过的话一起扔掉。
-            if (lastPartial.isEmpty()) {
-                settle(reason, success = false, restore = true)
-            } else {
-                landPartial(VoiceFailure.TIMEOUT)
-            }
+            handleError(reason)
+        }
+
+        override fun onErrorDetail(reason: VoiceFailure, cause: VoiceCause) {
+            if (closed) return
+            noteCallback()
+            if (cause != VoiceCause.NONE) onCause(cause)
+            handleError(reason)
+        }
+
+        override fun onAmplitude(level: Float) {
+            if (closed || phase != VoicePhase.LISTENING) return
+            onAmplitudeLevel(level)
+        }
+    }
+
+    /** 已经听到半句就按「超时口径」落地，别把用户说过的话一起扔掉。 */
+    private fun handleError(reason: VoiceFailure) {
+        if (lastPartial.isEmpty()) {
+            settle(reason, success = false, restore = true)
+        } else {
+            landPartial(VoiceFailure.TIMEOUT)
         }
     }
 
@@ -192,7 +218,11 @@ internal class VoiceSession(
         cancelProbeTimer()
         stopTimer?.cancel()
         stopTimer = null
-        if (restore) onText(draft.cancel())
+        val finalText = if (restore) {
+            draft.cancel().also { onText(it) }
+        } else {
+            draft.render()
+        }
         val elapsed = (clock() - startedAtMs).coerceAtLeast(0L)
         val row = VoiceLedger.Row(elapsed, source, success, probe?.callbacks, probe?.conclusion)
         val ok = ledger?.append(row) ?: true
@@ -201,6 +231,7 @@ internal class VoiceSession(
         moveTo(VoicePhase.IDLE)
         if (probe != null) onProbe(probe)
         onSettled(failure)
+        onOutcome(VoiceOutcome(finalText, success && failure == null, failure))
     }
 
     companion object {

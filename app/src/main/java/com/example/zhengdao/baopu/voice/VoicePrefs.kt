@@ -16,6 +16,9 @@ internal object VoicePrefs {
     const val KEY_MODE = "voice_mode"
     const val KEY_SOURCE = "voice_source"
 
+    /** 第六百七十九批：「松手即发送」开关；默认关，开启必须过二次确认弹窗。 */
+    const val KEY_SEND_ON_RELEASE = "voice_send_on_release"
+
     fun normalizeMode(raw: String?): VoiceMode = when (raw) {
         VoiceMode.HOLD.wire -> VoiceMode.HOLD
         VoiceMode.TAP.wire -> VoiceMode.TAP
@@ -44,5 +47,16 @@ internal object VoicePrefs {
 
     fun setSource(ctx: Context, source: VoiceSource) {
         runCatching { prefs(ctx).edit { putString(KEY_SOURCE, source.wire) } }
+    }
+
+    fun normalizeSendOnRelease(raw: Boolean?): Boolean = VoiceSendPolicy.normalize(raw)
+
+    fun getSendOnRelease(ctx: Context): Boolean = normalizeSendOnRelease(
+        runCatching { prefs(ctx).getBoolean(KEY_SEND_ON_RELEASE, VoiceSendPolicy.DEFAULT_ENABLED) }
+            .getOrNull(),
+    )
+
+    fun setSendOnRelease(ctx: Context, enabled: Boolean) {
+        runCatching { prefs(ctx).edit { putBoolean(KEY_SEND_ON_RELEASE, enabled) } }
     }
 }

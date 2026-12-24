@@ -21,8 +21,10 @@ import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import com.example.zhengdao.R
 import com.example.zhengdao.baopu.voice.SwitchBlock
+import com.example.zhengdao.baopu.voice.VoiceCause
 import com.example.zhengdao.baopu.voice.VoiceFailure
 import com.example.zhengdao.baopu.voice.VoiceGuide
+import com.example.zhengdao.baopu.voice.VoiceHoldNotice
 import com.example.zhengdao.baopu.voice.VoicePhase
 import com.example.zhengdao.baopu.voice.VoiceProbe
 import com.example.zhengdao.baopu.voice.VoiceRetryPolicy
@@ -75,6 +77,9 @@ internal fun VoiceStatusRow(ui: VoiceUi) {
         return
     }
     val res = LocalResources.current
+    if (ui.holdNotice != null) {
+        HoldNoticeBlock(ui, res)
+    }
     if (ui.failure != null) {
         FailureBlock(ui, res)
         return
@@ -94,18 +99,58 @@ internal fun VoiceStatusRow(ui: VoiceUi) {
     }
 }
 
-/** 失败块：一句人话 ＋（未响应时）切换通道入口；入口灰着就写明为什么。 */
+/** 679 录音提示块：太短 / 已取消 / 来电或切后台中断；不是失败档。 */
+@Composable
+private fun HoldNoticeBlock(ui: VoiceUi, res: Resources) {
+    val notice = ui.holdNotice ?: return
+    val message = when (notice) {
+        VoiceHoldNotice.TOO_SHORT -> res.getString(R.string.voice_hold_too_short)
+        VoiceHoldNotice.CANCELLED -> res.getString(R.string.voice_hold_cancelled)
+        VoiceHoldNotice.INTERRUPTED_CALL -> res.getString(R.string.voice_hold_interrupted_call)
+        VoiceHoldNotice.INTERRUPTED_BACKGROUND -> res.getString(R.string.voice_hold_interrupted_background)
+    }
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = message,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f),
+        )
+        TextButton(onClick = ui.onUseKeyboard) {
+            Text(stringResource(R.string.voice_use_keyboard), color = zhengdaoLinkText())
+        }
+    }
+}
+
+/** 失败块：按四档给一句人话；679 补具体原因与「改用键盘」入口，未响应时保留切换通道。 */
 @Composable
 private fun FailureBlock(ui: VoiceUi, res: Resources) {
     val noResponse = ui.failure == VoiceFailure.NO_RESPONSE
+    val ctx = LocalContext.current
+    val permissionAction: (() -> Unit)? = if (ui.failure == VoiceFailure.PERMISSION) {
+        if (ui.deniedBefore) {
+            { openAppSettings(ctx) }
+        } else {
+            ui.onRequestPermission
+        }
+    } else {
+        null
+    }
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+        Text(
+            text = failureText(ui.failure, ui.probe, ui.cause, res),
+            style = MaterialTheme.typography.labelSmall,
+            color = zhengdaoErrorText(),
+        )
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = failureText(ui.failure, ui.probe, res),
-                style = MaterialTheme.typography.labelSmall,
-                color = zhengdaoErrorText(),
-                modifier = Modifier.weight(1f),
-            )
+            if (permissionAction != null) {
+                TextButton(onClick = permissionAction) {
+                    Text(stringResource(R.string.voice_guide_action), color = zhengdaoLinkText())
+                }
+            }
             if (noResponse) {
                 TextButton(onClick = ui.onSwitchChannel, enabled = ui.channelSwitch.enabled) {
                     Text(
@@ -117,6 +162,9 @@ private fun FailureBlock(ui: VoiceUi, res: Resources) {
                         },
                     )
                 }
+            }
+            TextButton(onClick = ui.onUseKeyboard) {
+                Text(stringResource(R.string.voice_use_keyboard), color = zhengdaoLinkText())
             }
         }
         if (noResponse) SwitchNote(ui.channelSwitch.block, res)
@@ -145,19 +193,22 @@ private fun GuideBlock(ui: VoiceUi, res: Resources) {
     val message = guideMessage(ui.decision.guide, ui.deniedBefore, res)
     val openSettings: () -> Unit = { openAppSettings(ctx) }
     val action = guideAction(ui.decision.guide, ui.deniedBefore, ui.onRequestPermission, openSettings)
-    Row(
+    Column(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text = message,
             style = MaterialTheme.typography.labelSmall,
             color = zhengdaoErrorText(),
-            modifier = Modifier.weight(1f),
         )
-        if (action != null) {
-            TextButton(onClick = action) {
-                Text(stringResource(R.string.voice_guide_action), color = zhengdaoLinkText())
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (action != null) {
+                TextButton(onClick = action) {
+                    Text(stringResource(R.string.voice_guide_action), color = zhengdaoLinkText())
+                }
+            }
+            TextButton(onClick = ui.onUseKeyboard) {
+                Text(stringResource(R.string.voice_use_keyboard), color = zhengdaoLinkText())
             }
         }
     }
@@ -167,12 +218,19 @@ private fun GuideBlock(ui: VoiceUi, res: Resources) {
  * 四档失败各一句：每一档都必须说清「为什么没成、下一步怎么办」。
  * 「未响应」这一档要分两种说法——等满 12 秒零回调才敢说 12 秒。
  */
-private fun failureText(failure: VoiceFailure?, probe: VoiceProbe?, res: Resources): String = when (failure) {
+private fun failureText(
+    failure: VoiceFailure?,
+    probe: VoiceProbe?,
+    cause: VoiceCause?,
+    res: Resources,
+): String = when (failure) {
     VoiceFailure.NOT_HEARD -> res.getString(R.string.voice_fail_not_heard)
-    VoiceFailure.NO_RESPONSE -> if (probe?.silent == true) {
-        res.getString(R.string.voice_probe_silent)
-    } else {
-        res.getString(R.string.voice_fail_no_response)
+    VoiceFailure.NO_RESPONSE -> when {
+        cause == VoiceCause.SYSTEM_UNAVAILABLE -> res.getString(R.string.voice_cause_system_unavailable)
+        cause == VoiceCause.NETWORK_UNAVAILABLE -> res.getString(R.string.voice_cause_network_unavailable)
+        cause == VoiceCause.NO_CHINESE_PACK -> res.getString(R.string.voice_cause_no_chinese_pack)
+        probe?.silent == true -> res.getString(R.string.voice_probe_silent)
+        else -> res.getString(R.string.voice_fail_no_response)
     }
     VoiceFailure.TIMEOUT -> res.getString(R.string.voice_fail_timeout)
     VoiceFailure.PERMISSION -> res.getString(R.string.voice_fail_permission)

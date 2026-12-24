@@ -2,6 +2,8 @@
 package com.example.zhengdao.ui.baopu
 
 import android.Manifest
+import android.content.Context
+import android.media.AudioManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
@@ -14,20 +16,28 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.zhengdao.baopu.voice.ChannelSwitch
 import com.example.zhengdao.baopu.voice.VoiceChannels
+import com.example.zhengdao.baopu.voice.VoiceCause
 import com.example.zhengdao.baopu.voice.VoiceDecision
 import com.example.zhengdao.baopu.voice.VoiceDraft
 import com.example.zhengdao.baopu.voice.VoiceFailure
 import com.example.zhengdao.baopu.voice.VoiceGate
+import com.example.zhengdao.baopu.voice.VoiceHoldInterrupt
+import com.example.zhengdao.baopu.voice.VoiceHoldMachine
+import com.example.zhengdao.baopu.voice.VoiceHoldNotice
+import com.example.zhengdao.baopu.voice.VoiceHoldState
 import com.example.zhengdao.baopu.voice.VoiceMode
+import com.example.zhengdao.baopu.voice.VoiceOutcome
 import com.example.zhengdao.baopu.voice.VoicePhase
 import com.example.zhengdao.baopu.voice.VoicePrefs
 import com.example.zhengdao.baopu.voice.VoiceProbe
 import com.example.zhengdao.baopu.voice.VoiceRetryPolicy
+import com.example.zhengdao.baopu.voice.VoiceSendPolicy
 import com.example.zhengdao.baopu.voice.VoiceSession
 import com.example.zhengdao.baopu.voice.VoiceSource
 import kotlinx.coroutines.delay
@@ -50,9 +60,20 @@ internal data class VoiceUi(
     val streak: Int,
     /** 「切换识别通道」入口；693 未合入时 [ChannelSwitch.enabled] 恒 false。 */
     val channelSwitch: ChannelSwitch,
+    /** 第六百七十九批：按住说话的录音条状态（波形 / 计时 / 取消区）。 */
+    val hold: VoiceHoldState,
+    /** 679：太短 / 已取消 / 来电或切后台中断的提示（不是失败档）。 */
+    val holdNotice: VoiceHoldNotice?,
+    /** 679：失败细分原因（识别不可用 / 网络不可用 / 无中文包）。 */
+    val cause: VoiceCause?,
     val onStart: () -> Unit,
     val onStop: () -> Unit,
     val onCancel: () -> Unit,
+    val onHoldStart: () -> Unit,
+    val onHoldMove: (Boolean) -> Unit,
+    val onHoldRelease: () -> Unit,
+    val onInterrupt: (VoiceHoldInterrupt) -> Unit,
+    val onUseKeyboard: () -> Unit,
     val onRequestPermission: () -> Unit,
     val onSwitchChannel: () -> Unit,
     val noteUserEdit: (String) -> Unit,
@@ -64,6 +85,8 @@ internal data class VoiceUi(
  * 第六百八十批：相位与失败都由会话回调**推**过来，本类不自己维护「在听」的副本——
  * 副本一多，就会出现「会话已经死了、界面还在正在听」的 G-673-2 式错位。
  * 第七百批：探测读数也由会话推过来，本类不自己数回调（数两遍必有一遍是错的）。
+ * 第六百七十九批：按住说话的计时/取消区/中断交给纯 JVM [VoiceHoldMachine]，
+ * 它只调用本类的 start/finish/cancel——不另造一套会话状态。
  */
 internal class VoiceController(
     private val engine: AndroidSpeechEngine,
@@ -72,30 +95,75 @@ internal class VoiceController(
     private val onPhase: (VoicePhase) -> Unit,
     private val onFailure: (VoiceFailure?) -> Unit,
     private val onProbe: (VoiceProbe) -> Unit = {},
+    private val onCause: (VoiceCause?) -> Unit = {},
+    private val onOutcome: (VoiceOutcome) -> Unit = {},
+    private val onHoldState: (VoiceHoldState) -> Unit = {},
+    private val onHoldNotice: (VoiceHoldNotice) -> Unit = {},
+    private val clock: () -> Long = { System.currentTimeMillis() },
 ) {
     private var session: VoiceSession? = null
+    private var holdSource: VoiceSource = VoiceSource.SYSTEM
+    private var holdBaseline: String = ""
+
+    private val hold = VoiceHoldMachine(
+        clock = clock,
+        scheduler = scheduler,
+        startSession = { start(holdSource, holdBaseline) },
+        finishSession = { finish() },
+        cancelSession = { cancel() },
+        onState = onHoldState,
+        onNotice = onHoldNotice,
+    )
+
+    /** 按住说话：按下开录；前置失败（权限/能力/已有会话）时返回 false，录音条不出现。 */
+    fun holdPress(source: VoiceSource, baseline: String): Boolean {
+        holdSource = source
+        holdBaseline = baseline
+        return hold.press()
+    }
+
+    fun holdMove(inZone: Boolean) = hold.move(inZone)
+
+    fun holdRelease() = hold.release()
+
+    /** 来电/切后台：只有正在录时才取消并提示。 */
+    fun interrupt(reason: VoiceHoldInterrupt) = hold.interrupt(reason)
 
     fun start(source: VoiceSource, baseline: String): Boolean {
         if (session?.active == true) return false
+        val granted = engine.granted()
+        val available = engine.available()
         val blocked = when {
-            !engine.granted() -> VoiceFailure.PERMISSION
-            !engine.available() -> VoiceFailure.NO_RESPONSE
+            !granted -> VoiceFailure.PERMISSION
+            !available -> VoiceFailure.NO_RESPONSE
             else -> null
+        }
+        val blockedCause = if (blocked == VoiceFailure.NO_RESPONSE) {
+            VoiceCause.SYSTEM_UNAVAILABLE
+        } else {
+            VoiceCause.NONE
         }
         val next = VoiceSession(
             draft = VoiceDraft(baseline),
             port = engine,
             source = source,
             ledger = engine.ledger(),
-            clock = { System.currentTimeMillis() },
+            clock = clock,
             scheduler = scheduler,
             onText = onText,
             onPhase = onPhase,
-            onSettled = onFailure,
+            onSettled = { failure ->
+                // 会话自己收口（12 秒探测 / 识别端报错）时也收掉录音条，不许假装还在录。
+                hold.abort()
+                onFailure(failure)
+            },
             onProbe = onProbe,
+            onCause = { cause -> onCause(cause) },
+            onOutcome = onOutcome,
+            onAmplitudeLevel = { level -> hold.amplitude(level) },
         )
         session = next
-        return next.start(blocked)
+        return next.start(blocked, blockedCause)
     }
 
     fun finish() {
@@ -110,8 +178,9 @@ internal class VoiceController(
         session?.noteUserEdit(newText)
     }
 
-    /** 页面销毁时兜底：正在听就整段丢弃，别把半截文字留在输入框。 */
+    /** 页面销毁时兜底：正在听就整段丢弃，别把半截文字留在输入框；定时器全撤。 */
     fun dispose() {
+        hold.dispose()
         if (session?.active == true) session?.cancel()
     }
 }
@@ -120,21 +189,28 @@ internal class VoiceController(
 internal fun rememberVoiceBridge(
     onText: (String) -> Unit,
     currentText: () -> String,
+    focusInput: () -> Unit = {},
+    onAutoSend: (String) -> Unit = {},
 ): VoiceUi {
     val ctx = LocalContext.current
     val engine = remember { AndroidSpeechEngine(ctx.applicationContext) }
     val scheduler = remember { MainHandlerScheduler() }
     val sink = rememberUpdatedState(onText)
     val baseline = rememberUpdatedState(currentText)
+    val focusInputState = rememberUpdatedState(focusInput)
+    val autoSend = rememberUpdatedState(onAutoSend)
 
     var granted by remember { mutableStateOf(engine.granted()) }
     var deniedBefore by remember { mutableStateOf(false) }
     var phase by remember { mutableStateOf(VoicePhase.IDLE) }
     var failure by remember { mutableStateOf<VoiceFailure?>(null) }
     var probe by remember { mutableStateOf<VoiceProbe?>(null) }
+    var cause by remember { mutableStateOf<VoiceCause?>(null) }
     var streak by remember { mutableIntStateOf(0) }
     var mode by remember { mutableStateOf(VoicePrefs.getMode(ctx)) }
     var source by remember { mutableStateOf(VoicePrefs.getSource(ctx)) }
+    var hold by remember { mutableStateOf(VoiceHoldState()) }
+    var holdNotice by remember { mutableStateOf<VoiceHoldNotice?>(null) }
 
     // 与相机权限同款房型：回执不信 result，重读系统状态（部分 ROM 会静默掉弹窗）。
     val requestMic = rememberLauncherForActivityResult(
@@ -154,9 +230,27 @@ internal fun rememberVoiceBridge(
                 // 连着两次不成 ⇒ 不再自动重试（判据⑤）；手动入口不受这条限制。
                 streak = VoiceRetryPolicy.nextStreak(streak, f)
                 failure = f
-                if (f == null) probe = null
+                if (f == null) {
+                    probe = null
+                    cause = null
+                }
             },
             onProbe = { probe = it },
+            onCause = { cause = it },
+            onOutcome = { outcome ->
+                // 默认关：读同一偏好键；只有用户二次确认开启且本轮成功才走 onAutoSend。
+                if (VoiceSendPolicy.shouldAutoSend(
+                        enabled = VoicePrefs.getSendOnRelease(ctx),
+                        success = outcome.success,
+                        failure = outcome.failure,
+                        text = outcome.text,
+                    )
+                ) {
+                    autoSend.value(outcome.text)
+                }
+            },
+            onHoldState = { hold = it },
+            onHoldNotice = { holdNotice = it },
         )
     }
     DisposableEffect(engine) {
@@ -168,24 +262,53 @@ internal fun rememberVoiceBridge(
 
     // G-673-2：`pm revoke` 之后不杀进程，进程里的旧读数会让按钮「看着还能用」。
     // 每次回到前台重读一次真实权限；被撤掉就立刻灰掉并给引导。
+    // 679：切后台 / 锁屏（ON_STOP）时正在录的按住说话自动取消并提示。
     val owner = LocalLifecycleOwner.current
     DisposableEffect(owner, engine) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                val now = engine.granted()
-                if (now != granted) granted = now
-                if (now) deniedBefore = false
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> {
+                    val now = engine.granted()
+                    if (now != granted) granted = now
+                    if (now) deniedBefore = false
+                }
+                Lifecycle.Event.ON_STOP -> controller.interrupt(VoiceHoldInterrupt.BACKGROUND)
+                else -> Unit
             }
         }
         owner.lifecycle.addObserver(observer)
         onDispose { owner.lifecycle.removeObserver(observer) }
     }
 
+    // 679：来电（振铃/通话模式）无权限监听：只读系统音频模式变化，不碰电话状态权限。
+    CallInterruptEffect(ctx, controller)
+
     // 失败文案不常驻：说清楚就撤，免得盖住后面真正的引导行。
     LaunchedEffect(failure) {
         if (failure != null) {
             delay(FAILURE_NOTE_MS)
             failure = null
+        }
+    }
+    // 679：太短 / 已取消 / 中断提示同样不常驻。
+    AutoClearHoldNotice(holdNotice) { holdNotice = null }
+
+    // 按住说话：开始前同样重读权限，不信任旧 decision；不通过就只给权限档，不偷偷开录。
+    val beginVoice: (Boolean) -> Unit = { isHold ->
+        granted = engine.granted()
+        probe = null
+        cause = null
+        holdNotice = null
+        if (!granted) {
+            deniedBefore = true
+            failure = VoiceFailure.PERMISSION
+        } else {
+            failure = null
+            if (isHold) {
+                controller.holdPress(source, baseline.value())
+            } else {
+                controller.start(source, baseline.value())
+            }
         }
     }
 
@@ -206,20 +329,24 @@ internal fun rememberVoiceBridge(
         probe = probe,
         streak = streak,
         channelSwitch = channelSwitch,
-        onStart = {
-            // 每次启动都重读权限：不信进程内缓存，也不信上一次的 decision。
-            granted = engine.granted()
-            if (!granted) {
-                deniedBefore = true
-                failure = VoiceFailure.PERMISSION
-            } else {
-                failure = null
-                probe = null
-                controller.start(source, baseline.value())
-            }
-        },
+        hold = hold,
+        holdNotice = holdNotice,
+        cause = cause,
+        onStart = { beginVoice(false) },
         onStop = { controller.finish() },
         onCancel = { controller.cancel() },
+        onHoldStart = { beginVoice(true) },
+        onHoldMove = { inZone -> controller.holdMove(inZone) },
+        onHoldRelease = { controller.holdRelease() },
+        onInterrupt = { reason -> controller.interrupt(reason) },
+        onUseKeyboard = {
+            // 改用键盘：把语音失败/提示撤掉，焦点交还输入框并拉起系统键盘。
+            failure = null
+            probe = null
+            cause = null
+            holdNotice = null
+            focusInputState.value()
+        },
         onRequestPermission = { requestMic.launch(Manifest.permission.RECORD_AUDIO) },
         onSwitchChannel = {
             // 693 未合入时按钮是灰的，走不到这里；合入后这一句就是唯一的切换口。
@@ -234,5 +361,46 @@ internal fun rememberVoiceBridge(
     )
 }
 
+/** 录音提示（太短/已取消/中断）不常驻：到点自动撤，不让旧提示盖住新状态。 */
+@Composable
+private fun AutoClearHoldNotice(holdNotice: VoiceHoldNotice?, onClear: () -> Unit) {
+    LaunchedEffect(holdNotice) {
+        val notice = holdNotice ?: return@LaunchedEffect
+        delay(HOLD_NOTICE_MS)
+        if (holdNotice == notice) onClear()
+    }
+}
+
+/** 来电中断：只看系统音频模式（振铃/通话/VoIP），不申请电话状态权限。 */
+@Composable
+private fun CallInterruptEffect(ctx: Context, controller: VoiceController) {
+    val audioManager = remember {
+        runCatching { ctx.getSystemService(Context.AUDIO_SERVICE) as? AudioManager }.getOrNull()
+    }
+    DisposableEffect(audioManager) {
+        val listener = object : AudioManager.OnModeChangedListener {
+            override fun onModeChanged(mode: Int) {
+                val inCall = mode == AudioManager.MODE_RINGTONE ||
+                    mode == AudioManager.MODE_IN_CALL ||
+                    mode == AudioManager.MODE_IN_COMMUNICATION
+                if (inCall) controller.interrupt(VoiceHoldInterrupt.CALL)
+            }
+        }
+        if (audioManager != null) {
+            runCatching {
+                audioManager.addOnModeChangedListener(ContextCompat.getMainExecutor(ctx), listener)
+            }
+        }
+        onDispose {
+            if (audioManager != null) {
+                runCatching { audioManager.removeOnModeChangedListener(listener) }
+            }
+        }
+    }
+}
+
 /** 失败文案停留时长：够读完一句，又不至于一直挂在那儿。 */
 private const val FAILURE_NOTE_MS = 6_000L
+
+/** 679 录音提示停留时长：太短/已取消/中断说清就撤。 */
+private const val HOLD_NOTICE_MS = 4_000L

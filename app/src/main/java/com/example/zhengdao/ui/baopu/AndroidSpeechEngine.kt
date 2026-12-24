@@ -16,8 +16,10 @@ import com.example.zhengdao.baopu.voice.MicPermissionState
 import com.example.zhengdao.baopu.voice.SpeechCallback
 import com.example.zhengdao.baopu.voice.SpeechSessionPort
 import com.example.zhengdao.baopu.voice.SystemSpeechAvailability
+import com.example.zhengdao.baopu.voice.VoiceErrorMap
 import com.example.zhengdao.baopu.voice.VoiceFailure
 import com.example.zhengdao.baopu.voice.VoiceLedger
+import com.example.zhengdao.baopu.voice.VoiceLevels
 import java.io.File
 
 /**
@@ -106,7 +108,11 @@ internal class AndroidSpeechEngine(private val ctx: Context) :
         }
 
         override fun onBeginningOfSpeech() = Unit
-        override fun onRmsChanged(rmsdB: Float) = Unit
+
+        /** 第六百七十九批：只把音量归一成 0..1 数字给波形，原始音频不在这里落地。 */
+        override fun onRmsChanged(rmsdB: Float) {
+            callback?.onAmplitude(VoiceLevels.fromRms(rmsdB))
+        }
 
         /** 音频只在这里过一趟内存缓冲，绝不落盘 / 不进账 / 不进日志。 */
         override fun onBufferReceived(buffer: ByteArray?) {
@@ -130,7 +136,7 @@ internal class AndroidSpeechEngine(private val ctx: Context) :
         }
 
         override fun onError(error: Int) {
-            callback?.onError(failureOf(error))
+            callback?.onErrorDetail(VoiceErrorMap.failureOf(error), VoiceErrorMap.causeOf(error))
         }
 
         override fun onEvent(eventType: Int, params: Bundle?) = Unit
@@ -139,13 +145,6 @@ internal class AndroidSpeechEngine(private val ctx: Context) :
     private fun firstText(bundle: Bundle?): String = runCatching {
         bundle?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
     }.getOrDefault("")
-
-    /** 系统错误码 → 四档失败闭集。不新造档，认不出的都算「服务没响应」。 */
-    private fun failureOf(error: Int): VoiceFailure = when (error) {
-        SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> VoiceFailure.PERMISSION
-        SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> VoiceFailure.NOT_HEARD
-        else -> VoiceFailure.NO_RESPONSE
-    }
 
     companion object {
         /** 32 KiB 定长内存环：够接住系统回调的 PCM，且不会无限增长。 */

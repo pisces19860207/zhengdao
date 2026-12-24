@@ -73,15 +73,20 @@ class VoiceWiringGateTest {
         val en = stringKeys("src/main/res/values-en/strings_voice.xml")
         assertTrue("中文语音文案一个都没读到", zh.isNotEmpty())
         assertEquals("中英键集合必须完全一致", zh, en)
-        assertEquals("633 的 18 条 ＋ 680 的停止 2 条 ＋ 失败 4 档 ＋ 700 的 5 条", 29, zh.size)
+        assertEquals("633 的 18 条 ＋ 680 的停止 2 条 ＋ 失败 4 档 ＋ 700 的 5 条 ＋ 679 的 17 条", 46, zh.size)
     }
 
     @Test
-    fun `680_手势被外层抢走也收尾_取消只认显式按钮`() {
+    fun `679_手势被外层抢走也收尾_取消只认取消区与显式按钮`() {
         val src = code("src/main/java/com/example/zhengdao/ui/baopu/VoiceMicButton.kt")
-        val press = src.substringAfter("onPress = {").substringBefore("onTap = {")
-        assertTrue("HOLD 松手/被抢都要收尾", press.contains("s.onStop()"))
-        assertFalse("手势被抢不等于取消（旧代码在这里 onCancel ⇒ 一按就取消）", press.contains("onCancel"))
+        assertTrue("HOLD 要跟踪上滑（awaitEachGesture）", src.contains("awaitEachGesture"))
+        assertTrue("取消区由几何判据判", src.contains("VoiceHoldZone.inCancelZone("))
+        assertTrue("松手走 onHoldRelease 收尾", src.contains("s.onHoldRelease()"))
+        assertFalse("手势被抢不等于取消（旧代码在这里 onCancel ⇒ 一按就取消）", src.contains("onCancel"))
+        val finallyIdx = src.indexOf("finally")
+        val releaseIdx = src.lastIndexOf("s.onHoldRelease()")
+        assertTrue("finally 里也要收尾（手势被外层抢走）", finallyIdx >= 0 && releaseIdx > finallyIdx)
+        assertTrue("TAP 旧路径必须保留", src.contains("detectTapGestures") && src.contains("VoiceMode.TAP"))
     }
 
     @Test

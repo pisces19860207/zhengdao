@@ -61,6 +61,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.RectangleShape
@@ -72,6 +74,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -132,8 +135,6 @@ internal fun BaopuComposer(
     onRevokeInterject: (String) -> Unit = {},
 ) {
     var text by rememberSaveable { mutableStateOf("") }
-    // 第六百三十三批：语音输入只写回输入框，绝不调用 onSend（发送只由下方按钮触发）。
-    val voice = rememberVoiceBridge(onText = { text = it }, currentText = { text })
     // 多选（2026-10-18 用户）：最多 9 个
     var attachList by remember { mutableStateOf<List<BaopuAttachments.Saved>>(emptyList()) }
     var sheetOpen by remember { mutableStateOf(false) }
@@ -143,6 +144,31 @@ internal fun BaopuComposer(
     val res = LocalResources.current
     // 回形针的读屏名（自绘图形没有文字，必须给 contentDescription，否则无障碍读成「按钮」）
     val attachDesc = stringResource(R.string.baopu_attach_title)
+    // 679：「改用键盘」入口要能聚焦输入框并拉起系统键盘。
+    val focusRequester = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    // 679：松手即发送默认关；只有用户在设置卡二次确认开启后，VoiceBridge 才会把成功结果交到这里。
+    val autoSendText: (String) -> Unit = { body ->
+        if (body.isNotBlank()) {
+            val list = attachList
+            val accepted = onSend(withAttachmentHint(ctx, body, list), list)
+            if (accepted) {
+                text = ""
+                attachList = emptyList()
+            }
+        }
+    }
+    // 第六百三十三批：语音输入只写回输入框，绝不调用 onSend（发送只由下方按钮触发）。
+    // 第六百七十九批：按住说话的手势/录音条在 VoiceBridge 接上；默认仍不自动发送。
+    val voice = rememberVoiceBridge(
+        onText = { text = it },
+        currentText = { text },
+        focusInput = {
+            focusRequester.requestFocus()
+            keyboard?.show()
+        },
+        onAutoSend = autoSendText,
+    )
     // 相机要写入的那个临时 Uri（TakePicture 先给 Uri，回调时才知道成没成）
     var cameraUri by remember { mutableStateOf<Uri?>(null) }
 
@@ -255,6 +281,7 @@ internal fun BaopuComposer(
                 modifier = Modifier.padding(horizontal = 16.dp),
             )
         }
+        VoiceHoldBar(voice)
         VoiceStatusRow(voice)
         // 排队状态行（第一百一十七批）：跑着也能看见「还有几条在等」。
         // 「继续排队」只在没跑的时候出现——跑到一半点它只会撞单活跃门（引擎会拒绝）。
@@ -348,7 +375,7 @@ internal fun BaopuComposer(
                     text = incoming
                     voice.noteUserEdit(incoming)
                 },
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).focusRequester(focusRequester),
                 placeholder = { Text(stringResource(R.string.baopu_input_hint)) },
                 maxLines = 4,
             )

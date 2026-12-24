@@ -72,6 +72,16 @@ internal class FakeAudioRecord(
         callback?.onError(reason)
     }
 
+    /** 第六百七十九批：模拟识别端带细分原因报错（四档闭集不变）。 */
+    fun failWith(reason: VoiceFailure, cause: VoiceCause) {
+        callback?.onErrorDetail(reason, cause)
+    }
+
+    /** 第六百七十九批：模拟 onRmsChanged 的归一振幅（0..1，只在内存里走一趟）。 */
+    fun emitAmplitude(level: Float) {
+        callback?.onAmplitude(level)
+    }
+
     fun fedCount(): Int = fed
 
     companion object {
