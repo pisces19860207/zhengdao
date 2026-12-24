@@ -14,6 +14,7 @@ import com.example.zhengdao.baopu.agent.OpinionWiring
 import com.example.zhengdao.baopu.agent.RoyalDecisionLedger
 import com.example.zhengdao.baopu.inspect.OpinionConflict
 import com.example.zhengdao.baopu.loop.evo.EvoApprovalTxn
+import com.example.zhengdao.baopu.loop.evo.EvoAutoProposal
 import com.example.zhengdao.baopu.loop.evo.EvoLedger
 import com.example.zhengdao.baopu.loop.evo.EvoParamKey
 import com.example.zhengdao.baopu.loop.reflect.ReplayOutcome
@@ -89,6 +90,10 @@ internal object LoopService {
             }.getOrDefault(0)
         } else 0
         events += recordEscalation(ledger, reasons, unresolved.size, time)
+        // 1469：真实触发（UNKNOWN 占比越生效阈值＋786 改前/改后判分报告）→ 自动生成待批提案；
+        // 只产 PENDING_HUMAN，绝不自动批准，缺报告或缺真实反例时零写盘。
+        runCatching { EvoAutoProposal.consider(wsRoot, tally, reasons, nowMs) }
+            .onFailure { RunLog.log("智能闭环：自动提案生成失败（" + it.javaClass.simpleName + ": " + it.message + "）") }
         // 1451：收工旁路消费两队列——已可收束的（补证/裁定）claim→出队，失败回待处理重入；不改主判定
         val queueReport = runCatching { LoopQueueClose.consume(wsRoot, nowMs, decisions) }
             .onFailure { runCatching { RunLog.log("智能队列：消费闭环失败（" + it.javaClass.simpleName + ": " + it.message + "）") } }

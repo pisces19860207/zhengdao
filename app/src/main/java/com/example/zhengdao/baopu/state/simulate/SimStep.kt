@@ -1078,6 +1078,17 @@ internal object SimStep {
      */
     fun evoApprovalTxnLine(rootPath: String?): String = EvoApprovalReadPort.line(rootPath)
 
+    // ── 1469 人工审批入口：只读出口（不进八阶段、不落账、不批准/不驳回）──────────
+
+    /**
+     * 第一千四百六十九批 · 776 自进化待批提案的只读出口。
+     * 经中性口 [EvoApprovalReadPort] 转发到 loop/evo/EvoApprovalUi.pendingLine：
+     * 只读回显 PENDING_HUMAN 提案的三行卡（改什么/影响谁/反例几条）；人点批准/驳回不在此处。
+     * 门面 WorldModel.evoPendingApprovals 只转发本出口
+     * （state/simulate/SimStep.kt:evoPendingApprovalsLine）。
+     */
+    fun evoPendingApprovalsLine(rootPath: String?): String = EvoApprovalReadPort.pendingLine(rootPath)
+
     // ── 1463 提案 ID 唯一性：只读出口（不进八阶段、不落账、不写任何行）──────────
 
     /**

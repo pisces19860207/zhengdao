@@ -581,7 +581,12 @@ private fun InspirationCaptureDialog(controller: BaopuChatController, onDismiss:
 @Composable
 private fun ProposalsTab(controller: BaopuChatController) {
     val spec = controller.pendingProposalSpec()
-    DecisionTabBody(DecisionTab.PROPOSALS, empty = spec == null) {
+    val wsRoot = controller.workspaceRoot
+    var tick by remember { mutableIntStateOf(0) }
+    val evoCards by produceState(initialValue = emptyList<com.example.zhengdao.baopu.loop.evo.EvoPendingCard>(), wsRoot, tick) {
+        value = withContext(Dispatchers.IO) { com.example.zhengdao.baopu.loop.evo.EvoApprovalUi.pending(wsRoot) }
+    }
+    DecisionTabBody(DecisionTab.PROPOSALS, empty = spec == null && evoCards.isEmpty()) {
         LazyColumn(Modifier.fillMaxSize().padding(16.dp)) {
             item {
                 spec?.let {
@@ -591,6 +596,8 @@ private fun ProposalsTab(controller: BaopuChatController) {
                     )
                 }
             }
+            // 1469：自进化人工审批入口（真读待批提案，真点批准/驳回；不占新页签）
+            item { EvoApprovalPanel(wsRoot, evoCards) { tick += 1 } }
         }
     }
 }

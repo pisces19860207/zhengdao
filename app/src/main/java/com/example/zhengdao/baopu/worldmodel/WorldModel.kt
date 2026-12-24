@@ -484,4 +484,12 @@ internal object WorldModel {
      */
     fun evoProposalIdTaken(rootPath: String?, proposalId: String): Boolean =
         SimStep.evoProposalIdTaken(rootPath, proposalId)
+
+    /**
+     * evoPendingApprovals 口（1469 · 776 自进化人工审批入口）：只转发 SimStep.evoPendingApprovalsLine
+     * （state/simulate/SimStep.kt:evoPendingApprovalsLine → EvoApprovalReadPort.pendingLine →
+     * loop/evo/EvoApprovalUi.pendingLine）。只读回显待批提案的三行人批卡；不写盘、不批准、不驳回、
+     * 不进八阶段、不改任何状态；路径空或读盘失败 ⇒ absent 行。
+     */
+    fun evoPendingApprovals(rootPath: String?): String = SimStep.evoPendingApprovalsLine(rootPath)
 }

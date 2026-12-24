@@ -171,6 +171,9 @@ class ZhengdaoApp : Application() {
         // 第七百二十一批：常驻二原语——启动时用既有调度器重排唤醒预约，并在后台续跑
         // 本地库里残留的 pending 事件（主线程零 IO；只落库/续跑，不新建调度器）。
         com.example.zhengdao.alwayson.AlwaysOnWiring.install(this)
+        // 第一千四百六十九批：776 审批事务启动恢复——不再只等下一次收工；后台线程幂等补写，
+        // 只认已落盘的批准/人驳记录，不代人行批、不阻断启动。
+        com.example.zhengdao.baopu.loop.evo.EvoStartupRecovery.install(this)
     }
 
     // 2026-10-16 旧抱朴线清场：原先这里还有 registerOcShutdownOnFinish()
