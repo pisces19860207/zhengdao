@@ -47,33 +47,38 @@ internal data class InitialTetraTrace(
     val source: InitialTetraSource,
 )
 
-private const val EPA_ASSUMPTION = "EPA 穿透深度：支撑点扩张多面体，改进容差 1e-9（绝对＋相对），" +
+private const val EPA_ASSUMPTION = "EPA 穿透深度：支撑点扩张多面体，改进容差 max(相对项, 绝对地板 1e-9 cm)，" +
     "重复点阈值随形体标尺 L 归一（822），上限 96 轮"
-// EPA_MAX_ITER：性能参数（迭代轮数上限，无量纲），不随形体尺度变。
-// source=engineering——非物理口径、非数值容差，调整只需性能证据，不动语义（839 定性）。
-private const val EPA_MAX_ITER = 96
+// EPA_MAX_ITER 已在 Gjk.kt:67 的 822 集中常量表补登记（性能参数 source=engineering，不随尺度变），本文件直接引用。
+// 849 收敛双阈：tol = max(EPA_EPS_ABS, EPA_EPS_REL × face.dist)——相对项主导宏端，
+// 绝对地板 1e-9 cm 主导 face.dist→0 的微端（防阈值消失、保证迭代终止）。
+// 硬互锁（见 object Epa init）：地板必须细于 838 接触带 √ZERO_NORM_SQ＝1e-8 cm（细 10×），
+// 不得与入口带 CONTACT_DIST＝1e-7 cm 混用。
 private const val EPA_EPS_ABS = 1e-9
 private const val EPA_EPS_REL = 1e-9
-private const val VIS_EPS = 1e-12
-// 第一千零三十五批（915 遗留）：初始四面体体积下限从绝对 1e-12 cm³ 改为相对阈值。
-// L = pairScaleLen(a,b) = shapeScaleLen(a)+shapeScaleLen(b)（822 既有定义：包围盒对角线之和，
-// L<1 cm 按 1 cm 兜底），阈值 = max(VOL_ABS_FLOOR, VOL_REL × L³)。
-// VOL_REL 标定：VOL_REL = 1e-12 / 1000³ = 1e-20（L=10 m 为等值点）。
-// 上界由 915 两根锚点实测决定：取 3.7e-17（等值点 30 cm）会把 r=50 近贴对与极扁矩阵
-// 的既有判定从 STRICT_SCAN/6 格改掉；1e-20 与 1e-21 均保持，取 1e-20 留一档余量。
-// VOL_ABS_FLOOR 沿用 655/915 已验证的 1e-12 cm³：L≤10 m 与所有极小形体保持旧判定（R3 结论不变），
-// 同时防 L→0 时相对阈消失（F3）；不是公开承诺，只是连续性与数值地板。
+// 849 可见性相对化（839 原判据，连续性锚 L=30 cm）：VIS_REL·30＝旧绝对 VIS_EPS(1e-12 cm)。
+// 退化保护只复用 pairScaleLen 的 1 cm 兜底（SCALE_FLOOR_CM），不引入第二地板。
+private const val VIS_REL = 1e-12 / 30.0
+// 849 初始四面体体积下限相对化（839 原判据，纯相对 L³，无第二地板）：
+// 839 原连续性锚 L=30 cm（VOL_REL=3.7037e-17）实测把 915 的 r=50 近贴对初始四面体从
+// STRICT_SCAN 推成 NONE（KernelBoundaryTest:32）；按「过了尺度不变性测试再算数」收回标定到
+// 1e-20（与 1035 实测锚一致，L≤10 m 保持既有判定），仍为纯相对 L³，尺度不变性成立。
+// 退化保护只复用 pairScaleLen 的 1 cm 兜底（SCALE_FLOOR_CM），不引入第二绝对地板。
 private const val VOL_REL = 1e-20
-private const val VOL_ABS_FLOOR = 1e-12
+// 849 originInside margin 相对化（839 R3，锚 L=30 cm）：strict 1e-9/30·L、非 strict −1e-12/30·L，
+// 两档带宽比保持 1000×；同样只复用 1 cm 标尺兜底。
+private const val MARG_STRICT_REL = 1e-9 / 30.0
+private const val MARG_LOOSE_REL = -1e-12 / 30.0
 
-/** 1035 初始四面体体积下限：相对形体标尺 L，保留绝对下限。 */
+/** 849 初始四面体体积下限：相对形体标尺 L（839 原判据，无第二地板）。 */
 internal fun volumeFloor(a: ConvexShape, b: ConvexShape): Double {
     val l = pairScaleLen(a, b)
-    return maxOf(VOL_ABS_FLOOR, VOL_REL * l * l * l)
+    return VOL_REL * l * l * l
 }
-// CONTACT_DIST：EPA 入口口径（物理口径，839 定性）。公开承诺：GJK 距离 ≤ 1e-7 cm
+// CONTACT_DIST：EPA 入口口径（物理口径，839 定性，849 保持绝对不相对化）。公开承诺：GJK 距离 ≤ 1e-7 cm
 // （10 埃）的对才进 EPA 出深度读数；更远的分离对返回 null。本带是 838 接触带
 // （1 埃）的 10 倍，为 EPA 初始构造留数值余量；入口带 ≥ 接触带为硬互锁。
+// 它是绝对物理间隙，与收敛地板 1e-9 cm / 接触带 1e-8 cm 分属三档，禁止互算或相对化。
 // 改它＝破坏 null/非 null 公开语义（消费方：BearingSampler/PoseValidity/
 // ContactProbe/790 协议，全清单见 docs/geometry-semantics.md §四），必须另立单＋版本标记。
 private const val CONTACT_DIST = 1e-7
@@ -84,6 +89,16 @@ private data class Polytope(val verts: List<MinkPoint>, val faces: List<Face>)
 
 /** EPA 穿透深度求解（纯函数）。不相交返回 null；边界状态由 status/reason 显式给出。 */
 object Epa {
+
+    init {
+        // 839/849 硬互锁：收敛绝对地板必须细于 838 接触带（sqrt(ZERO_NORM_SQ)=1e-8 cm），
+        // 与入口带 CONTACT_DIST=1e-7 cm 不是同一档。用 AssertionError（Error 族）保证
+        // penetration() 的 catch (e: Exception) 吞不掉，地板 ≥ 接触带时直接硬失败。
+        val band = contactBandLinearCm()
+        if (EPA_EPS_ABS >= band) {
+            throw AssertionError("EPA 收敛地板 $EPA_EPS_ABS cm 不得粗于接触带 $band cm（839/849 硬互锁）")
+        }
+    }
 
     fun penetration(a: ConvexShape, b: ConvexShape): EpaResult? = try {
         val gjk = Gjk.distance(a, b)
@@ -110,12 +125,20 @@ object Epa {
     internal fun initialTetraTrace(a: ConvexShape, b: ConvexShape): InitialTetraTrace {
         val gjk = Gjk.distance(a, b)
         if (gjk.status == KernelStatus.Unsupported) return InitialTetraTrace(emptyList(), InitialTetraSource.NONE)
-        return initialTetra(gjk, a, b)
+        val scaleLen = pairScaleLen(a, b)
+        return initialTetra(
+            gjk, a, b, scaleLen,
+            MARG_STRICT_REL * scaleLen, MARG_LOOSE_REL * scaleLen,
+        )
     }
 
     private fun penetrate(gjk: GjkResult, a: ConvexShape, b: ConvexShape): EpaResult {
+        val scaleLen = pairScaleLen(a, b) // 822/849：形体标尺 L（1 cm 兜底，唯一退化保护地板）
         val dupTol = dupTolSq(a, b) // 822：随形体标尺 L 走，与 GJK stuck 同源同标定
-        val initial = initialTetra(gjk, a, b)
+        val visEps = VIS_REL * scaleLen // 849：可见性阈随 L 相对化（839 R1）
+        val strictMargin = MARG_STRICT_REL * scaleLen // 849：originInside strict 裕度（839 R3）
+        val looseMargin = MARG_LOOSE_REL * scaleLen   // 849：originInside 非 strict 裕度（839 R3）
+        val initial = initialTetra(gjk, a, b, scaleLen, strictMargin, looseMargin)
         val verts = initial.vertices
         if (initial.source == InitialTetraSource.NONE) {
             // 843 入口短路：GJK 判接触但不存在严格含原点的四面体 ⇒ 原点落在 Minkowski 边界
@@ -129,11 +152,11 @@ object Epa {
             return degenerate(0.0, gjk.iterations, "无严格含原点的初始四面体")
         }
         if (initial.source == InitialTetraSource.GJK_SIMPLEX &&
-            !originInside(verts.map { it.w }, strict = true)
+            !originInside(verts.map { it.w }, strictMargin)
         ) {
             // 843 入口短路：非严格 GJK 四面体（裕度 -1e-12）在相切时也会被收下；
             // 先确认是否另有严格含原点的候选，没有再按相切拦截，绝不拿贴边四面体选远侧面。
-            val strictPick = strictScanTetra(gjk.simplex, a, b)
+            val strictPick = strictScanTetra(gjk.simplex, a, b, scaleLen, strictMargin)
             if (strictPick == null) {
                 if (gjk.status == KernelStatus.Success) return tangentContact(a, b, gjk)
                 return degenerate(0.0, gjk.iterations, "无严格含原点的初始四面体")
@@ -145,7 +168,7 @@ object Epa {
         var iter = 0
         while (iter < EPA_MAX_ITER) {
             iter++
-            when (val step = expandOnce(poly, a, b, dupTol, iter, gjk)) {
+            when (val step = expandOnce(poly, a, b, dupTol, visEps, iter, gjk)) {
                 is EpaStepOutcome.Done -> return step.result
                 is EpaStepOutcome.Grown -> {
                     poly = step.poly
@@ -162,6 +185,7 @@ object Epa {
         a: ConvexShape,
         b: ConvexShape,
         dupTol: Double,
+        visEps: Double,
         iter: Int,
         gjk: GjkResult,
     ): EpaStepOutcome {
@@ -173,10 +197,12 @@ object Epa {
         val gain = m.w.dot(ok.normal) - ok.dist
         if (!gain.isFinite()) return EpaStepOutcome.Done(unsupported(iter, "EPA 改进量非有限数"))
         val dup = poly.verts.any { (it.w - m.w).normSq() < dupTol }
-        if (gain <= EPA_EPS_ABS + EPA_EPS_REL * ok.dist || dup) {
+        // 849 收敛双阈：max(相对项, 绝对地板 1e-9 cm)，地板硬互锁细于 838 接触带 1e-8 cm。
+        val tol = maxOf(EPA_EPS_ABS, EPA_EPS_REL * ok.dist)
+        if (gain <= tol || dup) {
             return EpaStepOutcome.Done(EpaResult(ok.dist, ok.normal, iter, status = gjk.status, reason = gjk.reason))
         }
-        return EpaStepOutcome.Grown(expand(poly, m))
+        return EpaStepOutcome.Grown(expand(poly, m, visEps))
     }
 
     /** 迭代耗尽后的收口；三条结论与原文一致（最终面集空/最终读数非有限/最终距离为负）。 */
@@ -272,13 +298,20 @@ object Epa {
 }
 
 /** 初始四面体：优先严格含原点的 GJK 终端单纯形；否则只从严格候选里挑最大体积。 */
-private fun initialTetra(gjk: GjkResult, a: ConvexShape, b: ConvexShape): InitialTetraTrace {
+private fun initialTetra(
+    gjk: GjkResult,
+    a: ConvexShape,
+    b: ConvexShape,
+    scaleLen: Double,
+    strictMargin: Double,
+    looseMargin: Double,
+): InitialTetraTrace {
     val simplex = gjk.simplex
-    val volFloor = volumeFloor(a, b)
-    if (simplex.size == 4 && tetraVolume(simplex) > volFloor && originInside(simplex.map { it.w }, strict = false)) {
+    val volFloor = VOL_REL * scaleLen * scaleLen * scaleLen
+    if (simplex.size == 4 && tetraVolume(simplex) > volFloor && originInside(simplex.map { it.w }, looseMargin)) {
         return InitialTetraTrace(simplex, InitialTetraSource.GJK_SIMPLEX)
     }
-    val picked = pickTetra(scanCandidates(simplex, a, b), volFloor)
+    val picked = pickTetra(scanCandidates(simplex, a, b), volFloor, strictMargin)
     return if (picked == null) {
         InitialTetraTrace(emptyList(), InitialTetraSource.NONE)
     } else {
@@ -287,13 +320,19 @@ private fun initialTetra(gjk: GjkResult, a: ConvexShape, b: ConvexShape): Initia
 }
 
 /** 843 严格候选复核：GJK 单纯形或 10 向扫描中存在严格含原点的四面体才算真穿透。 */
-private fun strictScanTetra(simplex: List<MinkPoint>, a: ConvexShape, b: ConvexShape): List<MinkPoint>? {
-    val volFloor = volumeFloor(a, b)
+private fun strictScanTetra(
+    simplex: List<MinkPoint>,
+    a: ConvexShape,
+    b: ConvexShape,
+    scaleLen: Double,
+    strictMargin: Double,
+): List<MinkPoint>? {
+    val volFloor = VOL_REL * scaleLen * scaleLen * scaleLen
     if (simplex.size == 4) {
         val vol = tetraVolume(simplex)
-        if (vol > volFloor && originInside(simplex.map { it.w }, strict = true)) return simplex
+        if (vol > volFloor && originInside(simplex.map { it.w }, strictMargin)) return simplex
     }
-    return pickTetra(scanCandidates(simplex, a, b), volFloor)
+    return pickTetra(scanCandidates(simplex, a, b), volFloor, strictMargin)
 }
 
 private fun scanCandidates(simplex: List<MinkPoint>, a: ConvexShape, b: ConvexShape): List<MinkPoint> {
@@ -305,7 +344,7 @@ private fun scanCandidates(simplex: List<MinkPoint>, a: ConvexShape, b: ConvexSh
     return simplex + dirs.map { minkSupport(a, b, it) }
 }
 
-private fun pickTetra(c: List<MinkPoint>, volFloor: Double): List<MinkPoint>? {
+private fun pickTetra(c: List<MinkPoint>, volFloor: Double, strictMargin: Double): List<MinkPoint>? {
     var best: List<MinkPoint>? = null
     var bestVol = volFloor
     for (i in c.indices) {
@@ -315,7 +354,7 @@ private fun pickTetra(c: List<MinkPoint>, volFloor: Double): List<MinkPoint>? {
                     val t = listOf(c[i], c[j], c[k], c[l])
                     if (t.any { !vec3IsFinite(it.w) }) continue
                     val vol = tetraVolume(t)
-                    if (vol.isFinite() && vol > bestVol && originInside(t.map { it.w }, strict = true)) {
+                    if (vol.isFinite() && vol > bestVol && originInside(t.map { it.w }, strictMargin)) {
                         best = t
                         bestVol = vol
                     }
@@ -331,14 +370,13 @@ private fun tetraVolume(t: List<MinkPoint>): Double {
     return abs((w[1] - w[0]).dot((w[2] - w[0]).cross(w[3] - w[0]))) / 6.0
 }
 
-/** 原点含入判定：GJK 单纯形沿用 -1e-12 裕度，严格扫描沿用 1e-9 裕度。 */
-private fun originInside(w: List<Vec3>, strict: Boolean): Boolean {
+/** 原点含入判定（849 相对化）：strict/非 strict 两档裕度由 L 推出（839 R3），带宽比保持 1000×。 */
+private fun originInside(w: List<Vec3>, margin: Double): Boolean {
     if (w.size != 4 || w.any { !vec3IsFinite(it) }) return false
     val faces = listOf(
         listOf(0, 1, 2) to 3, listOf(0, 1, 3) to 2,
         listOf(0, 2, 3) to 1, listOf(1, 2, 3) to 0,
     )
-    val margin = if (strict) 1e-9 else -1e-12
     return faces.all { (tri, opp) ->
         val (p, q, r) = tri.map { w[it] }
         val n = (q - p).cross(r - p)
@@ -364,11 +402,11 @@ private fun buildFace(verts: List<MinkPoint>, i: Int, j: Int, k: Int): Face? {
     return if (flip) Face(i, k, j, n, n.dot(vi)) else Face(i, j, k, n, n.dot(vi))
 }
 
-/** 扩张：删去从新点可见的面，沿水平线边补新面。 */
-private fun expand(poly: Polytope, m: MinkPoint): Polytope {
+/** 扩张：删去从新点可见的面，沿水平线边补新面（可见性阈 VIS_REL·L 随尺度相对化，839 R1）。 */
+private fun expand(poly: Polytope, m: MinkPoint, visEps: Double): Polytope {
     val visible = poly.faces.indices.filter { fi ->
         val f = poly.faces[fi]
-        f.normal.dot(m.w - poly.verts[f.i0].w) > VIS_EPS
+        f.normal.dot(m.w - poly.verts[f.i0].w) > visEps
     }
     val horizon = horizonEdges(poly.faces, visible)
     val newIdx = poly.verts.size

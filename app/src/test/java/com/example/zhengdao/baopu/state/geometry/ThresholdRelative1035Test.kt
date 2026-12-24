@@ -85,19 +85,24 @@ class ThresholdRelative1035Test {
         }
     }
 
+    /**
+     * 849 按 839「退化保护沿用 1 cm 兜底、不引入第二地板」去掉 VOL_ABS_FLOOR：
+     * 体积阈改为纯相对 VOL_REL·L³（VOL_REL=1e-20，实测保住 915 r=50 近贴对锚点），
+     * L<1 cm 时仍由 pairScaleLen 兜底为 1 cm ⇒ 极小形体阈 1e-20；12 例结论逐例不变。
+     */
     @Test
-    fun 体积下限_相对量与绝对地板() {
+    fun 体积下限_纯相对L3无第二地板() {
         val tiny = Sphere(Vec3.ZERO, 1e-6)
         assertEquals(1.0, pairScaleLen(tiny, tiny), 0.0)
-        assertEquals("极小形体：绝对下限兜底", 1e-12, volumeFloor(tiny, tiny), 0.0)
+        assertEquals("极小形体：仅 1 cm 标尺兜底，无第二绝对地板", 1e-20, volumeFloor(tiny, tiny), 0.0)
 
-        // 两枚等球，L = 4√3·r；取 r = 30/(4√3) ⇒ L=30 cm，相对项恰等于旧绝对值。
+        // 两枚等球，L = 4√3·r；取 r = 30/(4√3) ⇒ L=30 cm。
         val r30 = 30.0 / (4.0 * kotlin.math.sqrt(3.0))
         val s30 = Sphere(Vec3.ZERO, r30)
         assertEquals(30.0, pairScaleLen(s30, s30), 1e-9)
-        assertEquals("工作尺度等值点 L=30cm", 1e-12, volumeFloor(s30, s30), 1e-24)
+        assertEquals("工作尺度 L=30cm ⇒ VOL_REL·L³", 2.7e-16, volumeFloor(s30, s30), 1e-27)
 
-        // 相对项超过绝对地板的区间：L=3000 cm ⇒ VOL_REL·L³ = 2.7e-11 > 1e-12，阈值随 L³ 放大。
+        // 尺度不变性：L 放大 100 倍 ⇒ 体积阈按 L³ 放大 1e6 倍。
         val r3000 = 3000.0 / (4.0 * kotlin.math.sqrt(3.0))
         val s3000 = Sphere(Vec3.ZERO, r3000)
         assertEquals(2.7e-10, volumeFloor(s3000, s3000), 1e-20)

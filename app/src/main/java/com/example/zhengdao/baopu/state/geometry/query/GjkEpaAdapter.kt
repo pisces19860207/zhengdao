@@ -59,9 +59,9 @@ internal object QueryKernelAdapter {
         if (isRecoverableEpaFailure(e)) EpaAttempt(null, e) else throw e
     }
 
-    // 镜像 655 的性能参数与容差口径（Gjk.kt:57 MAX_ITER=64、Gjk.kt:67 ZERO_NORM_SQ=1e-16
-    // ⇒ 线性 1e-8 cm、Epa.kt:54 EPA_MAX_ITER=96、Epa.kt:55 EPA_EPS_ABS=1e-9、
-    // Epa.kt:79 CONTACT_DIST=1e-7）。源门禁测试逐项比对源码，防两处漂移。
+    // 镜像 655/849 性能参数与容差：Gjk.kt:64 MAX_ITER=64、Gjk.kt:67 EPA_MAX_ITER=96（集中表 source=engineering）；
+    // Gjk.kt:77 ZERO_NORM_SQ=1e-16 ⇒ 接触带 1e-8、Epa.kt:57 EPA_EPS_ABS=1e-9（双阈地板硬互锁细 10×）、
+    // Epa.kt:84 CONTACT_DIST=1e-7（绝对入口带＝接触带×10）；源门禁逐项比对源码，防漂移。
     const val GJK_MAX_ITERATIONS = 64
     const val EPA_MAX_ITERATIONS = 96
     const val GJK_TOLERANCE_CM = 1e-8

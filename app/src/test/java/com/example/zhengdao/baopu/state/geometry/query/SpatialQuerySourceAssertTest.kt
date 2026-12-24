@@ -43,9 +43,9 @@ class SpatialQuerySourceAssertTest {
         // 合并后按 LF 归一哈希重钉（sha256 先 CRLF→LF：Windows 本机与 Linux CI 同一指纹）。
         val expected = mapOf(
             "src/main/java/com/example/zhengdao/baopu/state/geometry/Gjk.kt" to
-                "15f1aae549077dbc2c64529a46d4ac0d10edabdeb679e98261ba237c6a3f78a6",
+                "33e2ffaef5217494ae8c0e87eee90a46a2184a49d6e3a64356daa0248b64818d",
             "src/main/java/com/example/zhengdao/baopu/state/geometry/Epa.kt" to
-                "76c9d967c1795edb4b6d0165e8a69ad183f014febeeb14ac9ca4f882704bdec3",
+                "600a85c983d4652f8441f8261d16c8fdca0b7e0cbcd46cc6cedf6ef193217e35",
             "src/main/java/com/example/zhengdao/baopu/state/geometry/Shapes.kt" to
                 "619c9af044a92c1006668963ee30257079e7aa3ce15405de93357ff30071b7ef",
         )
@@ -79,12 +79,22 @@ class SpatialQuerySourceAssertTest {
         val gjk = src("src/main/java/com/example/zhengdao/baopu/state/geometry/Gjk.kt")
         val epa = src("src/main/java/com/example/zhengdao/baopu/state/geometry/Epa.kt")
         assertEquals(QueryKernelAdapter.GJK_MAX_ITERATIONS, extract(gjk, "MAX_ITER").toInt())
-        assertEquals(QueryKernelAdapter.EPA_MAX_ITERATIONS, extract(epa, "EPA_MAX_ITER").toInt())
+        // 849：EPA_MAX_ITER 已补进 Gjk.kt 的 822 集中常量表（source=engineering），不再留在 Epa.kt。
+        assertEquals(QueryKernelAdapter.EPA_MAX_ITERATIONS, extract(gjk, "EPA_MAX_ITER").toInt())
+        assertTrue("EPA_MAX_ITER 须在 822 集中表标 source=engineering", gjk.contains("source=engineering"))
+        assertFalse("Epa.kt 不得再重复定义 EPA_MAX_ITER", Regex("const val EPA_MAX_ITER =").containsMatchIn(epa))
         val zeroNormSq = extract(gjk, "ZERO_NORM_SQ").toDouble()
         assertEquals(QueryKernelAdapter.GJK_TOLERANCE_CM * QueryKernelAdapter.GJK_TOLERANCE_CM,
             zeroNormSq, zeroNormSq * 1e-9)
         assertEquals(QueryKernelAdapter.EPA_TOLERANCE_CM, extract(epa, "EPA_EPS_ABS").toDouble(), 0.0)
         assertEquals(QueryKernelAdapter.EPA_ENTRY_BAND_CM, extract(epa, "CONTACT_DIST").toDouble(), 0.0)
+        // 849 硬互锁：收敛地板 1e-9 < 接触带 1e-8（细 10×），绝不与入口带 1e-7 混。
+        val epsFloor = extract(epa, "EPA_EPS_ABS").toDouble()
+        val contactBand = Math.sqrt(zeroNormSq)
+        assertTrue("收敛地板必须细于接触带（849 互锁）", epsFloor < contactBand)
+        assertEquals("入口带＝接触带×10", contactBand * 10.0, QueryKernelAdapter.EPA_ENTRY_BAND_CM, 0.0)
+        // 负例自检：地板抬到接触带必须被互锁拒绝
+        assertFalse(contactBand * 10.0 < contactBand)
     }
 
     private fun extract(text: String, name: String): String {

@@ -118,9 +118,11 @@ class KernelNormalBitsTest {
     private fun vec(value: Vec3): String = listOf(bits(value.x), bits(value.y), bits(value.z)).joinToString("|")
 
     private companion object {
-        const val NORMAL_STRINGS_SHA256 = "11c74ad7be72511e34a01c294a348b5784067c98023363a7046d743d0f09efe4"
+        // 849：EPA_ASSUMPTION 文案由「1e-9（绝对＋相对）」改为「max(相对项, 绝对地板 1e-9 cm)」，
+        // 仅 toString 中的 assumption 字段变，数值/见证点/法向/迭代的 BASELINE 与 NORMAL_BITS_SHA256 逐位不变。
+        const val NORMAL_STRINGS_SHA256 = "481bfe2fb0caf604026432c786c9882ec1584494ed6d05581a13fadc084504a4"
         const val NORMAL_BITS_SHA256 = "5f775f1fc9b34b2f970f426c5c76e464b7dc585ec39b0c933fc5b05637e93d3d"
-        const val SMALL_STRINGS_SHA256 = "81f2c89ce35998cbe6b0a73dc986c937e3d38d746299212f35001c4d86a4486b"
+        const val SMALL_STRINGS_SHA256 = "beaf38502fa31c84c38785e9c3246358ae3a9f2139d67dd854c8c25e456a6e7a"
 
         val BASELINE: String = listOf(
             "GjkTest.sphereSphereMatchesAnalytic|GJK|4000000000000000|3ff0000000000000|0000000000000000|0000000000000000|4008000000000000|0000000000000000|0000000000000000|1|false|EPA|null",

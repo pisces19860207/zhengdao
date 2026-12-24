@@ -127,7 +127,10 @@ class KernelScaleMatrixTest {
         assertEquals(15, rows.size)
         assertEquals(0, throws)
         println("FLAT_MATRIX_915 rows=${rows.size} throws=$throws mismatches=$mismatches")
-        assertEquals("绝对体积阈值的已知尺度敏感格必须保持可观测", 6, mismatches)
+        // 849（839 可见性相对化）：strict margin 随 L 相对化后，极薄板 scale=1000,thickness=1e-15
+        // 的 sideDistance 低于 strict 裕度 ⇒ 显式 Degenerate（fail-closed，不抛、深度 0），
+        // 比旧绝对裕度多 1 格；其余 14 格逐位不变，throws=0、球矩阵 mismatches=0。
+        assertEquals("相对裕度下已知尺度敏感格必须保持可观测", 7, mismatches)
         println("scale|thickness|gjk|hit|epa|depthBits|tetra|throw")
         for (row in rows) {
             println(

@@ -82,10 +82,10 @@ class CompoundSourceAssertTest {
     @Test
     fun 六五五边界版哈希锁定且形体算法未动() {
         val baseline = mapOf(
-            // 1035：体积阈值相对化（VOL_REL/VOL_ABS_FLOOR/volumeFloor 两处应用）后重新钉指纹。
+            // 849：EPA_MAX_ITER 补登记集中表、收敛双阈 + 可见性相对化（去第二地板）后重新钉指纹。
             // 843：GJK 增只读 lastSupportDir、EPA 增相切入口短路后重新钉指纹（算法收敛判据未动）。
-            "Gjk.kt" to "15f1aae549077dbc2c64529a46d4ac0d10edabdeb679e98261ba237c6a3f78a6",
-            "Epa.kt" to "76c9d967c1795edb4b6d0165e8a69ad183f014febeeb14ac9ca4f882704bdec3",
+            "Gjk.kt" to "33e2ffaef5217494ae8c0e87eee90a46a2184a49d6e3a64356daa0248b64818d",
+            "Epa.kt" to "600a85c983d4652f8441f8261d16c8fdca0b7e0cbcd46cc6cedf6ef193217e35",
             "Shapes.kt" to "619c9af044a92c1006668963ee30257079e7aa3ce15405de93357ff30071b7ef",
         )
         for ((name, expected) in baseline) {
@@ -97,11 +97,19 @@ class CompoundSourceAssertTest {
     @Test
     fun EPA体积阈值已相对化且非严格兜底与空面零值已移除() {
         val code = stripped(sourceFile("Epa.kt").readText())
-        // 1035：绝对阈退役为「相对 + 绝对下限」，两处应用都走 volumeFloor。
+        // 849（839 原判据）：体积阈值纯相对 VOL_REL·L³，退化保护只复用 pairScaleLen 的 1 cm 兜底，无第二地板。
         assertEquals(1, Regex("var bestVol = volFloor").findAll(code).count())
         assertEquals(1, Regex("tetraVolume\\(simplex\\) > volFloor").findAll(code).count())
-        assertEquals(1, Regex("maxOf\\(VOL_ABS_FLOOR, VOL_REL \\* l \\* l \\* l\\)").findAll(code).count())
+        assertEquals(1, Regex("return VOL_REL \\* l \\* l \\* l").findAll(code).count())
+        assertEquals(0, Regex("VOL_ABS_FLOOR").findAll(code).count())
         assertEquals(0, Regex("var bestVol = 1e-12").findAll(code).count())
+        // 849 收敛双阈与可见性相对化门禁
+        assertEquals(1, Regex("maxOf\\(EPA_EPS_ABS, EPA_EPS_REL \\* ok.dist\\)").findAll(code).count())
+        assertEquals(0, Regex("EPA_EPS_ABS \\+ EPA_EPS_REL").findAll(code).count())
+        assertEquals(0, Regex("VIS_EPS|VIS_REL \\* 1e0|\\* 1e-12").findAll(code).count())
+        assertTrue(code.contains("VIS_REL * scaleLen"))
+        assertTrue(code.contains("MARG_STRICT_REL * scaleLen"))
+        assertTrue(code.contains("MARG_LOOSE_REL * scaleLen"))
         assertFalse(code.contains("pickTetra(candidates, strict = false)"))
         assertFalse(code.contains("faces.indices.minByOrNull { faces[it].dist } ?: 0"))
         assertFalse(code.contains("EpaResult(maxOf(0.0, face.dist)"))

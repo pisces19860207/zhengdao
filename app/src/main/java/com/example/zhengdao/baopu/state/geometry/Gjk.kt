@@ -62,6 +62,9 @@ private const val GJK_ASSUMPTION =
 // MAX_ITER：性能参数（迭代轮数上限，无量纲），不随形体尺度变。
 // source=engineering——非物理口径、非数值容差，调整只需性能证据，不动语义（839 定性）。
 private const val MAX_ITER = 64         // 迭代上限（轮数，无量纲）
+// EPA_MAX_ITER：性能参数（EPA 迭代轮数上限，无量纲），不随形体尺度变。
+// source=engineering——非物理口径、非数值容差，调整只需性能证据，不动语义（839 定性、849 补登记入 822 集中表）。
+internal const val EPA_MAX_ITER = 96
 private const val REL_EPS = 1e-12       // 进度判据：progress ≤ REL_EPS × L × ‖p‖（相对形体标尺 L，1368 尺度归一）
 // ZERO_NORM_SQ：相交判定阈（平方口径，cm²）。线性 = 1e-8 cm = 1 埃。
 // 性质＝物理口径（838 定性）：公开承诺「两形体表面绝对间隙 ≤ 1 埃一律报
@@ -72,6 +75,10 @@ private const val REL_EPS = 1e-12       // 进度判据：progress ≤ REL_EPS �
 // 噪声地板 ≥3 个数量级，7.5 km 尺度才追平）。改值＝破坏公开语义（声明见
 // docs/geometry-semantics.md 与几何包 README），必须另立单＋版本标记。
 private const val ZERO_NORM_SQ = 1e-16  // 相交判定：原点命中阈（绝对，物理接触口径，655 原样）
+
+/** 838 接触带线性值（cm）＝√ZERO_NORM_SQ＝1e-8 cm（1 埃）；供 849 EPA 收敛地板硬互锁引用，不复制数值。 */
+internal fun contactBandLinearCm(): Double = Math.sqrt(ZERO_NORM_SQ)
+
 private const val REL_SINGULAR = 1e-12  // 奇异判据：消去主元 < REL_SINGULAR × maxEntry（相对，1368 主元尺度归一）
 // 1368：Gram 归一化行列式 |det|/maxEntry^m 低于此值时改走主元归一消去——近共线/
 // 近共面的长细子集上显式 Cramer 的权重误差会被放大；常态输入仍走 812 原路径，逐位不变。
