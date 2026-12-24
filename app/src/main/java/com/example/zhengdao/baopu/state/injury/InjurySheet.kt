@@ -59,6 +59,7 @@ internal object InjurySheet {
     /** 纯函数：无随机、无时钟、无 IO；同输入逐字一致。 */
     fun evaluate(input: InjuryInput): InjuryOutcome {
         val profile = input.profile.requireComplete()
+        require(InjuryChecks.profileOk(profile)) { "三轴判红（如高耐受无依据）不得渲染" }
         val tolerance = requireNotNull(profile.tolerance)
         val speed = requireNotNull(profile.recoverySpeed)
         val show = requireNotNull(profile.painShow)

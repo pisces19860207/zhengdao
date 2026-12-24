@@ -67,6 +67,14 @@ class InjuryProfileTest {
         assertFalse("写高耐受无依据必须判红", InjuryChecks.profileOk(noBasis))
         val findings = InjuryChecks.profileFindings(noBasis)
         assertTrue(findings.any { it.level == InjuryFindingLevel.RED && it.code == "高耐受无依据" })
+        assertThrows("高耐受无依据不得通过渲染", IllegalArgumentException::class.java) {
+            InjurySheet.render(
+                InjuryInput(
+                    mechanism = InjuryMechanism.BLUNT, zone = InjuryZone.TESTIS,
+                    intensity = InjuryIntensity.MEDIUM, profile = noBasis,
+                ),
+            )
+        }
         for (basis in ToleranceBasis.entries) {
             val withBasis = noBasis.copy(toleranceBasis = setOf(basis))
             assertTrue("有依据 ${basis.label} 应通过", InjuryChecks.profileOk(withBasis))
