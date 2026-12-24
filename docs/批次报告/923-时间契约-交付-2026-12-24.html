@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>923 时间契约 交付</title><style>
+:root{--fg:#1a1a1a;--muted:#5b6470;--bg:#ffffff;--line:#e3e7ec;--accent:#0b63c5;
+--code-bg:#f5f7fa;--warn-bg:#fff8e6;--warn-line:#e6b445;--ok:#177245;--bad:#b3261e;}
+*{box-sizing:border-box}
+body{margin:0;padding:0;background:#eef1f5;color:var(--fg);
+font:15px/1.75 -apple-system,"Segoe UI","Noto Sans SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:1040px;margin:0 auto;background:var(--bg);padding:48px 56px 72px;
+box-shadow:0 1px 3px rgba(16,24,40,.08),0 12px 32px rgba(16,24,40,.06)}
+h1{font-size:27px;line-height:1.35;margin:0 0 18px;padding-bottom:14px;border-bottom:3px solid var(--accent)}
+h2{font-size:21px;margin:38px 0 14px;padding-left:11px;border-left:4px solid var(--accent)}
+h3{font-size:17px;margin:26px 0 10px;color:#243447}
+h4{font-size:15px;margin:20px 0 8px}
+p{margin:10px 0}
+hr{border:0;border-top:1px solid var(--line);margin:34px 0}
+a{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(11,99,197,.3)}
+code{font-family:"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace;font-size:13px;
+background:var(--code-bg);border:1px solid var(--line);border-radius:4px;padding:1px 5px}
+pre{background:#0f1720;color:#dbe4ee;padding:16px 18px;border-radius:8px;overflow:auto;
+font-size:12.5px;line-height:1.6;margin:14px 0}
+pre code{background:none;border:0;padding:0;color:inherit;font-size:inherit}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:13.5px}
+th,td{border:1px solid var(--line);padding:8px 11px;text-align:left;vertical-align:top}
+th{background:#f2f5f9;font-weight:600;white-space:nowrap}
+tbody tr:nth-child(even){background:#fbfcfd}
+blockquote{margin:16px 0;padding:12px 16px;background:var(--warn-bg);
+border-left:4px solid var(--warn-line);border-radius:0 6px 6px 0}
+blockquote p{margin:6px 0}
+ul,ol{margin:10px 0;padding-left:26px}
+li{margin:5px 0}
+del{color:var(--muted)}
+.meta{color:var(--muted);font-size:13.5px}
+@media print{body{background:#fff}.wrap{box-shadow:none;max-width:none;padding:0}}
+</style></head><body><div class="wrap"><p>DONE · 923 · 统一时钟与时间语义契约（design-only）：五件齐（ScienceClock / TimeScaleRegistry / ProcessSpec / TimeSemantics / 对齐路线），落点 <code>:science/clock</code>、接口、字段、不变量、依赖方向、迁移顺序写清；<strong>未写生产代码</strong>（按原单落点更正，等 954-B）。</p>
+<p><strong>批次</strong> 923｜P0｜分支 <code>feat/unified-clock-contract</code>｜树 <code>wt-923</code>｜基线 <code>origin/main = fdaee5ec8</code> <strong>交付形态</strong> 设计稿＋契约（docs-only）；<strong>零生产 Kotlin/依赖/<code>settings.gradle.kts</code> 改动，未跑 Gradle</strong>（design-only 如实标注）。 <strong>核心结论</strong> 度量基准写死<strong>整数毫秒（<code>Long</code>，1 = 1 ms）</strong>（<code>BEAT</code>／<code>EVENT_RANK</code> 是无量纲计拍／秩，非第二套秒制）；<code>Tick</code> 与 <code>dt</code> 分型分字段；每个过程必须登记 <code>ProcessSpec</code>（未登记拒绝推进）；<code>TimeSemantics</code> 五概念五字段无 <code>timestamp</code>；现实时间唯一源仍 982 <code>Clock</code>、事件真源仍 835/825，913/914/912/892 不得另立第二套时间。</p>
+<hr>
+<h2>一、交付物</h2>
+<table><thead><tr><th>文件</th><th>说明</th></tr></thead><tbody><tr><td><code>docs/专题/923-统一时钟与时间语义契约.md</code></td><td><strong>主设计稿</strong>：五件套接口/字段/不变量/拒绝码；依赖方向与落点；回放确定性；同 tick 排序键；913/914/912/892/835 对齐与迁移顺序；何时能写代码</td></tr><tr><td><code>docs/批次报告/923-时间契约-交付-2026-12-24.md</code></td><td>本报告（入库副本，与树根同名副本一致）</td></tr><tr><td><code>923-时间契约-交付-2026-12-24.md</code>（树根）</td><td>本报告树根副本（按 922/1468 交付惯例）</td></tr></tbody></table>
+<p>不改：<code>settings.gradle.kts</code>、<code>app/**</code>、<code>core/**</code>、<code>policy/**</code>、<code>native-core/**</code>、<code>macrobenchmark/**</code>（<code>git diff --stat</code> 仅上述 docs/报告）。</p>
+<h2>二、判据逐条（R1–R10）</h2>
+<table><thead><tr><th>判据</th><th>结论</th><th>证据</th></tr></thead><tbody><tr><td>R1 五件齐</td><td><strong>DONE</strong></td><td>设计稿 §2「五件套总览」：① <code>ScienceClock</code>（§3）② <code>TimeScaleRegistry</code>（§5）③ <code>ProcessSpec</code>（§4）④ <code>TimeSemantics</code>（§6）⑤ 对齐路线（§10–§11）。逐件均给接口/字段/不变量/拒绝码</td></tr><tr><td>R2 Tick 与 dt 分字段</td><td><strong>DONE</strong></td><td>设计稿 §3.1：<code>Tick(index)</code>（发生坐标）与 <code>Dt(basis, amount)</code>（过了多久）分型；<code>ClockStep(tick, dt)</code> 两个字段并存；§3.2 写明任何一方不得由另一方推算</td></tr><tr><td>R3 TimeSemantics 五概念各一字段</td><td><strong>DONE</strong></td><td>设计稿 §6：<code>TimeSemantics(absolute, relative, event, simulated, real)</code> 五字段五类型；§6.2 A–H 八套现状逐一归位；S-1 明禁 <code>timestamp: Long</code> 混用</td></tr><tr><td>R4 每个过程必须注册 ProcessSpec</td><td><strong>DONE</strong></td><td>设计稿 §4.2 设计判据：未登记一律 <code>CLK-NO-SPEC</code>（fail-closed，不放行、不造默认 spec）；§5.2 R-1/R-4 重复与未登记拒绝；§4.1 <code>ProcessSpec</code> 含基准单位/适用尺度/是否允许自适应步长/固定与最大稳定 dt/排序策略/回放确定性；§5.3 登记草案（LIF/风/衣物/温湿/湿身/刺激/结转/因果/推演）</td></tr><tr><td>R5 禁止隐式 dt</td><td><strong>DONE</strong></td><td>设计稿 §3.1 明列不提供 <code>nowMillis/uptimeMillis/dtSince/elapsedSince/advanceToNow/无参 advance</code>；<code>advance(dt)</code> 只收显式 <code>Dt</code>；§3.3 I2/I6/I7 与 <code>CLK-DT-IMPLICIT</code>/<code>CLK-DT-NOT-FIXED</code>/<code>CLK-DT-OVER-MAX</code>（超限拒绝不钳制，不拆步）</td></tr><tr><td>R6 同 tick 多事件排序键</td><td><strong>DONE</strong></td><td>设计稿 §8：<code>EventSortKey(tickIndex, stage, source, spanRank, eventAt, emitOrder, writeOrdinal, eventId)</code> 八段全序；三种 <code>EventOrdering</code>（<code>STAGE_THEN_SEQ</code> 对 892 八段、<code>SPAN_THEN_SEQ</code> 对 835 <code>CausalReplay</code> 现有 <code>(rank,at,order,index)</code>、<code>SEQUENCE_ONLY</code>）；全等碰撞拒绝 <code>CLK-ORDER-COLLISION</code>；禁墙钟/哈希/随机</td></tr><tr><td>R7 回放确定性（同输入同 dt 序列逐位一致）</td><td><strong>DONE</strong></td><td>设计稿 §7：<code>ReplayScript</code>/<code>ReplayVerdict</code>；逐位一致定义（整数 <code>==</code>、数组逐元素、Double 用 <code>toRawBits</code> 不许容差）；禁读墙钟/随机/调度/哈希序；dt 序列属输入；失败 <code>CLK-REPLAY-DIVERGED</code>；§9.3 变异负例。既有基线：892 <code>SimReplay.fold/rerun</code>（<code>SimReplay.kt:22/45</code>）</td></tr><tr><td>R8 与 913/914/912/892 不产生第二套时间定义</td><td><strong>DONE</strong></td><td>设计稿 §1 现状表（<strong>913 已派未见树；914/912 待派；892 已合 <code>edebb69b5</code></strong>；均不宣称已有实现）；§4.1 <code>BeatSecond.beatToMs</code> 为拍↔毫秒唯一换算点（拍=<code>Tick</code> 单位、秒=<code>dt</code> 单位，只给区间不入推进）；§10 迁移顺序（S0 本单 → S1 <code>:science/clock</code> 零消费 → S2 892 只登记 → S3 913/914/912 消费 → S4 1032/734/657/928 → S5 LIF → S6 982 不动）；§11 五条硬声明 D1–D5 ＋逐单对齐表：现实时间唯 982 <code>Clock</code>、模拟轴唯 923 <code>ScienceClock</code>、事件唯 835/825、五概念唯 <code>TimeSemantics</code>、下游只消费不另立</td></tr><tr><td>R9 设计稿（文件/接口/字段/依赖方向/落点/何时能写代码）且不写生产代码</td><td><strong>DONE</strong></td><td>设计稿 §9：文件清单 <code>ScienceClock.kt</code>/<code>ProcessSpec.kt</code>/<code>TimeScaleRegistry.kt</code>/<code>TimeSemantics.kt</code>（+ 测试）落 <code>:science/clock</code> 叶子包（<code>science/src/main/java/com/example/zhengdao/baopu/science/clock/</code>，954-B 包前缀定案后镜像）；依赖仅 Kotlin stdlib、零 <code>android.*</code>/<code>java.time</code>/外部 import、<code>:science/clock</code> 为叶子；<code>state/simulate</code> 仍受 <code>SimSourceAssertTest</code> 禁词闸；§10.1 前置门槛=954-B 合入＋dep-direction 规则表＋在飞空缺；本树<strong>未建目录、未改 settings/生产代码</strong></td></tr><tr><td>R10 报告首行 DONE</td><td><strong>DONE</strong></td><td>本文件第 1 行 <code>DONE · 923 · …</code>（树根与 <code>docs/批次报告/</code> 两份一致）</td></tr></tbody></table>
+<p>无 ABANDONED 项。</p>
+<h2>三、现状核对（基线 <code>fdaee5ec8</code>，实核）</h2>
+<table><thead><tr><th>项</th><th>读数</th></tr></thead><tbody><tr><td><code>settings.gradle.kts</code></td><td>5 个模块：<code>:app :core :native-core :macrobenchmark :policy</code>；<strong>无 <code>:science</code></strong></td></tr><tr><td>923 代码</td><td>仓内 0：<code>ScienceClock</code>/<code>ProcessSpec</code>/<code>TimeScaleRegistry</code>/<code>TimeSemantics</code> 未出现</td></tr><tr><td>913 / 914 / 912</td><td>913 <strong>已派未见树</strong>（无 <code>wt-913</code>/分支/提交）；914、912 <strong>待派</strong>（在飞表）</td></tr><tr><td>892</td><td><strong>已合</strong>：<code>git merge-base --is-ancestor edebb69b5 origin/main</code> 返回 0；<code>SimClock/SimEngine/SimStep/SimReplay</code> 在树</td></tr><tr><td>835 / 825</td><td>已合：<code>TimeSpan825.kt:21/29</code>、<code>CausalReplay.kt:71-72</code>、<code>CarryoverGrades.kt:66</code> 在树</td></tr><tr><td>982 现实时间源</td><td>已合：<code>science/time/Clock.kt:25/27/30</code>、<code>RealClock.kt:21/25/26</code>、<code>FixedClock.kt:13/24</code></td></tr><tr><td>954</td><td>954-C 已销（<code>38826eecd</code>）；954-A/B 未派 → 923 只能 design-only</td></tr><tr><td>派工单细目</td><td>仓内 <code>docs/派工单/</code> 无 923 派工单（细目为私有件 <code>_zd-private/docs/派工单-第九百二十三批-统一时钟.md</code>，已读并按其落点更正与「四个坑」对齐：落点 <code>:science/clock</code>、<code>:worldmodel → :science</code>、<code>:science</code> 不 import 任何 <code>baopu.state</code>、912 拍↔秒转换只在此处定义、四坑写进文件头）；设计稿不伪造仓内派工单，引 922 审计 §6、写法令 N2 <code>:83-98</code> 与私有细目口径</td></tr></tbody></table>
+<h2>四、边界（未做）</h2>
+<ul><li>不建 <code>:science</code> Gradle 模块、不改 <code>settings.gradle.kts</code>、不改任何生产 Kotlin/资源/依赖、不跑 Gradle（只做 docs）。</li><li>不做求解器／自适应步长实现（914）；不接管 730 方程（914）；不改 835 因果链；不改 892 推演引擎行为；不改 1/3/6 六处硬编码（归属单另议）；不接任何现有过程。</li><li>不宣称 913/914/912 已有实现（现状见上表）。</li></ul>
+<h2>五、复验方法（只读）</h2>
+<pre><code>cd wt-923
+git status -sb                       # 分支 feat/unified-clock-contract，仅 docs 新文件
+git diff --stat origin/main...HEAD   # 仅设计稿 + 报告
+git show --stat 0dadf46a2            # 初始设计提交（单笔；验收 docs 另计）
+# 判据关键字自检（设计稿内）
+grep -n &#x27;interface ScienceClock\|data class ProcessSpec\|class TimeScaleRegistry\|data class TimeSemantics&#x27; docs/专题/923-统一时钟与时间语义契约.md
+grep -n &#x27;R1\|R2\|R3\|R4\|R5\|R6\|R7\|R8\|R9\|R10&#x27; docs/专题/923-统一时钟与时间语义契约.md | head
+# 生产零改动自检
+git diff --name-only origin/main...HEAD | grep -v &#x27;^docs/&#x27; | grep -v &#x27;^923-&#x27; || echo &quot;no production changes&quot;</code></pre>
+<p>未执行项：Gradle/单测/lint（design-only，无代码可测；按硬规如实标注）。代码阶段验收门与变异负例已写进设计稿 §9.3，待 954-B 合入后由续单执行。</p>
+<hr>
+<p><strong>验收合并备注（蓝总管，2026-12-24）</strong>：design-only 文档单。验收前 <code>git fetch</code>：<code>origin/main=02dd18db2</code>（比原基线 fdaee5ec8 前进 19 笔）⇒ 一次 rebase 零冲突，设计提交 <code>4c902923b</code>→<code>0dadf46a2</code>；<code>git diff --name-only origin/main...HEAD</code> 只有 3 个新增文档（设计稿、docs 报告、树根同内容副本），<strong>零生产 Kotlin／资源／依赖／settings 改动</strong>。新基复核现状：settings 仍只 5 个模块、无 <code>:science</code>；<code>ScienceClock</code>／<code>ProcessSpec</code>／<code>TimeScaleRegistry</code>／<code>TimeSemantics</code> 在 <code>app/src/main</code> 命中 0；892 <code>edebb69b5</code> 仍为 origin/main 祖先；913 仍已派未见树、914／912 待派、954-A/B 未派（在飞表）。</p>
+<p><strong>验收校正（全为设计稿口径自洽，未改契约方向）</strong>：① <code>EventSortKey</code> 实有 8 个字段却写「六段」→改「八段」；<code>EventOrdering.keyOrder</code> 的 <code>&quot;seq&quot;</code> 非字段名→统一 <code>emitOrder</code>；补 <code>writeOrdinal</code> 对齐 835 <code>CausalReplay.Step.index</code>（原 <code>(rank,at,order,index)</code> 不可丢 index，否则同一事件多笔写入会碰撞）；去掉无法表达三种 ordering 的 <code>Comparable</code> 自然序声明，改按 <code>keyOrder</code> 驱动比较。② <code>SimulatedTime.elapsedMs: Long</code> 与「basis≠MILLIS 显式标空」矛盾→<code>Long?</code>；<code>TimeAnchor</code> KDoc 列了 Absolute 却缺实现→补 <code>OfAbsolute</code>。③ <code>ProcessSpec.init</code> 补 <code>fixedDt ∈ scale</code>（否则 fixedDt=1、scale 从 1s 起可构造却永远无合法 dt）。④ 明确 ms 为度量基准、<code>BEAT</code>/<code>EVENT_RANK</code> 无量纲非第二套秒制；<code>internal</code> 跨 Gradle 模块不可见→列入 954-B 前置待裁定（不擅改硬规七、不宣称当前可跨模块 import）；<code>EventEnvelope</code> 标明占位、<code>seed</code> 改确定性伪随机种子口径。⑤ 1470 后 <code>LifNeuron.kt:…:121</code> 漂到 <strong>132</strong>（4 处已改）；余 148 个数字引用逐一对当前主树／基线无漂移。⑥ 报告「两条提交」改初始单笔；同步 R6 八段字段与基准措辞。</p>
+<p><strong>归档/验证</strong>：删 repo 内树根重复报告（原本与 docs 副本逐字节同）、重生成 docs html、<code>docs/批次报告/README.md</code> 补 923 行 <strong>3 处</strong>（本批 667 行）；设计稿留 <code>docs/专题/</code>；派工单为私有件未伪造仓内件。零生产／零测试改动 ⇒ Gradle 全量／单测／detekt／lint <strong>免跑</strong>（按 984 零生产先例；主树 179/179、lint 0/0 读数不变）；静态预检：public 27/27·28/28、entry-coverage 1322/1286、check-wiring GREEN、dep-direction 红 0、六道 CI verify 闸 rc=0、test-temp 无构建目录跳过 PASS。R1–R10 仍成立（只修正上述自洽项，不宣称已实现）。</p></div></body></html>
