@@ -82,7 +82,9 @@ def literal_strings(block: str) -> list[str]:
 
 
 def find_report(root: Path) -> Path | None:
-    for base in (root, root.parent):
+    bases = (root, root.parent,
+             root.parent / "_zd-archive" / "根目录整理-20261224" / "交付文档")
+    for base in bases:
         p = base / REPORT_NAME
         if p.is_file():
             return p

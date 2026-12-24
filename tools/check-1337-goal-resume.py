@@ -52,7 +52,8 @@ def find_report(explicit: str | None) -> str | None:
     if explicit:
         return explicit if os.path.isfile(explicit) else None
     # 批次号定位：文件名里的主题/日期都算可变部分（同 ReportFixtures 口径）
-    for base in (os.path.join(ROOT, "docs", "批次报告"), os.path.join(ROOT, "docs"), os.path.dirname(ROOT)):
+    archive_dir = os.path.join(os.path.dirname(ROOT), "_zd-archive", "根目录整理-20261224", "交付文档")
+    for base in (os.path.join(ROOT, "docs", "批次报告"), os.path.join(ROOT, "docs"), os.path.dirname(ROOT), archive_dir):
         if not os.path.isdir(base):
             continue
         for name in sorted(os.listdir(base)):

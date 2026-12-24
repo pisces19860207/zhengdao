@@ -59,6 +59,7 @@ PRIVATE_DOCS = PRIVATE / "docs"
 REPORT_DIRS = [
     ("仓内", REPO / "docs" / "reports"),
     ("根", WS_ROOT),
+    ("根", WS_ROOT / "_zd-archive" / "根目录整理-20261224" / "交付文档"),
     ("私有", PRIVATE_DOCS),
 ]
 DOMAIN_INDEX = REPO / "docs" / "索引-按域.md"

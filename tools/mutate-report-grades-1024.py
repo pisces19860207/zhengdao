@@ -12,7 +12,7 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-ROOT = HERE.parents[1]          # wt-1024 的上一层＝工作区根
+ROOT = HERE.parents[1] / "_zd-archive" / "根目录整理-20261224" / "交付文档"   # 2026-12-24 起报告原件归档于此
 MUT = Path("C:/tmp/1024-mut")
 CHECK = HERE / "check-report-grades-1024.py"
 

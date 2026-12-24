@@ -305,7 +305,8 @@ def main() -> int:
     if a.selftest:
         return selftest()
     root = Path(a.root).resolve()
-    report = Path(a.report).resolve() if a.report else root / "1149-交付-2026-12-05.md"
+    default_report = root.parent / "_zd-archive" / "根目录整理-20261224" / "交付文档" / "1149-交付-2026-12-05.md"
+    report = Path(a.report).resolve() if a.report else default_report
     res = check(read_real(root, report, a.since))
     for code in ["F1", "F2", "F3", "F4", "R1", "R2", "R3", "R4", "R5", "R6", "R7"]:
         if code in res:
