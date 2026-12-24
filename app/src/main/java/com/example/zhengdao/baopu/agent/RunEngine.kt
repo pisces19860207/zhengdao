@@ -860,6 +860,19 @@ internal class RunEngine(
      */
     private val ladderAttempts = mutableListOf<String>()
 
+    /**
+     * 710 · 品行六条观察器（**只 warn 不改写**）：记本轮工具尝试，判「同参连续重试」「疑似绕闸」。
+     *
+     * 与 [consecutiveToolFailures] 同生命周期，[resetRunScopedCounters] 复位；只产提示日志，
+     * 不改任何判定、授权与三态语义（判据⑥）。全限定名是刻意的（不动文件头 import）。
+     */
+    private val conductWatch = com.example.zhengdao.baopu.conduct.ConductWatch()
+
+    /** 710 · 意图键抽取顺序：目标资源参数优先（同一目标换工具再试＝疑似绕闸）。 */
+    private val conductIntentKeys = listOf(
+        "path", "file_path", "filePath", "file", "name", "url", "query", "pattern", "target", "src", "dst",
+    )
+
     /** 当前通道连续失败计数（到 [RunRules.CHANNEL_BREAK_THRESHOLD] 熔断）。 */
     private var consecutiveChannelFailures = 0
 
@@ -975,6 +988,8 @@ internal class RunEngine(
         // 第二百三十七批：梯子三旗同批复位（续跑＝新 run，重新给一次「先换再问」）
         ladderCounters = LadderCounters()
         ladderAttempts.clear()
+        // 710 · 品行观察账按 run 清（不把上一轮的尝试带进这一轮的绕闸/同参判断）
+        conductWatch.reset()
         consecutiveChannelFailures = 0
         channelSwitches = 0
         channelBroken = false
@@ -4833,6 +4848,7 @@ internal class RunEngine(
     ): ToolResultFlow = when (result) {
         is GuardPipeline.Result.Done -> {
             consecutiveToolFailures = 0
+            noteConductAttempt(step, result.call, com.example.zhengdao.baopu.conduct.ConductOutcome.OK)
             // 软档（140）：update_plan 真成功才算「更新了计划」（被卡拦下的走 Failed）。
             if (result.call.name == PlanTool.NAME) planUpdatedInStep = true
             // 收尾闸记账：只记真写成功的调用（失败/被拒不算产物）
@@ -4893,6 +4909,7 @@ internal class RunEngine(
 
         is GuardPipeline.Result.Failed -> {
             consecutiveToolFailures++
+            noteConductAttempt(step, result.call, com.example.zhengdao.baopu.conduct.ConductOutcome.FAILED)
             val name = result.call?.name ?: "tool"
             // 第八十七批 R2：工具失败也归统一策略——**工具超时单独一类**（它不是通道坏，
             // 第五十四批 P1-2 的同一条教训：一次工具报错不该把整轮判成网络故障）。
@@ -4950,6 +4967,7 @@ internal class RunEngine(
         is GuardPipeline.Result.Rejected -> {
             // 越界/权限 ⇒ 终止本轮（§8）：回灌理由让模型知道边界，本轮到此
             // **不记进「这次学到」的信号**——被保护闸拦下的写尝试不算学到，不许进卡。
+            noteConductAttempt(step, result.call, com.example.zhengdao.baopu.conduct.ConductOutcome.REJECTED)
             val name = result.call?.name ?: "tool"
             // 第一百一十五批：被拒不等于可重试——建议层只负责把「该找用户」说清楚。
             val repair = ToolFailureAdvisor.advise(
@@ -6158,6 +6176,36 @@ internal class RunEngine(
         return msgId
     }
 
+    /**
+     * 710 · 品行六条观察点（**只记日志，不拦不改**）：把一次工具尝试喂给 [conductWatch]，
+     * 命中「同参连续重试」「疑似绕闸」就按 warn 行记日志，随后照原流程继续。
+     *
+     * 意图键＝常见目标参数里第一个非空值（路径/文件名/网址/查询…）；没有目标参数时留空
+     * （不参与绕闸匹配）。参数键＝全部参数按键排序拼接（保证比对确定）。
+     */
+    private fun noteConductAttempt(
+        step: Int,
+        call: ToolCall?,
+        outcome: com.example.zhengdao.baopu.conduct.ConductOutcome,
+    ) {
+        if (call == null) return
+        val a = call.arguments
+        val intent = conductIntentKeys.firstNotNullOfOrNull { k ->
+            a.optString(k).takeIf { it.isNotBlank() }?.let { "$k=$it" }
+        }.orEmpty()
+        val argsKey = runCatching {
+            a.keys().asSequence().toList().sorted().joinToString("&") { k -> "$k=${a.optString(k)}" }
+        }.getOrDefault("")
+        val attempt = com.example.zhengdao.baopu.conduct.ConductAttempt(
+            step = step,
+            tool = call.name,
+            intentKey = intent,
+            argsKey = if (intent.isNotBlank()) "$intent|$argsKey" else argsKey,
+            outcome = outcome,
+        )
+        conductWatch.onAttempt(attempt).forEach { log(it.line()) }
+    }
+
     /** assistant 消息：流结束一次性落库（判据 7：流式期间内存累积，不每 token 写一次）。 */
     private fun persistAssistantMessage(sessionId: Long, raw: String) {
         // 213 批·答案先行（派工单 §1 次落点）：落库前删掉开头的铺垫句——本函数只加 2 行代码
@@ -6166,6 +6214,8 @@ internal class RunEngine(
         // 全限定名是刻意的：文件头加 import 会挪动对账单里冻结的 zd-baopu-run 创建点。
         val text = com.example.zhengdao.baopu.AnswerFirstRules.tidy(raw)
         if (text != raw) log("抱朴引擎：答案先行删铺垫 ${raw.length - text.length} 字（只删开场白，不动事实）")
+        // 710 · 品行六条输出侧黑名单：只 warn 不改写（text 一个字节不动；只记日志，不拦不判）。
+        com.example.zhengdao.baopu.conduct.ConductWatch.scanOutput(text).forEach { log(it.line()) }
         if (text.isBlank()) return
         var msgId = -1L
         // P2-3：同 persistUserMessage——等提交 + 事件在事务外
