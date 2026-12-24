@@ -134,7 +134,7 @@ internal object AskReversibility {
     data class Fact(val reversible: Boolean, val why: String)
 
     private val CREATE_ONLY = setOf(
-        "copy_path", "image_ops", "card_build", "draw_chart", "draw_table",
+        "copy_path", "image_ops", "draw_chart", "draw_table",
         "render_artifact", "write_skill", "append_persona", "bulk_copy",
     )
 

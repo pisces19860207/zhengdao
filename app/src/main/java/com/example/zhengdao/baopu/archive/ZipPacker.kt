@@ -48,7 +48,7 @@ internal object ZipPacker {
     private const val BUF = 64 * 1024
 
     /**
-     * @param dest 目标 zip（**必须不存在**：覆盖一个已有包等于毁掉上一版，与 move_path/card_export 同口径）
+     * @param dest 目标 zip（**必须不存在**：覆盖一个已有包等于毁掉上一版，与 move_path 同口径）
      * @param sources 源文件或目录（可以多个；目录递归）
      */
     fun pack(dest: File, sources: List<File>): PackResult {

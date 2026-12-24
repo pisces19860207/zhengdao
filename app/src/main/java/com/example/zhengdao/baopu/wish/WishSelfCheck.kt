@@ -2,7 +2,7 @@
 //
 // 第五百一十批 · 许愿流水线 §一⑤：自检——按②验收机械判定。
 // 模型可参谋（给理由/风险），不许给自己的产出发通过（判据⑤）。
-// 纯函数，无 IO；四类产物各有机械判据（派工单 §六/§七/§九）。
+// 纯函数，无 IO；三类产物各有机械判据（派工单 §六/§七/§九）。
 package com.example.zhengdao.baopu.wish
 
 /** 自检结论（闭集；Pass 只从机械判定来，不从模型来）。 */
@@ -21,13 +21,6 @@ data class SkillTrialReading(
     val allStepsOk: Boolean,
     val realUntouched: Boolean,
     val sampleMatch: Boolean,
-)
-
-/** 卡片校验读数（从 CardFormat/CardValidate 提取的机械事实）。 */
-data class CardCheckReading(
-    val formatRecognized: Boolean,
-    val formValid: Boolean,
-    val deterministic: Boolean,
 )
 
 /** 内容校验读数（从 OutputCitationGate/台账查重提取的机械事实）。 */
@@ -68,14 +61,6 @@ internal object WishSelfCheck {
         return SelfCheckVerdict.Pass("试跑全通＋样例一致＋真文件不变")
     }
 
-    /** 卡片：认脸＋必填齐＋确定性（派工单 §七②）。 */
-    fun checkCard(r: CardCheckReading): SelfCheckVerdict {
-        if (!r.formatRecognized) return SelfCheckVerdict.Fail("CardFormat 认不出格式")
-        if (!r.formValid) return SelfCheckVerdict.Fail("CardValidate.planOf 有必填/类型错")
-        if (!r.deterministic) return SelfCheckVerdict.Fail("同 spec 两次 build 不一致")
-        return SelfCheckVerdict.Pass("认脸通过＋必填齐＋两次 build 一致")
-    }
-
     /** 内容：依据非空＋字数结构＋台账查重（派工单 §七③）。 */
     fun checkContent(r: ContentCheckReading): SelfCheckVerdict {
         if (r.citationCount <= 0) return SelfCheckVerdict.Fail("依据为空（465 闸）")
@@ -104,12 +89,10 @@ internal object WishSelfCheck {
     fun check(
         product: WishProduct,
         skill: SkillTrialReading? = null,
-        card: CardCheckReading? = null,
         content: ContentCheckReading? = null,
         novel: NovelCheckReading? = null,
     ): SelfCheckVerdict = when (product) {
         WishProduct.SKILL -> skill?.let { checkSkill(it) } ?: SelfCheckVerdict.Fail("缺技能试跑读数")
-        WishProduct.CARD -> card?.let { checkCard(it) } ?: SelfCheckVerdict.Fail("缺卡片校验读数")
         WishProduct.CONTENT -> content?.let { checkContent(it) } ?: SelfCheckVerdict.Fail("缺内容校验读数")
         WishProduct.NOVEL -> novel?.let { checkNovel(it) } ?: SelfCheckVerdict.Fail("缺小说校验读数")
     }

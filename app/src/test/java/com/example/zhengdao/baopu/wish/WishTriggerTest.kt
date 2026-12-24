@@ -18,7 +18,7 @@ class WishTriggerTest {
 
     @Test
     fun 判据1_许愿原话能被认出来() {
-        assertTrue(WishTrigger.isWishRequest("我想要一个能把长文变成卡片的工具"))
+        assertTrue(WishTrigger.isWishRequest("我想要一个能把长文变成文案的工具"))
         assertTrue(WishTrigger.isWishRequest("我想要个东西把 Markdown 变成微头条"))
         assertTrue(WishTrigger.isWishRequest("我想要一款能把杂记转成整理步骤的小工具"))
         assertTrue(WishTrigger.isWishRequest("许愿：把我的资料整理成卡"))
@@ -35,11 +35,10 @@ class WishTriggerTest {
         assertFalse(WishTrigger.isWishRequest("把这三张图拼成一张"))
     }
 
-    // ── 产物类型猜（四格） ────────────────────────────────────────────────
+    // ── 产物类型猜（三格） ────────────────────────────────────────────────
 
     @Test
     fun 产物类型照名词猜() {
-        assertEquals(WishProduct.CARD, WishTrigger.productOf("我想要一个能把长文变成卡片的工具"))
         assertEquals(WishProduct.NOVEL, WishTrigger.productOf("我想要一个能把大纲变成正文的书"))
         assertEquals(WishProduct.CONTENT, WishTrigger.productOf("我想要一个能把想法变成微头条的流程"))
         assertEquals(WishProduct.SKILL, WishTrigger.productOf("我想要一个能把杂记变成整理步骤的东西"))

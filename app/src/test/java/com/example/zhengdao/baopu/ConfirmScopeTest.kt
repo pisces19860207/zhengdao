@@ -78,7 +78,7 @@ class ConfirmScopeTest {
     fun `写盘删除扣费类_高风险_只给仅这一次`() {
         val highRisk = listOf(
             "write_file", "edit_file", "delete_path", "move_path", "convert_encoding",
-            "image_ops", "library_organize", "card_export", "card_build",
+            "image_ops", "library_organize",
             "draw_chart", "draw_table", "render_artifact", "kb_index",
             "novel_create", "novel_project", "novel_continue",
             "generate_image", "bash",

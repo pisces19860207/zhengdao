@@ -32,7 +32,7 @@ class AttributeVocabAlignTest {
     @Test
     fun `判据1_三条裸尾巴真失败_走真链路都不落未归因`() {
         val fixtures = listOf(
-            // CardTools/ConvertEncodingTool/SheetReadTool 的原文形态：`不存在：<文件名>（…）`
+            // ConvertEncodingTool/SheetReadTool 的原文形态：`不存在：<文件名>（…）`
             "失败：不存在：a.md（先 list_dir 看结构再决定）",
             // 守卫拒绝被剥掉「被拒：」前缀后只剩这三个字
             "失败：已拒绝：用户取消了这次授权",

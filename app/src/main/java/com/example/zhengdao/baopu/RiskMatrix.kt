@@ -362,8 +362,6 @@ internal data class RiskTable(
                     writePathKeys = setOf("out"),
                     writeFallbackKey = "path",
                 ),
-                "card_build" to ToolRule(RiskClass.R1, writePathKeys = setOf("out_dir")),
-                "card_inspect" to ToolRule(RiskClass.R1),
                 "render_artifact" to ToolRule(RiskClass.R1),
                 "draw_chart" to ToolRule(RiskClass.R1),
                 "draw_table" to ToolRule(RiskClass.R1),
@@ -463,7 +461,6 @@ internal data class RiskTable(
                 // 不给 urlKeys 的理由与 delegate_peer_task 同一条：外发的闸在 549 的
                 // 租约＋准入那两道（禁区那一道在 648 的 SubAgentWhitelist），本表不另开一条。
                 "exam_peer_agent" to ToolRule(RiskClass.R2, alwaysAsk = true),
-                "card_export" to ToolRule(RiskClass.R2, writePathKeys = setOf("out")),
                 // ── 597 立绘外貌两件 ─────────────────────────────────────────
                 // look：只读图＋落一行账（`.appearance.jsonl` 点号文件）——账与 ledger_add 同口径 R1。
                 // appearance：R1＋CONFIRM（describe=唯一图片外发动作，人批在管线；merge 写卡走

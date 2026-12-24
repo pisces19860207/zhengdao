@@ -97,7 +97,6 @@ internal val PROCESS_FILE_TOOLS: Set<String> = setOf(
     "file_info",
     "image_ops",
     "book_outline",
-    "card_inspect",
     "library_list",
 )
 

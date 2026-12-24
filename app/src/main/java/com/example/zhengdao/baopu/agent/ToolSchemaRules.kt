@@ -107,7 +107,6 @@ internal object ToolSchemaRules {
         "browser_evidence" to "无参数：证据作用于当前页整体，没有可填的东西（BrowserTools.evidenceSpec，262 批）",
         "browser_screenshot" to "唯一参数 full_page 可选：默认当前视口（BrowserTools.screenshotSpec）",
         "browser_wait" to "两个参数都可选：ms 默认 2000、selector 省略即纯等（BrowserTools.waitSpec）",
-        "card_build" to "spec 默认「母档.json」、out_dir 默认「成品/<name>/」，两个都有默认值（CardTools.buildSpec）",
         "delete_path" to "path 与 empty_trash 二选一：清空整个回收站时不需要 path（DeletePathTool.kt 的注释原文）",
         "capabilities" to "只带一个可选参数 enable：不带就是「把名册念给我听」（CapabilitiesTool）",
         "library_list" to "dir 默认 deliver、pattern 可选（不筛就全列），列清单本身不需要必填（LibraryTools.listSpec）",

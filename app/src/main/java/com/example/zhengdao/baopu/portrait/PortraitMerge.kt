@@ -3,7 +3,7 @@
 // 第五百九十七批（2026-11-12）：appearance 草稿**进卡**的判定层（判据③/④）。
 //
 // 落点：酒馆角色卡 `data.extensions.appearance`（字符串）——v3 标准 14 字段没有外貌位，
-// extensions 是酒馆自己的扩展区（TavernFields 的 EXTENSIONS 同一处），放这里不动标准字段。
+// extensions 是酒馆自己的扩展区，放这里不动标准字段。
 //
 // 两条硬规矩（负例各有测试）：
 // 1. **不覆盖已有外貌**：`data.extensions.appearance` 已有非空值 ⇒ 拒，一个字都不动；

@@ -198,7 +198,7 @@ class ToolFallbackTest {
         assertFalse(ToolFallback.equivalentAllowed(read, spec("browser_snapshot", tier = RiskClass.R1.name)))
         // 未入档的工具按 R2 fail-closed：它换到已知只读同档件才允许，往 R3 走一律拒
         assertEquals(2, ToolFallback.riskTierOf("不在219表里的工具"))
-        assertFalse(ToolFallback.equivalentAllowed(spec("不在219表里的工具", tier = ""), spec("card_build", readOnly = false, tier = RiskClass.R3.name)))
+        assertFalse(ToolFallback.equivalentAllowed(spec("不在219表里的工具", tier = ""), spec("generate_image", readOnly = false, tier = RiskClass.R3.name)))
     }
 
     @Test

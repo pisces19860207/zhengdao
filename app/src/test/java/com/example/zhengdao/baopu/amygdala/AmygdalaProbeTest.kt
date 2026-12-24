@@ -54,7 +54,7 @@ class AmygdalaProbeTest {
         val http = probe.probe(ProbeInput(row(tool = "http", durationMs = 50L), text = ""))
         assertTrue(ThreatLabel.OUTBOUND in http.labels)
         assertFalse(ThreatLabel.IRREVERSIBLE in http.labels)
-        val plain = probe.probe(ProbeInput(row(tool = "card_build", durationMs = 50L), text = "普通正文"))
+        val plain = probe.probe(ProbeInput(row(tool = "file_info", durationMs = 50L), text = "普通正文"))
         assertTrue("无害输入零标签", plain.labels.isEmpty())
     }
 

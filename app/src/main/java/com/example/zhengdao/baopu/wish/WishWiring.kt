@@ -2,7 +2,7 @@
 //
 // 第五百一十批 · 许愿流水线接线层：把既有零件接进 WishPorts。
 // 不新造引擎/沙盒——技能走 SkillAutoWrite/SkillStore，试跑走 RehearsalRunner，
-// 卡片走 CardBuild/CardFormat，内容走 OutputCitationGate，小说走 NovelProjectStore。
+// 内容走 OutputCitationGate，小说走 NovelProjectStore。
 // 本件只提供工厂函数；装配点归 BaopuRuntime（与 SkillTools.spec 同层）。
 package com.example.zhengdao.baopu.wish
 

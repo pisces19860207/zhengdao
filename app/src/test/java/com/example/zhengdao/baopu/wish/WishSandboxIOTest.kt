@@ -1,8 +1,7 @@
 // 独立开发声明：本文件为本项目原创，不含对第三方源码的拷贝。
 //
-// 第五百一十六批 · 判据②的测试：三类取数 IO 各一条，全部对着**真零件**（CardBuild／
-// 资产读件／NovelProjectStore／RehearsalSandbox）证明盘上事实：
-//   · CARD：两次 build 全在军师副本，真项目 `成品/` 一个字节没动；
+// 第五百一十六批 · 判据②的测试：取数 IO 各一条，全部对着**真零件**（资产读件／
+// NovelProjectStore／RehearsalSandbox）证明盘上事实：
 //   · CONTENT：技能取数读的是仓库真资产 `assets/baopu/skills/微头条流程`，写只落
 //     `许愿/<id>/草稿/`，`产物/` 只读；
 //   · NOVEL：项目副本里落草稿章，旧章字节不变，真书目录没动。
@@ -65,23 +64,6 @@ class WishSandboxIOTest {
         val body = ports.generateBody(ctx)
         assertTrue("草稿要落得下去", ports.writeDraft(ctx, body))
         return ports.runRehearsal(ctx)
-    }
-
-    // ── 判据②·CARD：card_build 走副本，不写真项目 ─────────────────────────
-
-    @Test
-    fun 判据2_CARD_两次build在副本里真成品一个字节不动() {
-        val real = File(workspace, "成品/既有卡").apply { mkdirs() }
-        val sentinel = File(real, "旧卡.txt").apply { writeText("别动我", Charsets.UTF_8) }
-
-        val reading = runThrough(WishProduct.CARD, "我想要一张能把设定变成世界书卡片的卡", "w-card")
-
-        assertTrue("试跑要过：${reading.note}", reading.ok)
-        assertTrue("真成品目录要没动", reading.realUntouched)
-        assertEquals("哨兵原样", "别动我", sentinel.readText())
-        assertEquals("真成品目录没多文件", 1, real.walkTopDown().filter { it.isFile }.count())
-        assertFalse("副本要清干净", File(cacheRoot, "rehearsal").exists())
-        assertTrue("自检要过", ports().collectCheck(WishContext("w-card", "", WishProduct.CARD)) is SelfCheckVerdict.Pass)
     }
 
     // ── 判据②·CONTENT：读真技能资产，写只落草稿 ───────────────────────────

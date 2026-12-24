@@ -38,7 +38,7 @@ class WishSpecBuilderTest {
 
     @Test
     fun 无效id不算确认() {
-        val spec = WishSpecBuilder.build("做一张卡", WishProduct.CARD)
+        val spec = WishSpecBuilder.build("写一个微头条", WishProduct.CONTENT)
         val confirmed = WishSpecBuilder.confirm(spec, listOf("BOGUS"))
         assertFalse(confirmed.confirmed)
     }

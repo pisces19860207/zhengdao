@@ -94,9 +94,9 @@ class FunnelL1Test {
     // ── ② R2 关键词/显式命令（闭集词表） ────────────────────────────────────
 
     @Test
-    fun `R2_查物流判logistics_做卡判card_通读判library`() {
+    fun `R2_查物流判logistics_立绘判card_通读判library`() {
         assertEquals("logistics", judge("查物流今天到了几件").route)
-        assertEquals("card", judge("帮我做卡").route)
+        assertEquals("card", judge("帮我画立绘").route)
         assertEquals("library", judge("通读这本教材").route)
         assertEquals("library", judge("写剧本第一幕").route)
     }

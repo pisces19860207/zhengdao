@@ -1,7 +1,7 @@
 {
-  "total": 188,
+  "total": 179,
   "rules": {
-    "CyclomaticComplexMethod": 188
+    "CyclomaticComplexMethod": 179
   },
   "issues": [
     "CyclomaticComplexMethod|AllowanceLadder.kt|verdictOf#1",
@@ -45,15 +45,6 @@
     "CyclomaticComplexMethod|BrowserHolder.kt|loadForShot#1",
     "CyclomaticComplexMethod|BrowserScreen.kt|BrowserScreen#1",
     "CyclomaticComplexMethod|BrowserUrlPolicy.kt|hostLabel#1",
-    "CyclomaticComplexMethod|CardAssetParser.kt|parse#1",
-    "CyclomaticComplexMethod|CardCheck.kt|classifySt#1",
-    "CyclomaticComplexMethod|CardCheck.kt|classifyTavo#1",
-    "CyclomaticComplexMethod|CardCheck.kt|classifyWeb#1",
-    "CyclomaticComplexMethod|CardCheck.kt|collisions#1",
-    "CyclomaticComplexMethod|CardCheck.kt|keysepProblems#1",
-    "CyclomaticComplexMethod|CardJson.kt|skipValue#1",
-    "CyclomaticComplexMethod|CardJson.kt|topLevelKeys#1",
-    "CyclomaticComplexMethod|CardPng.kt|read#1",
     "CyclomaticComplexMethod|ChannelSwitchFsm.kt|dispatch#1",
     "CyclomaticComplexMethod|ContextAssembler.kt|assemble#1",
     "CyclomaticComplexMethod|DecisionCard.kt|DecisionCard#1",
@@ -197,9 +188,9 @@
   "recorded_at": "2026-11-10T01:27:18+0800",
   "zones": {
     "engine": {
-      "total": 145,
+      "total": 136,
       "rules": {
-        "CyclomaticComplexMethod": 145
+        "CyclomaticComplexMethod": 136
       }
     },
     "frozen_ui": {

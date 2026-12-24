@@ -4,8 +4,7 @@
 // 房型照 BaopuPendingMemoryCard：候选未落盘，用户拍板才走 applyProposal。
 //
 // 第三十二批（2026-10-18 派工单）在本文件里加了**试用期界面的消费点**：草稿读盘
-// `draftSkillRows`、「用一次／转正」的唯一写口 `commitSkillDraft`、新建框的
-// 「用平台机制模板」`platformTemplateBody`。数据层（SkillStore／SkillRules）本批一个字没动，
+// `draftSkillRows`、「用一次／转正」的唯一写口 `commitSkillDraft`。数据层（SkillStore／SkillRules）本批一个字没动，
 // 这里只做「已经能算出来的事，界面上终于露出来」——派工单 §0 原话。
 package com.example.zhengdao.ui.baopu
 
@@ -308,17 +307,6 @@ internal fun SkillEditorDialog(
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Spacer(Modifier.height(8.dp))
-                    // 第三十二批 B 段：平台机制模板**预填**。点了只往正文框里灌文本，
-                    // 技能名留空由用户填；写盘仍然只有「下一步：确认 → 保存」那一条路（判据 T5）。
-                    OutlinedButton(onClick = { body = platformTemplateBody() }) {
-                        Text(stringResource(R.string.skill_use_platform_template))
-                    }
-                    Text(
-                        text = stringResource(R.string.skill_use_platform_template_hint),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Spacer(Modifier.height(8.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         androidx.compose.material3.Checkbox(
                             checked = draft,
@@ -543,14 +531,6 @@ internal fun commitSkillDraft(
         }
     }
 }
-
-/**
- * 「用平台机制模板」按钮要灌进正文框的文本（判据 T5：**只是文本，不碰盘**）。
- *
- * 单独抽一个函数不是为了套壳，是为了让「点之前点之后盘上什么都没有」这条
- * 能在 JVM 里用临时目录直接断言，而不是靠读注释相信它。
- */
-internal fun platformTemplateBody(): String = SkillStore.PLATFORM_SKILL_TEMPLATE
 
 // ── 第三十四批 A/B/C 段 · 技能**能看见、能改、能找回**（只动 UI）─────────────────
 //

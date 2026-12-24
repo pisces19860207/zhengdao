@@ -152,7 +152,7 @@ class DecisionCardGateTest {
             assertTrue("英文缺 $key", en.contains("name=\"$key\""))
         }
         assertTrue("BROWSER 显示名要叫「网页操作」", zh.contains("<string name=\"baopu_tools_group_browser\">网页操作</string>"))
-        assertTrue("CARD 显示名要叫「卡片格式」", zh.contains("<string name=\"baopu_tools_group_card\">卡片格式</string>"))
+        assertTrue("CARD 显示名要叫「立绘外貌」", zh.contains("<string name=\"baopu_tools_group_card\">立绘外貌</string>"))
         // COMPAT 不列设置页（59/61 批口径，本批接着钉）
         assertTrue("设置页取组必须滤掉 COMPAT", settings.contains("baopuSwitchableGroups"))
     }

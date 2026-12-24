@@ -40,9 +40,6 @@ internal object BaopuToolLabels {
         "clipboard_write" to R.string.baopu_tool_clipboard_write,
         "notify" to R.string.baopu_tool_notify,
         "phone_dial" to R.string.baopu_tool_phone_dial,
-        "card_inspect" to R.string.baopu_tool_card_inspect,
-        "card_export" to R.string.baopu_tool_card_export,
-        "card_build" to R.string.baopu_tool_card_build,
         // 597：立绘外貌两件（漏了 ⇒ 设置页开工具卡直接抛，同 update_plan 教训）
         "portrait_look" to R.string.baopu_tool_portrait_look,
         "portrait_appearance" to R.string.baopu_tool_portrait_appearance,
@@ -214,9 +211,6 @@ internal object BaopuToolLabels {
         "clipboard_write" to R.string.baopu_tool_clipboard_write_desc,
         "notify" to R.string.baopu_tool_notify_desc,
         "phone_dial" to R.string.baopu_tool_phone_dial_desc,
-        "card_inspect" to R.string.baopu_tool_card_inspect_desc,
-        "card_export" to R.string.baopu_tool_card_export_desc,
-        "card_build" to R.string.baopu_tool_card_build_desc,
         // 597：立绘外貌两件
         "portrait_look" to R.string.baopu_tool_portrait_look_desc,
         "portrait_appearance" to R.string.baopu_tool_portrait_appearance_desc,

@@ -89,11 +89,10 @@ class BaopuSkillTrialUiTest {
     private fun draft(uses: Int, name: String = "trial-a", scope: SkillScope = SkillScope.PROJECT): File =
         makeSkill(scope, name, SkillStore.draftHeader("draft", uses) + "\n# 摸索中的流程\n还没验完。")
 
-    /** 本批新加的十个键（T6 的靶子；增删键时这里同步）。 */
+    /** 本批新加的八个键（T6 的靶子；增删键时这里同步）。 */
     private val newKeys = listOf(
         "skill_draft_group", "skill_draft_none", "skill_draft_uses", "skill_draft_use_once",
         "skill_draft_promote", "skill_draft_used", "skill_draft_promoted", "skill_draft_index_full",
-        "skill_use_platform_template", "skill_use_platform_template_hint",
     )
 
     /** 取某个键里的占位符（`%1$d`／`%1$s`…），中英必须一一对上。 */
@@ -291,30 +290,6 @@ class BaopuSkillTrialUiTest {
         assertTrue("脏名字要拒绝而不是在旁边另建：$r", r is SkillWriteResult.Rejected)
         assertTrue("原件一个字没动", weird.readText().contains("正文"))
         assertFalse("没被安全化成第二个目录", File(SkillRules.projectSkillDir(projectRoot), "badname").exists())
-    }
-
-    // ── T5：模板预填不落盘 ──────────────────────────────────────────────────
-
-    @Test
-    fun `T5_模板预填只是文本_点之前点之后盘上什么都没有`() {
-        val before = projectRoot.walkTopDown().filter { it.isFile }.count()
-
-        val filled = platformTemplateBody()
-
-        assertEquals("灌进正文框的就是那份模板", SkillStore.PLATFORM_SKILL_TEMPLATE, filled)
-        assertTrue("模板四段齐全", filled.contains("① 平台 / 页面") && filled.contains("④ 已知坑"))
-        assertEquals("预填之后盘上一个文件都没多", before, projectRoot.walkTopDown().filter { it.isFile }.count())
-        assertEquals("全局层也没被碰", 0, globalRoot.walkTopDown().filter { it.isFile }.count())
-        assertFalse("连技能目录都不许建出来", SkillRules.projectSkillDir(projectRoot).exists())
-    }
-
-    @Test
-    fun `T5_预填只改正文框_名字留空且写盘仍要过确认卡`() {
-        val src = card()
-        assertTrue("判别器正例：按钮只赋给 body", src.contains("onClick = { body = platformTemplateBody() }"))
-        assertFalse("预填不许顺手把名字也写了", src.contains("onClick = { body = platformTemplateBody(); name"))
-        assertTrue("确认屏那条保存路还在（预填绕不过它）", src.contains("enabled = plan.blocked == null"))
-        assertTrue("界面上要写明预填不写盘", src.contains("R.string.skill_use_platform_template_hint"))
     }
 
     // ── T6：中英对称 ────────────────────────────────────────────────────────

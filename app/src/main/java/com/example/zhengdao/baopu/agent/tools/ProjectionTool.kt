@@ -229,7 +229,7 @@ internal object ProjectionTool {
         val effectivePrior = if (refresh) null else prior
         return when (val r = build(root, work, roleId, name, effectivePrior)) {
             is BuildResult.Missing -> ToolOutcome.Failed(
-                "没有这张真卡：${r.rel}（投影只画真卡，不拿夹具冒充；先用 card_build 或手填建卡）",
+                "没有这张真卡：${r.rel}（投影只画真卡，不拿夹具冒充；先建卡或手填建卡）",
             )
             is BuildResult.Invalid -> ToolOutcome.Failed("卡没过判据：${r.rel}（${r.why}）")
             is BuildResult.NoFacts -> ToolOutcome.Failed(r.why)

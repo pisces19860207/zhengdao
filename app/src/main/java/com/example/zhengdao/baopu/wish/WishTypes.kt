@@ -1,12 +1,12 @@
 // 独立开发声明：本文件为本项目原创，不含对第三方源码的拷贝。
 //
 // 第五百一十批 · 许愿流水线（2026-11-07）：把"许愿式编程"做成一条可测的流水线。
-// 复用既有零件（SkillAutoWrite / RehearsalRunner / CardBuild / OutputCitationGate /
+// 复用既有零件（SkillAutoWrite / RehearsalRunner / OutputCitationGate /
 // NovelProjectStore），不新造技能引擎或沙盒。本文件只放形状，判据在各纯函数件里。
 package com.example.zhengdao.baopu.wish
 
-/** 四类产物（派工单 §六/§九）：同一条流水，差别只在验收怎么写、试跑在哪跑。 */
-enum class WishProduct { SKILL, CARD, CONTENT, NOVEL }
+/** 三类产物（派工单 §六/§九）：同一条流水，差别只在验收怎么写、试跑在哪跑。 */
+enum class WishProduct { SKILL, CONTENT, NOVEL }
 
 /** 流水线阶段（六步＋终态）。 */
 enum class WishStage {

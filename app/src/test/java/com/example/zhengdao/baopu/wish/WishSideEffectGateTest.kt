@@ -74,12 +74,8 @@ class WishSideEffectGateTest {
         assertTrue("扫到的行数够全（≥ 600 行）", sources.sumOf { it.second.lines().size } >= 600)
 
         val code = GateIo.stripComments(sources.joinToString("\n") { it.second })
-        // 三条「不进生产」的写口一个都不许出现：卡片产物、台账、小说正文。
+        // 两条「不进生产」的写口一个都不许出现：台账、小说正文。
         listOf(
-            "CardTools" to "卡片写口",
-            "CardWriter" to "卡片写口",
-            "card_build" to "卡片写口",
-            "card_export" to "卡片导出",
             "DecisionLedger" to "台账写口",
             "NovelProjectStore" to "小说正文写口",
             "novel_continue" to "小说续写口",

@@ -1,7 +1,7 @@
 // 独立开发声明：本文件为本项目原创，不含对第三方源码的拷贝。
 //
 // 第九百四十七批 · 批次 1 · 判定函数负例覆盖扩面。
-// 五个函数各补「喂坏值 ⇒ 该红分支必须报红」的夹具：CardCheck(4) · PersonaChecks(1) ·
+// 四个函数各补「喂坏值 ⇒ 该红分支必须报红」的夹具：PersonaChecks(1) ·
 // GestureChecks(1) · EvolutionPolicy(2) · TeachForm(2)。
 // 每条夹具只坏一处，断言精确到红分支的码＋原话（不许 isEmpty 充负例）；
 // 每条夹具都做过一次源级变异（把对应红分支关掉 ⇒ 本文件恰好这一条红 ⇒ 还原），
@@ -27,11 +27,6 @@ import com.example.zhengdao.baopu.PostAdoptionVerdict
 import com.example.zhengdao.baopu.ProposalKind
 import com.example.zhengdao.baopu.SelfCheckEvidence
 import com.example.zhengdao.baopu.TeachFormRules
-import com.example.zhengdao.baopu.agent.CardFixtures
-import com.example.zhengdao.baopu.card.CardAssetParser
-import com.example.zhengdao.baopu.card.CardCheck
-import com.example.zhengdao.baopu.card.CheckReport
-import com.example.zhengdao.baopu.card.Level
 import com.example.zhengdao.baopu.state.persona.GestureChecks
 import com.example.zhengdao.baopu.state.persona.GestureFixture
 import com.example.zhengdao.baopu.state.persona.PersonaChecks
@@ -44,82 +39,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CheckRed947Batch1Test {
-
-    // ── CardCheck（app/src/main/java/com/example/zhengdao/baopu/card/CardCheck.kt）──
-
-    /** 合成卡进体检：与 agent 包 CardCheckTest 同一条路（parse ⇒ check），夹具全部占位词。 */
-    private fun cardCheck(json: String): CheckReport =
-        CardCheck.check(CardAssetParser.parse(json.toByteArray(Charsets.UTF_8))!!)
-
-    /** C01 · WEB 必备字段缺了 `enable`：字段级缺字段与越界分开报（§4.2）。变异锚 M1。 */
-    @Test
-    fun `C01_web条目缺enable必须红`() {
-        val json = CardFixtures.J1
-            .replace("\"key\":\"_or_甲@wb@乙\"", "\"key\":\"_or_甲乙\"")
-            .replace(",\"enable\":true", "")
-        val report = cardCheck(json)
-        val missing = report.errors.filter { it.code == "WEB_MISSING_FIELD" }
-        assertTrue(
-            "缺 enable 必须报缺字段：${report.errors.map { "${it.code}/${it.field}" }}",
-            missing.any {
-                it.field == "enable" &&
-                    it.message == "第 0 条缺少字段 enable。" &&
-                    it.entry?.index == 0
-            },
-        )
-    }
-
-    /** C02 · 两条同 sort：插入先后不确定（§4.3.4）。变异锚 M2。 */
-    @Test
-    fun `C02_web两条同sort先后不确定必须红`() {
-        val json = CardFixtures.webBook(
-            CardFixtures.webEntry("_or_甲乙", sort = 7),
-            CardFixtures.webEntry("_or_丙丁", sort = 7),
-        )
-        val report = cardCheck(json)
-        val dup = report.findings.filter { it.code == "WEB_SORT_DUPLICATE" }
-        assertTrue(
-            "同 sort 两条必须报先后不确定：${report.findings.map { it.code }}",
-            dup.any {
-                it.level == Level.WARN &&
-                    it.message.contains("有 2 条的插入顺序都排在第 7 位") &&
-                    it.entry?.sort == 7
-            },
-        )
-    }
-
-    /** C03 · 关键词完全相同且触发区域重叠 ⇒ 互相压制（§4.3.3）。变异锚 M3。 */
-    @Test
-    fun `C03_web同名同区域关键词互相压制必须红`() {
-        val json = CardFixtures.webBook(
-            CardFixtures.webEntry("_or_甲乙", sort = 1),
-            CardFixtures.webEntry("_or_甲乙", sort = 2),
-        )
-        val report = cardCheck(json)
-        val clash = report.findings.filter { it.code == "KEY_COLLISION" }
-        assertTrue(
-            "同名同区域必须报互相压制：${report.findings.map { it.code }}",
-            clash.any {
-                it.level == Level.WARN &&
-                    it.message.contains("第 0 条与第 1 条的关键词完全相同") &&
-                    it.message.contains("触发区域又重叠")
-            },
-        )
-    }
-
-    /** C04 · Tavo 扫描深度是负数：§16.3-1 只要求非负整数（不设上限≠不设下限）。变异锚 M4。 */
-    @Test
-    fun `C04_tavo扫描深度为负必须红`() {
-        val json = CardFixtures.tavoBook(
-            CardFixtures.tavoEntry("1", "keyword", """["甲乙"]""").replace("\"scanDepth\":2", "\"scanDepth\":-1"),
-        )
-        val report = cardCheck(json)
-        val odd = report.errors.filter { it.code == "TV_SCAN_DEPTH_ODD" }
-        assertTrue(
-            "负扫描深度必须报非负整数：${report.errors.map { "${it.code}/${it.field}" }}",
-            odd.any { it.field == "scanDepth" && it.message.contains("的扫描深度不是非负整数") },
-        )
-    }
 
     // ── PersonaChecks（state/persona/PersonaChecks.kt）────────────────────────
 

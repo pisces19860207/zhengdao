@@ -385,7 +385,7 @@ internal object ToolFallback {
     /** 会改盘的工具（②级永不自动执行；也是「读 ⇒ 写」双保险的那半张表）。 */
     val WRITE_TOOLS: Set<String> = setOf(
         "write_file", "edit_file", "move_path", "delete_path", "convert_encoding",
-        "image_ops", "card_build", "card_export", "library_organize", "kb_index",
+        "image_ops", "library_organize", "kb_index",
         "write_skill", "append_persona", "generate_image", "schedule_task",
         "copy_path", "bulk_move", "bulk_copy", "organize",
     )
