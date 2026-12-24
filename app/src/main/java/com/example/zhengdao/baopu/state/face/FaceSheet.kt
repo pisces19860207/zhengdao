@@ -1,7 +1,7 @@
 // 独立开发声明：本文件为本项目原创，不含对第三方源码的拷贝。
 // 可参考的官方资料清单见仓库根目录 PROVENANCE.md。
 //
-// 第八百一十六批 · 唯一机读出口：面部一行，八类逐段给出。
+// 第八百一十六批 · 唯一机读出口：面部一行，十二类逐段给出。
 // 对外只给档（912 口径）：一行里没有阿拉伯数字、没有长度／角度单位、没有评价词；
 // 缺席逐字写 absent(未声明)，出口不替调用方补档、不纠正（错由 FaceChecks 咬）。
 package com.example.zhengdao.baopu.state.face
@@ -12,7 +12,7 @@ internal object FaceSheet {
     const val TAIL: String = "（○本项目约定；非测量）"
     const val ABSENT: String = "absent(未声明)"
 
-    /** 面部一行：八类逐段分列，不合并成一坨。 */
+    /** 面部一行：十二类逐段分列，不合并成一坨。 */
     fun line(claim: FaceClaim): String {
         val parts = listOf(
             bonePart(claim.bone),
