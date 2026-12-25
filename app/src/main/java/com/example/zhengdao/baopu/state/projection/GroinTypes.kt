@@ -116,7 +116,9 @@ internal data class BendReading(
     val outcome: BendOutcome,
     val basis: BendBasis,
     val detail: String,
-)
+) {
+    init { require(detail.isNotBlank()) { "弯腰读数必须写依据细节（裤腰/衣褶/前倾角）" } }
+}
 
 /** A 侧①：814/810 本体档位只以「上游标签＋票号」引用，本单不解释、不重定义档名。 */
 internal data class BodyShapeRef(val ticket: String, val tierLabel: String, val basis: String) {
@@ -249,8 +251,9 @@ internal sealed interface GroinVerdict {
 }
 
 /**
- * 875 的输入证据包。所有字段默认 Absent＋pending，调用方不填就得不到档位，
- * 只能拿到 [GroinVerdict.Absent]——这是「上游缺位就 NONE/absent＋pending」的结构性保证。
+ * 875 的输入证据包。所有字段默认 Absent＋pending（绝不补默认档）。
+ * 判档关键变量（pose、每档覆盖、state、thermal、推导姿态所需的 content/slack）缺位 → [GroinVerdict.Absent]；
+ * 其余非关键变量缺位仍可能出 Graded，但引用只算真正参与的 Known 变量、并如实给提示。
  */
 internal data class GroinEvidence(
     // A 本体侧（814/810/804/831/730/731）

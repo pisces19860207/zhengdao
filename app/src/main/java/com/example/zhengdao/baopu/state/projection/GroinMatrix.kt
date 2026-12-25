@@ -45,12 +45,23 @@ internal enum class MatrixVariable(
 /** 矩阵单格状态。 */
 internal enum class MatrixCellState { KNOWN, NONE, ABSENT }
 
+/** C⑬ 一格聚合四项字段：每项各自保留 Known／None／Absent 与真实 pending。 */
+internal data class MatrixPart(
+    val fieldKey: String,
+    val state: MatrixCellState,
+    val value: String,
+    val basis: String,
+    val pending: String? = null,
+)
+
 internal data class MatrixCell(
     val variable: MatrixVariable,
     val state: MatrixCellState,
     val value: String,
     val basis: String,
     val pending: String? = null,
+    /** 聚合格（现为 STATE_BUILD）逐子项状态；单值格为空。 */
+    val parts: List<MatrixPart> = emptyList(),
 )
 
 /** 十四变量四侧矩阵读数。 */
@@ -66,7 +77,12 @@ internal data class GroinMatrix(val cells: List<MatrixCell>) {
 
     fun absentCells(): List<MatrixCell> = cells.filter { it.state == MatrixCellState.ABSENT }
 
-    fun pendingTickets(): Set<String> = absentCells().mapNotNull { it.pending }.toSet()
+    /** 票据只来自真实 Absent（含聚合格中逐项 Absent）；None 不出票据，也不替它造票。 */
+    fun pendingTickets(): Set<String> = cells.flatMap { cell ->
+        listOfNotNull(cell.pending) + cell.parts.mapNotNull { it.pending }
+    }.toSet()
+
+    fun partsOf(v: MatrixVariable): List<MatrixPart> = cellOf(v).parts
 }
 
 /** 矩阵目录自检：十四变量、四侧、字段键唯一、票号非空。 */
@@ -110,19 +126,37 @@ internal object GroinMatrixReader {
         is GroinField.Absent -> MatrixCell(v, MatrixCellState.ABSENT, "absent", f.why, f.pending)
     }
 
-    /** C⑬ 体型·毛发·年龄：三项至少一个有据即本格 KNOWN，全缺才 Absent。 */
+    /**
+     * C⑬ 体型·毛发·年龄：四项聚合，但逐项状态必须原样保留——
+     * 全 None 就是 NONE（不造 pending:815），部分 Known 不抹掉其余 None/Absent 的票据。
+     */
     private fun buildCell(e: GroinEvidence): MatrixCell {
         val v = MatrixVariable.STATE_BUILD
-        val parts = ArrayList<String>()
-        if (e.bodyFat is GroinField.Known) parts += "体脂${e.bodyFat.value.label}"
-        if (e.fatDirection is GroinField.Known) parts += "方向${e.fatDirection.value.label}"
-        if (e.groinHair is GroinField.Known) parts += "毛发${e.groinHair.value.label}"
-        if (e.groinAge is GroinField.Known) parts += "年龄${e.groinAge.value.label}"
-        return if (parts.isEmpty()) {
-            val a = e.bodyFat as? GroinField.Absent
-            MatrixCell(v, MatrixCellState.ABSENT, "absent", a?.why ?: "体型·毛发·年龄未给", a?.pending ?: "pending:815")
-        } else {
-            MatrixCell(v, MatrixCellState.KNOWN, parts.joinToString("·"), "815/807 体型与毛发侧")
+        val parts = listOf(
+            part("bodyFat", e.bodyFat),
+            part("fatDirection", e.fatDirection),
+            part("groinHair", e.groinHair),
+            part("groinAge", e.groinAge),
+        )
+        val known = parts.filter { it.state == MatrixCellState.KNOWN }
+        val state = when {
+            known.isNotEmpty() -> MatrixCellState.KNOWN
+            parts.any { it.state == MatrixCellState.ABSENT } -> MatrixCellState.ABSENT
+            else -> MatrixCellState.NONE
         }
+        val value = when (state) {
+            MatrixCellState.KNOWN -> known.joinToString("·") { it.value }
+            MatrixCellState.ABSENT -> "absent"
+            MatrixCellState.NONE -> "NONE"
+        }
+        val basis = parts.joinToString("；") { "${it.fieldKey}:${it.basis}" }
+        val pending = if (state == MatrixCellState.ABSENT) parts.firstNotNullOfOrNull { it.pending } else null
+        return MatrixCell(v, state, value, basis, pending, parts)
+    }
+
+    private fun <T> part(fieldKey: String, f: GroinField<T>): MatrixPart = when (f) {
+        is GroinField.Known -> MatrixPart(fieldKey, MatrixCellState.KNOWN, f.value.toString(), f.basis)
+        is GroinField.None -> MatrixPart(fieldKey, MatrixCellState.NONE, "NONE", f.note)
+        is GroinField.Absent -> MatrixPart(fieldKey, MatrixCellState.ABSENT, "absent", f.why, f.pending)
     }
 }
