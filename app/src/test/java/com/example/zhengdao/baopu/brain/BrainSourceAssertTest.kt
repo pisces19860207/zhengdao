@@ -319,8 +319,10 @@ class BrainSourceAssertTest {
     @Test
     fun `构建脚本没有引入任何SNN框架`() {
         val gradle = find("app/build.gradle.kts").readText().lowercase()
+        // 693：sherpa-onnx 是内置离线 ASR 的运行时，不是 brain 的 SNN 依赖；只排除它自己的两行。
+        val gradleWithoutAsr = gradle.lines().filterNot { "sherpa-onnx" in it }.joinToString("\n")
         for (token in listOf("torch", "onnx", "djl", "nd4j", "brian", "snn")) {
-            assertFalse("构建脚本不许出现 $token", token in gradle)
+            assertFalse("构建脚本不许出现 $token", token in gradleWithoutAsr)
         }
     }
 
