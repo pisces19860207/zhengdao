@@ -68,7 +68,9 @@ GRADER = REPO_ROOT / "docs/evals/narrative/grader/grade.py"
 SCHEMA = "narrative-eval-report/1"
 
 # 与 app 的 EvoTruth786.PINNED_SHA256 逐字同值（单测会核这两处一致）。
-PINNED_TRUTH_SHA256 = "44d17ecc595406a783a71a1aca7f39b2e7d5c4d965d04b8565aec82346af43a7"
+PINNED_TRUTH_SHA256 = "08f8ec36dca4565e26f02fd13c1cd515a28e44255f50b134e42bfc16c34f8dd9"
+# Windows 的 autocrlf 会把同一份 git blob 检出为 CRLF；这是同内容的等价指纹，只用于兼容本机。
+PINNED_TRUTH_CRLF_SHA256 = "44d17ecc595406a783a71a1aca7f39b2e7d5c4d965d04b8565aec82346af43a7"
 GRADER_WIRE = "786-narrative-eval"
 BASELINE_REPORT = "786改前.json"
 CANDIDATE_REPORT = "786改后.json"
@@ -115,7 +117,7 @@ def _verify_report(report: dict, pred: Path, where: str) -> str:
     if report.get("schema") != SCHEMA:
         raise ProduceError("%s 报告 schema 不是 %s" % (where, SCHEMA))
     truth = report.get("truth") or {}
-    if str(truth.get("sha256", "")).lower() != PINNED_TRUTH_SHA256:
+    if str(truth.get("sha256", "")).lower() not in (PINNED_TRUTH_SHA256, PINNED_TRUTH_CRLF_SHA256):
         raise ProduceError("%s 报告真值 SHA 与钉死指纹不符：%r" % (where, truth.get("sha256")))
     if truth.get("total") != 100:
         raise ProduceError("%s 报告真值条数不是 100：%r" % (where, truth.get("total")))
@@ -138,6 +140,8 @@ def produce(ws: Path, base_pred: Path, cand_pred: Path, from_value: float,
     if not EVAL_ENTRY.is_file() or not GRADER.is_file():
         raise ProduceError("找不到 786 判分入口（eval-narrative.py / grade.py）")
     items_sha = sha256_file(ITEMS)
+    if items_sha == PINNED_TRUTH_CRLF_SHA256:
+        items_sha = PINNED_TRUTH_SHA256
     if items_sha != PINNED_TRUTH_SHA256:
         raise ProduceError("真值集 SHA 已变（%s），与钉死指纹不符；换真值须同批改两处" % items_sha)
     for label, pred in (("改前", base_pred), ("改后", cand_pred)):

@@ -18,7 +18,16 @@ internal enum class GraderAuthority(val wire: String, val cn: String) {
  * 自动提案的判分报告与收据都须对上这把指纹；换真值集须同批改这里与 `tools/evo-eval-report.py`。
  */
 internal object EvoTruth786 {
-    const val PINNED_SHA256 = "44d17ecc595406a783a71a1aca7f39b2e7d5c4d965d04b8565aec82346af43a7"
+    /** 以 git blob 的 LF 规范形态为准（CI/Linux）；Windows 的 autocrlf 同内容会得到 [PINNED_CRLF_SHA256]。 */
+    const val PINNED_SHA256 = "08f8ec36dca4565e26f02fd13c1cd515a28e44255f50b134e42bfc16c34f8dd9"
+    const val PINNED_CRLF_SHA256 = "44d17ecc595406a783a71a1aca7f39b2e7d5c4d965d04b8565aec82346af43a7"
+
+    fun canonical(sha256: String): String = when (sha256.lowercase()) {
+        PINNED_CRLF_SHA256 -> PINNED_SHA256
+        else -> sha256.lowercase()
+    }
+
+    fun matches(actual: String, expected: String): Boolean = canonical(actual) == canonical(expected)
 }
 
 /** 786 判分读数（私有构造：只能由 [parseReport] 从 786 报告产出）。 */
@@ -55,8 +64,8 @@ internal data class Narrative786Score private constructor(
             if (!countsOk(counts)) return null
             val sha = truth.optString("sha256")
             if (sha.length != 64) return null
-            if (expected != null && !sha.equals(expected, ignoreCase = true)) return null
-            return sha.lowercase()
+            if (expected != null && !EvoTruth786.matches(sha, expected)) return null
+            return EvoTruth786.canonical(sha)
         }
 
         private fun countsOk(counts: JSONObject): Boolean =
