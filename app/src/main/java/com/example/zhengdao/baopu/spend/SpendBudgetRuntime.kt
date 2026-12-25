@@ -17,7 +17,7 @@ import kotlinx.coroutines.flow.StateFlow
 
 internal object SpendBudgetRuntime {
 
-    data class Installed(
+    data class SpendRuntimeState(
         val store: SpendBudgetStore,
         val weights: SpendWeights,
         val now: () -> Long,
@@ -25,7 +25,7 @@ internal object SpendBudgetRuntime {
     )
 
     @Volatile
-    private var installed: Installed? = null
+    private var installed: SpendRuntimeState? = null
 
     /** 最近一张「预算已用尽」卡（UI 监听它出卡；不自动消失，等用户关或下一次出卡覆盖）。 */
     private val exhaustedCard = MutableStateFlow<SpendExhaustedCard?>(null)
@@ -37,7 +37,7 @@ internal object SpendBudgetRuntime {
         now: () -> Long = { RealClock.nowMillis() },
         zone: ZoneId = ZoneId.systemDefault(),
     ) {
-        installed = Installed(store, weights, now, zone)
+        installed = SpendRuntimeState(store, weights, now, zone)
     }
 
     /** 单测隔离用：拔掉接线并清掉卡（拔掉后三处外发闸回到「不拦」的老行为）。 */
