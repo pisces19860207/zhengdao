@@ -140,7 +140,7 @@ class PhotoRequestPolicySourceGateTest {
     @Test
     fun `S5_点值估算误差源与精度承诺三条判据都在源码里`() {
         val code = codeOnly(raw)
-        assertUniqueAnchor("if (inference.precisionPromised) add(InferenceViolation.PRECISION_PROMISE)")
+        assertUniqueAnchor("if (inference.precisionPromised || claimsPrecision(inference.text)) {")
         assertUniqueAnchor(
             "if (inference.kind == InferenceKind.POINT && !inference.estimated) {",
         )

@@ -181,6 +181,14 @@ class PhotoRequestPolicyTest {
         assertEquals(listOf(InferenceViolation.PRECISION_PROMISE), PhotoRequestPolicy.verify(promise))
         assertNull(PhotoRequestPolicy.format(promise))
 
+        // 自报 flag 仍为默认 false，正文已写「±1 cm」：必须同样拦下，不能只信 flag。
+        val hiddenPromise = promise.copy(precisionPromised = false)
+        assertEquals(
+            listOf(InferenceViolation.PRECISION_PROMISE),
+            PhotoRequestPolicy.verify(hiddenPromise),
+        )
+        assertNull(PhotoRequestPolicy.format(hiddenPromise))
+
         val rangeNoSource = Inference(InferenceKind.RANGE, "40–44 cm")
         assertEquals(listOf(InferenceViolation.MISSING_ERROR_SOURCE), PhotoRequestPolicy.verify(rangeNoSource))
         assertNull(PhotoRequestPolicy.format(rangeNoSource))

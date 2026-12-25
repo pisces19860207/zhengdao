@@ -100,6 +100,21 @@ internal object PhotoRequestPolicy {
     /** 点值必须带的「估算」标记。 */
     const val ESTIMATE_MARK: String = "估算"
 
+    /**
+     * 正文里的精度承诺（如「±1 cm」「误差不超过 1 cm」「精度到毫米」）。
+     * 不能只信 [Inference.precisionPromised] 自报——模型可能把承诺写进 text 而标志仍是默认 false。
+     */
+    private val PRECISION_CLAIMS: List<Regex> = listOf(
+        Regex("±"),
+        Regex("正负\\s*\\d"),
+        Regex("(误差|精度|公差).{0,4}(不超过|不大于|小于|≤|<)\\s*\\d"),
+        Regex("(精确|精准)(到|至)\\s*\\d"),
+        Regex("(承诺|保证).{0,6}(精度|精确|准确)"),
+    )
+
+    private fun claimsPrecision(text: String): Boolean =
+        PRECISION_CLAIMS.any { it.containsMatchIn(text) }
+
     /** 未声明时的提示：条件未满足，不算拒绝。 */
     const val CONDITION_NOT_MET_HINT: String =
         "条件未满足：请先勾选「这是我本人」或「已获被摄者同意」（不算拒绝）"
@@ -163,7 +178,9 @@ internal object PhotoRequestPolicy {
 
     /** 输出口径校验：点值必须标估算＋误差来源，区间须误差来源，任何形态不得承诺精度。 */
     fun verify(inference: Inference): List<InferenceViolation> = buildList {
-        if (inference.precisionPromised) add(InferenceViolation.PRECISION_PROMISE)
+        if (inference.precisionPromised || claimsPrecision(inference.text)) {
+            add(InferenceViolation.PRECISION_PROMISE)
+        }
         if (inference.kind == InferenceKind.POINT && !inference.estimated) {
             add(InferenceViolation.POINT_NOT_MARKED_ESTIMATE)
         }
