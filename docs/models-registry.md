@@ -59,6 +59,8 @@
 
 | id | 名称 | 来源URL | license | 可商用? | 可再分发? | 体积 | sha256 | 云/端 | 状态 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `asr/model.int8.onnx.gz.bin` | Sherpa-ONNX 流式 Zipformer 中文 int8 声学模型 | https://huggingface.co/csukuangfj/sherpa-onnx-streaming-zipformer-small-ctc-zh-int8-2025-04-01 | Apache-2.0 | 是 | 是 | 19.07 MiB | a5cb2e7f6f077ff9633e8b6125cb8316d2b044dcd609fd88017107992df719af | 端 | 内置 |
+| `asr/bbpe.model` | Sherpa-ONNX Zipformer 中文 BPE 词表模型 | https://huggingface.co/csukuangfj/sherpa-onnx-streaming-zipformer-small-ctc-zh-int8-2025-04-01 | Apache-2.0 | 是 | 是 | 249.2 KiB | 503204e0690eff065e30d0e01898c9ab06d0e6dc376a741eb6846198f95b2f82 | 端 | 内置 |
 
 **当前是零行，这是真话，不是漏填**：本仓此刻没有任何模型权重文件随包，也没有
 任何按需下载的模型（`app/src/main/assets/models/` 下只有一个第一方的显示名映射

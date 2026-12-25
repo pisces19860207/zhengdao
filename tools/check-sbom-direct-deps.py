@@ -242,6 +242,11 @@ def check_module(build_file: Path, sections: dict[str, set[str]], catalog: dict,
         if expr.strip().startswith("project("):
             skipped.append("%s（模块内项目依赖，走 352④ first-party 专闸）" % expr)
             continue
+        # 693：sherpa-onnx 是随包本地 AAR，没有 Maven 坐标，不参与 SBOM 坐标匹配；
+        # 它的许可/资产由 check-license-policy 与 check-model-registry 两闸另管。
+        if expr.strip().startswith("files("):
+            skipped.append("%s（本地随包 AAR，文件依赖不走 Maven 坐标）" % expr)
+            continue
         section = CONFIG_TO_SECTION.get(config)
         if section is None:
             skipped.append("configuration=%s 未映射到 SBOM 分节：%s" % (config, expr))

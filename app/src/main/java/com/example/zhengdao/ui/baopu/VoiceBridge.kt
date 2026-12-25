@@ -217,17 +217,7 @@ internal fun rememberVoiceBridge(
     // 693：首启把随包模型解压到私有目录并做 sha256 校验；状态是界面「本地识别不可用」的唯一来源。
     var localState by remember { mutableStateOf(engine.ensureLocalModel()) }
     LaunchedEffect(Unit) { localState = engine.ensureLocalModel() }
-    val localEngine = remember(localState) {
-        if (AsrModelCatalog.installed(localState)) {
-            LocalSpeechEngine(
-                ctx = ctx.applicationContext,
-                paths = engine.localPaths(),
-                granted = { engine.granted() },
-            )
-        } else {
-            null
-        }
-    }
+    val localEngine = rememberLocalAsr(ctx, engine, localState)
     val ports = remember(engine, localEngine) {
         SpeechPortSelector(
             systemPort = engine,
@@ -386,6 +376,24 @@ internal fun rememberVoiceBridge(
         },
         noteUserEdit = { controller.noteUserEdit(it) },
     )
+}
+
+/** 693：模型没装好时返回 null；独立成函数，避免 rememberVoiceBridge 的圈复杂度到硬墙上限。 */
+@Composable
+private fun rememberLocalAsr(
+    ctx: Context,
+    engine: AndroidSpeechEngine,
+    localState: AsrModelState,
+): LocalSpeechEngine? = remember(localState) {
+    if (AsrModelCatalog.installed(localState)) {
+        LocalSpeechEngine(
+            ctx = ctx.applicationContext,
+            paths = engine.localPaths(),
+            granted = { engine.granted() },
+        )
+    } else {
+        null
+    }
 }
 
 /** 录音提示（太短/已取消/中断）不常驻：到点自动撤，不让旧提示盖住新状态。 */
