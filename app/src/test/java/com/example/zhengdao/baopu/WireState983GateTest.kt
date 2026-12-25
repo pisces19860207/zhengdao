@@ -69,7 +69,9 @@ private val facilityFiles = mapOf(
         // （六例行为对比＋12 常量实算见 ClockDomainInjectTest／check-clock-domain-1032.py）。
         // 指纹按本文件 hashFiles 同算法独立复算；名单未扩、其它 5 处钉值一字未动。
         "wet" to "2f472fa9dd604d3c85fcf01d26b06f4c98ba19a939cbc550cbd90d231a2a11a0",
-        "thermo" to "9e17bb2e1c52ea90c7ee7224c2f3bc7733afda9291d9e24c4b84a6a9e3f5cf89",
+        // 913 重钉：Thermo.kt 文件头加五条“不声称什么”声明（仅注释、零代码行改动）；
+        // 新增 P0 契约 7 文件按 1020 逐条登记于 facilityAdditions["thermo"]，不进本指纹名单。
+        "thermo" to "de8f4da70159d6d23e6ef413640b00beb3bf0667738a742e8d1fcc399091a3db",
         "smell" to "ec76786d65fae39971c277737cac7ce506d203cfc7de2515c66cdfb9151704d7",
         "view" to "b742f2a033582cba76a0d5fa7579fa45bfee00ed79ac5b89fb88a2552364bc8e",
         // 1429 重钉：frame/FrameCatalog.kt、FrameChecks.kt 的计数锁 14→15（加 775 正式子区 code scrotum）；
@@ -121,6 +123,15 @@ private val facilityFiles = mapOf(
             FacilityAddition("SkeletonChecks.kt", "900", "骨架三层判据"),
             FacilityAddition("SkeletonGrades.kt", "900", "骨架三层档位"),
             FacilityAddition("SkeletonGuard.kt", "900", "骨架三层自有闸"),
+        ),
+        "thermo" to listOf(
+            FacilityAddition("ThermoBoundary.kt", "913", "912 可解释边界：五条不声称声明／拍参照／数值禁用／量级守卫"),
+            FacilityAddition("ThermoContracts.kt", "913", "P0 输入契约：EnvironmentSnapshot 七项三态＋ExposureContext"),
+            FacilityAddition("ThermoLegacySwitch.kt", "913", "P0 旧版开关：默认旧行为，新契约并行"),
+            FacilityAddition("ThermoMechanismState.kt", "913", "P0 内层状态：Fixed100 定点 0–100＋MechanismState"),
+            FacilityAddition("ThermoModelConfig.kt", "913", "P0 参数唯一真源：时间步/边界/权重集中，○ 工程参数"),
+            FacilityAddition("ThermoP0.kt", "913", "P0 包装门面：新契约快照与渲染，不改七机制"),
+            FacilityAddition("ThermoStateContracts.kt", "913", "P0 外层契约：StateDelta／ExposureResult／StateSnapshot 只含档位"),
         ),
     )
 
