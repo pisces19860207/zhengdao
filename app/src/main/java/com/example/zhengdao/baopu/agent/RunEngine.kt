@@ -3117,7 +3117,7 @@ internal class RunEngine(
             if (times >= RunRules.REPEAT_CALL_LIMIT) {
                 // 710：第三次同参调用在预检就被停轮（不会进入 handleToolResult），在此喂一次观察器，
                 // 让「同参连续重试」在黑名单里真的可见；只记 warn，是否停轮仍由既有熔断决定。
-                noteConductAttempt(step, call, com.example.zhengdao.baopu.conduct.ConductOutcome.REJECTED)
+                noteConductAttempt(stepCount, call, com.example.zhengdao.baopu.conduct.ConductOutcome.REJECTED)
                 val msg = RunRules.repeatCallNotice(
                                     times,
                                     call.name,

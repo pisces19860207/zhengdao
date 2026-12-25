@@ -14,6 +14,7 @@ package com.example.zhengdao.baopu.conduct
 import com.example.zhengdao.baopu.BaopuPreset
 import com.example.zhengdao.baopu.ContextAssembler
 import com.example.zhengdao.baopu.PersonaRules
+import com.example.zhengdao.baopu.SegmentKind
 import com.example.zhengdao.baopu.TokenEstimator
 import com.example.zhengdao.baopu.agent.ClaimVerdict
 import org.junit.Assert.assertEquals
@@ -191,7 +192,7 @@ class ConductSixTest {
                 "PERSONA_A", "PERSONA_B", "PERSONA_C", "HARD_FACTS", "PROJECT_MEMORY",
                 "MEMORY", "EPISODE", "COMPRESSION", "HISTORY", "CURRENT",
             ),
-            ContextAssembler.SegmentKind.values().map { it.name },
+        SegmentKind.values().map { it.name },
         )
         // 不超既有预算：A 内核仍不超过 8000 token，且注入仍只有一层 PERSONA_A
         val tokens = TokenEstimator.estimate(persona)
