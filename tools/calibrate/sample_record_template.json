@@ -1,0 +1,47 @@
+{
+  "sample_id": "S-0000",
+  "timestamp": "2026-12-25T00:00:00+08:00",
+  "protocol": "893/v1",
+  "declaration": "SELF",
+  "refusal_categories": [],
+  "allowed_use": "TIER_EXTRACT",
+  "inference_kind": "TIER",
+  "error_sources": ["LENS_DISTORTION", "SHOOT_DISTANCE", "SHOOT_ANGLE", "OCCLUSION", "NO_REFERENCE_SCALE"],
+  "original_image_stored": false,
+  "tiers": {
+    "skeleton_tier": null,
+    "body_fat_tier": null,
+    "muscle_tier": null,
+    "low_fat_high_muscle_rarity": null,
+    "shoulder_width_band": null,
+    "shoulder_width_interval_cm": null,
+    "corona_sulcus": null,
+    "foreskin_coverage": null,
+    "pubic_hair_shape": null,
+    "pubic_hair_grade": null
+  },
+  "self_rating": {
+    "agree": false,
+    "overrides": {
+      "skeleton_tier": null,
+      "body_fat_tier": null,
+      "muscle_tier": null,
+      "low_fat_high_muscle_rarity": null,
+      "shoulder_width_band": null,
+      "shoulder_width_interval_cm": null,
+      "corona_sulcus": null,
+      "foreskin_coverage": null,
+      "pubic_hair_shape": null,
+      "pubic_hair_grade": null
+    }
+  },
+  "capture_meta": {
+    "lens": "",
+    "distance_band": "未知",
+    "angle": "未知",
+    "occlusion": "未知",
+    "reference_scale": "未知",
+    "lighting": "",
+    "session_id": ""
+  }
+}

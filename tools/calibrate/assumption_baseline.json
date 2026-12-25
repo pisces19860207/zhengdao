@@ -1,0 +1,209 @@
+{
+  "schema": "vision-calibration-baseline/v1",
+  "ticket": "893",
+  "asOf": "2026-12-25",
+  "baseCommit": "d6256f52f",
+  "purpose": "把 893 派工单点名的工程假设逐项落成可机读基线；本表是只读真相源，校准脚本绝不修改它，改默认/切点/定义须另立单。",
+  "boundary": {
+    "noImage": "不存原图、不存特征库、不缓存、不进 git；只存档位/区间＋用户自评＋时间戳＋样本编号",
+    "selfOnly": "样本只来自本人自拍且显式勾选『这是我本人』；他人照片不用于校准",
+    "noFace": "不做人脸比对、不生成人脸",
+    "noMedical": "不做医学判断、不做审美校准、不校准 660/815/805/807/814 的定义",
+    "noDefaultChange": "本轮不改任何默认值／切点／定义，只输出可执行提议"
+  },
+  "sampleSize": {
+    "minimumForConclusion": 30,
+    "insufficientLabel": "样本不足，结论仅参考"
+  },
+  "sources": {
+    "policy891": {
+      "note": "891 未合 main，只读 wt-891 里的 PhotoRequestPolicy；本树不依赖它进 main",
+      "ref": "wt-891/app/src/main/java/com/example/zhengdao/baopu/photo/PhotoRequestPolicy.kt"
+    }
+  },
+  "items": [
+    {
+      "key": "skeleton_tier",
+      "name": "骨架档",
+      "kind": "categorical",
+      "levels": ["窄", "中", "宽"],
+      "hypothesis": {
+        "default": "中",
+        "distribution": null,
+        "hypothesisText": "默认＝中；无人群分布假设（○ 工程假设）"
+      },
+      "caliber": "肩宽与骨盆宽的相对档，不是绝对尺寸",
+      "evidence": "○ 工程假设",
+      "source": [
+        "app/src/main/java/com/example/zhengdao/baopu/state/bodytype/BuildGrades.kt:27-37",
+        "app/src/main/java/com/example/zhengdao/baopu/state/bodytype/BuildCatalog.kt:82",
+        "docs/批次报告/815-体型分布-交付-2026-11-24.md:3,40"
+      ],
+      "suggestionTargets": ["815 BuildProfile.DEFAULT 的骨架默认档", "窄/中/宽切点（另立单）"]
+    },
+    {
+      "key": "body_fat_tier",
+      "name": "体脂档",
+      "kind": "categorical",
+      "levels": ["低", "中", "高", "很高"],
+      "hypothesis": {
+        "default": "中",
+        "distribution": null,
+        "hypothesisText": "默认＝中；无人群分布假设（○ 工程假设）"
+      },
+      "caliber": "只给档不给体脂率；低＝腹肌难显，很高＝明显堆积",
+      "evidence": "○ 工程假设",
+      "source": [
+        "app/src/main/java/com/example/zhengdao/baopu/state/bodytype/BuildGrades.kt:39-55",
+        "app/src/main/java/com/example/zhengdao/baopu/state/bodytype/BuildCatalog.kt:82",
+        "docs/批次报告/815-体型分布-交付-2026-11-24.md:3,40"
+      ],
+      "suggestionTargets": ["815 BuildProfile.DEFAULT 的体脂默认档", "低/中/高/很高切点（另立单）"]
+    },
+    {
+      "key": "muscle_tier",
+      "name": "肌量档",
+      "kind": "categorical",
+      "levels": ["少", "中", "多"],
+      "hypothesis": {
+        "default": "中",
+        "distribution": null,
+        "hypothesisText": "默认＝中；无人群分布假设（○ 工程假设）"
+      },
+      "caliber": "只看现状，与是否练过无关",
+      "evidence": "○ 工程假设",
+      "source": [
+        "app/src/main/java/com/example/zhengdao/baopu/state/bodytype/BuildGrades.kt:57-67",
+        "app/src/main/java/com/example/zhengdao/baopu/state/bodytype/BuildCatalog.kt:82",
+        "docs/批次报告/815-体型分布-交付-2026-11-24.md:3,40"
+      ],
+      "suggestionTargets": ["815 BuildProfile.DEFAULT 的肌量默认档", "少/中/多切点（另立单）"]
+    },
+    {
+      "key": "low_fat_high_muscle_rarity",
+      "name": "三轴少见组合：低脂高肌（体脂低＋肌量多）",
+      "kind": "rarity_flag",
+      "levels": ["少见", "一般", "常见"],
+      "hypothesis": {
+        "default": "少见",
+        "distribution": null,
+        "hypothesisText": "低脂高肌必标『少见』，无依据当场判红（○ 工程假设；无量化人群概率，故不设假设分布）"
+      },
+      "caliber": "按 815 BuildCatalog.commonnessOf 三档常见度对账；不是身材评价",
+      "evidence": "○ 工程假设",
+      "source": [
+        "app/src/main/java/com/example/zhengdao/baopu/state/bodytype/BuildCatalog.kt:24-25,52-71,127-129",
+        "app/src/main/java/com/example/zhengdao/baopu/state/bodytype/BuildGrades.kt:93-101",
+        "docs/批次报告/815-体型分布-交付-2026-11-24.md:16,51,68,72"
+      ],
+      "rarityClaim": "少见",
+      "suggestionTargets": ["815 BuildCatalog.commonnessOf 的低脂高肌少见标注（降级须另立单）", "815 BuildChecks.defaultBias 的无依据判红分支（另立单）"]
+    },
+    {
+      "key": "shoulder_width_band",
+      "name": "肩宽档（肩峰宽／身高）",
+      "kind": "categorical",
+      "levels": ["窄", "中", "宽"],
+      "hypothesis": {
+        "default": "中",
+        "distribution": null,
+        "hypothesisText": "窄＜0.220／中 0.220–0.235／宽＞0.235；默认中（肩峰宽 biacromial，≠ 衣服肩宽 bideltoid）"
+      },
+      "caliber": "肩峰宽／身高；衣服肩宽约大 2–3 cm，两者不许混用",
+      "evidence": "consensus（比例区间）＋ ○ 工程假设（分档与默认）",
+      "source": [
+        "docs/facts/body-proportions.json:9-20",
+        "docs/专题/解剖基准参考.md:62",
+        "_zd-private/docs/派工单-2026-11-16-第六百六十批-人体模型.md:163"
+      ],
+      "suggestionTargets": ["995 ShoulderBand 的 0.220／0.235 切点（另立单）", "660 肩宽默认档（另立单）"]
+    },
+    {
+      "key": "shoulder_width_interval_cm",
+      "name": "肩宽估算区间（cm）",
+      "kind": "interval",
+      "hypothesis": {
+        "low": 40.0,
+        "high": 44.0,
+        "unit": "cm",
+        "hypothesisText": "示例估算区间『肩宽约 40–44 cm』，须写估算＋误差来源；无真实样本校准"
+      },
+      "caliber": "尺寸推断只给区间/档，不给点值、不给精度承诺；口径须声明肩峰宽或衣服肩宽",
+      "evidence": "○ 工程假设（派工单示例区间）",
+      "source": [
+        "_zd-private/docs/派工单-第八百九十一批-照片请求处置.md:74-78",
+        "_zd-private/docs/裁定记录-2026-11.md:13577"
+      ],
+      "suggestionTargets": ["891 示例区间 40–44 cm 的上下界（另立单）", "区间呈现须附误差来源的口径（不改）"]
+    },
+    {
+      "key": "corona_sulcus",
+      "name": "冠沟明显度",
+      "kind": "categorical",
+      "levels": ["冠沟明显", "冠沟适中", "冠沟平缓"],
+      "hypothesis": {
+        "default": "冠沟明显",
+        "distribution": {"冠沟明显": 42.0, "冠沟适中": 33.0, "冠沟平缓": 25.0},
+        "hypothesisText": "按正文流行病学描述归纳的人群相对概率：42／33／25"
+      },
+      "caliber": "只作档位分布对账，不作审美或医学判断",
+      "evidence": "○ 归纳假设（按正文描述取量级方向，非实测）",
+      "source": [
+        "docs/facts/variants.json:8-9,36-45"
+      ],
+      "suggestionTargets": ["docs/facts/variants.json corona_sulcus 三档 probability（另立单）"]
+    },
+    {
+      "key": "foreskin_coverage",
+      "name": "包皮覆盖位",
+      "kind": "categorical",
+      "levels": ["未切-完全覆盖", "未切-部分覆盖", "已环切", "包茎"],
+      "hypothesis": {
+        "default": "未切-完全覆盖",
+        "distribution": {"未切-完全覆盖": 40.0, "未切-部分覆盖": 24.0, "已环切": 27.0, "包茎": 9.0},
+        "hypothesisText": "按正文国别环切率等归纳的人群相对概率：40／24／27／9"
+      },
+      "caliber": "只作档位分布对账；包茎档不作医学诊断、不给治疗建议",
+      "evidence": "○ 归纳假设（按正文描述取量级方向，非实测）",
+      "source": [
+        "docs/facts/variants.json:8-9,47-57"
+      ],
+      "suggestionTargets": ["docs/facts/variants.json foreskin_coverage 四档 probability（另立单）"]
+    },
+    {
+      "key": "pubic_hair_shape",
+      "name": "阴毛形状",
+      "kind": "categorical",
+      "levels": ["三角", "菱形", "稀密不均", "边缘修整"],
+      "hypothesis": {
+        "default": null,
+        "distribution": null,
+        "hypothesisText": "个体差异极大（三角／菱形／稀密／边缘修整与否）；无默认档、无分布假设"
+      },
+      "caliber": "只记录形状档与自评；不做审美评价、不做医学判断",
+      "evidence": "定性共识（个体差异极大），无量化分布",
+      "source": [
+        "docs/facts/anatomy-zones.json:251",
+        "docs/facts/anatomy-zones.md:90"
+      ],
+      "suggestionTargets": ["阴毛形状是否建立默认档或分布表（另立单；当前刻意不设默认）"]
+    },
+    {
+      "key": "pubic_hair_grade",
+      "name": "体毛档（阴毛浓密度）",
+      "kind": "categorical",
+      "levels": ["0", "1", "2", "3", "4", "5"],
+      "hypothesis": {
+        "default": "2",
+        "distribution": null,
+        "hypothesisText": "体毛档 0 无→5 浓，默认 2；分布梯度耻骨最浓、柱身无毛（○ 工程假设）"
+      },
+      "caliber": "只给档不给密度数值；梯度为定性示意",
+      "evidence": "○ 工程假设",
+      "source": [
+        "docs/facts/body-proportions.json:432-450"
+      ],
+      "suggestionTargets": ["660 skin.hair_grade 默认 2（另立单）", "阴毛分布梯度因子（另立单）"]
+    }
+  ]
+}
