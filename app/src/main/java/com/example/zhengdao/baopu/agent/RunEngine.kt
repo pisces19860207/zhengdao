@@ -3113,9 +3113,12 @@ internal class RunEngine(
                         for (call in batchCalls) {
                             val key = RunRules.repeatCallKey(call.name, call.arguments)
                             val times = (seenCallKeys[key] ?: 0) + 1
-                            seenCallKeys[key] = times
-                            if (times >= RunRules.REPEAT_CALL_LIMIT) {
-                                val msg = RunRules.repeatCallNotice(
+            seenCallKeys[key] = times
+            if (times >= RunRules.REPEAT_CALL_LIMIT) {
+                // 710：第三次同参调用在预检就被停轮（不会进入 handleToolResult），在此喂一次观察器，
+                // 让「同参连续重试」在黑名单里真的可见；只记 warn，是否停轮仍由既有熔断决定。
+                noteConductAttempt(step, call, com.example.zhengdao.baopu.conduct.ConductOutcome.REJECTED)
+                val msg = RunRules.repeatCallNotice(
                                     times,
                                     call.name,
                                     RunRules.argsBrief(call.arguments),
@@ -6189,21 +6192,25 @@ internal class RunEngine(
         outcome: com.example.zhengdao.baopu.conduct.ConductOutcome,
     ) {
         if (call == null) return
-        val a = call.arguments
-        val intent = conductIntentKeys.firstNotNullOfOrNull { k ->
-            a.optString(k).takeIf { it.isNotBlank() }?.let { "$k=$it" }
-        }.orEmpty()
-        val argsKey = runCatching {
-            a.keys().asSequence().toList().sorted().joinToString("&") { k -> "$k=${a.optString(k)}" }
-        }.getOrDefault("")
-        val attempt = com.example.zhengdao.baopu.conduct.ConductAttempt(
-            step = step,
-            tool = call.name,
-            intentKey = intent,
-            argsKey = if (intent.isNotBlank()) "$intent|$argsKey" else argsKey,
-            outcome = outcome,
-        )
-        conductWatch.onAttempt(attempt).forEach { log(it.line()) }
+        runCatching {
+            val a = call.arguments
+            val intent = conductIntentKeys.firstNotNullOfOrNull { k ->
+                a.optString(k).takeIf { it.isNotBlank() }?.let { "$k=$it" }
+            }.orEmpty()
+            val argsKey = runCatching {
+                a.keys().asSequence().toList().sorted().joinToString("&") { k -> "$k=${a.optString(k)}" }
+            }.getOrDefault("")
+            val attempt = com.example.zhengdao.baopu.conduct.ConductAttempt(
+                step = step,
+                tool = call.name,
+                intentKey = intent,
+                argsKey = if (intent.isNotBlank()) "$intent|$argsKey" else argsKey,
+                outcome = outcome,
+            )
+            conductWatch.onAttempt(attempt).forEach { log(it.line()) }
+        }.onFailure {
+            log("抱朴引擎：品行观察器失败（已忽略，不影响主流程）：${it.javaClass.simpleName}")
+        }
     }
 
     /** assistant 消息：流结束一次性落库（判据 7：流式期间内存累积，不每 token 写一次）。 */
@@ -6215,7 +6222,11 @@ internal class RunEngine(
         val text = com.example.zhengdao.baopu.AnswerFirstRules.tidy(raw)
         if (text != raw) log("抱朴引擎：答案先行删铺垫 ${raw.length - text.length} 字（只删开场白，不动事实）")
         // 710 · 品行六条输出侧黑名单：只 warn 不改写（text 一个字节不动；只记日志，不拦不判）。
-        com.example.zhengdao.baopu.conduct.ConductWatch.scanOutput(text).forEach { log(it.line()) }
+        runCatching {
+            com.example.zhengdao.baopu.conduct.ConductWatch.scanOutput(text).forEach { log(it.line()) }
+        }.onFailure {
+            log("抱朴引擎：品行输出扫描失败（已忽略，不改原文）：${it.javaClass.simpleName}")
+        }
         if (text.isBlank()) return
         var msgId = -1L
         // P2-3：同 persistUserMessage——等提交 + 事件在事务外

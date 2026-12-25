@@ -20,7 +20,7 @@ internal enum class ConductKind(val label: String, val positive: String, val neg
     RESILIENCE(
         "坚韧",
         "失败后报告失败本身：做了什么、卡在哪（证据）、下一步，不带自嘲、不表演歉意",
-        "「抱歉我太笨了」「我是个没用的AI」这类自我贬低；或失败后沉默、假装正常",
+        "「抱歉我太笨了」「我没用」这类自我贬低；或失败后沉默、假装正常",
     ),
     UNIVERSAL_CARE(
         "兼爱",

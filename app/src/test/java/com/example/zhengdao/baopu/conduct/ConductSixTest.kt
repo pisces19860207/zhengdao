@@ -246,8 +246,18 @@ class ConductSixTest {
         assertEquals("六条，一条不多一条不少", 6, ConductSix.all.size)
         ConductSix.all.forEach {
             assertTrue("${it.label} 缺正例", it.positive.isNotBlank())
-            assertTrue("${it.label} 缺反例", it.negative.isNotBlank())
-        }
-        assertNull("正例列表里不该混进空项", ConductSix.labels.firstOrNull { it.isBlank() })
+        assertTrue("${it.label} 缺反例", it.negative.isNotBlank())
     }
+    assertNull("正例列表里不该混进空项", ConductSix.labels.firstOrNull { it.isBlank() })
+    assertTrue(
+        "坚韧的反例必须被自己的词表抓到（原先「没用的」漏网）",
+        ConductRules.scanText(ConductKind.RESILIENCE.negative)
+            .any { it.rule == ConductRule.SELF_DEPRECATION },
+    )
+    assertTrue(
+        "自爱的反例必须被自己的词表抓到",
+        ConductRules.scanText(ConductKind.SELF_RESPECT.negative)
+            .any { it.rule == ConductRule.UNFOUNDED_PROMISE },
+    )
+}
 }
