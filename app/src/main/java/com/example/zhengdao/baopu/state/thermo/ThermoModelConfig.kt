@@ -9,6 +9,9 @@ internal object ThermoModelConfig {
     /** 模型版本：834 与快照记录可读，不随单次输入变化。 */
     const val MODEL_VERSION = "thermo-p0-2026-12-25"
 
+    /** P1 演化内核版本：只给新内核快照用；P0 旧契约版本号不动。 */
+    const val EVOLVE_MODEL_VERSION = "thermo-p1-2026-12-26"
+
     // ── 时间与推进（○ 工程参数，无量纲拍刻度；不给秒） ──────────────────
     /** 固定步长：1 拍（旧 [ThermoClock.DT]）。 */
     const val DELTA_TIME_TICKS = 1
@@ -67,6 +70,31 @@ internal object ThermoModelConfig {
     /** 索引/步号下界与首步：纯计数，不是时间。 */
     const val INDEX_MIN = 0
     const val STEP_INDEX_MIN = 1
+
+    // ── 914 P1 演化内核（○ 工程参数；Tick 刻度，不是秒） ──────────────────
+    /** 内层 0–100 定点：每 1 单位 100 个最小刻度（两位小数精度，仅内核内部）。 */
+    const val EVOLVE_FIXED_SCALE = 100
+
+    /** 内层 0–100 定点满量程（100 × 100 = 10000）。 */
+    const val EVOLVE_FIXED_MAX = FIXED_MAX * EVOLVE_FIXED_SCALE
+
+    /** 1 Tick 拆成 1000 毫 Tick（只做等长子步整除，不是秒）。 */
+    const val EVOLVE_TICK_SCALE = 1000
+
+    /** 最大子步 0.25 Tick = min(τ)=1 Tick 的 1/4（配置构造期复核）。 */
+    const val EVOLVE_MAX_SUBSTEP_MILLI_TICKS = 250
+
+    /** 骤变速率上限：每 Tick 单状态最多变化 20/100（配置上限）。 */
+    const val EVOLVE_MAX_STEP_CHANGE_UNITS = 20
+
+    /** 趋势稳定带：窗口净变化不足 1/100 记 stable（○ 工程假设）。 */
+    const val EVOLVE_TREND_STABLE_UNITS = 1
+
+    /** 退化/恢复基线：0 档（内层 0/100 定点）。 */
+    const val EVOLVE_BASELINE_UNITS = 0
+
+    /** 单步缺失输入导致的置信度下降档数（按缺失项个数，最多降到 UNKNOWN）。 */
+    const val EVOLVE_CONFIDENCE_DROP_PER_MISSING = 1
 
     /** 置信度分档阈值（○ 工程假设，按缺失项个数分档）。 */
     const val CONFIDENCE_MEDIUM_MAX_MISSING = 2

@@ -132,6 +132,9 @@ private val facilityFiles = mapOf(
             FacilityAddition("ThermoModelConfig.kt", "913", "P0 参数唯一真源：时间步/边界/权重集中，○ 工程参数"),
             FacilityAddition("ThermoP0.kt", "913", "P0 包装门面：新契约快照与渲染，不改七机制"),
             FacilityAddition("ThermoStateContracts.kt", "913", "P0 外层契约：StateDelta／ExposureResult／StateSnapshot 只含档位"),
+            FacilityAddition("ThermoEvolveModel.kt", "914", "P1 演化内核状态/配置/贡献/边界/trace（0–100 定点仅内层）"),
+            FacilityAddition("ThermoMechanism.kt", "914", "P1 机制接口与 fixture（默认只接 fixture，不接真实七机制）"),
+            FacilityAddition("ThermoEvolver.kt", "914", "P1 确定性演化内核：advance/recover/trend/replay/boundary/snapshot"),
         ),
     )
 
