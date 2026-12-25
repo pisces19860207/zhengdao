@@ -37,6 +37,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -584,9 +585,7 @@ private fun ProposalsTab(controller: BaopuChatController) {
     val spec = controller.pendingProposalSpec()
     val wsRoot = controller.workspaceRoot
     val evoStore = remember(wsRoot) { EvoApprovalStore(wsRoot) }
-    val evoUi by produceState(initialValue = evoStore.state.value, evoStore) {
-        evoStore.state.collect { value = it }
-    }
+    val evoUi by evoStore.state.collectAsState()
     // 1469 返修：每 2 秒重读待批账（首读也走 poll→IO）——后台 settle / 启动恢复的新单无需 tick 也看得到。
     LaunchedEffect(evoStore) { evoStore.poll() }
     DecisionTabBody(DecisionTab.PROPOSALS, empty = spec == null && evoUi.cards.isEmpty()) {
