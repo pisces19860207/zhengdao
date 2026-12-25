@@ -3113,12 +3113,12 @@ internal class RunEngine(
                         for (call in batchCalls) {
                             val key = RunRules.repeatCallKey(call.name, call.arguments)
                             val times = (seenCallKeys[key] ?: 0) + 1
-            seenCallKeys[key] = times
-            if (times >= RunRules.REPEAT_CALL_LIMIT) {
-                // 710：第三次同参调用在预检就被停轮（不会进入 handleToolResult），在此喂一次观察器，
-                // 让「同参连续重试」在黑名单里真的可见；只记 warn，是否停轮仍由既有熔断决定。
-                noteConductAttempt(stepCount, call, com.example.zhengdao.baopu.conduct.ConductOutcome.REJECTED)
-                val msg = RunRules.repeatCallNotice(
+                            seenCallKeys[key] = times
+                            if (times >= RunRules.REPEAT_CALL_LIMIT) {
+                                // 710：第三次同参调用在预检就被停轮（不会进入 handleToolResult），在此喂一次观察器，
+                                // 让「同参连续重试」在黑名单里真的可见；只记 warn，是否停轮仍由既有熔断决定。
+                                noteConductAttempt(stepCount, call, com.example.zhengdao.baopu.conduct.ConductOutcome.REJECTED)
+                                val msg = RunRules.repeatCallNotice(
                                     times,
                                     call.name,
                                     RunRules.argsBrief(call.arguments),
