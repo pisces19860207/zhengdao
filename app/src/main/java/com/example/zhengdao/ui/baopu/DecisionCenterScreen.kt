@@ -86,6 +86,7 @@ import com.example.zhengdao.baopu.inspect.PatrolScheduler
 import com.example.zhengdao.baopu.inspect.PatrolSources
 import com.example.zhengdao.core.RunLog
 import com.example.zhengdao.keepalive.CoroutineCrashHandler
+import com.example.zhengdao.baopu.loop.evo.EvoApprovalStore
 import com.example.zhengdao.ui.FilterChip2
 import com.example.zhengdao.ui.theme.zhengdaoErrorText
 import kotlinx.coroutines.Dispatchers
@@ -582,11 +583,13 @@ private fun InspirationCaptureDialog(controller: BaopuChatController, onDismiss:
 private fun ProposalsTab(controller: BaopuChatController) {
     val spec = controller.pendingProposalSpec()
     val wsRoot = controller.workspaceRoot
-    var tick by remember { mutableIntStateOf(0) }
-    val evoCards by produceState(initialValue = emptyList<com.example.zhengdao.baopu.loop.evo.EvoPendingCard>(), wsRoot, tick) {
-        value = withContext(Dispatchers.IO) { com.example.zhengdao.baopu.loop.evo.EvoApprovalUi.pending(wsRoot) }
+    val evoStore = remember(wsRoot) { EvoApprovalStore(wsRoot) }
+    val evoUi by produceState(initialValue = evoStore.state.value, evoStore) {
+        evoStore.state.collect { value = it }
     }
-    DecisionTabBody(DecisionTab.PROPOSALS, empty = spec == null && evoCards.isEmpty()) {
+    // 1469 返修：每 2 秒重读待批账（首读也走 poll→IO）——后台 settle / 启动恢复的新单无需 tick 也看得到。
+    LaunchedEffect(evoStore) { evoStore.poll() }
+    DecisionTabBody(DecisionTab.PROPOSALS, empty = spec == null && evoUi.cards.isEmpty()) {
         LazyColumn(Modifier.fillMaxSize().padding(16.dp)) {
             item {
                 spec?.let {
@@ -597,7 +600,7 @@ private fun ProposalsTab(controller: BaopuChatController) {
                 }
             }
             // 1469：自进化人工审批入口（真读待批提案，真点批准/驳回；不占新页签）
-            item { EvoApprovalPanel(wsRoot, evoCards) { tick += 1 } }
+            item { EvoApprovalPanel(evoStore, evoUi) }
         }
     }
 }

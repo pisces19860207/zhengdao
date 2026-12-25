@@ -33,8 +33,12 @@ internal object EvoStartupRecovery {
         nowMsOf: () -> Long = { RealClock.nowMillis() },
     ) {
         val appCtx = context.applicationContext
-        Thread {
-            runCatching { recoverAt(wsRootOf(appCtx), nowMsOf()) }
-        }.apply { isDaemon = true; name = "zhengdao-evo-startup-recover" }.start()
+        start(wsRootOf(appCtx), nowMsOf())
     }
+
+    /** 冷启后台恢复线程本体（JVM 可直测）：立刻返回线程，recoverAt 在守护线程里跑，调用方不阻塞。 */
+    internal fun start(wsRoot: File, nowMs: Long): Thread =
+        Thread { runCatching { recoverAt(wsRoot, nowMs) } }
+            .apply { isDaemon = true; name = "zhengdao-evo-startup-recover" }
+            .also { it.start() }
 }

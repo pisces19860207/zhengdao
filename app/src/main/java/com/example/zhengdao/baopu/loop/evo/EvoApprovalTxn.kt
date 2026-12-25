@@ -8,6 +8,15 @@ package com.example.zhengdao.baopu.loop.evo
 
 import java.io.File
 
+/**
+ * 1446/1469 统一事务锁：`EvoService.submit` / `approveByUser` / `rejectByUser` /
+ * `EvoApprovalTxn.recover` / `EvoAutoProposal.consider` 共用这一把（JVM 可重入）。
+ * 防连点、防「批准 vs 恢复」各写一笔生效造成 DUPLICATE_EFFECTIVE 永久卡死。
+ */
+internal object EvoApprovalMutex {
+    val lock: Any = Any()
+}
+
 /** 审批事务盘点发现的缺口类型（闭集）。 */
 internal enum class EvoTxnDefect(val cn: String) {
     UNSETTLED_APPROVAL("审批未落完"),
@@ -69,25 +78,27 @@ internal object EvoApprovalTxn {
      * 返回本次实际补写的提案 + 恢复后的最新盘点。
      */
     fun recover(wsRoot: File, nowMs: Long, ledger: EvoLedger = EvoLedger(wsRoot)): EvoRecoveryReport {
-        val before = audit(ledger)
-        val recovered = ArrayList<String>()
-        val failed = ArrayList<String>()
-        val unrecoverable = ArrayList<String>()
-        val proposals = ledger.proposals().associateBy { it.id }
-        val decisions = LinkedHashMap<String, EvoApprovalRecord>()
-        ledger.approvals().forEach { decisions[it.proposalId] = it }
-        before.unfinished().map { it.proposalId }.distinct().forEach { id ->
-            val stored = proposals[id]
-            val decision = decisions[id]
-            if (stored == null || decision == null) {
-                unrecoverable += id
-            } else if (decision.approved) {
-                recoverApproval(ledger, stored, decision, nowMs, EvoRecoveryTally(recovered, failed, unrecoverable))
-            } else {
-                recoverReject(ledger, stored, nowMs, recovered, failed)
+        return synchronized(EvoApprovalMutex.lock) {
+            val before = audit(ledger)
+            val recovered = ArrayList<String>()
+            val failed = ArrayList<String>()
+            val unrecoverable = ArrayList<String>()
+            val proposals = ledger.proposals().associateBy { it.id }
+            val decisions = LinkedHashMap<String, EvoApprovalRecord>()
+            ledger.approvals().forEach { decisions[it.proposalId] = it }
+            before.unfinished().map { it.proposalId }.distinct().forEach { id ->
+                val stored = proposals[id]
+                val decision = decisions[id]
+                if (stored == null || decision == null) {
+                    unrecoverable += id
+                } else if (decision.approved) {
+                    recoverApproval(ledger, stored, decision, nowMs, EvoRecoveryTally(recovered, failed, unrecoverable))
+                } else {
+                    recoverReject(ledger, stored, nowMs, recovered, failed)
+                }
             }
+            EvoRecoveryReport(recovered, failed, unrecoverable, audit(ledger))
         }
-        return EvoRecoveryReport(recovered, failed, unrecoverable, audit(ledger))
     }
 
     /** 门面只读行：只盘点、不恢复、不写盘；rootPath 空 ⇒ absent 行。 */

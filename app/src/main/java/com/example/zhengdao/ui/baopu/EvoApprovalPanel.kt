@@ -1,8 +1,9 @@
 // 独立开发声明：本文件为本项目原创，不含对第三方源码的拷贝。
 //
 // 第一千四百六十九批 · 776 自进化人工审批入口（决策中心「提案」页签内）：
-// 按 776 人批一屏三行（EvoApprovalCard）渲染待批提案；每卡两颗按钮，只有真人点击才调
-// EvoService.approveByUser / rejectByUser。写盘在 IO 线程（264 主线程零读盘）；无自动批准。
+// 按 776 人批一屏三行（EvoApprovalCard）渲染待批提案；每卡两颗按钮，只有真人点击才经
+// EvoApprovalStore 调 EvoService.approveByUser / rejectByUser（写盘在 IO 线程、不自动批准）。
+// 返修：同卡请求在途 → 两颗按钮 disabled；state 来自 store 的周期重读（不依赖 tick）。
 package com.example.zhengdao.ui.baopu
 
 import androidx.compose.foundation.layout.Column
@@ -18,43 +19,31 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.example.zhengdao.baopu.loop.evo.EvoPendingCard
-import com.example.zhengdao.baopu.loop.evo.EvoService
-import com.example.zhengdao.baopu.science.time.RealClock
+import com.example.zhengdao.baopu.loop.evo.EvoApprovalStore
+import com.example.zhengdao.baopu.loop.evo.EvoApprovalUiState
 import com.example.zhengdao.keepalive.CoroutineCrashHandler
-import java.io.File
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
-/** 自进化待批提案栏：只读卡片＋人工批准/驳回两颗按钮，绝不自动批准。 */
+/** 自进化待批提案栏：只读卡片＋人工批准/驳回两颗按钮，绝不自动批准；在途时按钮禁用。 */
 @Composable
-internal fun EvoApprovalPanel(
-    wsRoot: File,
-    cards: List<EvoPendingCard>,
-    onActionDone: () -> Unit,
-) {
-    if (cards.isEmpty()) return
-    var note by remember { mutableStateOf<String?>(null) }
+internal fun EvoApprovalPanel(store: EvoApprovalStore, state: EvoApprovalUiState) {
     val scope = rememberCoroutineScope { CoroutineCrashHandler }
-
+    if (state.cards.isEmpty() && state.note == null) return
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
-        Text(
-            text = "自进化待批提案（需人工拍板）",
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.SemiBold,
-        )
-        Spacer(Modifier.height(8.dp))
-        cards.forEach { card ->
+        if (state.cards.isNotEmpty()) {
+            Text(
+                text = "自进化待批提案（需人工拍板）",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Spacer(Modifier.height(8.dp))
+        }
+        state.cards.forEach { card ->
+            val busy = card.id in state.busy
             Surface(
                 modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                 shape = MaterialTheme.shapes.medium,
@@ -72,33 +61,19 @@ internal fun EvoApprovalPanel(
                     Spacer(Modifier.height(6.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Button(
-                            onClick = {
-                                scope.launch {
-                                    val result = withContext(Dispatchers.IO) {
-                                        EvoService.approveByUser(wsRoot, card.id, RealClock.nowMillis())
-                                    }
-                                    note = if (result.approved) "已批准：${card.id}" else "未批准：${result.fail?.cn ?: "不满足条件"}"
-                                    onActionDone()
-                                }
-                            },
+                            enabled = !busy,
+                            onClick = { store.approveClick(card.id, scope) },
                         ) { Text("批准") }
                         Spacer(Modifier.width(8.dp))
                         OutlinedButton(
-                            onClick = {
-                                scope.launch {
-                                    val ok = withContext(Dispatchers.IO) {
-                                        EvoService.rejectByUser(wsRoot, card.id, RealClock.nowMillis())
-                                    }
-                                    note = if (ok) "已驳回：${card.id}" else "未驳回：${card.id}"
-                                    onActionDone()
-                                }
-                            },
+                            enabled = !busy,
+                            onClick = { store.rejectClick(card.id, scope) },
                         ) { Text("驳回") }
                     }
                 }
             }
         }
-        note?.let {
+        state.note?.let {
             Spacer(Modifier.height(4.dp))
             Text(
                 text = it,

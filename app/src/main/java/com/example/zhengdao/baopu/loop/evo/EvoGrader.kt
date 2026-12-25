@@ -12,6 +12,15 @@ internal enum class GraderAuthority(val wire: String, val cn: String) {
     NARRATIVE_786("786-narrative-eval", "786 叙事评测集判分器"),
 }
 
+/**
+ * 第一千四百六十九批返修 · 786 真值集指纹（钉死）：
+ * `docs/evals/narrative/items.jsonl` 的 SHA-256（2026-12-26 实测）。
+ * 自动提案的判分报告与收据都须对上这把指纹；换真值集须同批改这里与 `tools/evo-eval-report.py`。
+ */
+internal object EvoTruth786 {
+    const val PINNED_SHA256 = "44d17ecc595406a783a71a1aca7f39b2e7d5c4d965d04b8565aec82346af43a7"
+}
+
 /** 786 判分读数（私有构造：只能由 [parseReport] 从 786 报告产出）。 */
 internal data class Narrative786Score private constructor(
     val accuracy: Double,

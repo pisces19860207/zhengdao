@@ -83,7 +83,6 @@ internal object EvoService {
      * 重提必须换新 ID）→ 硬闸不过 → BLOCKED；双审任一否 → VETOED 并上浮；
      * 都过 → PENDING_HUMAN。写盘失败 → UNSAVED。
      */
-    @Synchronized
     fun submit(
         wsRoot: File,
         proposal: EvoProposal,
@@ -92,6 +91,18 @@ internal object EvoService {
         checkedCounterexampleIds: List<String>,
         nowMs: Long,
         ledger: EvoLedger = EvoLedger(wsRoot),
+    ): EvoSubmitResult = synchronized(EvoApprovalMutex.lock) {
+        submitLocked(wsRoot, proposal, left, right, checkedCounterexampleIds, nowMs, ledger)
+    }
+
+    private fun submitLocked(
+        wsRoot: File,
+        proposal: EvoProposal,
+        left: ChancellorVote,
+        right: ChancellorVote,
+        checkedCounterexampleIds: List<String>,
+        nowMs: Long,
+        ledger: EvoLedger,
     ): EvoSubmitResult {
         if (ledger.hasProposal(proposal.id)) {
             return EvoSubmitResult(
@@ -127,6 +138,15 @@ internal object EvoService {
         proposalId: String,
         nowMs: Long,
         ledger: EvoLedger = EvoLedger(wsRoot),
+    ): EvoApproveResult = synchronized(EvoApprovalMutex.lock) {
+        approveByUserLocked(wsRoot, proposalId, nowMs, ledger)
+    }
+
+    private fun approveByUserLocked(
+        wsRoot: File,
+        proposalId: String,
+        nowMs: Long,
+        ledger: EvoLedger,
     ): EvoApproveResult {
         if (ledger.hasApprovedRecord(proposalId) || ledger.hasEffectiveRow(proposalId)) {
             return EvoApproveResult(false, null, 0, EvoApproveFail.DUPLICATE)
@@ -168,6 +188,15 @@ internal object EvoService {
         proposalId: String,
         nowMs: Long,
         ledger: EvoLedger = EvoLedger(wsRoot),
+    ): Boolean = synchronized(EvoApprovalMutex.lock) {
+        rejectByUserLocked(wsRoot, proposalId, nowMs, ledger)
+    }
+
+    private fun rejectByUserLocked(
+        wsRoot: File,
+        proposalId: String,
+        nowMs: Long,
+        ledger: EvoLedger,
     ): Boolean {
         val stored = ledger.proposals().lastOrNull { it.id == proposalId && it.status == EvoProposalStatus.PENDING_HUMAN }
             ?: return false
