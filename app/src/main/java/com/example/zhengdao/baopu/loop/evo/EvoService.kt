@@ -40,7 +40,7 @@ internal enum class EvoSubmitFail(val cn: String) {
     PROPOSAL_NOT_PERSISTED("提案未落盘"),
 }
 
-/** 人批失败原因（任一写失败不得报告 approved=true；重复批准不重复生效）。 */
+/** 人批失败原因（任一写失败不得报告终态 approved=true；重复批准不重复生效）。 */
 internal enum class EvoApproveFail(val cn: String) {
     DUPLICATE("该提案已批准或已生效，不重复生效"),
     NOT_PENDING("没有待批提案"),
@@ -50,12 +50,63 @@ internal enum class EvoApproveFail(val cn: String) {
     EFFECTIVE_NOT_PERSISTED("生效参数未落盘"),
 }
 
+/**
+ * 1510 · 人批账态真相：审批账里 approved=true 那一行是事务提交点（redo log），
+ * 过了提交点就绝不许再报「未批准」。UI 与 API 共用此状态，不各说各话。
+ */
+internal enum class EvoApproveState(val cn: String) {
+    /** 终态：决定落账，提案状态与生效参数齐全。 */
+    APPROVED("已批准"),
+    /** 中间态：决定已落账（提交点成功），后续提案状态/生效参数写入失败，等待恢复/生效。 */
+    DECISION_RECORDED_PENDING_RECOVERY("决定已落账，等待恢复/生效"),
+    /** 幂等反馈：该提案此前已有落账批准决定，重复点击不重复生效。 */
+    ALREADY_DECIDED("决定已落账，不重复生效"),
+    /** 未批准：提交点之前即失败，账上没有批准决定。 */
+    NOT_APPROVED("未批准"),
+}
+
 internal data class EvoApproveResult(
+    /** 仅「决定落账＋提案状态＋生效参数」齐全的终态为 true；中间态恒 false，不伪装终态。 */
     val approved: Boolean,
     val reminder: String?,
     val surfaced: Int = 0,
     val fail: EvoApproveFail? = null,
-)
+    /** 账态真相：调用方与 UI 据此判读，不只看 [approved]。 */
+    val state: EvoApproveState,
+) {
+    /** 与账实一致的一句话（不含提案 id）。 */
+    val uiText: String
+        get() = when (state) {
+            EvoApproveState.APPROVED -> state.cn
+            EvoApproveState.DECISION_RECORDED_PENDING_RECOVERY ->
+                "${state.cn}（${fail?.cn ?: "后续写入未完成"}）"
+            EvoApproveState.ALREADY_DECIDED -> state.cn
+            EvoApproveState.NOT_APPROVED -> "${state.cn}：${fail?.cn ?: "不满足条件"}"
+        }
+
+    /** UI 一行提示：与 [uiText] 同源，杜绝界面把已落账的决定说成未发生。 */
+    fun uiNote(proposalId: String): String = when (state) {
+        EvoApproveState.APPROVED -> "${state.cn}：$proposalId"
+        EvoApproveState.DECISION_RECORDED_PENDING_RECOVERY ->
+            "${state.cn}：$proposalId（${fail?.cn ?: "后续写入未完成"}）"
+        EvoApproveState.ALREADY_DECIDED -> "${state.cn}：$proposalId"
+        EvoApproveState.NOT_APPROVED -> uiText
+    }
+
+    companion object {
+        fun approved(reminder: String?, surfaced: Int): EvoApproveResult =
+            EvoApproveResult(true, reminder, surfaced, null, EvoApproveState.APPROVED)
+
+        fun pendingRecovery(fail: EvoApproveFail?): EvoApproveResult =
+            EvoApproveResult(false, null, 0, fail, EvoApproveState.DECISION_RECORDED_PENDING_RECOVERY)
+
+        fun alreadyDecided(): EvoApproveResult =
+            EvoApproveResult(false, null, 0, EvoApproveFail.DUPLICATE, EvoApproveState.ALREADY_DECIDED)
+
+        fun notApproved(fail: EvoApproveFail): EvoApproveResult =
+            EvoApproveResult(false, null, 0, fail, EvoApproveState.NOT_APPROVED)
+    }
+}
 
 /** 治理中心只读摘要（不含任何可点击入口）。 */
 internal object EvoGovernance {
@@ -132,7 +183,11 @@ internal object EvoService {
         }
     }
 
-    /** 人批（只允许对 PENDING_HUMAN 生效）：审批记录→提案状态→生效参数三笔逐笔查返回值；任一失败不报批准。 */
+    /**
+     * 人批（只允许对 PENDING_HUMAN 生效）：审批记录→提案状态→生效参数三笔逐笔查返回值。
+     * 1510：审批账 approved=true 即提交点；提交点之后写失败返回 [EvoApproveState.DECISION_RECORDED_PENDING_RECOVERY]，
+     * 不再把已落账的决定报成「未批准」；重复点击按账态给幂等反馈。
+     */
     fun approveByUser(
         wsRoot: File,
         proposalId: String,
@@ -149,17 +204,31 @@ internal object EvoService {
         ledger: EvoLedger,
     ): EvoApproveResult {
         if (ledger.hasApprovedRecord(proposalId) || ledger.hasEffectiveRow(proposalId)) {
-            return EvoApproveResult(false, null, 0, EvoApproveFail.DUPLICATE)
+            // 决定已在账：未补齐的给中间态（不当成错误拒绝），已补齐的给幂等终态反馈。
+            if (ledger.hasApprovedRecord(proposalId) && unsettledApproval(ledger, proposalId)) {
+                return EvoApproveResult.pendingRecovery(EvoApproveFail.DUPLICATE)
+            }
+            return if (ledger.hasApprovedRecord(proposalId)) EvoApproveResult.alreadyDecided()
+            else EvoApproveResult(false, null, 0, EvoApproveFail.DUPLICATE, EvoApproveState.NOT_APPROVED)
         }
         val stored = ledger.proposals().lastOrNull { it.id == proposalId && it.status == EvoProposalStatus.PENDING_HUMAN }
-            ?: return EvoApproveResult(false, null, 0, EvoApproveFail.NOT_PENDING)
+            ?: return EvoApproveResult.notApproved(EvoApproveFail.NOT_PENDING)
         val failure = writeApproved(ledger, stored, nowMs)
-        if (failure != null) return EvoApproveResult(false, null, 0, failure)
+        if (failure != null) {
+            return if (ledger.hasApprovedRecord(proposalId)) EvoApproveResult.pendingRecovery(failure)
+            else EvoApproveResult.notApproved(failure)
+        }
         val limit = ledger.effectiveValue(EvoParamKey.FIVE_APPROVALS_N).toInt()
         val reminder = LeniencyReminder.of(ledger.approvals().map { it.approved }, limit)
         val surfaced = if (reminder != null) surfaceLeniency(wsRoot, proposalId, nowMs, reminder) else 0
-        return EvoApproveResult(true, reminder, surfaced)
+        return EvoApproveResult.approved(reminder, surfaced)
     }
+
+    /** 1510：已落账的批准决定是否仍有未补齐的提案状态/生效参数（只读盘点，不写盘）。 */
+    private fun unsettledApproval(ledger: EvoLedger, proposalId: String): Boolean =
+        EvoApprovalTxn.audit(ledger).unfinished().any {
+            it.proposalId == proposalId && it.defect == EvoTxnDefect.UNSETTLED_APPROVAL
+        }
 
     /** 批准三笔写（审批记录→提案已批→生效参数）逐笔查返回值；全落稳返回 null，否则返回失败原因。 */
     private fun writeApproved(ledger: EvoLedger, stored: StoredEvoProposal, nowMs: Long): EvoApproveFail? {

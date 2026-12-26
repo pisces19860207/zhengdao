@@ -3,7 +3,8 @@
 // 第一千四百六十九批返修 · 776 人批栏的 UI store（与 Compose 解耦，JVM 可直测）：
 // · poll 周期重读待批账 ⇒ 后台 settle 新写的提案 / 启动恢复补写的单无需按钮 tick 也能出现；
 // · approveClick / rejectClick 同卡在途再点直接吞掉（按钮同时 disabled），写盘只在注入的 IO 线程；
-// · 写盘仍只调 EvoService.approveByUser / rejectByUser（人点才写，不自动批）。
+// · 写盘仍只调 EvoService.approveByUser / rejectByUser（人点才写，不自动批）；
+// · 1510：UI 提示一律取 EvoApproveResult.uiNote（与账态同源），中间态在恢复补齐后翻成终态。
 package com.example.zhengdao.baopu.loop.evo
 
 import com.example.zhengdao.baopu.science.time.RealClock
@@ -21,11 +22,13 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** 审批栏一块状态：待批卡、正在写盘的卡 id、最近一次人点结果。 */
+/** 审批栏一块状态：待批卡、正在写盘的卡 id、最近一次人点结果、等待恢复的提案 id。 */
 internal data class EvoApprovalUiState(
     val cards: List<EvoPendingCard> = emptyList(),
     val busy: Set<String> = emptySet(),
     val note: String? = null,
+    /** 1510：决定已落账但后续写未齐、等待恢复/生效的提案 id。 */
+    val pendingRecovery: Set<String> = emptySet(),
 )
 
 internal class EvoApprovalStore(
@@ -42,10 +45,26 @@ internal class EvoApprovalStore(
     val state: StateFlow<EvoApprovalUiState> = _state
     private val inFlight = ConcurrentHashMap.newKeySet<String>()
 
-    /** 重读待批卡（不碰 busy/note）。 */
+    /** 重读待批卡，并核对中间态是否已由启动/收工恢复补齐（不碰 busy）。 */
     fun refresh() {
         val fresh = runCatching { read(wsRoot) }.getOrNull() ?: return
-        _state.update { it.copy(cards = fresh) }
+        _state.update { reconcile(it).copy(cards = fresh) }
+    }
+
+    /** 1510：此前报「等待恢复/生效」的单一旦补齐，note 翻成终态，不留过期中间态。 */
+    private fun reconcile(s: EvoApprovalUiState): EvoApprovalUiState {
+        if (s.pendingRecovery.isEmpty()) return s
+        val unsettled = runCatching {
+            EvoApprovalTxn.audit(EvoLedger(wsRoot)).unfinished()
+                .filter { it.defect == EvoTxnDefect.UNSETTLED_APPROVAL }
+                .map { it.proposalId }.toSet()
+        }.getOrNull() ?: return s
+        val settled = s.pendingRecovery - unsettled
+        if (settled.isEmpty()) return s
+        return s.copy(
+            pendingRecovery = unsettled,
+            note = "已批准并生效：${settled.first()}（恢复完成）",
+        )
     }
 
     /** 首读＋周期重读：每轮读盘在注入的 [io] 上，主线程不读盘；新单无需任何点击就能出现。 */
@@ -66,27 +85,39 @@ internal class EvoApprovalStore(
         if (!inFlight.add(proposalId)) return false
         _state.update { it.copy(busy = it.busy + proposalId) }
         scope.launch {
-            var note = ""
+            var outcome = ClickOutcome("")
             try {
-                note = withContext(io) { perform(proposalId, approving) }
+                outcome = withContext(io) { perform(proposalId, approving) }
                 val fresh = withContext(io) { runCatching { read(wsRoot) }.getOrNull() }
                 _state.update { it.copy(cards = fresh ?: it.cards) }
             } finally {
                 inFlight.remove(proposalId)
-                _state.update { s -> s.copy(busy = s.busy - proposalId, note = note.ifEmpty { s.note }) }
+                _state.update { s ->
+                    val merged = if (outcome.pendingRecovery) s.pendingRecovery + proposalId else s.pendingRecovery
+                    reconcile(s.copy(
+                        busy = s.busy - proposalId,
+                        note = outcome.note.ifEmpty { s.note },
+                        pendingRecovery = merged,
+                    ))
+                }
             }
         }
         return true
     }
 
-    private fun perform(proposalId: String, approving: Boolean): String {
+    private data class ClickOutcome(val note: String, val pendingRecovery: Boolean = false)
+
+    private fun perform(proposalId: String, approving: Boolean): ClickOutcome {
         val at = nowMs()
         if (approving) {
             val result = approveFn(wsRoot, proposalId, at)
-            return if (result.approved) "已批准：$proposalId" else "未批准：${result.fail?.cn ?: "不满足条件"}"
+            return ClickOutcome(
+                note = result.uiNote(proposalId),
+                pendingRecovery = result.state == EvoApproveState.DECISION_RECORDED_PENDING_RECOVERY,
+            )
         }
         val ok = rejectFn(wsRoot, proposalId, at)
-        return if (ok) "已驳回：$proposalId" else "未驳回：$proposalId"
+        return ClickOutcome(if (ok) "已驳回：$proposalId" else "未驳回：$proposalId")
     }
 
     companion object {

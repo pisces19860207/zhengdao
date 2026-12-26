@@ -112,7 +112,10 @@ internal object EvoApprovalTxn {
         val mismatch = audit.count(EvoTxnDefect.EFFECTIVE_MISMATCH)
         val head = "[审批事务] 未完成 $pending｜无批准生效 $orphan｜重复生效 $dup｜改动不符 $mismatch"
         if (audit.clean) return "$head｜无缺口"
-        return "$head｜" + audit.findings.joinToString("、") { "${it.proposalId}:${it.defect.cn}" }
+        val findings = audit.findings.joinToString("、") { "${it.proposalId}:${it.defect.cn}" }
+        // 1510：门面只读行与 API/UI 同口径——已过提交点的未齐事务要能读出「决定已落账」
+        val settled = if (audit.count(EvoTxnDefect.UNSETTLED_APPROVAL) > 0) "｜决定已落账，等待恢复/生效" else ""
+        return "$head｜$findings$settled"
     }
 
     private data class EvoRecoveryTally(
