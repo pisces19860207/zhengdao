@@ -4,6 +4,7 @@
 package com.example.zhengdao.baopu.agent
 
 import java.util.ArrayDeque
+import java.util.Collections
 import java.util.concurrent.Future
 
 /**
@@ -130,62 +131,80 @@ internal interface SessionRunQueue {
 }
 
 /**
- * [SessionRunQueue] 的生产默认实现（117批原实现逐行原样，152批 F 只换成接口实现）。
+ * [SessionRunQueue] 的生产默认实现（117批原实现；1496批统一九方法内部锁）。
  *
- * 线程纪律：所有方法 `@Synchronized`；UI 线程只做入队/计数的同步读，引擎线程取队首。
+ * 线程纪律：九个读写方法共用同一把私有内部锁 [lock]——UI 线程 enqueue/计数，
+ * 引擎线程 poll/clear/restore/remove，任何方法都不在锁内做 DB I/O、回调或长操作。
  * 持久化是另一条链（`run_queue` 表，单写者线程）——内存先给出即时计数，落库 Future
  * 跟着条目走，开跑前再取它的 id 做「删队列行 ＋ 插用户消息」的同事务。
+ *
+ * 与 [QueueStopGate] 的锁序：门持自己的锁调用 [poll]/[clear]，本队列从不回调门，
+ * 故只有「门锁 → 队列锁」单向获取，不存在交叉等待。
  */
 internal class DefaultSessionRunQueue : SessionRunQueue {
+    /** 九方法共用的私有内部锁；不外泄，避免与 [QueueStopGate] 的锁交叉持有。 */
+    private val lock = Any()
     private val queues = LinkedHashMap<Long, ArrayDeque<QueuedTurn>>()
 
-    override fun enqueue(turn: QueuedTurn): Int {
+    override fun enqueue(turn: QueuedTurn): Int = synchronized(lock) {
         val q = queues.getOrPut(turn.sessionId) { ArrayDeque() }
         q.addLast(turn)
-        return q.size
+        q.size
     }
 
-    override fun size(sessionId: Long): Int = queues[sessionId]?.size ?: 0
+    override fun size(sessionId: Long): Int = synchronized(lock) {
+        queues[sessionId]?.size ?: 0
+    }
 
-    override fun hasItems(sessionId: Long): Boolean = size(sessionId) > 0
+    override fun hasItems(sessionId: Long): Boolean = synchronized(lock) {
+        !queues[sessionId].isNullOrEmpty()
+    }
 
-    override fun snapshot(sessionId: Long): List<QueuedTurn> = queues[sessionId]?.toList() ?: emptyList()
+    override fun snapshot(sessionId: Long): List<QueuedTurn> = synchronized(lock) {
+        queues[sessionId]?.toList()?.let { Collections.unmodifiableList(it) } ?: emptyList()
+    }
 
     /** 取队首（开跑前调；取走即从内存队列消失，库里那行由开跑事务删）。 */
-    @Synchronized
-    override fun poll(sessionId: Long): QueuedTurn? {
-        val q = queues[sessionId] ?: return null
-        val turn = q.pollFirst() ?: return null
-        if (q.isEmpty()) queues.remove(sessionId)
-        return turn
+    override fun poll(sessionId: Long): QueuedTurn? = synchronized(lock) {
+        val q = queues[sessionId]
+        if (q == null) {
+            null
+        } else {
+            val turn = q.pollFirst()
+            if (turn != null && q.isEmpty()) queues.remove(sessionId)
+            turn
+        }
     }
 
     /** 清空本会话（返回被清的条目，调用方负责落库删除；不负责停当前轮）。 */
-    @Synchronized
-    override fun clear(sessionId: Long): List<QueuedTurn> {
-        val q = queues.remove(sessionId) ?: return emptyList()
-        return q.toList()
+    override fun clear(sessionId: Long): List<QueuedTurn> = synchronized(lock) {
+        queues.remove(sessionId)?.toList() ?: emptyList()
     }
 
     /** 恢复：只在内存里本来就空时接管，避免与刚入队的镜像重复。 */
-    @Synchronized
-    override fun restore(sessionId: Long, turns: List<QueuedTurn>) {
-        if (turns.isEmpty()) return
-        val existing = queues[sessionId]
-        if (existing != null && existing.isNotEmpty()) return
-        queues[sessionId] = ArrayDeque(turns)
+    override fun restore(sessionId: Long, turns: List<QueuedTurn>) = synchronized(lock) {
+        if (turns.isNotEmpty()) {
+            val existing = queues[sessionId]
+            if (existing == null || existing.isEmpty()) {
+                queues[sessionId] = ArrayDeque(turns)
+            }
+        }
     }
 
     /** 撤销刚入队的一条（只用于「抢门失败」这种极端竞态；正常路径不走）。 */
-    @Synchronized
-    override fun remove(sessionId: Long, turn: QueuedTurn): Boolean {
-        val q = queues[sessionId] ?: return false
-        val ok = q.removeIf { it === turn }
-        if (q.isEmpty()) queues.remove(sessionId)
-        return ok
+    override fun remove(sessionId: Long, turn: QueuedTurn): Boolean = synchronized(lock) {
+        val q = queues[sessionId]
+        if (q == null) {
+            false
+        } else {
+            val ok = q.removeIf { it === turn }
+            if (q.isEmpty()) queues.remove(sessionId)
+            ok
+        }
     }
 
     /** 当前有排队条目的会话（恢复/诊断用）。 */
-    @Synchronized
-    override fun sessions(): Set<Long> = queues.keys.toSet()
+    override fun sessions(): Set<Long> = synchronized(lock) {
+        queues.keys.toSet()
+    }
 }
