@@ -46,7 +46,12 @@ internal object EvoAutoProposal {
             if (fromGrade < 0 || toGrade !in spec.ladder.indices) return null
             // 1509 三态：SHA 链/门槛不合法 ⇒ 无结论不产提案；无改善 ⇒ 零提案；
             // 有实际改善进双审；有退步仍交左相 VETO 留审计（不进人批、不生效）。
-            val assessment = EvoEvalContract.verifyDetailed(ledger, EvoParamKey.UNKNOWN_RATIO_LIMIT, current, nowMs)
+            // 严格口 verify 是 1469/1508 的既有调用契约：只有 ACTUAL_IMPROVEMENT 才非空；
+            // 仅在被拒时才再读一次详细结论，区分「无改善零提案」与「退步 VETO 留痕」。
+            val strict = EvoEvalContract.verify(ledger, EvoParamKey.UNKNOWN_RATIO_LIMIT, current, nowMs)
+            val assessment = strict?.let {
+                EvoVerifyResult(verified = it, verdict = EvoEvalVerdict.ACTUAL_IMPROVEMENT, proof = it.proof, receipt = it.receipt)
+            } ?: EvoEvalContract.verifyDetailed(ledger, EvoParamKey.UNKNOWN_RATIO_LIMIT, current, nowMs)
             val verdict = assessment.verdict ?: return null
             if (verdict == EvoEvalVerdict.NO_IMPROVEMENT) return null
             val proof = assessment.proof ?: return null
