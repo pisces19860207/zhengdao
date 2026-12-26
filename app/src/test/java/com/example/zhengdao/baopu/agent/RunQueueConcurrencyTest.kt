@@ -109,59 +109,63 @@ class RunQueueConcurrencyTest {
 
     @Test
     fun `T2_并发快照与读数_无半状态且快照不可变`() {
-        val q = DefaultSessionRunQueue()
-        val count = 3_000
-        val start = CountDownLatch(1)
-        val observersDone = AtomicBoolean(false)
-        val error = AtomicReference<Throwable?>()
-        val snapshots = AtomicInteger(0)
+        repeat(3) { round ->
+            val q = DefaultSessionRunQueue()
+            val count = 3_000
+            val start = CountDownLatch(1)
+            val observersDone = AtomicBoolean(false)
+            val error = AtomicReference<Throwable?>()
+            val snapshots = AtomicInteger(0)
 
-        val producer = start("zd-1496-snap-producer", error) {
-            start.await()
-            for (i in 0 until count) q.enqueue(turn(i))
-        }
-        val consumer = start("zd-1496-snap-consumer", error) {
-            start.await()
-            val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(TIMEOUT_MS)
-            var taken = 0
-            while (taken < count && System.nanoTime() < deadline) {
-                if (q.poll(SESSION) != null) taken++ else Thread.yield()
+            val producer = start("zd-1496-snap-producer-$round", error) {
+                start.await()
+                for (i in 0 until count) q.enqueue(turn(i))
             }
-            assertEquals("消费侧必须取满 $count 条", count, taken)
-        }
-        val observer = start("zd-1496-snap-observer", error) {
-            start.await()
-            val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(TIMEOUT_MS)
-            while (!observersDone.get() && System.nanoTime() < deadline) {
-                val snap = q.snapshot(SESSION)
-                // 队列只从队首出、队尾进：任一快照必是连续递增无空洞的 FIFO 段。
-                var prev = -1
-                for (t in snap) {
-                    val seq = seqOf(t)
-                    if (prev >= 0) assertEquals("快照出现非 FIFO 或半状态空洞", prev + 1, seq)
-                    prev = seq
+            val consumer = start("zd-1496-snap-consumer-$round", error) {
+                start.await()
+                val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(TIMEOUT_MS)
+                var taken = 0
+                while (taken < count && System.nanoTime() < deadline) {
+                    if (q.poll(SESSION) != null) taken++ else Thread.yield()
                 }
-                val size = q.size(SESSION)
-                assertEquals("size 与 hasItems 必须自洽", size > 0, q.hasItems(SESSION))
-                assertTrue("读数不得超出已入队总数", size <= count)
-                assertTrue("会话集合读数稳定", q.sessions().size <= 1)
-                // 交出去的必须是不可变副本，不能把内部可变集合暴露给调用方。
-                assertImmutableSnapshot(snap)
-                snapshots.incrementAndGet()
-                Thread.yield()
+                assertEquals("消费侧必须取满 $count 条", count, taken)
             }
-        }
-        start.countDown()
-        // 等生产/消费结束后再收观察线程，避免观察线程提前退出。
-        producer.join(TIMEOUT_MS)
-        consumer.join(TIMEOUT_MS)
-        observersDone.set(true)
-        joinOrFail(producer, consumer, observer, error = error)
+            val observer = start("zd-1496-snap-observer-$round", error) {
+                start.await()
+                val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(TIMEOUT_MS)
+                while (!observersDone.get() && System.nanoTime() < deadline) {
+                    val snap = q.snapshot(SESSION)
+                    // 队列只从队首出、队尾进：任一快照必是连续递增无空洞的 FIFO 段。
+                    var prev = -1
+                    for (t in snap) {
+                        val seq = seqOf(t)
+                        if (prev >= 0) assertEquals("快照出现非 FIFO 或半状态空洞", prev + 1, seq)
+                        prev = seq
+                    }
+                    // size 与 hasItems 是两次独立加锁调用，中间允许消费线程 poll ⇒ 各自读数合法即可；
+                    // 静态一致性（两者对同一状态）在线程全部收口后再核对。
+                    val size = q.size(SESSION)
+                    assertTrue("读数不得超出已入队总数", size in 0..count)
+                    q.hasItems(SESSION)
+                    assertTrue("会话集合读数稳定", q.sessions().size <= 1)
+                    // 交出去的必须是不可变副本，不能把内部可变集合暴露给调用方。
+                    assertImmutableSnapshot(snap)
+                    snapshots.incrementAndGet()
+                    Thread.yield()
+                }
+            }
+            start.countDown()
+            // 等生产/消费结束后再收观察线程，避免观察线程提前退出。
+            producer.join(TIMEOUT_MS)
+            consumer.join(TIMEOUT_MS)
+            observersDone.set(true)
+            joinOrFail(producer, consumer, observer, error = error)
 
             assertTrue("观察线程必须真实采到快照", snapshots.get() > 0)
             assertEquals(0, q.size(SESSION))
             assertTrue(q.snapshot(SESSION).isEmpty())
             assertFalse(q.hasItems(SESSION))
+        }
     }
 
     // ── T3：并发 clear 与入队／poll 并行 ─────────────────────────────────
