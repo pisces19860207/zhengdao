@@ -171,6 +171,10 @@ internal object ThermoEvolver {
         config: ThermoEvolveConfig,
     ): EvolverStep {
         require(dtTicks.isFinite() && dtTicks >= 0.0) { "dt 必须为非负有限值" }
+        // 1512：单次推进 dtTicks 硬上限，先于任何子步分配拒绝外部超大合法有限值。
+        require(dtTicks <= ThermoModelConfig.EVOLVE_MAX_ADVANCE_TICKS) {
+            "dt 超过单次推进上限: $dtTicks > ${ThermoModelConfig.EVOLVE_MAX_ADVANCE_TICKS}"
+        }
         val evaluation = evaluationFor(environment, operation, mechanisms)
         val substeps = splitSubsteps(dtTicks, config.maxSubStepTicks)
         if (substeps.isEmpty()) {
@@ -292,7 +296,12 @@ internal object ThermoEvolver {
 
     private fun splitSubsteps(dtTicks: Double, maxSubStep: Double): List<Double> {
         if (dtTicks == 0.0) return emptyList()
-        val count = ceil(dtTicks / maxSubStep - EPS).toInt().coerceAtLeast(MIN_SUBSTEPS)
+        // 1512：先在 Double 域核对子步数再 toInt，不依赖 Double→Int 溢出（极大商会截成 Int.MAX_VALUE）。
+        val rawCount = ceil(dtTicks / maxSubStep - EPS)
+        require(rawCount <= ThermoModelConfig.EVOLVE_MAX_SUBSTEPS.toDouble()) {
+            "子步数超过单次上限: $rawCount > ${ThermoModelConfig.EVOLVE_MAX_SUBSTEPS}"
+        }
+        val count = rawCount.toInt().coerceAtLeast(MIN_SUBSTEPS)
         val each = dtTicks / count
         require(each <= maxSubStep + EPS) { "子步超过上限" }
         return List(count) { each }

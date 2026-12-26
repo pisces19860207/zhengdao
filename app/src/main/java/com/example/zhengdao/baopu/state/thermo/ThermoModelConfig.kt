@@ -87,6 +87,22 @@ internal object ThermoModelConfig {
     /** 骤变速率上限：每 Tick 单状态最多变化 20/100（配置上限）。 */
     const val EVOLVE_MAX_STEP_CHANGE_UNITS = 20
 
+    /**
+     * 单次 advance/recover 的 dtTicks 硬上限（1512；Tick 计数，不是秒）。
+     * 依据：旧路径单次最多 [SUBSTEP_LIMIT]=6 拍、趋势窗 6 拍、τ_recover=3 拍；
+     * 现有测试最大单步为 10 拍（10× 时间步）；取 64 拍留足余量，
+     * 同时默认子步下最多 [EVOLVE_MAX_SUBSTEPS]=256 个子步（约 2 KiB），单次分配有界。
+     * 更大跨度须由调用方拆成多次推进（每批生成真实一步，保留步历史与置信度）。
+     */
+    const val EVOLVE_MAX_ADVANCE_TICKS = 64
+
+    /**
+     * 单次 advance/recover 的最多子步数（1512）。
+     * 默认 0.25 拍/子步时恰为 64 / 0.25 = 256；配置更小 maxSubStepTicks 时更早触发拒绝，
+     * 有效 dt 上限 = min([EVOLVE_MAX_ADVANCE_TICKS], EVOLVE_MAX_SUBSTEPS × maxSubStepTicks)。
+     */
+    const val EVOLVE_MAX_SUBSTEPS = 256
+
     /** 趋势稳定带：窗口净变化不足 1/100 记 stable（○ 工程假设）。 */
     const val EVOLVE_TREND_STABLE_UNITS = 1
 
