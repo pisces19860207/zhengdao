@@ -28,10 +28,13 @@ internal object EvoFixtures {
         candHall: Int = 0,
     ): EvoEvalProof = EvoEvalProof(score(baseAcc, baseHall), score(candAcc, candHall))
 
+    /** 满足 1509 最小改善幅度（准确率 +1/100）的证明，供非判分类测试作合法默认夹具。 */
+    fun improvedProof(): EvoEvalProof = proof(baseAcc = 99, candAcc = 100)
+
     fun proposal(
         id: String = "p1",
         changes: List<ParamChange> = listOf(ParamChange(EvoParamKey.UNKNOWN_RATIO_LIMIT, 2, 3)),
         counterexamples: List<EvoCounterexample> = listOf(EvoCounterexample("ce1", "边界：UNKNOWN=20% 不触发", "观察：不弹")),
-        evaluation: EvoEvalProof? = proof(),
+        evaluation: EvoEvalProof? = improvedProof(),
     ): EvoProposal = EvoProposal(id, changes, counterexamples, evaluation)
 }

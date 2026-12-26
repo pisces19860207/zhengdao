@@ -36,6 +36,10 @@ internal data class Narrative786Score private constructor(
     val hallucinationRate: Double,
     val truthSha256: String,
     val validItems: Int,
+    /** 判对条数（分母 100）：改善判据按整数分子比，不受报告 rate 小数舍入影响。 */
+    val accuracyNumerator: Int,
+    /** 幻觉条数（分母 18）：同上。 */
+    val hallucinationNumerator: Int,
 ) {
     val authority: GraderAuthority get() = GraderAuthority.NARRATIVE_786
 
@@ -54,7 +58,10 @@ internal data class Narrative786Score private constructor(
             val hallucination = rateOf(metrics.optJSONObject("hallucination_rate"), UNKNOWN_TOTAL) ?: return null
             val valid = o.optJSONObject("input")?.optInt("valid", -1) ?: -1
             if (valid !in 0..TOTAL) return null
-            return Narrative786Score(accuracy, hallucination, sha, valid)
+            return Narrative786Score(
+                accuracy.rate, hallucination.rate, sha, valid,
+                accuracy.numerator, hallucination.numerator,
+            )
         }
 
         private fun truthShaOf(o: JSONObject, expected: String?): String? {
@@ -74,7 +81,9 @@ internal data class Narrative786Score private constructor(
         fun parseReportFile(file: File, expectedTruthSha256: String? = null): Narrative786Score? =
             runCatching { parseReport(file.readText(Charsets.UTF_8), expectedTruthSha256) }.getOrNull()
 
-        private fun rateOf(m: JSONObject?, denominator: Int): Double? {
+        private data class Fraction(val numerator: Int, val rate: Double)
+
+        private fun rateOf(m: JSONObject?, denominator: Int): Fraction? {
             if (m == null) return null
             val n = m.optInt("numerator", -1)
             val d = m.optInt("denominator", -1)
@@ -82,7 +91,7 @@ internal data class Narrative786Score private constructor(
             if (n < 0 || d != denominator || rate.isNaN()) return null
             val expect = n.toDouble() / d.toDouble()
             if (kotlin.math.abs(expect - rate) > 0.0001) return null
-            return rate
+            return Fraction(n, rate)
         }
     }
 }
@@ -95,18 +104,55 @@ internal enum class EvoEvalFail(val why: String) {
     TRUTH_SHA_MISMATCH("改前改后不是同一份 786 真值集"),
     HALLUCINATION_REGRESSION("幻觉率变差"),
     ACCURACY_REGRESSION("总体准确率下降"),
+    NO_ACTUAL_IMPROVEMENT("无实际改善（未达最小改善幅度）"),
+    THRESHOLD_INVALID("改善门槛配置缺失或非法"),
 }
 
 internal object EvoEvalGate {
 
-    fun failures(proof: EvoEvalProof?): List<EvoEvalFail> {
+    /** 三态结论：先判退步，再按显式门槛判是否达到实际改善；门槛非法一律拒绝。 */
+    fun verdict(
+        proof: EvoEvalProof?,
+        threshold: EvoImprovementThreshold = EvoImprovementPolicy.DEFAULT,
+    ): EvoEvalVerdict {
+        if (proof == null || EvoImprovementThreshold.validate(threshold) != null) return EvoEvalVerdict.REGRESSION
+        if (proof.baseline.truthSha256 != proof.candidate.truthSha256) return EvoEvalVerdict.REGRESSION
+        val gain = accuracyGain(proof)
+        val reduction = hallucinationReduction(proof)
+        if (gain < 0 || reduction < 0) return EvoEvalVerdict.REGRESSION
+        return if (gain >= threshold.accuracySteps() || reduction >= threshold.hallucinationSteps()) {
+            EvoEvalVerdict.ACTUAL_IMPROVEMENT
+        } else {
+            EvoEvalVerdict.NO_IMPROVEMENT
+        }
+    }
+
+    fun failures(
+        proof: EvoEvalProof?,
+        threshold: EvoImprovementThreshold = EvoImprovementPolicy.DEFAULT,
+    ): List<EvoEvalFail> {
         if (proof == null) return listOf(EvoEvalFail.NO_PROOF)
         val out = ArrayList<EvoEvalFail>()
+        if (EvoImprovementThreshold.validate(threshold) != null) out += EvoEvalFail.THRESHOLD_INVALID
         if (proof.baseline.truthSha256 != proof.candidate.truthSha256) out += EvoEvalFail.TRUTH_SHA_MISMATCH
-        if (proof.candidate.hallucinationRate > proof.baseline.hallucinationRate + 1e-9) out += EvoEvalFail.HALLUCINATION_REGRESSION
-        if (proof.candidate.accuracy < proof.baseline.accuracy - 1e-9) out += EvoEvalFail.ACCURACY_REGRESSION
+        if (hallucinationReduction(proof) < 0) out += EvoEvalFail.HALLUCINATION_REGRESSION
+        if (accuracyGain(proof) < 0) out += EvoEvalFail.ACCURACY_REGRESSION
+        if (out.isEmpty() && verdict(proof, threshold) != EvoEvalVerdict.ACTUAL_IMPROVEMENT) {
+            out += EvoEvalFail.NO_ACTUAL_IMPROVEMENT
+        }
         return out
     }
 
-    fun passed(proof: EvoEvalProof?): Boolean = failures(proof).isEmpty()
+    fun passed(
+        proof: EvoEvalProof?,
+        threshold: EvoImprovementThreshold = EvoImprovementPolicy.DEFAULT,
+    ): Boolean = verdict(proof, threshold) == EvoEvalVerdict.ACTUAL_IMPROVEMENT
+
+    /** 准确率提升条数（分母 100）；整数差，不掺浮点噪声。 */
+    private fun accuracyGain(proof: EvoEvalProof): Int =
+        proof.candidate.accuracyNumerator - proof.baseline.accuracyNumerator
+
+    /** 幻觉率下降条数（分母 18）；负数即幻觉变差。 */
+    private fun hallucinationReduction(proof: EvoEvalProof): Int =
+        proof.baseline.hallucinationNumerator - proof.candidate.hallucinationNumerator
 }

@@ -9,6 +9,9 @@
 //    （baselineReportSha256／candidateReportSha256），消费端重新读文件 bytes 重算 SHA-256 逐字节复核，
 //    不拿收据自报值当结果；只改报告里的准确率/幻觉率（保留 input/truth SHA 不变）或只改一个字节都会被拒。
 // 旧 v1 收据（无 ⑤ 的两把报告 SHA）一律拒收：read 返回 null ⇒ verify 失败 ⇒ 不产提案（不做旧格式绕过）。
+// 第一千五百零九批：v2 SHA 校验链一字不改，链后追加「实际改善」门槛评估：
+// 读 786改善门槛.json（缺失/非法明确拒）→ 786 判分三态（有实际改善／无改善／有退步）；
+// 只有达到最小改善幅度才过 verify，无改善零提案，退步仍走既有左相 VETO 留审计。
 // 可信边界：收据与报告同为工作区明文文件，本轮封死的是「只单方面改报告字段/字节」；
 // 能同时改写报告与收据的本地对手不在本契约防线内（后续由受信任 App 侧签发收据才可闭合）。
 // 消费端不认手写报告：没有收据、指纹不符、过期/跨档、报告缺失/读失败/字节 SHA 不符 ⇒ 一律不产提案。
@@ -40,13 +43,26 @@ internal enum class EvoVerifyFail(val why: String) {
     REPORT_INVALID("786 判分报告内容不合格"),
     INPUT_SHA_MISMATCH("报告 input.sha256 与收据不符"),
     SAME_INPUT("改前改后是同一份预测"),
+    THRESHOLD_MISSING("最小改善幅度门槛配置缺失"),
+    THRESHOLD_INVALID("最小改善幅度门槛配置非法"),
+    NO_ACTUAL_IMPROVEMENT("无实际改善（未达最小改善幅度）"),
+    EVAL_REGRESSION("786 判分有退步"),
 }
 
-/** 收据验真结果：要么 [verified] 非空，要么 [fail] 给出明确原因。 */
+/**
+ * 收据验真＋评测结论：
+ * · [verified] 非空且 [fail] 为 null ⇒ SHA 链与改善门槛全过（有实际改善）；
+ * · [verdict] 为 [EvoEvalVerdict.NO_IMPROVEMENT] / [EvoEvalVerdict.REGRESSION] 时 [proof] 仍保留
+ *   （两臂报告字节 SHA 已核过），供自动提案链区分「零提案」与「VETO 留痕」；
+ * · 其余失败 [proof] 为 null（不产提案）。
+ */
 internal data class EvoVerifyResult(
     val verified: EvoVerifiedEval? = null,
     val fail: EvoVerifyFail? = null,
     val detail: String = "",
+    val verdict: EvoEvalVerdict? = null,
+    val proof: EvoEvalProof? = null,
+    val receipt: EvoEvalReceipt? = null,
 ) {
     val ok: Boolean get() = verified != null
 }
@@ -114,6 +130,7 @@ internal object EvoEvalContract {
     const val BASELINE_REPORT = "786改前.json"
     const val CANDIDATE_REPORT = "786改后.json"
     const val RECEIPT = "786评分收据.json"
+    const val THRESHOLD = EvoImprovementPolicy.THRESHOLD_FILE
 
     private sealed class ReportBytes {
         class Ok(val bytes: ByteArray) : ReportBytes()
@@ -144,7 +161,40 @@ internal object EvoEvalContract {
             is ReportBytes.Ok -> c.bytes
             is ReportBytes.Fail -> return EvoVerifyResult(fail = c.fail, detail = c.detail)
         }
-        return authenticated(receipt, baseBytes, candBytes)
+        return evaluate(ledger, authenticated(receipt, baseBytes, candBytes))
+    }
+
+    /** 1509：v2 字节 SHA 链通过后，读门槛配置并给出三态结论；门槛缺失/非法明确拒绝。 */
+    private fun evaluate(ledger: EvoLedger, auth: EvoVerifyResult): EvoVerifyResult {
+        if (!auth.ok) return auth
+        val verified = auth.verified ?: return auth
+        val read = EvoImprovementPolicy.read(File(ledger.dir, THRESHOLD))
+        if (read.fail != null) {
+            return EvoVerifyResult(fail = read.fail, detail = read.detail)
+        }
+        val threshold = read.threshold ?: return EvoVerifyResult(fail = EvoVerifyFail.THRESHOLD_INVALID)
+        val verdict = EvoEvalGate.verdict(verified.proof, threshold)
+        return when (verdict) {
+            EvoEvalVerdict.ACTUAL_IMPROVEMENT -> auth.copy(
+                verdict = verdict, proof = verified.proof, receipt = verified.receipt,
+            )
+            EvoEvalVerdict.NO_IMPROVEMENT -> EvoVerifyResult(
+                fail = EvoVerifyFail.NO_ACTUAL_IMPROVEMENT,
+                detail = "改前=${verified.proof.baseline.accuracyNumerator}/100 幻觉${verified.proof.baseline.hallucinationNumerator}/18，" +
+                    "改后=${verified.proof.candidate.accuracyNumerator}/100 幻觉${verified.proof.candidate.hallucinationNumerator}/18，" +
+                    "门槛 accuracy≥${threshold.minAccuracyGain} 或 hallucination 降≥${threshold.minHallucinationReduction}",
+                verdict = verdict,
+                proof = verified.proof,
+                receipt = verified.receipt,
+            )
+            EvoEvalVerdict.REGRESSION -> EvoVerifyResult(
+                fail = EvoVerifyFail.EVAL_REGRESSION,
+                detail = "786 判分有退步（不进人批）",
+                verdict = verdict,
+                proof = verified.proof,
+                receipt = verified.receipt,
+            )
+        }
     }
 
     /** 读报告原文件的**原始字节**并重算 SHA-256，与收据里登记的报告 SHA 比；缺文件/读失败/不符都明确失败。 */

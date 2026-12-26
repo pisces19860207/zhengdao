@@ -125,7 +125,12 @@ internal class EvoGraderTest {
     @Test
     fun `改前改后必须同一真值集且不回退`() {
         val same = EvoFixtures.proof()
-        assertTrue(EvoEvalGate.passed(same))
+        assertEquals(EvoEvalVerdict.NO_IMPROVEMENT, EvoEvalGate.verdict(same))
+        assertTrue("分数完全相等不再通过", EvoEvalGate.failures(same).contains(EvoEvalFail.NO_ACTUAL_IMPROVEMENT))
+        assertFalse(EvoEvalGate.passed(same))
+        val improved = EvoFixtures.improvedProof()
+        assertEquals(EvoEvalVerdict.ACTUAL_IMPROVEMENT, EvoEvalGate.verdict(improved))
+        assertTrue(EvoEvalGate.passed(improved))
         val hallUp = EvoFixtures.proof(baseAcc = 100, baseHall = 0, candAcc = 100, candHall = 1)
         assertTrue(EvoEvalGate.failures(hallUp).contains(EvoEvalFail.HALLUCINATION_REGRESSION))
         val accDown = EvoFixtures.proof(baseAcc = 100, baseHall = 0, candAcc = 99, candHall = 0)

@@ -44,8 +44,14 @@ internal object EvoAutoProposal {
             val fromGrade = spec.ladder.indexOfFirst { abs(it - current) < 1e-9 }
             val toGrade = fromGrade + 1
             if (fromGrade < 0 || toGrade !in spec.ladder.indices) return null
-            val verified = EvoEvalContract.verify(ledger, EvoParamKey.UNKNOWN_RATIO_LIMIT, current, nowMs)
-                ?: return null
+            // 1509 三态：SHA 链/门槛不合法 ⇒ 无结论不产提案；无改善 ⇒ 零提案；
+            // 有实际改善进双审；有退步仍交左相 VETO 留审计（不进人批、不生效）。
+            val assessment = EvoEvalContract.verifyDetailed(ledger, EvoParamKey.UNKNOWN_RATIO_LIMIT, current, nowMs)
+            val verdict = assessment.verdict ?: return null
+            if (verdict == EvoEvalVerdict.NO_IMPROVEMENT) return null
+            val proof = assessment.proof ?: return null
+            val receipt = assessment.receipt ?: return null
+            val verified = EvoVerifiedEval(proof, receipt)
             val proposal = buildProposal(wsRoot, tally, fromGrade, toGrade, verified, current) ?: return null
             // 两次投票各自由独立核验器给出：左相=硬闸＋已验真判分；右相=重读真账逐条核反例。
             val left = EvoLeftChancellor.vote(proposal, verified.proof)

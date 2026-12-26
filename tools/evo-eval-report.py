@@ -24,6 +24,11 @@ CI 没有被测系统，判分得由本机的真实预测驱动。
      - `baselineReportSha256` / `candidateReportSha256`（v2 · 1508）：落盘的 `786改前.json`／
        `786改后.json` **原始文件字节**的 SHA-256；App 消费端重新读该文件 bytes 重算复核。
        旧 v1 收据没有这两把 SHA，消费端一律拒收（不产提案）。
+  5. 1509「实际改善」门槛：按两臂报告的整数分子判三态（有实际改善／无改善／有退步），
+     最小改善幅度＝accuracy +0.01（多判对 1/100）或幻觉率 -1/18（少幻觉 1/18），
+     写入 `786改善门槛.json`（消费端读盘校验，缺失/非法明确拒绝）。
+     **无改善直接退出 1、不落任何文件**（预测字节不同但评分等价不算收益）；
+     有退步仍落报告/收据/门槛供消费端左相 VETO 留审计，但绝不进人批、不生效。
   4. App 侧 `EvoEvalContract.verify` 读收据并复验：指纹不符 / 收据缺失或旧 v1 缺报告 SHA /
      换档后旧收据（`fromValue` != 当前生效值）/ 早于该参数上一次生效 / 报告缺失、读失败、
      字节 SHA-256 与收据不符 / 报告与收据不符 ⇒ 不产提案。
@@ -46,8 +51,8 @@ CI 没有被测系统，判分得由本机的真实预测驱动。
 
 退出码
 ------
-    0 = 两份 786 报告＋收据已落到工作区；1 = 输入/判分有错（不写半份）；
-    2 = 用法错误。
+    0 = 两份 786 报告＋门槛＋收据已落到工作区（结论为有实际改善或有退步）；
+    1 = 输入/判分有错或结论为无实际改善（不写半份）；2 = 用法错误。
 """
 from __future__ import annotations
 
@@ -81,8 +86,23 @@ GRADER_WIRE = "786-narrative-eval"
 BASELINE_REPORT = "786改前.json"
 CANDIDATE_REPORT = "786改后.json"
 RECEIPT = "786评分收据.json"
+THRESHOLD = "786改善门槛.json"
+THRESHOLD_VERSION = 1
 LEDGER_PARTS = ("记忆", "智能闭环")
 PARAMS = ("UNKNOWN_RATIO_LIMIT", "FIVE_APPROVALS_N", "CONFLICT_SURFACE_MIN")
+
+# 1509 最小改善幅度契约（与 Kotlin EvoImprovementThreshold.DEFAULT 逐字同值）：
+# 786 判分器分母固定 100（判对条数）/18（幻觉条数），最小可分辨步进就是 1 个真实条目：
+#   accuracy 至少 +0.01（多判对 1 条），或 hallucination_rate 至少 -1/18（少幻觉 1 条）；
+# 不得用 1e-9 这类浮点噪声当门槛，否则同分/舍入浮动会反复触发自进化。
+ACCURACY_DENOMINATOR = 100
+HALLUCINATION_DENOMINATOR = 18
+MIN_ACCURACY_GAIN = 1.0 / ACCURACY_DENOMINATOR
+MIN_HALLUCINATION_REDUCTION = 1.0 / HALLUCINATION_DENOMINATOR
+
+VERDICT_IMPROVED = "ACTUAL_IMPROVEMENT"
+VERDICT_FLAT = "NO_IMPROVEMENT"
+VERDICT_REGRESSION = "REGRESSION"
 
 
 class ProduceError(Exception):
@@ -138,6 +158,53 @@ def _verify_report(report: dict, pred: Path, where: str) -> str:
     return actual
 
 
+def validate_threshold(min_acc_gain: float, min_hall_reduction: float) -> None:
+    """门槛必须对齐 786 分母的整数步进且 ≥ 1 条；非法直接拒（不静默放宽）。"""
+    for name, value, denom in (
+        ("minAccuracyGain", min_acc_gain, ACCURACY_DENOMINATOR),
+        ("minHallucinationReduction", min_hall_reduction, HALLUCINATION_DENOMINATOR),
+    ):
+        if not isinstance(value, (int, float)) or isinstance(value, bool) or not (0.0 < float(value) <= 1.0):
+            raise ProduceError("门槛非法：%s 必须是 (0,1] 内有限数" % name)
+        steps = float(value) * denom
+        nearest = round(steps)
+        if nearest < 1:
+            raise ProduceError("门槛非法：%s 小于单条粒度 1/%d（浮点噪声不得当门槛）" % (name, denom))
+        if abs(steps - nearest) > 1e-6:
+            raise ProduceError("门槛非法：%s 未对齐 1/%d 的整数步进" % (name, denom))
+
+
+def _numerator(report: dict, key: str, denom: int) -> int:
+    m = (report.get("metrics") or {}).get(key)
+    if not isinstance(m, dict) or m.get("denominator") != denom:
+        raise ProduceError("报告缺合法 metrics.%s（分母应为 %d）" % (key, denom))
+    n = m.get("numerator")
+    if not isinstance(n, int) or isinstance(n, bool) or n < 0:
+        raise ProduceError("报告 metrics.%s.numerator 非法：%r" % (key, n))
+    return n
+
+
+def classify(
+    base_report: dict, cand_report: dict,
+    min_acc_gain: float = MIN_ACCURACY_GAIN,
+    min_hall_reduction: float = MIN_HALLUCINATION_REDUCTION,
+) -> str:
+    """三态评测结论：有实际改善／无改善／有退步（按整数分子判，不受 rate 舍入影响）。"""
+    validate_threshold(min_acc_gain, min_hall_reduction)
+    base_acc = _numerator(base_report, "overall_accuracy", ACCURACY_DENOMINATOR)
+    cand_acc = _numerator(cand_report, "overall_accuracy", ACCURACY_DENOMINATOR)
+    base_hall = _numerator(base_report, "hallucination_rate", HALLUCINATION_DENOMINATOR)
+    cand_hall = _numerator(cand_report, "hallucination_rate", HALLUCINATION_DENOMINATOR)
+    acc_gain = cand_acc - base_acc
+    hall_reduction = base_hall - cand_hall
+    if acc_gain < 0 or hall_reduction < 0:
+        return VERDICT_REGRESSION
+    if acc_gain >= round(min_acc_gain * ACCURACY_DENOMINATOR) or \
+            hall_reduction >= round(min_hall_reduction * HALLUCINATION_DENOMINATOR):
+        return VERDICT_IMPROVED
+    return VERDICT_FLAT
+
+
 def produce(ws: Path, base_pred: Path, cand_pred: Path, from_value: float,
             param: str = "UNKNOWN_RATIO_LIMIT", now_ms: int | None = None) -> Path:
     """真跑 786 grader 两次 → 把报告原件＋收据落到 <ws>/记忆/智能闭环；返回收据路径。"""
@@ -170,6 +237,12 @@ def produce(ws: Path, base_pred: Path, cand_pred: Path, from_value: float,
         c_sha = _verify_report(cand_report, cand_pred, "改后")
         if b_sha == c_sha:
             raise ProduceError("两臂报告的 input.sha256 相同——不是两臂对比")
+        verdict = classify(base_report, cand_report)
+        if verdict == VERDICT_FLAT:
+            raise ProduceError(
+                "评测结论=无实际改善（accuracy 未增≥%s 且幻觉率未降≥%s；预测字节不同但评分等价不算收益）"
+                "——不落报告、门槛与收据" % (MIN_ACCURACY_GAIN, round(MIN_HALLUCINATION_REDUCTION, 6))
+            )
 
         ledger_dir = ws.joinpath(*LEDGER_PARTS)
         ledger_dir.mkdir(parents=True, exist_ok=True)
@@ -202,6 +275,22 @@ def produce(ws: Path, base_pred: Path, cand_pred: Path, from_value: float,
         target = ledger_dir / RECEIPT
         target.write_text(json.dumps(receipt, ensure_ascii=False, indent=2) + "\n",
                           encoding="utf-8", newline="\n")
+        threshold_doc = {
+            "v": THRESHOLD_VERSION,
+            "accuracyDenominator": ACCURACY_DENOMINATOR,
+            "hallucinationDenominator": HALLUCINATION_DENOMINATOR,
+            "minAccuracyGain": MIN_ACCURACY_GAIN,
+            "minHallucinationReduction": MIN_HALLUCINATION_REDUCTION,
+        }
+        (ledger_dir / THRESHOLD).write_text(
+            json.dumps(threshold_doc, ensure_ascii=False, indent=2) + "\n",
+            encoding="utf-8", newline="\n",
+        )
+        print("[evo-eval-report] 评测结论=%s（accuracy %d/100→%d/100，幻觉 %d/18→%d/18）"
+              % (verdict, _numerator(base_report, "overall_accuracy", ACCURACY_DENOMINATOR),
+                 _numerator(cand_report, "overall_accuracy", ACCURACY_DENOMINATOR),
+                 _numerator(base_report, "hallucination_rate", HALLUCINATION_DENOMINATOR),
+                 _numerator(cand_report, "hallucination_rate", HALLUCINATION_DENOMINATOR)))
         return target
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
