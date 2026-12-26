@@ -84,6 +84,7 @@ internal data class EvolverSample(val values: Map<OutDim, EvolverFixed>)
 internal data class EvolverState(
     val step: Int,
     val values: Map<OutDim, EvolverFixed>,
+    /** 观测完整度置信度（非模型内部确定性）；RECOVER 原样沿用，不自动回升。 */
     val confidence: Confidence,
     val history: List<EvolverSample>,
     val trendWindow: Int,

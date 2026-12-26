@@ -38,7 +38,11 @@ internal object ThermoEvolver {
         config = config,
     )
 
-    /** 脱离暴露后的回落：所有维朝基线 0 走，使用 τ_recover（不是 τ_load）。 */
+    /**
+     * 脱离暴露后的回落：所有维朝基线 0 走，使用 τ_recover（不是 τ_load）。
+     * 本操作不请求、不产生新环境观测：置信度（观测完整度语义）沿用 [state.confidence]，
+     * 不因 [recoverEvaluation] 的缺失列表为空而回升。
+     */
     fun recover(
         state: EvolverState,
         dtTicks: Double,
@@ -207,7 +211,7 @@ internal object ThermoEvolver {
         val after = state.copy(
             step = nextIndex,
             values = values,
-            confidence = confidenceAfter(evaluation.missing.size),
+            confidence = confidenceAfter(operation, state.confidence, evaluation.missing.size),
             history = appendHistory(state.history, values, config.trendWindowTicks),
             trendWindow = config.trendWindowTicks,
         )
@@ -232,11 +236,23 @@ internal object ThermoEvolver {
         window: Int,
     ): List<EvolverSample> = (history + EvolverSample(values)).takeLast(window + 1)
 
-    private fun confidenceAfter(missingCount: Int): Confidence {
-        val start = Confidence.entries.lastIndex
-        val level = (start - missingCount * ThermoModelConfig.EVOLVE_CONFIDENCE_DROP_PER_MISSING)
-            .coerceAtLeast(0)
-        return Confidence.entries[level]
+    /**
+     * 观测完整度置信度：只有 ADVANCE 拿到新环境观测并通过评估后，才按缺失项数重算
+     * （完整观测可提升至 HIGH，Unknown 缺失仍按个数下降）。
+     * RECOVER 无新观测，保持推进前的 Confidence，绝不把空缺失列表当作观测完整。
+     */
+    private fun confidenceAfter(
+        operation: EvolverOperation,
+        previous: Confidence,
+        missingCount: Int,
+    ): Confidence = when (operation) {
+        EvolverOperation.RECOVER -> previous
+        EvolverOperation.ADVANCE -> {
+            val start = Confidence.entries.lastIndex
+            val level = (start - missingCount * ThermoModelConfig.EVOLVE_CONFIDENCE_DROP_PER_MISSING)
+                .coerceAtLeast(0)
+            Confidence.entries[level]
+        }
     }
 
     private fun evaluationFor(
@@ -256,6 +272,8 @@ internal object ThermoEvolver {
         val offers = OutDim.entries.associateWith { dim ->
             listOf(MechanismOffer(RECOVER_ID, dim, baseline))
         }
+        // RECOVER 未请求环境观测：空 missing 仅表示没有待观测输入，不代表观测完整。
+        // confidenceAfter 按 operation 分支保持原置信度，不据此回升。
         return Evaluation(offers, emptyList())
     }
 

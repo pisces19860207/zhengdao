@@ -29,7 +29,17 @@ internal data class Contribution(
     }
 }
 
-/** 置信度四档（封闭枚举，不用 0–1 浮点）。 */
+/**
+ * 观测完整度四档（封闭枚举，不用 0–1 浮点）；语义只是“本次已知观测的完整度”，
+ * **不是**模型内部确定性，也不表示推断结论正确概率。
+ *
+ * - [HIGH]：本次提交了完整观测（无 Unknown 缺失）；初始基线态亦为 HIGH。
+ * - 本次 ADVANCE 拿到新环境观测并经评估后，按 Unknown 缺失项数重算（可降可升）。
+ * - [NotApplicable] 属 Absent（明确不适用），不算 Unknown 缺失；失败/读不到必须留在
+ *   [Unknown] 并计为缺失，不得伪装成空成功。
+ * - RECOVER 不请求、不产生新环境观测：沿用推进前 [Confidence] 原值，不得因缺失列表
+ *   为空自动回到 [HIGH]；只有带新观测的 ADVANCE 通过评估后才可提升。
+ */
 internal enum class Confidence(val level: Int, val label: String) {
     UNKNOWN(0, "未知"),
     LOW(1, "低"),
@@ -68,6 +78,7 @@ internal data class StateSnapshot(
     val contributions: List<Contribution>,
     val missingInputs: List<String>,
     val modelVersion: String,
+    /** 观测完整度置信度（见 [Confidence] 契约）；不代表模型内部确定性。 */
     val confidence: Confidence,
 ) {
     init {

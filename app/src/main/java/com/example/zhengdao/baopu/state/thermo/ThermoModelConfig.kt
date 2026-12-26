@@ -109,7 +109,10 @@ internal object ThermoModelConfig {
     /** 退化/恢复基线：0 档（内层 0/100 定点）。 */
     const val EVOLVE_BASELINE_UNITS = 0
 
-    /** 单步缺失输入导致的置信度下降档数（按缺失项个数，最多降到 UNKNOWN）。 */
+    /**
+     * 单步缺失输入导致的置信度下降档数（按缺失项个数，最多降到 UNKNOWN）。
+     * 仅用于观测完整度语义的 ADVANCE 重算；RECOVER 无新观测，沿用原置信度。
+     */
     const val EVOLVE_CONFIDENCE_DROP_PER_MISSING = 1
 
     /** 置信度分档阈值（○ 工程假设，按缺失项个数分档）。 */
