@@ -207,13 +207,20 @@ internal enum class DriverKind(val label: String) {
     BODY("本体"), COVER("衣物"), BODYFAT("体脂"), POSE("姿势"), STATE("状态"), THERMAL("冷热"), HAIR("毛发"),
 }
 
-/** 一条可追溯引用：侧＋变量（groinPose 为 null）＋驱动＋依据＋上游票号。 */
+/** 引用账所属的输出轴（1514：按输出字段隔离，不许跨轴凑引用）。 */
+internal enum class GroinCitationAxis(val fieldKey: String) {
+    BULGE("groinBulge"),
+    AXIS("groinAxis"),
+}
+
+/** 一条可追溯引用：侧＋变量（groinPose 为 null）＋驱动＋依据＋上游票号＋归轴。 */
 internal data class GroinCitation(
     val side: MatrixSide,
     val variable: MatrixVariable?,
     val driver: DriverKind,
     val basis: String,
     val ticket: String,
+    val axis: GroinCitationAxis = GroinCitationAxis.BULGE,
 )
 
 /** 判定严重度：红（拒绝出档）／提示（出档但带提醒）／通过。 */
@@ -235,7 +242,10 @@ internal data class GroinVerdictData(
     val groinPose: GroinPose,
     val poseReadings: List<PoseObjectReading>,
     val bendReadings: List<BendReading>,
+    /** groinBulge 判档引用账（只记真正进入隆起度判档的输入）。 */
     val citations: List<GroinCitation>,
+    /** groinAxis 判档引用账（只记真正进入走向轴判档的输入）。 */
+    val axisCitations: List<GroinCitation>,
     val hints: List<GroinFinding>,
     val matrix: GroinMatrix,
     val sentence: String,

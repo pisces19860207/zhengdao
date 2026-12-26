@@ -7,6 +7,7 @@
 // · 五字段齐、groinMode 三档分别给（缺 ⇒ 红）；只给姿态不给裤型 ⇒ 红；
 // · §七两对象姿态纠正、§八十四变量完整性矩阵。
 // 2026-12-26 返修：上游关键变量缺位走 Absent＋pending（不猜档）；引用只算真正读到且 Known 的变量。
+// 2026-12-26 第1514批：引用账按输出轴（groinBulge／groinAxis）隔离，逐项与真实使用一致。
 package com.example.zhengdao.baopu.state.projection
 
 import com.example.zhengdao.baopu.body.SilhouetteTier
@@ -43,7 +44,8 @@ internal object GroinChecks {
         val outerFit = fits.getValue(GroinMode.OUTERWEAR) ?: error("missingModes 已拦截外裤贴合档")
         val primary = modeBulges.first { it.mode == GroinMode.OUTERWEAR }.bulge
         val scrotum = poseReadings.first { it.target == GroinObject.SCROTUM }.outcome
-        val citations = citationsOf(e, pose, matrix)
+        val citations = citationsOf(e, pose, matrix, GroinCitationAxis.BULGE)
+        val axisCitations = citationsOf(e, pose, matrix, GroinCitationAxis.AXIS)
         val hints = collectHints(e, pose, poseReadings, primary, citations)
         val data = GroinVerdictData(
             groinBulge = primary,
@@ -56,6 +58,7 @@ internal object GroinChecks {
             poseReadings = poseReadings,
             bendReadings = resolveBendReadings(e, pose),
             citations = citations,
+            axisCitations = axisCitations,
             hints = hints,
             matrix = matrix,
             sentence = "",
@@ -195,38 +198,71 @@ internal object GroinChecks {
     }
 
     /**
-     * 引用账：只记「本次判档真正读到、且状态 KNOWN」的矩阵变量。
+     * 引用账按输出轴隔离：只记「本次该轴判档真正读到、且状态 KNOWN」的矩阵变量。
      * 不含观察侧、不含 None/Absent、不算 POSE 占位（pose 是读数的姿态轴，不是矩阵驱动）。
+     *
+     * - [GroinCitationAxis.BULGE]：coverFit(OUTERWEAR)＋gradeMode（state/thermal/build/waist）
+     *   ＋推导姿态读数所需 content/slack；不含 BODY_ORIENT／BODY_ASYM（只进 axisOf）。
+     * - [GroinCitationAxis.AXIS]：axisOf 的 orientation/asym＋外裤贴合档＋阴囊姿态读数来源；
+     *   不含 STATE_ERECT／STATE_BUILD（不进 axisOf）。
      */
-    fun citationsOf(e: GroinEvidence, pose: GroinPose, matrix: GroinMatrix): List<GroinCitation> {
+    fun citationsOf(
+        e: GroinEvidence,
+        pose: GroinPose,
+        matrix: GroinMatrix,
+        axis: GroinCitationAxis = GroinCitationAxis.BULGE,
+    ): List<GroinCitation> {
         val used = LinkedHashMap<MatrixVariable, String>()
-        fun add(v: MatrixVariable, basis: String? = null) {
-            if (matrix.cellOf(v).state != MatrixCellState.KNOWN) return
-            if (v !in used) used[v] = basis ?: matrix.cellOf(v).value
-        }
+        fun add(v: MatrixVariable, basis: String? = null) = addKnown(used, matrix, v, basis)
 
+        // 共用：外裤贴合档 coverFit(OUTERWEAR) 真读这四项，同时进入 gradeMode 与 axisOf
         add(MatrixVariable.COVER_PANTS)
         add(MatrixVariable.COVER_LAYERS)
         add(MatrixVariable.COVER_FABRIC)
         add(MatrixVariable.COVER_SEAM)
 
-        val scrotumExplicit = e.poseReadings.any { it.target == GroinObject.SCROTUM && it.pose == pose }
-        if (pose != GroinPose.BEND && !scrotumExplicit) {
+        if (scrotumDerived(e, pose)) {
+            // GroinPoseTable.expected(SCROTUM) 真读 content/slack/thermal
             add(MatrixVariable.BODY_CONTENT)
             add(MatrixVariable.BODY_SLACK)
+            if (axis == GroinCitationAxis.AXIS) add(MatrixVariable.STATE_THERMAL)
         }
-        add(MatrixVariable.STATE_ERECT)
-        add(MatrixVariable.STATE_THERMAL)
-        val buildUsed = e.groinHair.knownOrNull() != null || e.groinAge.knownOrNull() != null ||
-            (e.bodyFat.knownOrNull() != null && e.fatDirection.knownOrNull() != null)
-        if (buildUsed) add(MatrixVariable.STATE_BUILD, buildBasisOf(e))
-        add(MatrixVariable.BODY_ORIENT)
-        add(MatrixVariable.BODY_ASYM)
+        when (axis) {
+            GroinCitationAxis.BULGE -> {
+                add(MatrixVariable.STATE_ERECT)
+                add(MatrixVariable.STATE_THERMAL)
+                if (buildUsed(e)) add(MatrixVariable.STATE_BUILD, buildBasisOf(e))
+            }
+            GroinCitationAxis.AXIS -> {
+                add(MatrixVariable.BODY_ORIENT)
+                add(MatrixVariable.BODY_ASYM)
+            }
+        }
 
         return used.map { (v, b) ->
-            GroinCitation(v.side, v, driverOf(v, e), "${v.fieldKey}=$b", v.ticket)
+            GroinCitation(v.side, v, driverOf(v, e), "${v.fieldKey}=$b", v.ticket, axis)
         }
     }
+
+    private fun addKnown(
+        used: MutableMap<MatrixVariable, String>,
+        matrix: GroinMatrix,
+        v: MatrixVariable,
+        basis: String? = null,
+    ) {
+        if (matrix.cellOf(v).state != MatrixCellState.KNOWN) return
+        if (v !in used) used[v] = basis ?: matrix.cellOf(v).value
+    }
+
+    /** 阴囊姿态读数是否由 GroinPoseTable.expected 推导（而非显式读数或 BendReading）。 */
+    private fun scrotumDerived(e: GroinEvidence, pose: GroinPose): Boolean =
+        pose != GroinPose.BEND &&
+            e.poseReadings.none { it.target == GroinObject.SCROTUM && it.pose == pose }
+
+    /** STATE_BUILD 真进入 gradeMode 的体脂/毛发/年龄条件。 */
+    private fun buildUsed(e: GroinEvidence): Boolean =
+        e.groinHair.knownOrNull() != null || e.groinAge.knownOrNull() != null ||
+            (e.bodyFat.knownOrNull() != null && e.fatDirection.knownOrNull() != null)
 
     private fun buildBasisOf(e: GroinEvidence): String = listOfNotNull(
         e.bodyFat.knownOrNull()?.let { "体脂${it.label}" },
@@ -290,13 +326,14 @@ internal object GroinChecks {
     ): List<GroinFinding> =
         citationHints(e, citations) + claimHints(e) + poseHints(e, pose, poseReadings, primary)
 
-    private fun citationHints(e: GroinEvidence, citations: List<GroinCitation>): List<GroinFinding> {
+    /** 提示路径只吃 groinBulge 引用账；走向轴变量不参与隆起度的三侧/两驱动核对。 */
+    private fun citationHints(e: GroinEvidence, bulgeCitations: List<GroinCitation>): List<GroinFinding> {
         val out = ArrayList<GroinFinding>()
-        val sides = citations.map { it.side }.toSet()
-        if (citations.size < 3 || !sides.containsAll(listOf(MatrixSide.BODY, MatrixSide.COVER, MatrixSide.STATE))) {
+        val sides = bulgeCitations.map { it.side }.toSet()
+        if (bulgeCitations.size < 3 || !sides.containsAll(listOf(MatrixSide.BODY, MatrixSide.COVER, MatrixSide.STATE))) {
             out += hint("CITATION_INSUFFICIENT", "groinBulge 判定须≥3条真实引用且跨本体/覆盖/状态三侧 ⇒ 提示")
         }
-        val drivers = citations.map { it.driver }.toSet() + DriverKind.POSE
+        val drivers = bulgeCitations.map { it.driver }.toSet() + DriverKind.POSE
         val bodyCover = DriverKind.BODY in drivers && DriverKind.COVER in drivers
         val fatPose = DriverKind.BODYFAT in drivers && DriverKind.POSE in drivers
         if (!bodyCover && !fatPose) {
