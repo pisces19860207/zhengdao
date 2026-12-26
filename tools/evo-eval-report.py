@@ -21,9 +21,15 @@ CI 没有被测系统，判分得由本机的真实预测驱动。
      - `fromValue`：这份改前/改后判分针对的**当前生效参数值**（`--from-value`）
      - `generatedAtMs`：生成时刻（也可 `--now-ms` 指定，用于可重复的测试）
      - `baselineInputSha256` / `candidateInputSha256`：两臂预测文件的 SHA
-  4. App 侧 `EvoEvalContract.verify` 读收据并复验：指纹不符 / 收据缺失 / 换档后旧收据
-     （`fromValue` != 当前生效值）/ 早于该参数上一次生效 / 报告与收据不符 ⇒ 不产提案。
+     - `baselineReportSha256` / `candidateReportSha256`（v2 · 1508）：落盘的 `786改前.json`／
+       `786改后.json` **原始文件字节**的 SHA-256；App 消费端重新读该文件 bytes 重算复核。
+       旧 v1 收据没有这两把 SHA，消费端一律拒收（不产提案）。
+  4. App 侧 `EvoEvalContract.verify` 读收据并复验：指纹不符 / 收据缺失或旧 v1 缺报告 SHA /
+     换档后旧收据（`fromValue` != 当前生效值）/ 早于该参数上一次生效 / 报告缺失、读失败、
+     字节 SHA-256 与收据不符 / 报告与收据不符 ⇒ 不产提案。
      提案 id 还带 `generatedAtMs`：同一份旧收据永远得到同一 id，1463 的查重会拒收。
+     可信边界：收据与报告同为工作区明文文件；本工具＋消费端封死的是「单方面改报告字段/字节」，
+     能同时改写报告与收据的本地对手不在防线内（后续由受信任 App 侧签发收据才可闭合）。
 
 它不做什么（红线）
 ------------------
@@ -167,11 +173,22 @@ def produce(ws: Path, base_pred: Path, cand_pred: Path, from_value: float,
 
         ledger_dir = ws.joinpath(*LEDGER_PARTS)
         ledger_dir.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(base_out / "eval-report.json", ledger_dir / BASELINE_REPORT)
-        shutil.copyfile(cand_out / "eval-report.json", ledger_dir / CANDIDATE_REPORT)
+        base_src = base_out / "eval-report.json"
+        cand_src = cand_out / "eval-report.json"
+        base_dst = ledger_dir / BASELINE_REPORT
+        cand_dst = ledger_dir / CANDIDATE_REPORT
+        shutil.copyfile(base_src, base_dst)
+        shutil.copyfile(cand_src, cand_dst)
+        # 1508：收据绑定的是**落盘报告文件**的原始字节 SHA-256；复制后复核字节未被改动/截断。
+        base_report_sha = sha256_file(base_dst)
+        cand_report_sha = sha256_file(cand_dst)
+        if base_report_sha != sha256_file(base_src) or cand_report_sha != sha256_file(cand_src):
+            raise ProduceError("报告落盘后字节 SHA 与 786 grader 原件不符——不写收据")
+        if base_report_sha == cand_report_sha:
+            raise ProduceError("改前改后报告文件字节相同——不是两臂对比")
         stamp = int(now_ms) if now_ms is not None else int(time.time() * 1000)
         receipt = {
-            "v": 1,
+            "v": 2,
             "grader": GRADER_WIRE,
             "truthSha256": PINNED_TRUTH_SHA256,
             "param": param,
@@ -179,6 +196,8 @@ def produce(ws: Path, base_pred: Path, cand_pred: Path, from_value: float,
             "generatedAtMs": stamp,
             "baselineInputSha256": b_sha,
             "candidateInputSha256": c_sha,
+            "baselineReportSha256": base_report_sha,
+            "candidateReportSha256": cand_report_sha,
         }
         target = ledger_dir / RECEIPT
         target.write_text(json.dumps(receipt, ensure_ascii=False, indent=2) + "\n",
