@@ -15,6 +15,7 @@ import com.example.zhengdao.baopu.voice.AudioRingBuffer
 import com.example.zhengdao.baopu.voice.SpeechCallback
 import com.example.zhengdao.baopu.voice.SpeechSessionPort
 import com.example.zhengdao.baopu.voice.VoiceFailure
+import com.example.zhengdao.core.RunLog
 import com.k2fsa.sherpa.onnx.OnlineModelConfig
 import com.k2fsa.sherpa.onnx.OnlineRecognizer
 import com.k2fsa.sherpa.onnx.OnlineRecognizerConfig
@@ -35,6 +36,9 @@ import com.k2fsa.sherpa.onnx.OnlineZipformer2CtcModelConfig
  *
  * 失败不静默回退：模型没就绪时装配层根本不会构造本类；构造/解码失败只按 [VoiceFailure]
  * 回报，绝不改走系统 ASR。
+ *
+ * 第 1497 批 · 生命周期收归 [LocalAsrCapture]：stop / cancel / release 只发请求，
+ * 采集线程独占 `inputFinished` 与最终解码，native 释放发生在采集线程退出之后。
  */
 internal class LocalSpeechEngine(
     private val ctx: Context,
@@ -44,65 +48,82 @@ internal class LocalSpeechEngine(
 ) : SpeechSessionPort {
 
     private val audio = AudioRingBuffer(CAPACITY_BYTES)
+    private val audioLock = Any()
+    private var audioCleared = false
     private var recognizer: OnlineRecognizer? = null
     private var stream: OnlineStream? = null
     private var recorder: AudioRecord? = null
+    private var capture: LocalAsrCapture? = null
     private var callback: SpeechCallback? = null
-
-    @Volatile
-    private var running = false
-    private var lastText = ""
 
     override fun start(callback: SpeechCallback): Boolean {
         if (!granted()) return false
         val built = buildRecognizer() ?: return failStart()
-        val nextStream = runCatching { built.createStream() }.getOrNull() ?: return failStart()
-        val rec = buildRecorder() ?: return failStart()
+        val nextStream = runCatching { built.createStream() }.getOrNull()
+        if (nextStream == null) {
+            runCatching { built.release() }
+            return failStart()
+        }
+        val rec = buildRecorder()
+        if (rec == null) {
+            runCatching { nextStream.release() }
+            runCatching { built.release() }
+            return failStart()
+        }
+        // 快速再 start：上一轮采集线程若还没退，绝不并发两套 native 对象；有界等待，不长等主线程。
+        val previous = capture
+        if (previous != null && !previous.awaitFinished(PREV_SESSION_WAIT_MS)) {
+            runCatching { rec.release() }
+            runCatching { nextStream.release() }
+            runCatching { built.release() }
+            return false
+        }
         recognizer = built
         stream = nextStream
         recorder = rec
         this.callback = callback
-        val started = runCatching { rec.startRecording() }.isSuccess
-        if (!started) return failStart()
-        running = true
-        callback.onReady()
-        Thread({ loop(rec, built, nextStream) }, THREAD_NAME).apply { isDaemon = true; start() }
+        synchronized(audioLock) { audioCleared = false }
+        val next = LocalAsrCapture(
+            recorder = RealRecorder(rec),
+            decoder = RealDecoder(built),
+            stream = RealStream(nextStream),
+            callback = callback,
+            post = { task -> main.post { task() } },
+            onPcm = { chunk ->
+                synchronized(audioLock) { if (!audioCleared) audio.write(chunk) }
+            },
+            onReadError = { code ->
+                RunLog.log("[本地ASR] AudioRecord.read 返回错误码 $code，退出采集线程并上报")
+            },
+        )
+        if (!next.start()) return failStart()
+        capture = next
+        main.post { if (capture === next) callback.onReady() }
         return true
     }
 
+    /** 只发收尾请求；尾部音频、inputFinished 与最终解码都在采集线程里做。 */
     override fun stop() {
-        running = false
-        runCatching { recorder?.stop() }
-        val rec = recognizer
-        val s = stream
-        if (rec == null || s == null) {
-            post { callback?.onError(VoiceFailure.NOT_HEARD) }
-            return
-        }
-        runCatching {
-            s.inputFinished()
-            emitFinal(decodeAll(rec, s))
-        }.onFailure { post { callback?.onError(VoiceFailure.NO_RESPONSE) } }
+        capture?.stop()
     }
 
+    /** 只发取消请求；采集线程收手且不发最终回调。 */
     override fun cancel() {
-        running = false
-        runCatching { recorder?.stop() }
+        capture?.cancel()
     }
 
-    /** 转写完成（成功 / 取消 / 失败 / 页面销毁）都从这里清零内存音频。 */
+    /** 只发释放请求：native 释放由采集线程 finally 或已退出的线程完成，本方法不 join。 */
     override fun release() {
-        running = false
-        runCatching { recorder?.stop() }
-        runCatching { recorder?.release() }
-        runCatching { stream?.release() }
-        runCatching { recognizer?.release() }
+        capture?.release()
+        capture = null
         recorder = null
         stream = null
         recognizer = null
         callback = null
-        lastText = ""
-        audio.clear()
+        synchronized(audioLock) {
+            audioCleared = true
+            audio.clear()
+        }
     }
 
     private fun failStart(): Boolean {
@@ -159,68 +180,60 @@ internal class LocalSpeechEngine(
         }.getOrNull()?.takeIf { it.state == AudioRecord.STATE_INITIALIZED }
     }
 
-    private fun loop(rec: AudioRecord, recognizer: OnlineRecognizer, s: OnlineStream) {
-        val pcm = ShortArray(FRAME_SAMPLES)
-        val samples = FloatArray(FRAME_SAMPLES)
-        while (running) {
-            val n = rec.read(pcm, 0, pcm.size, AudioRecord.READ_BLOCKING)
-            if (n <= 0) continue
-            audio.write(toBytes(pcm, n))
-            toFloats(pcm, samples, n)
-            val ok = runCatching {
-                s.acceptWaveform(samples, n)
-                emitPartial(decodeAll(recognizer, s))
-            }.isSuccess
-            if (!ok) {
-                post { callback?.onError(VoiceFailure.NO_RESPONSE) }
-                return
-            }
+    private class RealRecorder(private val rec: AudioRecord) : AsrRecorderPort {
+        override fun startRecording(): Boolean = runCatching { rec.startRecording() }.isSuccess
+
+        override fun read(buffer: ShortArray, offset: Int, size: Int, mode: Int): Int =
+            rec.read(
+                buffer, offset, size,
+                if (mode == LocalAsrCapture.READ_BLOCKING) AudioRecord.READ_BLOCKING
+                else AudioRecord.READ_NON_BLOCKING,
+            )
+
+        override fun stop() {
+            runCatching { rec.stop() }
+        }
+
+        override fun release() {
+            runCatching { rec.release() }
         }
     }
 
-    private fun decodeAll(recognizer: OnlineRecognizer, s: OnlineStream): String {
-        while (recognizer.isReady(s)) recognizer.decode(s)
-        return recognizer.getResult(s).text
-    }
+    private class RealStream(val native: OnlineStream) : AsrStreamPort {
+        override fun acceptWaveform(samples: FloatArray, n: Int) {
+            native.acceptWaveform(samples, n)
+        }
 
-    private fun emitPartial(text: String) {
-        if (text.isEmpty() || text == lastText) return
-        lastText = text
-        post { callback?.onPartial(text) }
-    }
+        override fun inputFinished() {
+            native.inputFinished()
+        }
 
-    private fun emitFinal(text: String) {
-        if (text.isEmpty()) {
-            post { callback?.onError(VoiceFailure.NOT_HEARD) }
-        } else {
-            post { callback?.onFinal(text) }
+        override fun release() {
+            runCatching { native.release() }
         }
     }
 
-    private fun post(task: () -> Unit) {
-        main.post { if (running || callback != null) task() }
-    }
+    private class RealDecoder(private val r: OnlineRecognizer) : AsrDecoderPort {
+        override fun isReady(stream: AsrStreamPort): Boolean = r.isReady((stream as RealStream).native)
 
-    private fun toBytes(pcm: ShortArray, n: Int): ByteArray {
-        val out = ByteArray(n * 2)
-        for (i in 0 until n) {
-            val v = pcm[i].toInt()
-            out[i * 2] = (v and 0xFF).toByte()
-            out[i * 2 + 1] = ((v shr 8) and 0xFF).toByte()
+        override fun decode(stream: AsrStreamPort) {
+            r.decode((stream as RealStream).native)
         }
-        return out
-    }
 
-    private fun toFloats(pcm: ShortArray, out: FloatArray, n: Int) {
-        for (i in 0 until n) out[i] = pcm[i] / 32768.0f
+        override fun resultText(stream: AsrStreamPort): String =
+            r.getResult((stream as RealStream).native).text
+
+        override fun release() {
+            runCatching { r.release() }
+        }
     }
 
     companion object {
         const val MODEL_KEY = "model.int8.onnx"
         private const val CAPACITY_BYTES = 32 * 1024
-        private const val FRAME_SAMPLES = 1600
+        private const val FRAME_SAMPLES = LocalAsrCapture.FRAME_SAMPLES
         private const val NUM_THREADS = 2
         private const val PROVIDER = "cpu"
-        private const val THREAD_NAME = "zhengdao-local-asr"
+        private const val PREV_SESSION_WAIT_MS = 200L
     }
 }
