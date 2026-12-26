@@ -7,9 +7,10 @@
 // 对外只出 0–3 档与方向；内部 0–100 定点/结果不出快照与渲染。
 package com.example.zhengdao.baopu.state.thermo
 
+import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.exp
-import kotlin.math.roundToInt
+import kotlin.math.roundToLong
 
 /** 确定性演化内核唯一入口。所有方法纯函数、同输入同输出。 */
 internal object ThermoEvolver {
@@ -189,9 +190,15 @@ internal object ThermoEvolver {
         }
         val nextIndex = state.step + 1
         val accumulator = Accumulator()
+        // 1507：整次推进的单状态总变化预算（按 dtTicks 缩放），跨全部子步共享；
+        // 松弛与耦合共用同一预算，耦合不得绕过 maxStepChangeUnits 上限。
+        val tickBudget = (config.maxStepChangeUnits.toLong() * EvolverFixed.RAW_ONE_UNIT * dtTicks)
+            .roundToLong()
+            .coerceAtLeast(0L)
+        val remaining = OutDim.entries.associateWith { tickBudget }.toMutableMap()
         var values = state.values
         substeps.forEach { subDt ->
-            values = advanceValues(values, evaluation.offers, subDt, config, nextIndex, accumulator)
+            values = advanceValues(values, evaluation.offers, subDt, config, nextIndex, accumulator, remaining)
         }
         val after = state.copy(
             step = nextIndex,
@@ -298,6 +305,7 @@ internal object ThermoEvolver {
         config: ThermoEvolveConfig,
         stepIndex: Int,
         accumulator: Accumulator,
+        remaining: MutableMap<OutDim, Long>,
     ): Map<OutDim, EvolverFixed> {
         val alphaLoad = alphaOf(subDt, config.tauLoadTicks)
         val alphaRecover = alphaOf(subDt, config.tauRecoverTicks)
@@ -305,13 +313,17 @@ internal object ThermoEvolver {
         OutDim.entries.forEach { dim ->
             val current = values.getValue(dim)
             val dimOffers = offers[dim].orEmpty()
-            next[dim] = if (dimOffers.isEmpty()) {
+            val budget = remaining.getValue(dim)
+            val updated = if (dimOffers.isEmpty()) {
                 current
             } else {
                 stepDimension(
-                    dim, current, dimOffers, alphaLoad, alphaRecover, subDt, config, stepIndex, accumulator,
+                    dim, current, dimOffers, alphaLoad, alphaRecover, subDt, config, stepIndex,
+                    accumulator, budget,
                 )
             }
+            remaining[dim] = (budget - abs(updated.raw - current.raw).toLong()).coerceAtLeast(0L)
+            next[dim] = updated
         }
         return next
     }
@@ -326,30 +338,38 @@ internal object ThermoEvolver {
         config: ThermoEvolveConfig,
         stepIndex: Int,
         accumulator: Accumulator,
+        remaining: Long,
     ): EvolverFixed {
         val aggregate = averageTarget(offers)
         val alpha = if (aggregate >= current.raw) alphaLoad else alphaRecover
-        val maxDelta = (config.maxStepChangeUnits * EvolverFixed.RAW_ONE_UNIT * subDt).roundToInt()
+        val subCap = (config.maxStepChangeUnits.toLong() * EvolverFixed.RAW_ONE_UNIT * subDt)
+            .roundToLong()
+            .coerceAtLeast(0L)
+        val maxDelta = minOf(subCap, remaining)
         val shareCap = maxDelta / offers.size
-        var requested = current.raw
+        var requested = current.raw.toLong()
         offers.forEach { offer ->
             val relax = (alpha * (offer.target.target.raw - current.raw) / offers.size)
-                .roundToInt()
+                .roundToLong()
                 .coerceIn(-shareCap, shareCap)
-            val amount = relax + offer.target.couplingRaw
+            // 1507：relax 与 couplingRaw 合计受同一份额上限；Long 中间累加避免极端耦合 Int 溢出。
+            val amount = (relax + offer.target.couplingRaw.toLong())
+                .coerceIn(-shareCap, shareCap)
             requested += amount
             accumulator.add(offer.mechanismId, dim, amount)
         }
-        val clamped = boundary(requested)
+        // 最终回 EvolverFixed 前显式限幅：先收进 Int 域，再由 boundary 夹到 0..RAW_MAX 并留痕。
+        val requestedInt = requested.coerceIn(Int.MIN_VALUE.toLong(), Int.MAX_VALUE.toLong()).toInt()
+        val clamped = boundary(requestedInt)
         if (clamped.clamped) {
-            accumulator.boundaries.add(BoundaryEvent(dim, requested, clamped.clampedRaw, stepIndex))
+            accumulator.boundaries.add(BoundaryEvent(dim, requestedInt, clamped.clampedRaw, stepIndex))
         }
         return EvolverFixed.clamped(clamped.clampedRaw)
     }
 
     private fun averageTarget(offers: List<MechanismOffer>): Int {
-        val sum = offers.sumOf { it.target.target.raw }
-        return (sum + offers.size / 2) / offers.size
+        val sum = offers.sumOf { it.target.target.raw.toLong() }
+        return ((sum + offers.size / 2) / offers.size).toInt()
     }
 
     private fun alphaOf(dtTicks: Double, tauTicks: Double): Double =
@@ -387,17 +407,23 @@ internal object ThermoEvolver {
     private data class ContributionKey(val mechanismId: String, val dim: OutDim)
 
     private class Accumulator {
-        val contributions: MutableMap<ContributionKey, Int> = LinkedHashMap()
+        val contributions: MutableMap<ContributionKey, Long> = LinkedHashMap()
         val boundaries: MutableList<BoundaryEvent> = ArrayList()
 
-        fun add(mechanismId: String, dim: OutDim, amountRaw: Int) {
+        fun add(mechanismId: String, dim: OutDim, amountRaw: Long) {
             val key = ContributionKey(mechanismId, dim)
-            contributions[key] = (contributions[key] ?: 0) + amountRaw
+            contributions[key] = (contributions[key] ?: 0L) + amountRaw
         }
 
         fun toContributions(): List<StepContribution> = contributions.entries
-            .filter { it.value != 0 }
+            .filter { it.value != 0L }
             .sortedWith(compareBy({ it.key.dim.ordinal }, { it.key.mechanismId }))
-            .map { StepContribution(it.key.mechanismId, it.key.dim, it.value) }
+            .map {
+                StepContribution(
+                    it.key.mechanismId,
+                    it.key.dim,
+                    it.value.coerceIn(Int.MIN_VALUE.toLong(), Int.MAX_VALUE.toLong()).toInt(),
+                )
+            }
     }
 }

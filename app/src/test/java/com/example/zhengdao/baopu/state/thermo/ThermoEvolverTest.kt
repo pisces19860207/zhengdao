@@ -262,20 +262,31 @@ class ThermoEvolverTest {
         assertEquals(EvolverFixed.RAW_MAX, high.clampedRaw)
         assertFalse(ThermoEvolver.boundary(EvolverFixed.RAW_MAX).clamped)
 
+        val capRaw = ThermoModelConfig.EVOLVE_MAX_STEP_CHANGE_UNITS * EvolverFixed.RAW_ONE_UNIT
+        // 1507：极大耦合与 relax 共用单 Tick 上限，1 Tick 不再直接跳到 10000/0
         val positive = ThermoEvolver.advance(
             EvolverState.initial(), saturatedEnv(), 1.0,
             mechanisms = listOf(FixtureMechanisms.overflow(EvolverFixed.RAW_MAX)),
         )
-        assertTrue(positive.boundaries.any { it.dim == OutDim.WET_FILM })
-        assertEquals("1 Tick 拆 4 个等长子步（0.25 Tick）", 4, positive.boundaries.size)
-        assertEquals(EvolverFixed.RAW_MAX, wet(positive.after))
+        assertEquals("单 Tick 变化=20/100", capRaw, wet(positive.after) - wet(positive.before))
+        assertTrue("首 Tick 不越界", positive.boundaries.isEmpty())
         assertTrue(positive.contributions.any { it.dim == OutDim.WET_FILM && it.amountRaw > 0 })
-        assertTrue(positive.boundaries.all { it.clampedRaw in 0..EvolverFixed.RAW_MAX })
+
+        var state = positive.after
+        val overflowUp = listOf(FixtureMechanisms.overflow(EvolverFixed.RAW_MAX))
+        repeat(4) { state = ThermoEvolver.advance(state, saturatedEnv(), 1.0, mechanisms = overflowUp).after }
+        assertEquals(EvolverFixed.RAW_MAX, wet(state))
+        val atCeiling = ThermoEvolver.advance(state, saturatedEnv(), 1.0, mechanisms = overflowUp)
+        assertTrue(atCeiling.boundaries.any { it.dim == OutDim.WET_FILM })
+        assertEquals("1 Tick 拆 4 个等长子步（0.25 Tick）", 4, atCeiling.boundaries.size)
+        assertEquals(EvolverFixed.RAW_MAX, wet(atCeiling.after))
+        assertTrue(atCeiling.boundaries.all { it.clampedRaw in 0..EvolverFixed.RAW_MAX })
 
         val negative = ThermoEvolver.advance(
             seedWetFilm(10), saturatedEnv(), 1.0,
             mechanisms = listOf(FixtureMechanisms.overflow(-EvolverFixed.RAW_MAX)),
         )
+        assertTrue("单 Tick 不越配置上限", abs(wet(negative.after) - wet(negative.before)) <= capRaw)
         assertTrue(negative.boundaries.any { it.dim == OutDim.WET_FILM })
         assertEquals(0, wet(negative.after))
         assertTrue(negative.boundaries.all { it.requestedRaw < 0 })
