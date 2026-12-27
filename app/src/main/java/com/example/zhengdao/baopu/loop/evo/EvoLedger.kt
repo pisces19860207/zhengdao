@@ -151,16 +151,19 @@ internal class EvoLedger(
     fun appendEffective(e: EffectiveParam): Boolean = appendLine(EvoFiles.EFFECTIVE, effectiveJson(e).toString())
 
     /** 1511：唯一读盘入口——文件不存在 ⇒ Success(emptyList())，读失败 ⇒ ReadFailed，绝不归空账。 */
-    fun readLinesResult(name: String): EvoReadResult<List<String>> = try {
-        if (readGate?.invoke(name) == false) {
-            return EvoReadResult.ReadFailed(name, "读盘闸模拟失败")
+    fun readLinesResult(name: String): EvoReadResult<List<String>> {
+        return try {
+            if (readGate?.invoke(name) == false) {
+                EvoReadResult.ReadFailed(name, "读盘闸模拟失败")
+            } else {
+                val f = file(name)
+                if (!f.exists()) EvoReadResult.Success(emptyList())
+                else if (!f.isFile) EvoReadResult.ReadFailed(name, "不是普通文件")
+                else EvoReadResult.Success(f.readLines(Charsets.UTF_8))
+            }
+        } catch (t: Exception) {
+            EvoReadResult.ReadFailed(name, "${t.javaClass.simpleName}: ${t.message}")
         }
-        val f = file(name)
-        if (!f.exists()) EvoReadResult.Success(emptyList())
-        else if (!f.isFile) EvoReadResult.ReadFailed(name, "不是普通文件")
-        else EvoReadResult.Success(f.readLines(Charsets.UTF_8))
-    } catch (t: Exception) {
-        EvoReadResult.ReadFailed(name, "${t.javaClass.simpleName}: ${t.message}")
     }
 
     /** 1511：按行解析，坏行/部分行 ⇒ Malformed（绝不静默丢弃成空账或半份账）。 */
