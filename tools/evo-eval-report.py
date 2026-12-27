@@ -67,8 +67,9 @@ import time
 from pathlib import Path
 
 try:  # Windows 控制台默认 GBK：个别字符编不出来时降级替换，别让入口自己崩
-    sys.stdout.reconfigure(errors="replace")
-    sys.stderr.reconfigure(errors="replace")
+    # 输出被测试/别的主进程按 UTF-8 读：Windows 管道默认 GBK 会把中文结论变乱码。
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 except Exception:  # noqa: BLE001 - reconfigure 是尽力而为
     pass
 
