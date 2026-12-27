@@ -16,11 +16,13 @@ import com.example.zhengdao.baopu.voice.VoiceFailure
  *
  * 新契约（唯一归属）：
  * 1. `stop()` / `cancel()` / `release()` **只改请求状态**，绝不碰任何 native 对象，也不
- *    在调用线程阻塞等采集线程；
+ *    在调用线程阻塞等采集线程；三者与采集循环共用同一把锁内的退出协议，
+ *    包括 RUN 中直接 `release()`（第 1497 批三轮复审 P1：release-only 必须停读并退出）；
  * 2. 采集线程独占 `read()` / `stopRecorder()` / `acceptWaveform()` / `inputFinished()` /
  *    最终解码；`inputFinished()` 与最终回调最多一次；
- * 3. native 释放只发生在采集线程 `finally`（`releaseRequested` 为真时）或采集线程已退出
- *    之后（`release()` 见 `threadDone`），两者由同一把锁判重，保证「join 完成后才释放」；
+ * 3. native 释放只发生在采集循环已返回后的采集线程 `finally`（`releaseRequested` 为真时）
+ *    或 `threadDone` 已真之后（`release()` 就地执行），两者由同一把锁判重，
+ *    保证采集线程使用 native 期间绝不释放、三个对象各释放一次；
  * 4. `read()` 返回负值（AudioRecord 错误码）立即退出并上报 [VoiceFailure.NO_RESPONSE]，
  *    不空转；返回 0 按 READ_NON_BLOCKING 语义等待一小段再读，随后复核请求状态。
  * 5. 每次发回调都带当时 generation；`release()` / `cancel()` 会递增 generation，
@@ -75,7 +77,13 @@ internal class LocalAsrCapture(
     private val sleeper: (Long) -> Unit = { Thread.sleep(it) },
     private val threadName: String = THREAD_NAME,
 ) {
-    private enum class Request { RUN, STOP, CANCEL }
+    /**
+     * 统一请求态：RUN 为采集；STOP 为收尾尾部并做唯一一次最终解码；
+     * CANCEL / RELEASE 都走「丢弃尾部、停录、不回调、退出」的同一终态协议。
+     * RELEASE 与 CANCEL 分开命名，便于区分「12 秒超时直接 release」与显式取消，
+     * 且 `stop()` 不得把任一终态改写回 STOP。
+     */
+    private enum class Request { RUN, STOP, CANCEL, RELEASE }
 
     private val lock = Any()
     private var request = Request.RUN
@@ -111,22 +119,26 @@ internal class LocalAsrCapture(
         }
     }
 
-    /** 只发取消请求：丢弃尾部，不发最终回调；cancel 优先于先前的 stop。 */
+    /** 只发取消请求：丢弃尾部，不发最终回调；cancel 优先于先前的 stop，但不降级 RELEASE。 */
     fun cancel() {
         synchronized(lock) {
-            request = Request.CANCEL
+            if (request != Request.RELEASE) request = Request.CANCEL
             generation++
         }
     }
 
     /**
-     * 只发释放请求：采集线程仍在跑时由它的 `finally` 做 native 释放，调用线程不 join；
+     * 只发释放请求：**同一把锁内**把 `request` 从 RUN / STOP 推进到 RELEASE 终态并递增
+     * generation，与 CANCEL 共用同一退出协议，因此 RUN 中直接 release（如 VoiceSession
+     * 12 秒零回调超时 settle → port.release，未先 cancel）也会停读、退出、不发 final。
+     * 采集线程仍在跑时由它的 `finally` 做 native 释放，调用线程不 join；
      * 采集线程已退出时释放请求直接就地执行。两条路径互斥且只执行一次。
      */
     fun release() {
         val done = synchronized(lock) {
             releaseRequested = true
             generation++
+            request = Request.RELEASE
             threadDone
         }
         if (done) releaseNative()
@@ -156,7 +168,7 @@ internal class LocalAsrCapture(
         val samples = FloatArray(frameSamples)
         while (true) {
             when (synchronized(lock) { request }) {
-                Request.CANCEL -> {
+                Request.CANCEL, Request.RELEASE -> {
                     runCatching { recorder.stop() }
                     return
                 }
@@ -206,7 +218,7 @@ internal class LocalAsrCapture(
             if (!processFrame(pcm, samples, n)) return
         }
         runCatching { recorder.stop() }
-        if (synchronized(lock) { request } == Request.CANCEL) return
+        if (synchronized(lock) { request } != Request.STOP) return
         finishOnce()
     }
 
@@ -226,7 +238,7 @@ internal class LocalAsrCapture(
 
     private fun finishOnce() {
         val gen = synchronized(lock) {
-            if (finalEmitted || releaseRequested || request == Request.CANCEL) return
+            if (finalEmitted || releaseRequested || request != Request.STOP) return
             finalEmitted = true
             generation
         }

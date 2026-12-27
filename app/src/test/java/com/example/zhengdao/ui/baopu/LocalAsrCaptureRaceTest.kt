@@ -1,8 +1,15 @@
 // 独立开发声明：本文件为本项目原创，不含对第三方源码的拷贝。
 package com.example.zhengdao.ui.baopu
 
+import com.example.zhengdao.baopu.voice.ManualScheduler
 import com.example.zhengdao.baopu.voice.SpeechCallback
+import com.example.zhengdao.baopu.voice.SpeechSessionPort
+import com.example.zhengdao.baopu.voice.VoiceDraft
 import com.example.zhengdao.baopu.voice.VoiceFailure
+import com.example.zhengdao.baopu.voice.VoicePhase
+import com.example.zhengdao.baopu.voice.VoiceProbe
+import com.example.zhengdao.baopu.voice.VoiceSession
+import com.example.zhengdao.baopu.voice.VoiceSource
 import java.util.Collections
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
@@ -189,6 +196,7 @@ class LocalAsrCaptureRaceTest {
         val sleepCalls: AtomicInteger = AtomicInteger(),
         val errorCodes: MutableList<Int> = Collections.synchronizedList(mutableListOf()),
         tailDrainMs: Long = 120L,
+        threadName: String = THREAD,
     ) {
         val capture = LocalAsrCapture(
             recorder = recorder,
@@ -202,7 +210,7 @@ class LocalAsrCaptureRaceTest {
             pollSleepMs = 1L,
             tailDrainMs = tailDrainMs,
             sleeper = { sleepCalls.incrementAndGet(); Thread.sleep(it) },
-            threadName = THREAD,
+            threadName = threadName,
         )
 
         fun start(): Boolean = capture.start()
@@ -435,4 +443,165 @@ class LocalAsrCaptureRaceTest {
             assertTrue("第 $round 轮 decoder 调用不在采集线程", rig.decoder.calls.all { it.endsWith("@$THREAD") })
         }
     }
+
+    /** 三轮复审新增 P1：RUN 中只调 release()（不先 stop/cancel）也必须停读、退出、释放三件套。 */
+    @Test
+    fun `RUN状态直接release_停读退出_三native各释放一次_无final回调`() {
+        val threadName = "test-local-asr-run-release"
+        val rig = Rig(threadName = threadName)
+        // 0 = 暂无样本，采集线程会持续轮询；decoder 有文本，若误发 final 会被判据抓到。
+        rig.recorder.readScript = { _, _ -> 0 }
+        rig.decoder.text = "不该出现"
+        assertTrue(rig.start())
+        waitUntil("采集线程未进入 RUN 循环") { rig.recorder.readCalls.get() >= 3 }
+        assertFalse("release 前不许释放 native", rig.recorder.released)
+        assertEquals(0, rig.callback.events.size)
+
+        // 只 release，不调 stop / cancel：复现 VoiceSession 12 秒超时 settle → port.release。
+        val callerThread = Thread.currentThread().name
+        rig.capture.release()
+        assertTrue("RUN 中直接 release 必须终止采集线程", rig.stop())
+        assertFalse("不许遗留采集线程", threadAlive(threadName))
+        val readsAfterExit = rig.recorder.readCalls.get()
+        Thread.sleep(20)
+        assertEquals("退出后不许继续 read", readsAfterExit, rig.recorder.readCalls.get())
+
+        assertEquals("AudioRecord 只释放一次", 1, rig.recorder.releaseCount.get())
+        assertEquals("OnlineStream 只释放一次", 1, rig.stream.releaseCount.get())
+        assertEquals("OnlineRecognizer 只释放一次", 1, rig.decoder.releaseCount.get())
+        assertEquals(threadName, rig.recorder.releaseThread)
+        assertEquals(threadName, rig.stream.releaseThread)
+        assertEquals(threadName, rig.decoder.releaseThread)
+        assertTrue("recorder.stop 必须由采集线程执行", rig.recorder.calls.contains("stop@$threadName"))
+        assertTrue("调用线程不得在 start 之后碰 recorder", rig.recorder.calls.none {
+            (it.startsWith("read") || it.startsWith("stop") || it.startsWith("release")) &&
+                it.endsWith("@$callerThread")
+        })
+        assertEquals(0, rig.stream.inputFinishedCount)
+        assertTrue("无 final 回调路径", rig.stream.calls.none { it.startsWith("inputFinished") })
+        rig.post.drain()
+        assertEquals(0, rig.callback.finals.size)
+        assertEquals(0, rig.callback.errors.size)
+        assertEquals(0, rig.callback.events.size)
+
+        // 重复 release / cancel / stop 幂等，不许二次释放或崩溃。
+        rig.capture.release()
+        rig.capture.cancel()
+        rig.capture.stop()
+        assertEquals(1, rig.recorder.releaseCount.get())
+        assertEquals(1, rig.stream.releaseCount.get())
+        assertEquals(1, rig.decoder.releaseCount.get())
+    }
+
+    /** 三轮复审新增 P1：VoiceSession 12 秒零回调超时 → settle → port.release（无 cancel）集成判据。 */
+    @Test
+    fun `VoiceSession12秒零回调超时_settle只release_采集线程退出无遗留`() {
+        val threadName = "test-local-asr-probe-timeout"
+        val rig = Rig(threadName = threadName)
+        rig.recorder.readScript = { _, _ -> 0 }
+        rig.decoder.text = ""
+        var clockMs = 0L
+        val scheduler = ManualScheduler()
+        val failures = mutableListOf<VoiceFailure?>()
+        val probes = mutableListOf<VoiceProbe>()
+        val phases = mutableListOf<VoicePhase>()
+        val port = object : SpeechSessionPort {
+            override fun start(callback: SpeechCallback): Boolean = rig.start()
+            override fun stop() = rig.capture.stop()
+            override fun cancel() = rig.capture.cancel()
+            override fun release() = rig.capture.release()
+        }
+        val session = VoiceSession(
+            draft = VoiceDraft("原有"),
+            port = port,
+            source = VoiceSource.LOCAL,
+            ledger = null,
+            clock = { clockMs },
+            scheduler = scheduler,
+            onText = {},
+            onPhase = { phases += it },
+            onSettled = { failures += it },
+            probeTimeoutMs = VoiceProbe.TIMEOUT_MS,
+            onProbe = { probes += it },
+        )
+        assertTrue(session.start())
+        waitUntil("采集线程未进入 RUN 循环") { rig.recorder.readCalls.get() >= 3 }
+        assertEquals(VoicePhase.LISTENING, session.phase)
+
+        clockMs = VoiceProbe.TIMEOUT_MS - 1L
+        scheduler.advance(VoiceProbe.TIMEOUT_MS - 1L)
+        assertTrue("12 秒窗口内不许提前收口", session.active)
+        assertFalse("窗口内不许提前释放 native", rig.recorder.released)
+
+        clockMs = VoiceProbe.TIMEOUT_MS
+        scheduler.advance(1L)
+        assertFalse("零回调到点必须收口", session.active)
+        assertEquals(VoicePhase.IDLE, session.phase)
+        assertEquals(listOf(VoiceFailure.NO_RESPONSE), failures)
+        assertEquals(1, probes.size)
+        assertEquals(VoiceProbe.SILENT, probes.first().conclusion)
+        assertEquals(0, probes.first().callbacks)
+        assertEquals(VoiceProbe.TIMEOUT_MS, probes.first().durationMs)
+        assertEquals(0, scheduler.pending())
+
+        // settle() 只调 port.release()，没有 cancel()/stop()；采集线程必须自行停读退出。
+        assertTrue("release-only 必须让采集线程退出", rig.stop())
+        assertFalse("不许遗留采集线程", threadAlive(threadName))
+        assertEquals(1, rig.recorder.releaseCount.get())
+        assertEquals(1, rig.stream.releaseCount.get())
+        assertEquals(1, rig.decoder.releaseCount.get())
+        assertEquals(threadName, rig.recorder.releaseThread)
+        assertEquals(threadName, rig.stream.releaseThread)
+        assertEquals(threadName, rig.decoder.releaseThread)
+        assertEquals(0, rig.stream.inputFinishedCount)
+        rig.post.drain()
+        assertEquals(0, rig.callback.finals.size)
+        assertEquals(0, rig.callback.errors.size)
+        assertEquals(0, rig.callback.events.size)
+        val readsAfterExit = rig.recorder.readCalls.get()
+        Thread.sleep(20)
+        assertEquals("退出后不许继续 read", readsAfterExit, rig.recorder.readCalls.get())
+    }
+
+    @Test
+    fun `页毁cancel后release_采集线程退出_三native各释放一次`() {
+        val threadName = "test-local-asr-page-dispose"
+        val rig = Rig(threadName = threadName)
+        rig.recorder.readScript = { _, _ -> 0 }
+        rig.decoder.text = "页毁后不该发"
+        assertTrue(rig.start())
+        waitUntil("采集线程未进入 RUN 循环") { rig.recorder.readCalls.get() >= 3 }
+
+        // VoiceBridge.dispose() → session.cancel() → port.cancel()，随后引擎 release()。
+        rig.capture.cancel()
+        rig.capture.release()
+        assertTrue(rig.stop())
+        assertFalse("不许遗留采集线程", threadAlive(threadName))
+        assertEquals(1, rig.recorder.releaseCount.get())
+        assertEquals(1, rig.stream.releaseCount.get())
+        assertEquals(1, rig.decoder.releaseCount.get())
+        assertEquals(0, rig.stream.inputFinishedCount)
+        rig.post.drain()
+        assertEquals(0, rig.callback.finals.size)
+        assertEquals(0, rig.callback.errors.size)
+    }
+
+    @Test
+    fun `模型或引擎创建失败_就地释放三件套_重复release不双倍`() {
+        val rig = Rig()
+        rig.recorder.startOk = false
+        assertFalse(rig.start())
+        rig.capture.release()
+        rig.capture.cancel()
+        rig.capture.stop()
+        assertEquals(1, rig.recorder.releaseCount.get())
+        assertEquals(1, rig.stream.releaseCount.get())
+        assertEquals(1, rig.decoder.releaseCount.get())
+        assertEquals(0, rig.recorder.readCalls.get())
+        assertEquals(0, rig.callback.events.size)
+        assertTrue("启动失败不应创建采集线程", rig.capture.awaitFinished(10L))
+    }
+
+    private fun threadAlive(name: String): Boolean =
+        Thread.getAllStackTraces().keys.any { it.name == name && it.isAlive }
 }
