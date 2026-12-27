@@ -22,18 +22,20 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** 审批栏一块状态：待批卡、正在写盘的卡 id、最近一次人点结果、等待恢复的提案 id。 */
+/** 审批栏一块状态：待批卡、正在写盘的卡 id、最近一次人点结果、等待恢复的提案 id、读取失败态。 */
 internal data class EvoApprovalUiState(
     val cards: List<EvoPendingCard> = emptyList(),
     val busy: Set<String> = emptySet(),
     val note: String? = null,
     /** 1510：决定已落账但后续写未齐、等待恢复/生效的提案 id。 */
     val pendingRecovery: Set<String> = emptySet(),
+    /** 1511：读取失败/账本损坏的明确错误；非 null 时严禁显示「无待批/0 条」。 */
+    val readFailure: EvoReadResult.Failure<*>? = null,
 )
 
 internal class EvoApprovalStore(
     private val wsRoot: File,
-    private val read: (File) -> List<EvoPendingCard> = { EvoApprovalUi.pending(it) },
+    private val read: (File) -> EvoReadResult<List<EvoPendingCard>> = { EvoApprovalUi.pending(it) },
     private val approveFn: (File, String, Long) -> EvoApproveResult =
         { root, id, at -> EvoService.approveByUser(root, id, at) },
     private val rejectFn: (File, String, Long) -> Boolean =
@@ -45,10 +47,21 @@ internal class EvoApprovalStore(
     val state: StateFlow<EvoApprovalUiState> = _state
     private val inFlight = ConcurrentHashMap.newKeySet<String>()
 
+    /** 1511：把一次读取结果落到 UI 状态；只有 Success 才允许清空错误并显示空账。 */
+    private fun applyRead(s: EvoApprovalUiState, result: EvoReadResult<List<EvoPendingCard>>): EvoApprovalUiState =
+        when (result) {
+            is EvoReadResult.Success -> reconcile(s).copy(cards = result.data, readFailure = null)
+            is EvoReadResult.Failure -> s.copy(cards = emptyList(), readFailure = result)
+        }
+
     /** 重读待批卡，并核对中间态是否已由启动/收工恢复补齐（不碰 busy）。 */
     fun refresh() {
-        val fresh = runCatching { read(wsRoot) }.getOrNull() ?: return
-        _state.update { reconcile(it).copy(cards = fresh) }
+        _state.update { applyRead(it, read(wsRoot)) }
+    }
+
+    /** 1511：UI 点「重试」时立刻在 IO 线程重读；成功清错误态，失败维持可重试错误。 */
+    fun retryRead(scope: CoroutineScope) {
+        scope.launch { withContext(io) { refresh() } }
     }
 
     /** 1510：此前报「等待恢复/生效」的单一旦补齐，note 翻成终态，不留过期中间态。 */
@@ -86,19 +99,21 @@ internal class EvoApprovalStore(
         _state.update { it.copy(busy = it.busy + proposalId) }
         scope.launch {
             var outcome = ClickOutcome("")
+            var fresh: EvoReadResult<List<EvoPendingCard>>? = null
             try {
                 outcome = withContext(io) { perform(proposalId, approving) }
-                val fresh = withContext(io) { runCatching { read(wsRoot) }.getOrNull() }
-                _state.update { it.copy(cards = fresh ?: it.cards) }
+                fresh = withContext(io) { read(wsRoot) }
             } finally {
                 inFlight.remove(proposalId)
                 _state.update { s ->
                     val merged = if (outcome.pendingRecovery) s.pendingRecovery + proposalId else s.pendingRecovery
-                    reconcile(s.copy(
+                    val base = s.copy(
                         busy = s.busy - proposalId,
                         note = outcome.note.ifEmpty { s.note },
                         pendingRecovery = merged,
-                    ))
+                    )
+                    val r = fresh
+                    if (r == null) reconcile(base) else applyRead(base, r)
                 }
             }
         }

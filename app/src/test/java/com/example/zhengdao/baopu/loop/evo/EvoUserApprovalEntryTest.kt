@@ -189,7 +189,9 @@ internal class EvoUserApprovalEntryTest {
             root, EvoFixtures.proposal(id = "p-ui"), ChancellorVote.APPROVE, ChancellorVote.APPROVE,
             listOf("ce1"), now,
         )
-        val cards = EvoApprovalUi.pending(root)
+        val pendingResult = EvoApprovalUi.pending(root)
+        assertTrue("空/正常账应为 Success", pendingResult is EvoReadResult.Success)
+        val cards = (pendingResult as EvoReadResult.Success).data
         assertEquals(1, cards.size)
         assertEquals("p-ui", cards.single().id)
         assertEquals(3, cards.single().lines.size)
@@ -236,7 +238,7 @@ internal class EvoUserApprovalEntryTest {
         assertFalse("已批后二次批准必须拒", EvoService.approveByUser(root, "p-ui", now + 3).approved)
         assertEquals(1, EvoLedger(root).effectiveRows().size)
         assertEquals(0.25, EvoService.effectiveValue(root, EvoParamKey.UNKNOWN_RATIO_LIMIT), 1e-9)
-        assertTrue("人批后待批栏清空", EvoApprovalUi.pending(root).isEmpty())
+        assertTrue("人批后待批栏清空", (EvoApprovalUi.pending(root) as EvoReadResult.Success).data.isEmpty())
     }
 
     // ── R2/R3：真 786 生产者 → 自动提案 → 双审 → 人批 → 生效 ─────────────
@@ -268,7 +270,7 @@ internal class EvoUserApprovalEntryTest {
         )
         assertTrue("不自动批准：人批账仍空", ledger.approvals().isEmpty())
         assertEquals("人批前不生效", 0.20, EvoService.effectiveValue(root, EvoParamKey.UNKNOWN_RATIO_LIMIT), 1e-9)
-        assertEquals(1, EvoApprovalUi.pending(root).size)
+        assertEquals(1, (EvoApprovalUi.pending(root) as EvoReadResult.Success).data.size)
 
         // 用户 12-17 定：WorldModel 门面可读 ＋ SimStep 可达
         val line = WorldModel.evoPendingApprovals(root.path)
@@ -281,7 +283,7 @@ internal class EvoUserApprovalEntryTest {
         assertEquals(0.25, EvoService.effectiveValue(root, EvoParamKey.UNKNOWN_RATIO_LIMIT), 1e-9)
         assertTrue(EvoLedger(root).authorizedEffectives().any { it.proposalId == id && it.to == 0.25 })
         assertTrue(EvoApprovalTxn.audit(EvoLedger(root)).clean)
-        assertTrue(EvoApprovalUi.pending(root).isEmpty())
+        assertTrue((EvoApprovalUi.pending(root) as EvoReadResult.Success).data.isEmpty())
 
         // 旧收据（fromValue=0.20）不能给 0.25 再升档：再收工不产生新提案（原漏掉的真缺口）
         LoopService.settle(root, now + 2, 42L)

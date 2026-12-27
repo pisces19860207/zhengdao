@@ -588,7 +588,11 @@ private fun ProposalsTab(controller: BaopuChatController) {
     val evoUi by evoStore.state.collectAsState()
     // 1469 返修：每 2 秒重读待批账（首读也走 poll→IO）——后台 settle / 启动恢复的新单无需 tick 也看得到。
     LaunchedEffect(evoStore) { evoStore.poll() }
-    DecisionTabBody(DecisionTab.PROPOSALS, empty = spec == null && evoUi.cards.isEmpty()) {
+    // 1511：账本读失败时不得落进「暂无待批」空态，须显示可重试错误。
+    DecisionTabBody(
+        DecisionTab.PROPOSALS,
+        empty = spec == null && evoUi.cards.isEmpty() && evoUi.readFailure == null,
+    ) {
         LazyColumn(Modifier.fillMaxSize().padding(16.dp)) {
             item {
                 spec?.let {

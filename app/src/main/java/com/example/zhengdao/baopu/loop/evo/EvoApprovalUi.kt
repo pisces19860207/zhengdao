@@ -12,27 +12,29 @@ internal data class EvoPendingCard(val id: String, val lines: List<String>)
 
 internal object EvoApprovalUi {
 
-    /** 只读现读提案账：只收 PENDING_HUMAN 且三行卡合规的提案；不写任何账。 */
-    fun pending(wsRoot: File): List<EvoPendingCard> {
-        val out = ArrayList<EvoPendingCard>()
-        runCatching {
-            EvoLedger(wsRoot).proposals()
-                .filter { it.status == EvoProposalStatus.PENDING_HUMAN && it.changes.size == 1 }
+    /** 1511：只读现读提案账，返回可区分结果；I/O 失败与坏行绝不伪装空账或 0 条。 */
+    fun pending(wsRoot: File): EvoReadResult<List<EvoPendingCard>> =
+        EvoLedger(wsRoot).proposalsResult().map { rows ->
+            val out = ArrayList<EvoPendingCard>()
+            rows.filter { it.status == EvoProposalStatus.PENDING_HUMAN && it.changes.size == 1 }
                 .forEach { p ->
                     val lines = EvoApprovalCard.lines(p.changes, p.counterexamples)
                     if (EvoApprovalCard.compliant(lines)) out += EvoPendingCard(p.id, lines)
                 }
+            out
         }
-        return out
-    }
 
-    /** 门面只读行：路径空 ⇒ absent 行；否则只盘点待批数与每张卡的三行摘要，不写盘。 */
+    /** 门面只读行：路径空 ⇒ absent 行；读失败/账本损坏 ⇒ 明确可重试错误，绝不显示「无待批」。 */
     fun pendingLine(rootPath: String?): String {
         if (rootPath.isNullOrBlank()) return "[审批入口] absent｜无工作区"
-        val cards = runCatching { pending(File(rootPath)) }
-            .getOrElse { return "[审批入口] absent｜读不出（${it.javaClass.simpleName}）" }
-        val head = "[审批入口] 待批 ${cards.size}"
-        if (cards.isEmpty()) return "$head｜无待批"
-        return "$head｜" + cards.joinToString("；") { c -> c.id + "：" + c.lines.joinToString(" / ") }
+        return when (val result = pending(File(rootPath))) {
+            is EvoReadResult.Success -> {
+                val cards = result.data
+                val head = "[审批入口] 待批 ${cards.size}"
+                if (cards.isEmpty()) "$head｜无待批"
+                else "$head｜" + cards.joinToString("；") { c -> c.id + "：" + c.lines.joinToString(" / ") }
+            }
+            is EvoReadResult.Failure -> "[审批入口] ${result.uiText}"
+        }
     }
 }

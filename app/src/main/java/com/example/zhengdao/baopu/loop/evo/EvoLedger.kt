@@ -10,6 +10,41 @@ import java.io.File
 import org.json.JSONArray
 import org.json.JSONObject
 
+/**
+ * 1511：账本读取结果——「确实空账」与「读取失败 / 账本损坏」必须是不同类型。
+ * 只有 [Success] 允许 UI 显示「无待批」；[Failure] 一律显示可重试错误。
+ */
+internal sealed class EvoReadResult<out T> {
+    data class Success<out T>(val data: T) : EvoReadResult<T>()
+
+    sealed class Failure<out T> : EvoReadResult<T>() {
+        abstract val file: String
+        abstract val error: String
+        open val uiText: String get() = "审批账读取失败（可重试）：$file：$error"
+    }
+
+    /** 账本文件存在但 I/O 读不出来（IOException、安全异常、同名目录等）。 */
+    data class ReadFailed<out T>(override val file: String, override val error: String) : Failure<T>()
+
+    /** 账本有坏 JSON / 截断行：不把部分行当成功，更不静默当空账。 */
+    data class Malformed<out T>(
+        override val file: String,
+        val badLines: Int,
+        override val error: String,
+    ) : Failure<T>() {
+        override val uiText: String get() = "审批账格式异常（可重试）：$file：共 $badLines 行无法解析（$error）"
+    }
+
+    fun <R> map(transform: (T) -> R): EvoReadResult<R> = when (this) {
+        is Success -> Success(transform(data))
+        is ReadFailed -> ReadFailed(file, error)
+        is Malformed -> Malformed(file, badLines, error)
+    }
+}
+
+/** 旧调用方读账失败时的显式异常，禁止静默返回空列表。 */
+internal class EvoLedgerReadException(message: String) : IllegalStateException(message)
+
 internal object EvoFiles {
     const val PROPOSALS = "进化提案.jsonl"
     const val REVIEWS = "双审账.jsonl"
@@ -40,7 +75,12 @@ internal class EvoLedger(
     private val wsRoot: File,
     /** 写盘闸：仅测试注入模拟失败（返回 false 表示这一本账没写下去）；生产默认 null 即真写。 */
     private val writeGate: ((String) -> Boolean)? = null,
+    /** 1511 读盘闸：仅测试注入模拟读失败（返回 false 表示这一本账读不出来）；生产默认 null 即真读。 */
+    private val readGate: ((String) -> Boolean)? = null,
 ) {
+    /** 兼容旧两参构造（二进制兼容已编译调用方，不传读盘闸即真读）。 */
+    constructor(wsRoot: File, writeGate: ((String) -> Boolean)? = null) : this(wsRoot, writeGate, null)
+
 
     val dir: File = LedgerFiles.dirOf(wsRoot)
 
@@ -110,10 +150,61 @@ internal class EvoLedger(
     @Synchronized
     fun appendEffective(e: EffectiveParam): Boolean = appendLine(EvoFiles.EFFECTIVE, effectiveJson(e).toString())
 
-    private fun readLines(name: String): List<String> {
+    /** 1511：唯一读盘入口——文件不存在 ⇒ Success(emptyList())，读失败 ⇒ ReadFailed，绝不归空账。 */
+    fun readLinesResult(name: String): EvoReadResult<List<String>> {
+        if (readGate?.invoke(name) == false) {
+            return EvoReadResult.ReadFailed(name, "读盘闸模拟失败")
+        }
         val f = file(name)
-        if (!f.isFile) return emptyList()
-        return runCatching { f.readLines(Charsets.UTF_8) }.getOrDefault(emptyList())
+        return try {
+            if (!f.exists()) EvoReadResult.Success(emptyList())
+            else if (!f.isFile) EvoReadResult.ReadFailed(name, "不是普通文件")
+            else EvoReadResult.Success(f.readLines(Charsets.UTF_8))
+        } catch (t: Exception) {
+            EvoReadResult.ReadFailed(name, "${t.javaClass.simpleName}: ${t.message}")
+        }
+    }
+
+    /** 1511：按行解析，坏行/部分行 ⇒ Malformed（绝不静默丢弃成空账或半份账）。 */
+    private fun <T> readRecords(name: String, parse: (String) -> T?): EvoReadResult<List<T>> =
+        when (val lines = readLinesResult(name)) {
+            is EvoReadResult.Success -> {
+                val out = ArrayList<T>()
+                var badLines = 0
+                var firstError = ""
+                lines.data.forEachIndexed { index, raw ->
+                    if (raw.isBlank()) return@forEachIndexed
+                    val parsed = parse(raw)
+                    if (parsed == null) {
+                        badLines++
+                        if (firstError.isEmpty()) firstError = "第 ${index + 1} 行不符合账本格式"
+                    } else out += parsed
+                }
+                if (badLines > 0) EvoReadResult.Malformed(name, badLines, firstError)
+                else EvoReadResult.Success(out)
+            }
+            is EvoReadResult.ReadFailed -> EvoReadResult.ReadFailed(lines.file, lines.error)
+            is EvoReadResult.Malformed -> EvoReadResult.Malformed(lines.file, lines.badLines, lines.error)
+        }
+
+    /** 1511：与 [proposals] 同口径——每个提案取最后一次状态行；坏行/读失败不降级为空账。 */
+    fun proposalsResult(): EvoReadResult<List<StoredEvoProposal>> =
+        readRecords(EvoFiles.PROPOSALS, ::parseProposal).map { rows ->
+            val map = LinkedHashMap<String, StoredEvoProposal>()
+            rows.forEach { map[it.id] = it }
+            map.values.toList()
+        }
+
+    fun reviewsResult(): EvoReadResult<List<EvoReviewRecord>> = readRecords(EvoFiles.REVIEWS, ::parseReview)
+
+    fun approvalsResult(): EvoReadResult<List<EvoApprovalRecord>> = readRecords(EvoFiles.APPROVALS, ::parseApproval)
+
+    fun effectiveRowsResult(): EvoReadResult<List<EffectiveParam>> = readRecords(EvoFiles.EFFECTIVE, ::parseEffective)
+
+    /** 旧调用方兼容：读失败一律抛异常，不再返回空列表。 */
+    private fun readLines(name: String): List<String> = when (val r = readLinesResult(name)) {
+        is EvoReadResult.Success -> r.data
+        is EvoReadResult.Failure -> throw EvoLedgerReadException(r.uiText)
     }
 
     private fun appendLine(name: String, line: String): Boolean {
