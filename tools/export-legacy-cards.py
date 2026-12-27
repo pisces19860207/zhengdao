@@ -360,12 +360,14 @@ def main_export(workspace, out_dir, includes):
                     item["pngSha256"] = prev["sha256"]
                     break
 
-        seen_kw = set()
+        kw_seen = {}
         for ch in chunks_info:
             kw = ch["keyword"]
-            # 同关键字重复块：第一块照原名，后续加序号防覆盖、如实留档
-            suffix = "" if kw not in seen_kw else "_dup"
-            seen_kw.add(kw)
+            # 同关键字重复块：第 1 块照原名，第 2 块沿用历史 _dup 名，第 3 块起 _dup3/_dup4…
+            # 计数生成唯一后缀，不覆盖、不丢块、顺序稳定；正常 chara+ccv3 两块文件名完全不变。
+            n = kw_seen.get(kw, 0) + 1
+            kw_seen[kw] = n
+            suffix = "" if n == 1 else ("_dup" if n == 2 else "_dup%d" % n)
             out_name = rel_base + "." + kw + suffix + ".json"
             ext_entry = {"keyword": kw, "crcOk": ch["crcOk"]}
             try:
