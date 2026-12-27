@@ -88,6 +88,11 @@ internal object RoyalDecisionLedger {
 
     private val memory = ArrayList<RoyalDecision>()
 
+    /** 最近一次落账失败原因（仅内存给 UI 提示与重试，成功即清；不改账文件格式）。 */
+    @Volatile
+    var lastError: String? = null
+        private set
+
     /** 落一条裁定：先确认权威账落盘，成功后才更内存、通知 950；写失败返回 null 且不通知。 */
     fun record(
         opinionId: String,
@@ -97,6 +102,7 @@ internal object RoyalDecisionLedger {
         suggestion: String = "",
     ): RoyalDecision? {
         if (opinionId.isBlank()) {
+            lastError = "意见 id 为空"
             RunLog.log("抱朴御批：意见 id 为空，不落账")
             return null
         }
@@ -104,6 +110,7 @@ internal object RoyalDecisionLedger {
         val persisted = synchronized(this) {
             val r = root()
             if (r == null) {
+                lastError = "未装配落点"
                 RunLog.log("抱朴御批：未装配落点，不落账（${row.opinionId}）")
                 false
             } else if (appendToDisk(r, row)) {
@@ -115,6 +122,7 @@ internal object RoyalDecisionLedger {
             }
         }
         if (!persisted) return null
+        lastError = null
         RunLog.log(logLine(row))
         // 第一千四百四十九批＋第一千四百七十二批：真实御批（批/驳/搁置）的唯一反馈调用点——
         // 权威账已落盘后才通知 950 拟真用户闭环回看记账（有预测⇒命中/误否＋求证回答；无预测的驳⇒漏否）。
@@ -132,6 +140,7 @@ internal object RoyalDecisionLedger {
         f.parentFile?.mkdirs()
         f.appendText(row.toJson().toString() + "\n", Charsets.UTF_8)
     }.onFailure {
+        lastError = "账没落上（${it.javaClass.simpleName}）"
         RunLog.log("抱朴御批：账没落上（${row.opinionId}）——${it.javaClass.simpleName}")
     }.isSuccess
 
@@ -176,6 +185,7 @@ internal object RoyalDecisionLedger {
     @Synchronized
     fun resetForTest() {
         memory.clear()
+        lastError = null
     }
 
     private fun root(): File? = DecisionLedger.installedRoot()

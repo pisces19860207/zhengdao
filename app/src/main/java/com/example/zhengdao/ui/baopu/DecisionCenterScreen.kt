@@ -61,6 +61,7 @@ import com.example.zhengdao.baopu.DecisionActor
 import com.example.zhengdao.baopu.DecisionFilter
 import com.example.zhengdao.baopu.DecisionGroup
 import com.example.zhengdao.baopu.DecisionGroupCard
+import com.example.zhengdao.baopu.DecisionLedger
 import com.example.zhengdao.baopu.DecisionRecord
 import com.example.zhengdao.baopu.LearnRead
 import com.example.zhengdao.baopu.LearnReadJudge
@@ -274,6 +275,8 @@ private fun RoyalTab(controller: BaopuChatController) {
     val res = LocalResources.current
     val s = remember(res) { DecisionStrRes { id, args -> res.getString(id, *args) } }
     var tick by remember { mutableIntStateOf(0) }
+    // 1498：御批账写失败时给用户可见原因并允许重试；成功即清
+    var royalError by remember { mutableStateOf<String?>(null) }
     // P4-4 纪律：UI 作用域必须装 CoroutineCrashHandler（门禁 CoroutineCrashHandlerTest）
     val learnScope = rememberCoroutineScope { CoroutineCrashHandler }
     // 读账走 IO：账本在私有目录，主线程读盘是明令要挪走的活（264 同源）
@@ -290,11 +293,25 @@ private fun RoyalTab(controller: BaopuChatController) {
     LaunchedEffect(rejects) { rejects.forEach { RunLog.log(it) } }
     DecisionTabBody(DecisionTab.ROYAL, empty = rows.isEmpty() && conflictRows.isEmpty()) {
         LazyColumn(Modifier.fillMaxSize().padding(16.dp)) {
+            royalError?.let { msg ->
+                item(key = "royal-error") {
+                    Text(
+                        text = msg,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = zhengdaoErrorText(),
+                        modifier = Modifier.padding(bottom = 8.dp),
+                    )
+                }
+            }
             // 冲突组（537）：有才画，空组不留占位
             if (conflictRows.isNotEmpty()) {
                 item(key = "conflict-group") { ConflictGroupHead() }
                 items(conflictRows, key = { "conflict:${it.id}" }) { row ->
-                    RoyalConflictCard(row) { tick += 1 }
+                    RoyalConflictCard(
+                        row = row,
+                        onPicked = { tick += 1 },
+                        onFailed = { royalError = it.ifBlank { null } },
+                    )
                 }
             }
             item {
@@ -309,14 +326,22 @@ private fun RoyalTab(controller: BaopuChatController) {
                 BaopuRoyalCard(
                     card = row.card,
                     onPick = { optionId ->
-                        RoyalVerdict.ofOptionId(optionId)?.let {
-                            RoyalDecisionLedger.record(row.id, it)
-                            // 第二百九十八批：人的表态 ⇒ 标签进判决经验账（学习唯一入口）。
-                            // 折表要读整本账，压主线程会卡（264 同一口径），所以走 IO 作用域。
-                            learnScope.launch(Dispatchers.IO) {
-                                LearnWiring.onUserSignal(UserSignal.ofRoyal(it), row.gist, row.id)
-                            }
-                            tick += 1
+                        RoyalVerdict.ofOptionId(optionId)?.let { v ->
+                            val receipt = RoyalVerdictGate.ordinary(
+                                opinionId = row.id,
+                                verdict = v,
+                                record = { id, verdict -> RoyalDecisionLedger.record(id, verdict) },
+                                onLearned = {
+                                    // 第二百九十八批：人的表态 ⇒ 标签进判决经验账（学习唯一入口）。
+                                    // 折表要读整本账，压主线程会卡（264 同一口径），所以走 IO 作用域。
+                                    learnScope.launch(Dispatchers.IO) {
+                                        LearnWiring.onUserSignal(UserSignal.ofRoyal(it), row.gist, row.id)
+                                    }
+                                },
+                                onAdvance = { tick += 1 },
+                                failureReason = { RoyalDecisionLedger.lastError },
+                            )
+                            royalError = receipt.reason.ifBlank { null }
                         }
                     },
                     modifier = Modifier.padding(bottom = 12.dp),
@@ -337,15 +362,25 @@ private fun ConflictGroupHead() {
     )
 }
 
-/** 一张冲突卡：渲染复用 [BaopuRoyalCard]；动作复用御案通道（御批账＋208）。 */
+/** 一张冲突卡：渲染复用 [BaopuRoyalCard]；动作复用御案通道（御批账＋208，成功回执才推进）。 */
 @Composable
-private fun RoyalConflictCard(row: RoyalConflictRow, onPicked: () -> Unit) {
+private fun RoyalConflictCard(
+    row: RoyalConflictRow,
+    onPicked: () -> Unit,
+    onFailed: (String) -> Unit,
+) {
     BaopuRoyalCard(
         card = row.card,
         onPick = { optionId ->
             RoyalVerdict.ofOptionId(optionId)?.let {
-                ConflictRoyalWiring.record(row.conflict, it)
-                onPicked()
+                val receipt = RoyalVerdictGate.conflict(
+                    conflict = row.conflict,
+                    verdict = it,
+                    record = { c, v -> ConflictRoyalWiring.record(c, v) },
+                    onAdvance = onPicked,
+                    failureReason = { RoyalDecisionLedger.lastError ?: DecisionLedger.lastError },
+                )
+                onFailed(receipt.reason)
             }
         },
         modifier = Modifier.padding(bottom = 12.dp),
