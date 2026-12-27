@@ -143,10 +143,15 @@ internal class EvoApprovalReadFailureTest {
             val ledger = EvoLedger(root, readGate = { name ->
                 if (name == EvoFiles.PROPOSALS && broken.get()) false else true
             })
-            val raw = ledger.readLinesResult(EvoFiles.PROPOSALS)
-            assertTrue("读盘闸拒绝 ⇒ ReadFailed", raw is EvoReadResult.ReadFailed)
-            assertTrue((raw as EvoReadResult.ReadFailed).error.contains("读盘闸"))
-            broken.set(false)
+        val raw = ledger.readLinesResult(EvoFiles.PROPOSALS)
+        assertTrue("读盘闸拒绝 ⇒ ReadFailed", raw is EvoReadResult.ReadFailed)
+        assertTrue((raw as EvoReadResult.ReadFailed).error.contains("读盘闸"))
+        val throwing = EvoLedger(root, readGate = { throw java.io.IOException("模拟磁盘读异常") })
+        val ioFail = throwing.proposalsResult()
+        assertTrue("真实 IOException 必须进 catch ⇒ ReadFailed", ioFail is EvoReadResult.ReadFailed)
+        assertTrue("异常信息须透出：${(ioFail as EvoReadResult.Failure<*>).uiText}",
+            ioFail.error.contains("IOException") && ioFail.error.contains("模拟磁盘读异常"))
+        broken.set(false)
             assertTrue("闸关闭后恢复 Success", ledger.proposalsResult() is EvoReadResult.Success)
             broken.set(true)
 
