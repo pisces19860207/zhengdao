@@ -113,12 +113,18 @@ class RunQueueConcurrencyTest {
             val q = DefaultSessionRunQueue()
             val count = 3_000
             val start = CountDownLatch(1)
+            /** 观察线程首次采样前不让生产开跑，避免忙机器上观察线程完全没被调度到。 */
+            val observerFirstSnapshot = CountDownLatch(1)
             val observersDone = AtomicBoolean(false)
             val error = AtomicReference<Throwable?>()
             val snapshots = AtomicInteger(0)
 
             val producer = start("zd-1496-snap-producer-$round", error) {
                 start.await()
+                assertTrue(
+                    "观察线程未进入快照循环",
+                    observerFirstSnapshot.await(TIMEOUT_MS, TimeUnit.MILLISECONDS),
+                )
                 for (i in 0 until count) q.enqueue(turn(i))
             }
             val consumer = start("zd-1496-snap-consumer-$round", error) {
@@ -151,6 +157,7 @@ class RunQueueConcurrencyTest {
                     // 交出去的必须是不可变副本，不能把内部可变集合暴露给调用方。
                     assertImmutableSnapshot(snap)
                     snapshots.incrementAndGet()
+                    observerFirstSnapshot.countDown()
                     Thread.yield()
                 }
             }
