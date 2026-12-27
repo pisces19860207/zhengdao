@@ -86,12 +86,33 @@ def _write_new_bytes(out_root, rel_dest, data):
     return dest
 
 
-def _copy_verified(src, out_root, rel_dest, kind, notes=None):
-    """先算源 sha256，逐字节复制到 out，再复读源 sha256 与副本 sha256 三方核对。"""
+def _copy_verified(src, out_root, rel_dest, kind, notes=None, expected_sha=None):
+    """先算源 sha256，逐字节复制到 out，再复读源 sha256 与副本 sha256 三方核对。
+
+    expected_sha 为 PNG 扫描前记录的 SHA 时，额外核对复制时刻与读到字节的 SHA：
+    不一致直接不落盘（返回 data=None、sourceStable=False），绝不导出混合版本。
+    """
     before_hash = _sha256_file(src)
     size = os.path.getsize(src)
     with open(src, "rb") as f:
         data = f.read()
+    read_hash = _sha256_bytes(data)
+    if expected_sha is not None and (
+        before_hash != expected_sha or read_hash != expected_sha or len(data) != size
+    ):
+        mismatch_notes = "source_sha_mismatch_before_copy"
+        entry = {
+            "kind": kind,
+            "sourcePath": src,
+            "destRelPath": rel_dest.replace(os.sep, "/"),
+            "bytes": len(data),
+            "sha256": read_hash,
+            "sourceStable": False,
+            "sourceSha256Before": before_hash,
+            "expectedSourceSha256": expected_sha,
+            "notes": (notes + "; " if notes else "") + mismatch_notes,
+        }
+        return entry, None
     dest = _write_new_bytes(out_root, rel_dest, data)
     after_hash = _sha256_file(src)
     copy_hash = _sha256_file(dest)
@@ -104,6 +125,10 @@ def _copy_verified(src, out_root, rel_dest, kind, notes=None):
         "sha256": copy_hash,
         "sourceStable": stable,
     }
+    if expected_sha is not None:
+        entry["sourceSha256Before"] = before_hash
+        entry["expectedSourceSha256"] = expected_sha
+        entry["sourceStable"] = stable and expected_sha == before_hash == copy_hash
     if notes:
         entry["notes"] = notes
     return entry, data
@@ -333,33 +358,96 @@ def main_export(workspace, out_dir, includes):
         if not full.lower().endswith(".png"):
             continue
         scanned_png += 1
-        chunks_info, err = read_png_card_chunks(full)
-        if chunks_info is None or not chunks_info:
-            non_card_png += 1
-            continue
         rel_ws = os.path.relpath(full, ws)
-        rel_base = os.path.join("png-json", rel_ws)
+        rel_ws_posix = rel_ws.replace(os.sep, "/")
+        # ① 扫描前先记源 PNG SHA（全程只读，绝不改写源 PNG）
+        try:
+            sha_before = _sha256_file(full)
+        except OSError as e:
+            manifest["pngCards"].append({
+                "sourceRelPath": rel_ws_posix,
+                "sourceSha256Before": None,
+                "pngSourceStable": False,
+                "pngSourceStabilityReason": "source_sha_unavailable:" + str(e),
+                "extracted": [],
+            })
+            continue
+        chunks_info, err = read_png_card_chunks(full)
+        # ② 提取文本块后立刻复核：文本块读数必须仍与扫描前 SHA 一致
+        try:
+            sha_after_extract = _sha256_file(full)
+        except OSError:
+            sha_after_extract = None
+        if chunks_info is None or not chunks_info:
+            if sha_after_extract != sha_before or (err or "").startswith("io_error:"):
+                manifest["pngCards"].append({
+                    "sourceRelPath": rel_ws_posix,
+                    "sourceSha256Before": sha_before,
+                    "sourceSha256AfterExtract": sha_after_extract,
+                    "chunkError": err,
+                    "pngSourceStable": False,
+                    "pngSourceStabilityReason": (
+                        "changed_during_extract" if sha_after_extract != sha_before else "read_io_error"
+                    ),
+                    "extracted": [],
+                })
+            else:
+                non_card_png += 1
+            continue
+        try:
+            source_bytes = os.path.getsize(full)
+        except OSError:
+            source_bytes = None
         item = {
-            "sourceRelPath": rel_ws.replace(os.sep, "/"),
-            "sourceBytes": os.path.getsize(full),
+            "sourceRelPath": rel_ws_posix,
+            "sourceBytes": source_bytes,
+            "sourceSha256Before": sha_before,
+            "sourceSha256AfterExtract": sha_after_extract,
             "extracted": [],
             "chunkError": err,
         }
-        # 原始 PNG 字节另存（若尚未被 products/extra 复制过）
+        # 提取前后已不一致 ⇒ 明确标 unstable，跳过复制与提取，绝不导出混合版本
+        if sha_after_extract != sha_before:
+            item["pngSourceStable"] = False
+            item["pngSourceStabilityReason"] = "changed_during_extract"
+            manifest["pngCards"].append(item)
+            continue
+
+        unstable_reason = None
+        # ③ 复制原件时核对同一个 SHA（已由 products/extra 复制过的，复核其落盘 SHA）
         if _norm(full) not in copied_png_sources:
             png_dest_rel = os.path.join("png-files", rel_ws)
-            png_entry, _ = _copy_verified(full, out_abs, png_dest_rel, "card_png_original")
-            item["copiedPngRelPath"] = png_entry["destRelPath"]
-            item["pngSha256"] = png_entry["sha256"]
-            item["pngSourceStable"] = png_entry["sourceStable"]
+            png_entry, png_data = _copy_verified(
+                full, out_abs, png_dest_rel, "card_png_original", expected_sha=sha_before
+            )
+            item["sourceSha256AtCopy"] = png_entry.get("sourceSha256Before")
+            if png_data is None:
+                unstable_reason = "changed_before_copy"
+            elif not png_entry["sourceStable"]:
+                unstable_reason = "changed_during_copy"
+            else:
+                item["copiedPngRelPath"] = png_entry["destRelPath"]
+                item["pngSha256"] = png_entry["sha256"]
             copied_png_sources.add(_norm(full))
         else:
             for prev in manifest["products"] + manifest["extra"]:
                 if prev.get("sourcePath") and _norm(prev["sourcePath"]) == _norm(full):
                     item["copiedPngRelPath"] = prev["destRelPath"]
                     item["pngSha256"] = prev["sha256"]
+                    item["sourceSha256AtCopy"] = prev.get("sourceSha256Before") or prev["sha256"]
+                    if prev.get("sourceStable") is not True or prev["sha256"] != sha_before:
+                        unstable_reason = "prior_copy_sha_mismatch"
                     break
+            else:
+                unstable_reason = "prior_copy_missing"
 
+        if unstable_reason:
+            item["pngSourceStable"] = False
+            item["pngSourceStabilityReason"] = unstable_reason
+            manifest["pngCards"].append(item)
+            continue
+        item["pngSourceStable"] = True
+        rel_base = os.path.join("png-json", rel_ws)
         kw_seen = {}
         for ch in chunks_info:
             kw = ch["keyword"]
@@ -406,11 +494,15 @@ def main_export(workspace, out_dir, includes):
         "defaultProductFileCount": len(manifest["products"]),
         "extraEntryCount": len(manifest["extra"]),
         "ledgerCardLineCount": ledger_info.get("cardLineCount", 0),
+        "stablePngCardCount": sum(1 for c in manifest["pngCards"] if c.get("pngSourceStable") is True),
+        "unstablePngCardCount": sum(1 for c in manifest["pngCards"] if c.get("pngSourceStable") is not True),
         "allSourceFilesStable": all(
             e.get("sourceStable", True)
             for k in ("drafts", "products", "extra")
             for e in manifest[k]
-        ) and ledger_info.get("sourceUnchanged", True),
+        ) and ledger_info.get("sourceUnchanged", True) and all(
+            c.get("pngSourceStable") is True for c in manifest["pngCards"]
+        ),
     }
     manifest_path = os.path.join(out_abs, "manifest.json")
     with open(manifest_path, "w", encoding="utf-8", newline="\n") as f:
@@ -578,7 +670,12 @@ def main(argv=None):
     print("  CARD 账行：%d 条（原账未改）" % s["ledgerCardLineCount"])
     print("  卡片草稿母档：%d 份；默认成品文件：%d 个" % (s["draftSpecFileCount"], s["defaultProductFileCount"]))
     print("  识别到卡 PNG：%d 张（扫描 PNG 共 %d 张，非卡 PNG 忽略 %d 张）" % (s["cardPngCount"], s["scannedPngCount"], s["nonCardPngIgnoredCount"]))
-    print("  源文件稳定性全部通过：%s；清单：manifest.json" % s["allSourceFilesStable"])
+    print("  源文件稳定性全部通过：%s（PNG 稳定 %d / 不稳 %d）；清单：manifest.json" % (
+        s["allSourceFilesStable"], s["stablePngCardCount"], s["unstablePngCardCount"]
+    ))
+    if not s["allSourceFilesStable"]:
+        print("导出失败：源文件在导出期间发生变化，存在不稳定项，未导出混合版本 PNG", file=sys.stderr)
+        return 3
     return 0
 
 
