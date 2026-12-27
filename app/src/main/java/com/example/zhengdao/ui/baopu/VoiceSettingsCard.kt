@@ -13,7 +13,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -27,8 +27,9 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.example.zhengdao.R
-import com.example.zhengdao.baopu.voice.AsrModelCatalog
 import com.example.zhengdao.baopu.voice.AsrModelState
+import com.example.zhengdao.baopu.voice.LocalModelPhase
+import com.example.zhengdao.baopu.voice.LocalModelStatus
 import com.example.zhengdao.baopu.voice.VoiceChannels
 import com.example.zhengdao.baopu.voice.VoiceMode
 import com.example.zhengdao.baopu.voice.VoicePrefs
@@ -50,11 +51,10 @@ import com.example.zhengdao.ui.theme.zhengdaoReady
 internal fun VoiceSettingsCard() {
     val ctx = LocalContext.current
     val res = LocalResources.current
-    val engine = remember { AndroidSpeechEngine(ctx.applicationContext) }
-    // 693：首启解压 + sha256 校验；空文件/损坏/不兼容都在这里变成「本地档灰掉＋一句话」。
-    var localState by remember { mutableStateOf(engine.ensureLocalModel()) }
-    LaunchedEffect(Unit) { localState = engine.ensureLocalModel() }
-    val localInstalled = AsrModelCatalog.installed(localState)
+    // 1493：唯一受管加载入口（非阻塞 + 单飞 + READY 复用）；组合期不做解压/复制/SHA-256。
+    val localLoad = rememberLocalModelLoad(ctx)
+    val localStatus by localLoad.status.collectAsState()
+    val localInstalled = localStatus.installed
     val localUsable = localInstalled && VoiceChannels.LOCAL_CHANNEL_WIRED
     var mode by rememberSaveable { mutableStateOf(VoicePrefs.getMode(ctx)) }
     var source by rememberSaveable { mutableStateOf(VoicePrefs.getSource(ctx)) }
@@ -84,19 +84,28 @@ internal fun VoiceSettingsCard() {
         VoiceOptionRow(
             label = stringResource(R.string.voice_source_local),
             value = if (!localUsable) {
-                localStateLabel(localState, res)
+                localStateLabel(localStatus, res)
             } else if (source == VoiceSource.LOCAL) {
                 res.getString(R.string.voice_selected_mark)
             } else {
-                ""
+                res.getString(R.string.voice_local_ready)
             },
             enabled = localUsable,
-            note = localStateNote(localState, res),
+            note = localStateNote(localStatus, res),
             onClick = {
                 VoicePrefs.setSource(ctx, VoiceSource.LOCAL)
                 source = VoiceSource.LOCAL
             },
         )
+        if (localStatus.phase == LocalModelPhase.UNAVAILABLE) {
+            VoiceOptionRow(
+                label = stringResource(R.string.voice_local_retry),
+                value = "",
+                enabled = true,
+                note = "",
+                onClick = { localLoad.requestLoad() },
+            )
+        }
         VoiceOptionRow(
             label = stringResource(R.string.voice_send_on_release_title),
             value = stringResource(
@@ -165,17 +174,23 @@ internal fun VoiceSettingsCard() {
     }
 }
 
-/** 灰掉时的话：缺模型写「未安装」，空/损坏/不兼容写「本地识别不可用」，不许静默。 */
-private fun localStateLabel(state: AsrModelState, res: Resources): String = when (state) {
-    AsrModelState.ABSENT -> res.getString(R.string.voice_local_not_installed)
-    AsrModelState.READY -> ""
-    else -> res.getString(R.string.voice_local_unavailable)
+/** 未完成态只说「检查中／安装中」，不把未完成误报成「未安装／不可用」。 */
+private fun localStateLabel(status: LocalModelStatus, res: Resources): String = when (status.phase) {
+    LocalModelPhase.CHECKING -> res.getString(R.string.voice_local_checking)
+    LocalModelPhase.INSTALLING -> res.getString(R.string.voice_local_installing)
+    LocalModelPhase.READY -> res.getString(R.string.voice_local_ready)
+    LocalModelPhase.UNAVAILABLE -> when (status.state) {
+        AsrModelState.ABSENT -> res.getString(R.string.voice_local_not_installed)
+        else -> res.getString(R.string.voice_local_unavailable)
+    }
 }
 
-private fun localStateNote(state: AsrModelState, res: Resources): String = when (state) {
-    AsrModelState.READY -> ""
-    AsrModelState.ABSENT -> res.getString(R.string.voice_local_hint)
-    else -> res.getString(R.string.voice_local_unavailable)
+private fun localStateNote(status: LocalModelStatus, res: Resources): String = when (status.phase) {
+    LocalModelPhase.CHECKING, LocalModelPhase.INSTALLING, LocalModelPhase.READY -> ""
+    LocalModelPhase.UNAVAILABLE -> when (status.state) {
+        AsrModelState.ABSENT -> res.getString(R.string.voice_local_hint)
+        else -> res.getString(R.string.voice_local_unavailable)
+    }
 }
 
 @Composable

@@ -47,9 +47,11 @@ class LocalAsrWiringGateTest {
 
     private fun localSources(): Map<String, String> = listOf(
         "AsrModelCatalog" to voiceSrc("AsrModelCatalog"),
+        "AsrModelLoadGate" to voiceSrc("AsrModelLoadGate"),
         "SpeechPortSelector" to voiceSrc("SpeechPortSelector"),
         "AsrModelInstaller" to mainSrc("AsrModelInstaller"),
         "LocalSpeechEngine" to mainSrc("LocalSpeechEngine"),
+        "VoiceLocalModelLoad" to mainSrc("VoiceLocalModelLoad"),
         "VoiceBridge" to mainSrc("VoiceBridge"),
         "VoiceSettingsCard" to mainSrc("VoiceSettingsCard"),
         "VoiceStatusRow" to mainSrc("VoiceStatusRow"),
@@ -83,8 +85,8 @@ class LocalAsrWiringGateTest {
         assertTrue("693 的通道闸必须亮", channels.contains("LOCAL_CHANNEL_WIRED = true"))
         val bridge = localSources()["VoiceBridge"]!!
         for (tok in listOf(
-            "SpeechPortSelector(", "LocalSpeechEngine(", "ensureLocalModel()", "portFor(source)",
-            "ports.blockedFor(", "AsrModelCatalog.installed(localState)",
+            "SpeechPortSelector(", "LocalSpeechEngine(", "rememberLocalModelLoad(", "portFor(source)",
+            "ports.blockedFor(", "localStatus.installed",
         )) {
             assertTrue("VoiceBridge 缺接线 $tok", bridge.contains(tok))
         }
@@ -95,11 +97,57 @@ class LocalAsrWiringGateTest {
     }
 
     @Test
+    fun `1493_首启加载走唯一受管入口_组合期不直调重IO`() {
+        val bridge = localSources()["VoiceBridge"]!!
+        val card = localSources()["VoiceSettingsCard"]!!
+        for ((name, src) in listOf("VoiceBridge" to bridge, "VoiceSettingsCard" to card)) {
+            for (bad in COMPOSE_HEAVY_SHAPES) {
+                assertFalse("$name 仍有组合期重 IO 形状：$bad", src.contains(bad))
+            }
+            assertEquals(
+                "$name 只能有一个受管加载入口",
+                1,
+                Regex("rememberLocalModelLoad\\(").findAll(src).count(),
+            )
+        }
+        assertFalse("设置卡不该再自建系统引擎", card.contains("AndroidSpeechEngine("))
+        val binding = localSources()["VoiceLocalModelLoad"]!!
+        for (tok in listOf(
+            "LaunchedEffect(binding) { binding.requestLoad() }",
+            "installer.probe()",
+            "installer.installMissing()",
+            "VoiceLocalModelGate.gate",
+        )) {
+            assertTrue("受管加载文件缺 $tok", binding.contains(tok))
+        }
+        val gate = localSources()["AsrModelLoadGate"]!!
+        for (tok in listOf(
+            "Dispatchers.IO",
+            "CoroutineScope(SupervisorJob() + io)",
+            "synchronized(lock)",
+            "runCatching",
+            "LocalModelStatus.of(",
+        )) {
+            assertTrue("加载闸缺 $tok", gate.contains(tok))
+        }
+        // 判别器自证：旧双调形状必须被抓到，干净受管入口不误伤。
+        assertTrue(
+            "旧双调必须被抓到",
+            hasComposeHeavyShape(
+                "var localState by remember { mutableStateOf(engine.ensureLocalModel()) }\n" +
+                    "LaunchedEffect(Unit) { localState = engine.ensureLocalModel() }",
+            ),
+        )
+        assertFalse("干净受管入口不该误伤", hasComposeHeavyShape("val localLoad = rememberLocalModelLoad(ctx)"))
+    }
+
+    @Test
     fun `首启落位不崩_解压复制与校验都有异常兜底`() {
         val installer = localSources()["AsrModelInstaller"]!!
         for (tok in listOf(
             "runCatching", "getOrNull()", "getOrDefault(", "GZIPInputStream", "MessageDigest",
             "AsrModelCatalog.stateOf(", "AsrModelCatalog.ENTRIES",
+            "fun probe()", "fun installMissing()", "synchronized(INSTALL_LOCK)",
         )) {
             assertTrue("安装器缺 $tok", installer.contains(tok))
         }
@@ -146,17 +194,29 @@ class LocalAsrWiringGateTest {
     @Test
     fun `灰掉并提示_设置卡与状态行都按真实状态说话`() {
         val card = localSources()["VoiceSettingsCard"]!!
-        for (tok in listOf("localStateLabel(", "localStateNote(", "R.string.voice_local_unavailable", "ensureLocalModel()", "enabled = localUsable")) {
+        for (tok in listOf(
+            "localStateLabel(", "localStateNote(", "R.string.voice_local_unavailable",
+            "rememberLocalModelLoad(", "enabled = localUsable",
+            "R.string.voice_local_checking", "R.string.voice_local_installing",
+            "R.string.voice_local_ready", "R.string.voice_local_retry",
+            "LocalModelPhase.CHECKING", "LocalModelPhase.INSTALLING", "LocalModelPhase.UNAVAILABLE",
+        )) {
             assertTrue("设置卡缺 $tok", card.contains(tok))
         }
         val row = localSources()["VoiceStatusRow"]!!
         assertTrue(row.contains("R.string.voice_local_unavailable"))
-        assertTrue(row.contains("ui.localState"))
+        assertTrue(row.contains("ui.localStatus"))
+        assertTrue(row.contains("LocalModelPhase.CHECKING"))
+        assertTrue(row.contains("R.string.voice_local_installing"))
         val zh = code("src/main/res/values/strings_voice.xml")
         val en = code("src/main/res/values-en/strings_voice.xml")
         assertTrue(zh.contains("本地识别不可用"))
         assertTrue(zh.contains("不会自动改走系统识别"))
+        assertTrue(zh.contains("检查中"))
+        assertTrue(zh.contains("安装中"))
         assertTrue(en.contains("Local recognition is unavailable"))
+        assertTrue(en.contains("Checking"))
+        assertTrue(en.contains("Installing"))
     }
 
     @Test
@@ -184,7 +244,17 @@ class LocalAsrWiringGateTest {
         return out
     }
 
+    private fun hasComposeHeavyShape(src: String): Boolean = COMPOSE_HEAVY_SHAPES.any { src.contains(it) }
+
     companion object {
+        /** 第 1493 批：组合期直调同步安装/重复调用的旧形状。 */
+        private val COMPOSE_HEAVY_SHAPES = listOf(
+            "ensureLocalModel()",
+            "engine.localState()",
+            "engine.installed()",
+            "LaunchedEffect(Unit)",
+            "mutableStateOf(engine.ensureLocalModel())",
+        )
         private val NETWORK_SHAPES = listOf(
             "java.net.", "HttpURLConnection", "OkHttp", "Retrofit", "Volley", "DownloadManager",
             "http://", "https://", "upload", "Socket(", "WebView(",

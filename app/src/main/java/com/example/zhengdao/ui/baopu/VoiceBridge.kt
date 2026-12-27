@@ -9,6 +9,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -20,9 +21,8 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import com.example.zhengdao.baopu.voice.AsrModelCatalog
-import com.example.zhengdao.baopu.voice.AsrModelState
 import com.example.zhengdao.baopu.voice.ChannelSwitch
+import com.example.zhengdao.baopu.voice.LocalModelStatus
 import com.example.zhengdao.baopu.voice.SpeechPortSelector
 import com.example.zhengdao.baopu.voice.SpeechSessionPort
 import com.example.zhengdao.baopu.voice.VoiceChannels
@@ -62,7 +62,7 @@ internal data class VoiceUi(
     val probe: VoiceProbe?,
     /** 连续失败次数；到了 [VoiceRetryPolicy.LIMIT] 就只留手动入口（[VoiceRetryPolicy.gaveUp]）。 */
     val streak: Int,
-    /** 「切换识别通道」入口；693 接上后按 [localState] 与模型是否就绪决定能不能点。 */
+    /** 「切换识别通道」入口；693 接上后按 [localStatus] 与模型是否就绪决定能不能点。 */
     val channelSwitch: ChannelSwitch,
     /** 第六百七十九批：按住说话的录音条状态（波形 / 计时 / 取消区）。 */
     val hold: VoiceHoldState,
@@ -70,8 +70,8 @@ internal data class VoiceUi(
     val holdNotice: VoiceHoldNotice?,
     /** 679：失败细分原因（识别不可用 / 网络不可用 / 无中文包）。 */
     val cause: VoiceCause?,
-    /** 693：内置离线模型的真实状态（READY 才允许本地档起步）。 */
-    val localState: AsrModelState,
+    /** 1493：内置离线模型的受管异步状态（检查中／安装中／READY／不可用）；READY 才允许本地档起步。 */
+    val localStatus: LocalModelStatus,
     val onStart: () -> Unit,
     val onStop: () -> Unit,
     val onCancel: () -> Unit,
@@ -214,15 +214,16 @@ internal fun rememberVoiceBridge(
     var source by remember { mutableStateOf(VoicePrefs.getSource(ctx)) }
     var hold by remember { mutableStateOf(VoiceHoldState()) }
     var holdNotice by remember { mutableStateOf<VoiceHoldNotice?>(null) }
-    // 693：首启把随包模型解压到私有目录并做 sha256 校验；状态是界面「本地识别不可用」的唯一来源。
-    var localState by remember { mutableStateOf(engine.ensureLocalModel()) }
-    LaunchedEffect(Unit) { localState = engine.ensureLocalModel() }
-    val localEngine = rememberLocalAsr(ctx, engine, localState)
-    val ports = remember(engine, localEngine) {
+    // 1493：首启检查／解压／SHA-256 走唯一受管异步入口；组合期只读内存态，不在主线程碰模型文件。
+    val localLoad = rememberLocalModelLoad(ctx)
+    val localStatus by localLoad.status.collectAsState()
+    val localEngine = rememberLocalAsr(ctx, engine, localStatus)
+    val ports = remember(engine, localEngine, localLoad) {
         SpeechPortSelector(
             systemPort = engine,
             localPort = localEngine,
-            localState = { engine.localState() },
+            // 1493/1494：启动判据读受管加载的内存快照，不再每次 start 重新 readBytes + SHA-256。
+            localState = { localLoad.snapshot().stateOrAbsent() },
         )
     }
 
@@ -268,11 +269,15 @@ internal fun rememberVoiceBridge(
             onHoldNotice = { holdNotice = it },
         )
     }
+    val latestLocalEngine by rememberUpdatedState(localEngine)
+    // 1493：本地模型异步 READY 会让 ports/controller 换代；旧 controller 换代即 dispose，别漏定时器。
+    DisposableEffect(controller) {
+        onDispose { controller.dispose() }
+    }
     DisposableEffect(engine) {
         onDispose {
-            controller.dispose()
             engine.release()
-            localEngine?.release()
+            latestLocalEngine?.release()
         }
     }
 
@@ -329,7 +334,7 @@ internal fun rememberVoiceBridge(
     }
 
     // 本地档要两条线同时成立：模型装好且 sha256 校验过（693）＋ 通道接上了（700 的闸）。
-    val localInstalled = AsrModelCatalog.installed(localState)
+    val localInstalled = localStatus.installed
     val localUsable = localInstalled && VoiceChannels.LOCAL_CHANNEL_WIRED
     val decision = VoiceGate.decide(source, granted, engine.available(), localUsable)
     val channelSwitch = VoiceChannels.switchFrom(source, localInstalled)
@@ -340,7 +345,9 @@ internal fun rememberVoiceBridge(
         mode = mode,
         source = source,
         decision = decision,
-        systemInstalled = engine.installed(),
+        // 1493：原本这里每次都 engine.installed() → modelInstaller.state() 全量 readBytes+SHA；
+        // 现在读受管加载的内存态，组合期不再有重 IO。
+        systemInstalled = localInstalled,
         failure = failure,
         probe = probe,
         streak = streak,
@@ -348,7 +355,7 @@ internal fun rememberVoiceBridge(
         hold = hold,
         holdNotice = holdNotice,
         cause = cause,
-        localState = localState,
+        localStatus = localStatus,
         onStart = { beginVoice(false) },
         onStop = { controller.finish() },
         onCancel = { controller.cancel() },
@@ -378,14 +385,14 @@ internal fun rememberVoiceBridge(
     )
 }
 
-/** 693：模型没装好时返回 null；独立成函数，避免 rememberVoiceBridge 的圈复杂度到硬墙上限。 */
+/** 1493：模型没装好（含检查／安装中）时返回 null；独立成函数，避免 rememberVoiceBridge 圈复杂度到硬墙上限。 */
 @Composable
 private fun rememberLocalAsr(
     ctx: Context,
     engine: AndroidSpeechEngine,
-    localState: AsrModelState,
-): LocalSpeechEngine? = remember(localState) {
-    if (AsrModelCatalog.installed(localState)) {
+    localStatus: LocalModelStatus,
+): LocalSpeechEngine? = remember(localStatus.installed) {
+    if (localStatus.installed) {
         LocalSpeechEngine(
             ctx = ctx.applicationContext,
             paths = engine.localPaths(),

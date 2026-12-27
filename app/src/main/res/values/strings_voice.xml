@@ -52,4 +52,9 @@
     <string name="voice_send_confirm_cancel">取消</string>
     <!-- 第六百九十三批 · 内置离线模型坏/空/校验不过时的提示（不自动切回系统档） -->
     <string name="voice_local_unavailable">本地识别不可用：内置模型为空、损坏或校验没过。不会自动改走系统识别，可在设置里显式切回。</string>
+    <!-- 第 1493 批 · 首次加载异步四态：检查中/安装中/可用/不可用（+ 失败重试恢复入口） -->
+    <string name="voice_local_checking">检查中…</string>
+    <string name="voice_local_installing">安装中…</string>
+    <string name="voice_local_ready">可用</string>
+    <string name="voice_local_retry">重试加载本地模型</string>
 </resources>

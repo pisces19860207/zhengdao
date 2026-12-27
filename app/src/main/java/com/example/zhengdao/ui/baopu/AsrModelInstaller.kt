@@ -25,13 +25,31 @@ import java.util.zip.GZIPInputStream
  */
 internal class AsrModelInstaller(private val ctx: Context) {
 
-    /** 首启调用一次；已经是 READY 就原样返回，不重复解压。 */
-    fun ensureInstalled(): AsrModelState {
+    /**
+     * 只读检查：schema 不符判不兼容；否则逐文件读盘并做 SHA-256。
+     * 第 1493 批：受管加载把它放在 IO 调度器上，不挂 Compose 主线程。
+     */
+    fun probe(): AsrModelState {
         val schema = manifestSchema()
         if (schema != AsrModelCatalog.SCHEMA) return AsrModelState.INCOMPATIBLE
-        val before = state(schema)
-        if (before == AsrModelState.READY) return before
+        return state(schema)
+    }
+
+    /**
+     * 探明非 READY 后的落位：仍先核 schema，再逐文件解压/复制并做落位后 SHA-256。
+     * 第 1493 批：只由受管加载在 IO 调度器上调用；与旧 [ensureInstalled] 共用同一把进程锁。
+     */
+    fun installMissing(): AsrModelState {
+        val schema = manifestSchema()
+        if (schema != AsrModelCatalog.SCHEMA) return AsrModelState.INCOMPATIBLE
         return install(schema)
+    }
+
+    /** 首启调用一次；已经是 READY 就原样返回，不重复解压（同步旧入口，界面不再直调）。 */
+    fun ensureInstalled(): AsrModelState {
+        val before = probe()
+        if (before == AsrModelState.READY || before == AsrModelState.INCOMPATIBLE) return before
+        return install(AsrModelCatalog.SCHEMA)
     }
 
     /** 当前私有目录的真实状态（缺 / 空 / 坏 / 不兼容 / 就绪）。 */
@@ -42,13 +60,15 @@ internal class AsrModelInstaller(private val ctx: Context) {
     fun paths(): Map<String, String> =
         AsrModelCatalog.ENTRIES.associate { it.name to File(installDir(), it.name).absolutePath }
 
-    private fun install(schema: Int): AsrModelState {
+    private fun install(schema: Int): AsrModelState = synchronized(INSTALL_LOCK) {
         val dir = installDir()
-        if (!dir.isDirectory && !dir.mkdirs()) return AsrModelState.CORRUPT
+        if (!dir.isDirectory && !dir.mkdirs()) return@synchronized AsrModelState.CORRUPT
+        // 先收口上次中断留下的自家 .tmp（只碰清单里三个文件名 + 固定后缀，不扫别的目录）。
+        for (entry in AsrModelCatalog.ENTRIES) dropTmp(File(dir, entry.name + TMP_SUFFIX))
         for (entry in AsrModelCatalog.ENTRIES) {
-            if (!writeOne(dir, entry)) return AsrModelState.CORRUPT
+            if (!writeOne(dir, entry)) return@synchronized AsrModelState.CORRUPT
         }
-        return state(schema)
+        state(schema)
     }
 
     /** 单文件：assets → 临时文件（边写边算 sha256）→ 校验 → 改名。失败只丢自己的临时文件。 */
@@ -120,6 +140,8 @@ internal class AsrModelInstaller(private val ctx: Context) {
     private data class DigestResult(val bytes: Long, val sha256: String)
 
     companion object {
+        /** 进程内串行化安装：即使绕过受管闸门，也不并发写同一临时目录。 */
+        private val INSTALL_LOCK = Any()
         private const val TMP_SUFFIX = ".tmp"
         private const val BUFFER_BYTES = 64 * 1024
         private const val HEX = "0123456789abcdef"

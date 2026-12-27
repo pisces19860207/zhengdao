@@ -21,6 +21,8 @@ import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import com.example.zhengdao.R
 import com.example.zhengdao.baopu.voice.AsrModelState
+import com.example.zhengdao.baopu.voice.LocalModelPhase
+import com.example.zhengdao.baopu.voice.LocalModelStatus
 import com.example.zhengdao.baopu.voice.SwitchBlock
 import com.example.zhengdao.baopu.voice.VoiceCause
 import com.example.zhengdao.baopu.voice.VoiceFailure
@@ -168,17 +170,21 @@ private fun FailureBlock(ui: VoiceUi, res: Resources) {
                 Text(stringResource(R.string.voice_use_keyboard), color = zhengdaoLinkText())
             }
         }
-        if (noResponse) SwitchNote(ui.channelSwitch.block, res)
+        if (noResponse) SwitchNote(ui.channelSwitch.block, ui.localStatus, res)
     }
 }
 
 /** 灰掉的入口必须有一句原因，不能只变个颜色。 */
 @Composable
-private fun SwitchNote(block: SwitchBlock, res: Resources) {
+private fun SwitchNote(block: SwitchBlock, localStatus: LocalModelStatus, res: Resources) {
     val note = when (block) {
         SwitchBlock.NONE -> return
         SwitchBlock.LOCAL_NOT_WIRED -> res.getString(R.string.voice_channel_local_unwired)
-        SwitchBlock.LOCAL_NOT_INSTALLED -> res.getString(R.string.voice_channel_local_missing)
+        SwitchBlock.LOCAL_NOT_INSTALLED -> when (localStatus.phase) {
+            LocalModelPhase.CHECKING -> res.getString(R.string.voice_local_checking)
+            LocalModelPhase.INSTALLING -> res.getString(R.string.voice_local_installing)
+            else -> res.getString(R.string.voice_channel_local_missing)
+        }
     }
     Text(
         text = note,
@@ -191,7 +197,7 @@ private fun SwitchNote(block: SwitchBlock, res: Resources) {
 @Composable
 private fun GuideBlock(ui: VoiceUi, res: Resources) {
     val ctx = LocalContext.current
-    val message = guideMessage(ui.decision.guide, ui.localState, ui.deniedBefore, res)
+    val message = guideMessage(ui.decision.guide, ui.localStatus, ui.deniedBefore, res)
     val openSettings: () -> Unit = { openAppSettings(ctx) }
     val action = guideAction(ui.decision.guide, ui.deniedBefore, ui.onRequestPermission, openSettings)
     Column(
@@ -240,7 +246,7 @@ private fun failureText(
 
 private fun guideMessage(
     guide: VoiceGuide,
-    localState: AsrModelState,
+    localStatus: LocalModelStatus,
     deniedBefore: Boolean,
     res: Resources,
 ): String = when (guide) {
@@ -250,11 +256,15 @@ private fun guideMessage(
         res.getString(R.string.voice_permission_guide)
     }
     VoiceGuide.SYSTEM_UNAVAILABLE -> res.getString(R.string.voice_system_unavailable)
-    // 693：缺模型沿用旧文案；空文件 / 校验不过 / 不兼容必须说「本地识别不可用」。
-    VoiceGuide.LOCAL_NOT_INSTALLED -> if (localState == AsrModelState.ABSENT) {
-        res.getString(R.string.voice_local_missing)
-    } else {
-        res.getString(R.string.voice_local_unavailable)
+    // 1493：未完成态只说「检查中／安装中」；693 缺模型沿用旧文案，空/坏/不兼容才说本地识别不可用。
+    VoiceGuide.LOCAL_NOT_INSTALLED -> when (localStatus.phase) {
+        LocalModelPhase.CHECKING -> res.getString(R.string.voice_local_checking)
+        LocalModelPhase.INSTALLING -> res.getString(R.string.voice_local_installing)
+        else -> if (localStatus.state == AsrModelState.ABSENT) {
+            res.getString(R.string.voice_local_missing)
+        } else {
+            res.getString(R.string.voice_local_unavailable)
+        }
     }
     VoiceGuide.NONE -> ""
 }

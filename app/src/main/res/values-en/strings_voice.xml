@@ -52,4 +52,9 @@
     <string name="voice_send_confirm_cancel">Cancel</string>
     <!-- Batch 693 - bundled offline model is empty, corrupt, or failed checksum (no silent fallback) -->
     <string name="voice_local_unavailable">Local recognition is unavailable: the bundled model is empty, corrupt, or failed its checksum. The app will not silently fall back to system recognition; switch explicitly in Settings.</string>
+    <!-- Batch 1493 - async first-load states: checking/installing/available/unavailable (+ retry recovery) -->
+    <string name="voice_local_checking">Checking…</string>
+    <string name="voice_local_installing">Installing…</string>
+    <string name="voice_local_ready">Available</string>
+    <string name="voice_local_retry">Retry loading local model</string>
 </resources>
