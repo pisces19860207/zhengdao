@@ -7,6 +7,7 @@
 package com.example.zhengdao.baopu.wish
 
 import com.example.zhengdao.baopu.PersonaFiles
+import com.example.zhengdao.baopu.SkillAudit
 import com.example.zhengdao.baopu.SkillAutoOutcome
 import com.example.zhengdao.baopu.SkillAutoWrite
 import com.example.zhengdao.baopu.SkillPromote
@@ -66,18 +67,62 @@ internal object WishWiring {
         return outcome is SkillAutoOutcome.Written
     }
 
+    /**
+     * 1499 · 技能转正的两步事务（正式正文＋技能审计账）。
+     *
+     * 改前：`runCatching { … }.isSuccess` 把 [SkillPromote.auditPromote] 的 Boolean 丢了——
+     * 正文写成了、审计没写成也对外返回 true，且重试时备份同名 `copyTo(overwrite=false)`
+     * 会再炸一次。现在按 [WishPromoteTx] 冻结落点、逐步落凭据：
+     *   ① 正文写失败／备份路径被占 ⇒ 直接 false，不落审计、不报成功；
+     *   ② 审计写失败 ⇒ 直接 false，正文已 active 也不报成功，重试跳过正文只补审计；
+     *   ③ 正文已是 active 且审计已记 ⇒ 幂等重放，不重写正文、不重记审计。
+     */
     private fun promoteSkill(ctx: WishContext, projectRoot: File, stamp: String): Boolean {
         val name = skillName(ctx.wishText) ?: return false
         val file = File(File(SkillRules.projectSkillDir(projectRoot), name), SkillRules.SKILL_FILE)
-        if (!file.isFile) return false
-        val body = file.readText()
+        val target = file.relativeTo(projectRoot).invariantSeparatorsPath
+        val key = WishPromoteTx.keyOf(ctx.wishId)
+        var receipt = WishPromoteTx.begin(
+            projectRoot, key, ctx.wishId, ctx.product, target, System.currentTimeMillis(),
+        ) ?: return false
+        if (!receipt.formalDone || !formalPromoted(file)) {
+            if (!promoteFormal(file, name, stamp)) return false
+            receipt = receipt.copy(formalDone = true)
+            if (!WishPromoteTx.write(projectRoot, receipt)) return false
+        }
+        if (!receipt.ledgerDone) {
+            if (!auditIfNeeded(file, name, receipt)) return false
+            receipt = receipt.copy(ledgerDone = true)
+            if (!WishPromoteTx.write(projectRoot, receipt)) return false
+        }
+        return formalPromoted(file)
+    }
+
+    private fun formalPromoted(file: File): Boolean = runCatching {
+        file.isFile && SkillStore.statusOf(file.readText(Charsets.UTF_8)) == "active"
+    }.getOrDefault(false)
+
+    private fun promoteFormal(file: File, name: String, stamp: String): Boolean {
+        val body = runCatching { file.readText(Charsets.UTF_8) }.getOrElse { return false }
+        if (SkillStore.statusOf(body) == "active") return true
         if (!SkillStore.canPromote(body)) return false
         val backup = File(file.parentFile, "$name${SkillStore.BACKUP_MARK}$stamp")
+        if (backup.exists() && !backup.isFile) return false
         return runCatching {
-            file.copyTo(backup, overwrite = false)
+            if (!backup.isFile) file.copyTo(backup, overwrite = false)
             file.writeText(SkillStore.promoteBody(body), Charsets.UTF_8)
-            SkillPromote.auditPromote(file, "project", name, SkillPromote.REASON_FULL_USES)
-        }.isSuccess
+            formalPromoted(file)
+        }.getOrDefault(false)
+    }
+
+    /** 审计账已记过同一转正（按事务起点时间＋技能名）则跳过，否则真调并认 Boolean。 */
+    private fun auditIfNeeded(file: File, name: String, receipt: WishPromoteReceipt): Boolean {
+        val auditDir = file.parentFile?.parentFile ?: return false
+        val text = runCatching { SkillAudit.fileIn(auditDir).readText(Charsets.UTF_8) }.getOrNull().orEmpty()
+        val already = SkillPromote.parseLines(text).any {
+            it.action == SkillPromote.ACTION_PROMOTE && it.name == name && it.ts >= receipt.createdAtMs
+        }
+        return already || SkillPromote.auditPromote(file, "project", name, SkillPromote.REASON_FULL_USES)
     }
 
     private fun rollbackSkill(ctx: WishContext, projectRoot: File, personaFiles: PersonaFiles, stamp: String): Boolean {

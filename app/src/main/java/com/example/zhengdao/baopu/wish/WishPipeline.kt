@@ -163,27 +163,84 @@ internal class WishPipeline(
     }
 
     /**
-     * 第五百二十六批 · 转正：**写盘失败不许报成功**。
+     * 第一千四百九十九批 · 转正事务的**最后一道闸**（承接 526 的写盘失败防御）。
      *
-     * 改前（实核）：`ports.doPromote(ctx)` 的 Boolean 被丢掉，随后无条件 `log(PROMOTED)` 并返回
-     * `Promoted` —— 写盘失败、盘上还是草稿，用户却收到"已转正"。本批把它钉成三件：
-     *   ① false ⇒ **不落 PROMOTED**（账上只留 `PROMOTE_FAILED` 一行，说得清是写盘没成）；
-     *   ② 灰度记录**退回 GRAY**（与盘上事实对齐：草稿还在草稿位，下次使用自然重试转正）；
-     *   ③ 返回失败态 [WishOutcome.PromoteFailed]，调用方照着报"没成"，不许吞。
+     * 526 只挡了 `ports.doPromote` 返回 false，却把随后 `log(PROMOTED)` 的 Boolean 丢了：
+     * 机器账写失败时照样对外报 `Promoted`（「账没说成功，却报成功」）。本批把转正收成
+     * 三步可恢复事务，每一步都认盘不认内存：
+     *   ① `ports.doPromote(ctx)`：正式文件＋业务账（技能审计／产物台账），落点由
+     *      [WishPromoteTx] 的稳定事件键冻结，失败不报成功、返回可重试的 `PromoteFailed`；
+     *   ② 机器账 `许愿/_流水线.jsonl` 的 PROMOTED 一行（带同一事件键）：写失败同样退回
+     *      GRAY 并返回 `PromoteFailed`，不落 PROMOTED；
+     *   ③ 事务凭据标 `machineDone=true` 提交——凭据写失败也不报成功，重放按事件键去重。
+     * 重放（[retryPromote] 或下次使用）若已存在该事件键的 PROMOTED 行，直接按盘上凭据
+     * 返回，不重复调 doPromote、不重复落正式文件与任何一行账。
      *
-     * 为什么不退回更早的态（如自检）：草稿与自检结论都还在且都过了，唯一没成的是"落库"这一步；
-     * 退回去等于把已验证的读数抹掉，下次还得从头试跑一遍——读数不信、还白烧一次试跑。
+     * 为什么不退回更早的态：草稿与自检结论都在且都过了，唯一没成的是"落库"；退回去等于
+     * 抹掉已验证的读数、白烧一次试跑。
      */
     private fun promote(ctx: WishContext, gray: GrayRecord): WishOutcome {
+        val key = WishPromoteTx.keyOf(ctx.wishId)
+        if (WishLedger.hasPromotedKey(workspaceRoot, key)) {
+            contexts[ctx.wishId] = ctx.copy(stage = WishStage.PROMOTED)
+            return WishOutcome.Promoted(ctx.wishId, ctx.product)
+        }
         if (!ports.doPromote(ctx)) {
-            grays[ctx.wishId] = gray.copy(state = GrayState.GRAY)
-            contexts[ctx.wishId] = ctx.copy(stage = WishStage.GRAY, grayUses = gray.uses)
-            log(ctx, WishStage.PROMOTE_FAILED, "转正写盘失败，保持灰度待重试（未记 PROMOTED）", "uses=${gray.uses}")
-            return WishOutcome.PromoteFailed(ctx.wishId, ctx.product, "转正写盘失败（uses=${gray.uses}）")
+            return promoteFailed(ctx, gray, key, "转正写盘失败", "转正写盘失败（uses=${gray.uses}）")
+        }
+        val entry = WishLedgerEntry(
+            wishId = ctx.wishId,
+            stage = WishStage.PROMOTED,
+            product = ctx.product,
+            detail = "灰度达标，自动转正",
+            evidence = "uses=${gray.uses}; key=$key",
+            atMs = clock(),
+            eventKey = key,
+        )
+        if (!WishLedger.record(workspaceRoot, entry)) {
+            return promoteFailed(ctx, gray, key, "转正机器账写失败，保持灰度待重试（未记 PROMOTED）",
+                "转正机器账写失败（uses=${gray.uses}）")
+        }
+        val receipt = WishPromoteTx.read(workspaceRoot, key)
+        if (receipt != null && !WishPromoteTx.write(workspaceRoot, receipt.copy(machineDone = true))) {
+            return promoteFailed(ctx, gray, key, "转正事务提交凭据写失败（机器账已落，待重放收口）",
+                "转正事务提交未完成（uses=${gray.uses}）")
         }
         contexts[ctx.wishId] = ctx.copy(stage = WishStage.PROMOTED)
-        log(ctx, WishStage.PROMOTED, "灰度达标，自动转正", "uses=${gray.uses}")
         return WishOutcome.Promoted(ctx.wishId, ctx.product)
+    }
+
+    /** 失败一律退回灰度、落 PROMOTE_FAILED、返回失败态；不对外报成功。 */
+    private fun promoteFailed(
+        ctx: WishContext,
+        gray: GrayRecord,
+        key: String,
+        detail: String,
+        reason: String,
+    ): WishOutcome {
+        grays[ctx.wishId] = gray.copy(state = GrayState.GRAY)
+        contexts[ctx.wishId] = ctx.copy(stage = WishStage.GRAY, grayUses = gray.uses)
+        log(ctx, WishStage.PROMOTE_FAILED, detail, "uses=${gray.uses}; key=$key")
+        return WishOutcome.PromoteFailed(ctx.wishId, ctx.product, reason)
+    }
+
+    /**
+     * 显式重试一次转正事务（不额外增加 uses）：供故障恢复与幂等重放调用。
+     * 已成功且机器账凭据在 ⇒ 不再写任何盘，直接返回与盘上一致的 `Promoted`。
+     */
+    fun retryPromote(wishId: String): WishOutcome {
+        val ctx = contexts[wishId] ?: return WishOutcome.Rejected("未知的许愿 ID")
+        if (ctx.stage == WishStage.PROMOTED) {
+            val key = WishPromoteTx.keyOf(wishId)
+            return if (WishLedger.hasPromotedKey(workspaceRoot, key)) {
+                WishOutcome.Promoted(wishId, ctx.product)
+            } else {
+                WishOutcome.PromoteFailed(wishId, ctx.product, "已报转正但机器账缺凭据")
+            }
+        }
+        val gray = grays[wishId] ?: return WishOutcome.Rejected("不在灰度期")
+        if (gray.state != GrayState.GRAY) return WishOutcome.Rejected("当前不可重试转正")
+        return promote(ctx, gray)
     }
 
     /**

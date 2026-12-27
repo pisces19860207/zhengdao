@@ -26,6 +26,8 @@ import com.example.zhengdao.baopu.wish.WishContext
 import com.example.zhengdao.baopu.wish.WishLedger
 import com.example.zhengdao.baopu.wish.WishPorts
 import com.example.zhengdao.baopu.wish.WishProduct
+import com.example.zhengdao.baopu.wish.WishPromoteReceipt
+import com.example.zhengdao.baopu.wish.WishPromoteTx
 import com.example.zhengdao.baopu.wish.WishSelfCheck
 import com.example.zhengdao.baopu.wish.WishWiring
 import com.example.zhengdao.ui.baopu.BaopuLongformPolicy
@@ -313,6 +315,12 @@ internal object WishIOWiring {
 
     // ── ⑥ 转正／回滚 ────────────────────────────────────────────────────
 
+    /**
+     * 1499 · 转正事务的盘上端（正式文件＋业务账）。
+     * 三类产物都在 [WishPromoteTx] 的稳定事件键下先冻落点、再逐步落盘、逐步记凭据；
+     * 任一步失败都返回 false（不许吞），重试只读同一份凭据续跑，不产生重复正式文件。
+     * 机器账 PROMOTED 一行由 WishPipeline 在三步都确认后才落（两处台账由此配对）。
+     */
     private fun promote(
         workspace: File,
         persona: PersonaFiles,
@@ -321,30 +329,74 @@ internal object WishIOWiring {
     ): Boolean = runCatching {
         when (ctx.product) {
             WishProduct.SKILL -> WishWiring.skillPromote(workspace, persona, stamp)(ctx)
-            WishProduct.CONTENT -> promoteContent(workspace, ctx)
-            WishProduct.NOVEL -> promoteNovel(workspace, ctx)
+            WishProduct.CONTENT -> promoteContentTx(workspace, ctx)
+            WishProduct.NOVEL -> promoteNovelTx(workspace, ctx)
         }
     }.getOrDefault(false)
 
+    /** 认已冻落点；首次才由 [freshTarget] 算出并写进 INTENT 凭据。 */
+    private fun beginTx(workspace: File, ctx: WishContext, freshTarget: () -> String?): WishPromoteReceipt? {
+        val key = WishPromoteTx.keyOf(ctx.wishId)
+        val target = WishPromoteTx.read(workspace, key)?.target ?: freshTarget() ?: return null
+        return WishPromoteTx.begin(workspace, key, ctx.wishId, ctx.product, target, System.currentTimeMillis())
+    }
+
     /**
-     * 内容转正：稿进 `产物/`（179 命名＋序号）＋业务台账一行（appendLedger 的多写者协议）；
-     * 机器账一行由流水线自己在 PROMOTED 落（`许愿/_流水线.jsonl`）——台账两处就是这一对。
+     * 内容转正：稿进 `产物/`（179 命名＋序号，落点由事务凭据冻结）＋业务台账一行
+     * （appendLedger 的多写者协议，按文件名去重）；失败不报成功，重试不换名。
      */
-    private fun promoteContent(workspace: File, ctx: WishContext): Boolean {
+    private fun promoteContentTx(workspace: File, ctx: WishContext): Boolean {
         val draft = File(draftDir(workspace, ctx.wishId), CONTENT_DRAFT)
         if (!draft.isFile) return false
-        val text = draft.readText()
-        val dir = productDir(workspace)
-        dir.mkdirs()
-        val cal = Calendar.getInstance()
-        val name = deliveredFileName(dir, cal, titleOf(text))
-        File(dir, name).writeText(text, Charsets.UTF_8)
+        val text = runCatching { draft.readText(Charsets.UTF_8) }.getOrElse { return false }
+        var receipt = beginTx(workspace, ctx) {
+            val dir = productDir(workspace)
+            dir.mkdirs()
+            val name = deliveredFileName(dir, Calendar.getInstance(), titleOf(text))
+            File(dir, name).relativeTo(workspace).invariantSeparatorsPath
+        } ?: return false
+        val formal = File(workspace, receipt.target)
+        if (!receipt.formalDone || !contentMatches(formal, text)) {
+            if (!writeContentFormal(formal, text)) return false
+            receipt = receipt.copy(formalDone = true)
+            if (!WishPromoteTx.write(workspace, receipt)) return false
+        }
+        if (!receipt.ledgerDone) {
+            if (!appendBusinessLedger(workspace, formal.name, text)) return false
+            receipt = receipt.copy(ledgerDone = true)
+            if (!WishPromoteTx.write(workspace, receipt)) return false
+        }
+        return contentMatches(formal, text) && ledgerHasFile(workspace, formal.name)
+    }
+
+    private fun writeContentFormal(formal: File, text: String): Boolean {
+        if (contentMatches(formal, text)) return true
+        if (formal.isDirectory || formal.exists()) return false
+        formal.parentFile?.mkdirs()
+        return runCatching { formal.writeText(text, Charsets.UTF_8) }.isSuccess &&
+            contentMatches(formal, text)
+    }
+
+    private fun appendBusinessLedger(workspace: File, fileName: String, text: String): Boolean {
+        if (ledgerHasFile(workspace, fileName)) return true
         val ledgerMsg = BaopuLongformStore.appendLedger(
             root = BaopuLongformStore.vaultRootUnder(workspace),
-            productDir = dir, now = cal,
-            files = listOf(name to NovelProjectStore.wordCount(text)),
+            productDir = productDir(workspace), now = Calendar.getInstance(),
+            files = listOf(fileName to NovelProjectStore.wordCount(text)),
         )
         return ledgerMsg == null
+    }
+
+    private fun contentMatches(file: File, text: String): Boolean =
+        file.isFile && runCatching { file.readText(Charsets.UTF_8) == text }.getOrDefault(false)
+
+    /** 业务台账按正式文件名精确去重（凭据更新失败也不至于重复追加一行）。 */
+    private fun ledgerHasFile(workspace: File, name: String): Boolean {
+        val ledger = BaopuLongformPolicy.pickLedger(
+            BaopuLongformStore.vaultRootUnder(workspace), productDir(workspace),
+        )
+        val text = runCatching { ledger.readText(Charsets.UTF_8) }.getOrNull() ?: return false
+        return ArtifactDeleteRules.parseRows(text).any { it.second.name == name }
     }
 
     /** 179 命名：`YYYYMMDD_许愿_N_slug.md`（赛道＝许愿；序号照当日已有文件数）。 */
@@ -357,18 +409,30 @@ internal object WishIOWiring {
         return BaopuLongformPolicy.nextFileName(existing, base)
     }
 
-    /** 小说转正：草稿章进真书目录的 `正文/`（同名即拒——续写只追加）。 */
-    private fun promoteNovel(workspace: File, ctx: WishContext): Boolean {
+    /** 小说转正：草稿章进真书目录的 `正文/`（落点冻结、同名异内容即拒——续写只追加）。 */
+    private fun promoteNovelTx(workspace: File, ctx: WishContext): Boolean {
         val book = NovelProjectStore.listProjects(workspace).firstOrNull() ?: return false
         val draft = File(draftDir(workspace, ctx.wishId), NOVEL_DRAFT)
         if (!draft.isFile) return false
-        val bodyDir = File(NovelProjectStore.projectDir(workspace, book.name), NOVEL_BODY_DIR)
-        bodyDir.mkdirs()
-        val seq = "%03d".format(bodyDir.listFiles { f -> f.isFile }.orEmpty().size + 1)
-        val target = File(bodyDir, "第${seq}章-许愿.md")
-        if (target.exists()) return false
-        draft.copyTo(target, overwrite = false)
-        return true
+        val text = runCatching { draft.readText(Charsets.UTF_8) }.getOrElse { return false }
+        var receipt = beginTx(workspace, ctx) {
+            val bodyDir = File(NovelProjectStore.projectDir(workspace, book.name), NOVEL_BODY_DIR)
+            val seq = "%03d".format(bodyDir.listFiles { f -> f.isFile }.orEmpty().size + 1)
+            File(bodyDir, "第${seq}章-许愿.md").relativeTo(workspace).invariantSeparatorsPath
+        } ?: return false
+        val formal = File(workspace, receipt.target)
+        if (!receipt.formalDone || !contentMatches(formal, text)) {
+            if (!contentMatches(formal, text)) {
+                if (formal.exists()) return false
+                formal.parentFile?.mkdirs()
+                if (!runCatching { draft.copyTo(formal, overwrite = false) }.isSuccess) return false
+                if (!contentMatches(formal, text)) return false
+            }
+            // 小说没有独立业务台账（只与机器账配对），正文落成就等价于交付账完成。
+            receipt = receipt.copy(formalDone = true, ledgerDone = true)
+            if (!WishPromoteTx.write(workspace, receipt)) return false
+        }
+        return contentMatches(formal, text)
     }
 
     /** 回滚：技能走 510 的撤销口；内容／小说把草稿改名 `.deleted-<stamp>`（归档不真删）。 */

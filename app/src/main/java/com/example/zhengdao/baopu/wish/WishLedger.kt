@@ -17,6 +17,8 @@ data class WishLedgerEntry(
     val detail: String,
     val evidence: String,
     val atMs: Long,
+    /** 1499 转正事务的稳定事件键；普通阶段为空（老账格式一字不变）。 */
+    val eventKey: String = "",
 )
 
 /** 流水线账本（IO 壳；纯判据在各模块，这里只落盘）。 */
@@ -41,6 +43,7 @@ internal object WishLedger {
                 .put("detail", entry.detail)
                 .put("evidence", entry.evidence)
                 .put("atMs", entry.atMs)
+                .also { if (entry.eventKey.isNotBlank()) it.put("eventKey", entry.eventKey) }
             file.appendText(obj.toString() + "\n", Charsets.UTF_8)
             true
         }.getOrDefault(false)
@@ -61,6 +64,7 @@ internal object WishLedger {
                         detail = o.getString("detail"),
                         evidence = o.getString("evidence"),
                         atMs = o.getLong("atMs"),
+                        eventKey = o.optString("eventKey"),
                     )
                 }.getOrNull()
             }
@@ -70,4 +74,13 @@ internal object WishLedger {
     /** 按 wishId 筛账（一次许愿的全流程）。 */
     fun readByWish(workspaceRoot: File, wishId: String): List<WishLedgerEntry> =
         readAll(workspaceRoot).filter { it.wishId == wishId }
+
+    /**
+     * 同一稳定事件键是否已经记过 PROMOTED（1499 幂等凭据）。
+     * 老账没有 eventKey ⇒ 恒 false，不改变既有账的语义。
+     */
+    fun hasPromotedKey(workspaceRoot: File, eventKey: String): Boolean =
+        eventKey.isNotBlank() && readAll(workspaceRoot).any {
+            it.eventKey == eventKey && it.stage == WishStage.PROMOTED
+        }
 }
