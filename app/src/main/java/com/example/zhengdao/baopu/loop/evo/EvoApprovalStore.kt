@@ -4,7 +4,8 @@
 // · poll 周期重读待批账 ⇒ 后台 settle 新写的提案 / 启动恢复补写的单无需按钮 tick 也能出现；
 // · approveClick / rejectClick 同卡在途再点直接吞掉（按钮同时 disabled），写盘只在注入的 IO 线程；
 // · 写盘仍只调 EvoService.approveByUser / rejectByUser（人点才写，不自动批）；
-// · 1510：UI 提示一律取 EvoApproveResult.uiNote（与账态同源），中间态在恢复补齐后翻成终态。
+// · 1510：UI 提示一律取 EvoApproveResult.uiNote（与账态同源），中间态在恢复补齐后翻成终态；
+// · 1522：中间态翻终态必须按 proposalId 核对全部审计缺陷，只有审计全干净才算「已批准并生效」。
 package com.example.zhengdao.baopu.loop.evo
 
 import com.example.zhengdao.baopu.science.time.RealClock
@@ -64,18 +65,22 @@ internal class EvoApprovalStore(
         scope.launch { withContext(io) { refresh() } }
     }
 
-    /** 1510：此前报「等待恢复/生效」的单一旦补齐，note 翻成终态，不留过期中间态。 */
+    /**
+     * 1510＋1522：此前报「等待恢复/生效」的单只有该 proposalId 在审计里**没有任何缺陷**才翻终态；
+     * 全部五类 [EvoTxnDefect] 都算不干净（含生效参数不符/重复生效/无批准生效），
+     * 任一缺陷或审计读异常都保留 pendingRecovery 中间态，绝不静默终态化。
+     */
     private fun reconcile(s: EvoApprovalUiState): EvoApprovalUiState {
         if (s.pendingRecovery.isEmpty()) return s
-        val unsettled = runCatching {
-            EvoApprovalTxn.audit(EvoLedger(wsRoot)).unfinished()
-                .filter { it.defect == EvoTxnDefect.UNSETTLED_APPROVAL }
-                .map { it.proposalId }.toSet()
-        }.getOrNull() ?: return s
-        val settled = s.pendingRecovery - unsettled
+        val audit = runCatching { EvoApprovalTxn.audit(EvoLedger(wsRoot)) }
+            .getOrNull() ?: return s
+        val defective = s.pendingRecovery.filter { id ->
+            audit.findings.any { it.proposalId == id }
+        }.toSet()
+        val settled = s.pendingRecovery - defective
         if (settled.isEmpty()) return s
         return s.copy(
-            pendingRecovery = unsettled,
+            pendingRecovery = defective,
             note = "已批准并生效：${settled.first()}（恢复完成）",
         )
     }
