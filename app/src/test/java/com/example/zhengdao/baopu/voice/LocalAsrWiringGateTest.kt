@@ -272,6 +272,58 @@ class LocalAsrWiringGateTest {
         assertTrue("系统档仍显式可选", bridge.contains("VoiceChannels.switchFrom("))
     }
 
+    @Test
+    fun `1495_LOCAL启动不提前求值系统可用性_惰性判据只在SYSTEM分支探测`() {
+        val bridge = localSources()["VoiceBridge"]!!
+        val startBody = bridge.substringAfter("fun start(source: VoiceSource, baseline: String): Boolean {")
+            .substringBefore("\n    fun finish()")
+        assertTrue("读不到 VoiceController.start 方法体", startBody.contains("ports.blockedFor("))
+        assertFalse(
+            "start 里不许提前求值系统可用性探针：$startBody",
+            hasEagerSystemAvailable(startBody),
+        )
+        // 装配处必须以 lambda 传入探测，不能把 engine.available() 当 Boolean 实参提前求值。
+        assertTrue("生产装配必须传入惰性可用性探针", bridge.contains("systemAvailable = { engine.available() }"))
+        assertTrue("生产装配必须传入权限探针", bridge.contains("granted = { engine.granted() }"))
+        assertTrue("生产装配必须传入账探针", bridge.contains("ledger = { engine.ledger() }"))
+        // 负例自证：旧 Boolean 提前求值形状与「先算再传」形状都必须被抓到；惰性写法不误伤。
+        assertTrue(
+            "旧提前求值形状必须被抓到",
+            hasEagerSystemAvailable("val blocked = ports.blockedFor(source, engine.granted(), engine.available())"),
+        )
+        assertTrue(
+            "先求值再传也必须被抓到",
+            hasEagerSystemAvailable("val ok = systemAvailable()\nports.blockedFor(source, granted(), ok)"),
+        )
+        assertFalse(
+            "惰性写法不该误伤",
+            hasEagerSystemAvailable("val blocked = ports.blockedFor(source, granted(), systemAvailable)"),
+        )
+
+        val selector = localSources()["SpeechPortSelector"]!!
+        val lazyBody = selector.substringAfter("systemAvailable: () -> Boolean,")
+            .substringBefore("fun blockedFor(\n        preferred: VoiceSource,\n        granted: Boolean,\n        systemAvailable: Boolean,")
+        assertTrue("读不到惰性重载方法体", lazyBody.contains("preferred == VoiceSource.SYSTEM"))
+        assertTrue(
+            "权限必须先于能力",
+            lazyBody.indexOf("!granted -> VoiceFailure.PERMISSION") in
+                0 until lazyBody.indexOf("preferred == VoiceSource.SYSTEM"),
+        )
+        assertTrue(
+            "探针只在 SYSTEM 分支内调用",
+            lazyBody.indexOf("!systemAvailable()") > lazyBody.indexOf("preferred == VoiceSource.SYSTEM"),
+        )
+        assertEquals("惰性重载里探针只该出现一次", 1, Regex("systemAvailable\\(\\)").findAll(lazyBody).count())
+        assertTrue("Boolean 重载必须保留并委托惰性重载", selector.contains("blockedFor(preferred, granted) { systemAvailable }"))
+    }
+
+    /** 提前求值判据：start 方法体里既不许直接出现 engine.available()，也不许先扫探针或放弃惰性传参。 */
+    private fun hasEagerSystemAvailable(startBody: String): Boolean =
+        startBody.contains("engine.available()") ||
+            startBody.contains("systemAvailable()") ||
+            !Regex("ports\\.blockedFor\\(\\s*source\\s*,\\s*granted\\(\\)\\s*,\\s*systemAvailable\\s*\\)")
+                .containsMatchIn(startBody)
+
     private fun rootFile(rel: String): File = listOf(
         File(rel), File("app/$rel"), File("../$rel"), File("../../$rel"),
     ).firstOrNull { it.isFile } ?: throw AssertionError("读不到仓库根文件 $rel")

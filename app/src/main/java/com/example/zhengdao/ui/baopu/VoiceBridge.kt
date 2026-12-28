@@ -35,6 +35,7 @@ import com.example.zhengdao.baopu.voice.VoiceHoldInterrupt
 import com.example.zhengdao.baopu.voice.VoiceHoldMachine
 import com.example.zhengdao.baopu.voice.VoiceHoldNotice
 import com.example.zhengdao.baopu.voice.VoiceHoldState
+import com.example.zhengdao.baopu.voice.VoiceLedger
 import com.example.zhengdao.baopu.voice.VoiceMode
 import com.example.zhengdao.baopu.voice.VoiceOutcome
 import com.example.zhengdao.baopu.voice.VoicePhase
@@ -95,7 +96,6 @@ internal data class VoiceUi(
  * 它只调用本类的 start/finish/cancel——不另造一套会话状态。
  */
 internal class VoiceController(
-    private val engine: AndroidSpeechEngine,
     private val ports: SpeechPortSelector,
     private val scheduler: MainHandlerScheduler,
     private val onText: (String) -> Unit,
@@ -107,6 +107,10 @@ internal class VoiceController(
     private val onHoldState: (VoiceHoldState) -> Unit = {},
     private val onHoldNotice: (VoiceHoldNotice) -> Unit = {},
     private val clock: () -> Long = { System.currentTimeMillis() },
+    /** 1495：启动前置读数全部按需注入；生产由 [rememberVoiceBridge] 指向真实引擎，单测可挂计数探针。 */
+    private val granted: () -> Boolean,
+    private val systemAvailable: () -> Boolean,
+    private val ledger: () -> VoiceLedger?,
 ) {
     private var session: VoiceSession? = null
     private var holdSource: VoiceSource = VoiceSource.SYSTEM
@@ -140,7 +144,8 @@ internal class VoiceController(
         if (session?.active == true) return false
         // 693：本地档坏/缺 ⇒ portFor 返回 null，本轮直接拒绝起步，绝不改走系统 ASR。
         val port = ports.portFor(source) ?: return false
-        val blocked = ports.blockedFor(source, engine.granted(), engine.available())
+        // 1495：把可用性探针按引用传给惰性判据，LOCAL 档一次都不求值（systemAvailable 不 solo 调用）。
+        val blocked = ports.blockedFor(source, granted(), systemAvailable)
         val blockedCause = if (source == VoiceSource.SYSTEM && blocked == VoiceFailure.NO_RESPONSE) {
             VoiceCause.SYSTEM_UNAVAILABLE
         } else {
@@ -150,7 +155,7 @@ internal class VoiceController(
             draft = VoiceDraft(baseline),
             port = port,
             source = source,
-            ledger = engine.ledger(),
+            ledger = ledger(),
             clock = clock,
             scheduler = scheduler,
             onText = onText,
@@ -237,7 +242,6 @@ internal fun rememberVoiceBridge(
 
     val controller = remember(engine, ports, scheduler) {
         VoiceController(
-            engine = engine,
             ports = ports,
             scheduler = scheduler,
             onText = { sink.value(it) },
@@ -267,6 +271,10 @@ internal fun rememberVoiceBridge(
             },
             onHoldState = { hold = it },
             onHoldNotice = { holdNotice = it },
+            // 1495：可用性探测以 lambda 传入（非提前求值），只在 SYSTEM 分支里真正调用。
+            granted = { engine.granted() },
+            systemAvailable = { engine.available() },
+            ledger = { engine.ledger() },
         )
     }
     val latestLocalEngine by rememberUpdatedState(localEngine)

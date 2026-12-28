@@ -1,6 +1,7 @@
 // 独立开发声明：本文件为本项目原创，不含对第三方源码的拷贝。
 package com.example.zhengdao.baopu.voice
 
+import java.util.concurrent.atomic.AtomicInteger
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -128,6 +129,66 @@ class SpeechPortSelectorTest {
             VoiceGate.decide(VoiceSource.LOCAL, true, true, false).guide,
         )
         assertTrue(VoiceGate.decide(VoiceSource.LOCAL, true, true, true).enabled)
+    }
+
+    /** 1495：LOCAL 路径对系统可用性探针 0 次调用；READY 仍选本地，坏模型仍 NO_RESPONSE 且不回退系统。 */
+    @Test
+    fun `1495_惰性判据_LOCAL零次可用性探测_READY选本地_坏模型仍NO_RESPONSE`() {
+        for (state in listOf(
+            AsrModelState.READY, AsrModelState.ABSENT, AsrModelState.EMPTY,
+            AsrModelState.CORRUPT, AsrModelState.INCOMPATIBLE,
+        )) {
+            val r = rig(state)
+            val probes = AtomicInteger()
+            // 探针只要被调用就返回 false：LOCAL 不该受它影响，也不该被求值。
+            val blocked = r.selector.blockedFor(VoiceSource.LOCAL, granted = true) {
+                probes.incrementAndGet()
+                false
+            }
+            assertEquals("LOCAL 对系统可用性探针必须 0 次：$state", 0, probes.get())
+            if (state == AsrModelState.READY) {
+                assertNull("READY 不该挡住本地档", blocked)
+                assertSame("仍必须选本地端口", r.local, r.selector.portFor(VoiceSource.LOCAL))
+            } else {
+                assertEquals("坏模型必须仍给 NO_RESPONSE：$state", VoiceFailure.NO_RESPONSE, blocked)
+                assertNull("坏模型不许给任何端口：$state", r.selector.portFor(VoiceSource.LOCAL))
+            }
+            assertEquals("绝不自动改走系统 ASR：$state", 0, r.system.startCalls)
+        }
+        // 权限仍先于一切：LOCAL 缺权限给 PERMISSION，探针同样 0 次。
+        val r = rig(AsrModelState.READY)
+        val probes = AtomicInteger()
+        assertEquals(
+            VoiceFailure.PERMISSION,
+            r.selector.blockedFor(VoiceSource.LOCAL, granted = false) { probes.incrementAndGet(); true },
+        )
+        assertEquals("权限档也不该求值系统可用性探针", 0, probes.get())
+    }
+
+    /** 1495：SYSTEM 授权路径仍真探测一次，可用/不可用保持原有结果；缺权限仍 PERMISSION 且不探测。 */
+    @Test
+    fun `1495_惰性判据_SYSTEM授权必探测_可用与不可用保持原语义`() {
+        for (available in listOf(true, false)) {
+            val r = rig(AsrModelState.READY)
+            val probes = AtomicInteger()
+            val blocked = r.selector.blockedFor(VoiceSource.SYSTEM, granted = true) {
+                probes.incrementAndGet()
+                available
+            }
+            assertEquals("SYSTEM 授权路径必须真探测一次：available=$available", 1, probes.get())
+            assertEquals(
+                "SYSTEM 语义不变：available=$available",
+                if (available) null else VoiceFailure.NO_RESPONSE,
+                blocked,
+            )
+        }
+        val r = rig(AsrModelState.READY)
+        val probes = AtomicInteger()
+        assertEquals(
+            VoiceFailure.PERMISSION,
+            r.selector.blockedFor(VoiceSource.SYSTEM, granted = false) { probes.incrementAndGet(); true },
+        )
+        assertEquals("权限先于能力，不该探测", 0, probes.get())
     }
 
     private data class SessionReadout(
