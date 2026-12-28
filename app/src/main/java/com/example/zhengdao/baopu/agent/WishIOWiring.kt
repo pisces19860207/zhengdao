@@ -17,6 +17,7 @@ import com.example.zhengdao.baopu.ArtifactDeleteRules
 import com.example.zhengdao.baopu.PersonaFiles
 import com.example.zhengdao.baopu.SkillRules
 import com.example.zhengdao.baopu.SkillStore
+import com.example.zhengdao.baopu.science.time.RealClock
 import com.example.zhengdao.baopu.wish.ContentCheckReading
 import com.example.zhengdao.baopu.wish.NovelCheckReading
 import com.example.zhengdao.baopu.wish.RehearsalReading
@@ -338,7 +339,7 @@ internal object WishIOWiring {
     private fun beginTx(workspace: File, ctx: WishContext, freshTarget: () -> String?): WishPromoteReceipt? {
         val key = WishPromoteTx.keyOf(ctx.wishId)
         val target = WishPromoteTx.read(workspace, key)?.target ?: freshTarget() ?: return null
-        return WishPromoteTx.begin(workspace, key, ctx.wishId, ctx.product, target, System.currentTimeMillis())
+        return WishPromoteTx.begin(workspace, key, ctx.wishId, ctx.product, target, RealClock.nowMillis())
     }
 
     /**

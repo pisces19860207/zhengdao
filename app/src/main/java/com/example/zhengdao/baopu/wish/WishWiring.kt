@@ -16,6 +16,7 @@ import com.example.zhengdao.baopu.SkillRules
 import com.example.zhengdao.baopu.SkillScope
 import com.example.zhengdao.baopu.SkillStore
 import com.example.zhengdao.baopu.SkillWriteResult
+import com.example.zhengdao.baopu.science.time.RealClock
 import java.io.File
 
 /** 技能产物的接线工厂（③草稿＋⑥转正/回滚；④试跑由调用方构造 RehearsalPlan）。 */
@@ -83,7 +84,7 @@ internal object WishWiring {
         val target = file.relativeTo(projectRoot).invariantSeparatorsPath
         val key = WishPromoteTx.keyOf(ctx.wishId)
         var receipt = WishPromoteTx.begin(
-            projectRoot, key, ctx.wishId, ctx.product, target, System.currentTimeMillis(),
+            projectRoot, key, ctx.wishId, ctx.product, target, RealClock.nowMillis(),
         ) ?: return false
         if (!receipt.formalDone || !formalPromoted(file)) {
             if (!promoteFormal(file, name, stamp)) return false
