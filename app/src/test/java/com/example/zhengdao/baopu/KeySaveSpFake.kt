@@ -18,6 +18,8 @@ import android.content.SharedPreferences
  */
 internal class KeySaveSpFake(
     private val failKeys: Set<String> = emptySet(),
+    /** 模拟真 SharedPreferences：磁盘 commit 失败后，进程内 map 可能已经被修改。 */
+    private val updateMemoryWhenCommitFails: Boolean = false,
 ) : SharedPreferences {
 
     private val map = java.util.concurrent.ConcurrentHashMap<String, Any>()
@@ -65,6 +67,10 @@ internal class KeySaveSpFake(
             // 真语义：任一 pending/remove 键命中 failKeys ⇒ 整次 commit 失败、一个字都不落盘。
             val touched = pending.keys + removes
             if (touched.any { it in failKeys }) {
+                if (updateMemoryWhenCommitFails) {
+                    removes.forEach { map.remove(it) }
+                    pending.forEach { (k, v) -> if (v != null) map[k] = v }
+                }
                 touched.forEach { commitLog += it to false }
                 return false
             }

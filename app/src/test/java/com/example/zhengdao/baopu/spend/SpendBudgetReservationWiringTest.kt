@@ -4,6 +4,7 @@
 package com.example.zhengdao.baopu.spend
 
 import com.example.zhengdao.baopu.LlmProtocol
+import com.example.zhengdao.baopu.KeySaveSpFake
 import com.example.zhengdao.baopu.Provider
 import com.example.zhengdao.baopu.agent.GenerateImage
 import com.example.zhengdao.baopu.agent.GenerateImageTool
@@ -32,6 +33,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -138,6 +140,25 @@ class SpendBudgetReservationWiringTest {
     )
 
     // ── send 失败释放预占；重试成功只记一次 ──────────────────────────────────
+
+    @Test
+    fun `Prefs写盘_commit返回false即使内存已更新也必须拒收`() {
+        val payload = """{"dailyLimit":4,"gateEnabled":true}"""
+        val failed = KeySaveSpFake(
+            failKeys = setOf("budget"),
+            updateMemoryWhenCommitFails = true,
+        )
+        val failedStorage = PrefsSpendBudgetStorage(failed)
+        val error = assertThrows(IllegalStateException::class.java) { failedStorage.write(payload) }
+        assertTrue("必须命中写盘失败：${error.message}", error.message.orEmpty().contains("写盘失败"))
+        assertEquals("复刻真 SP 语义：失败时内存已更新，不能靠读回发现", payload, failed.getDirect("budget"))
+
+        val ok = KeySaveSpFake()
+        val okStorage = PrefsSpendBudgetStorage(ok)
+        okStorage.write(payload)
+        assertEquals(payload, okStorage.read())
+        assertTrue("生产路径必须真的调用 commit", ok.commitLog.any { it.first == "budget" && it.second })
+    }
 
     @Test
     fun `生图_发送失败释放未决预占_重试成功只扣一次`() = TempSandbox.use("zd1500-image-release") { dir ->

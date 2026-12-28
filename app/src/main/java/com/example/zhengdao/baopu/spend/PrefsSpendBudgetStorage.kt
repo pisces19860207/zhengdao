@@ -9,22 +9,32 @@
 package com.example.zhengdao.baopu.spend
 
 import android.content.Context
-import androidx.core.content.edit
+import android.content.SharedPreferences
 
-internal class PrefsSpendBudgetStorage(context: Context) : SpendBudgetStorage {
-
-    private val prefs = context.applicationContext
-        .getSharedPreferences(FILE, Context.MODE_PRIVATE)
+internal class PrefsSpendBudgetStorage(
+    private val prefs: SharedPreferences,
+) : SpendBudgetStorage {
+    constructor(context: Context) : this(
+        context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE),
+    )
 
     override fun read(): String? = prefs.getString(KEY, null)
 
     override fun write(json: String) {
-        // 仓内统一用 core-ktx 的 edit(commit = true)（避开 lint 的 ApplySharedPref / UseKtx）；
-        // 同步 commit 返回后才算落盘，再读回核对，任何失败都抛给账本回滚，绝不吞。
-        prefs.edit(commit = true) { putString(KEY, json) }
+        // 不能只看读回：SharedPreferences 写盘失败时内存也可能已经更新，读回仍是新值。
+        // 这里必须拿 editor.commit() 的布尔返回值，失败立刻抛给账本整体回滚。
+        if (!commitOn(prefs.edit(), KEY, json)) {
+            throw IllegalStateException("外发花费账本写盘失败")
+        }
         if (prefs.getString(KEY, null) != json) {
             throw IllegalStateException("外发花费账本写盘后读回不一致")
         }
+    }
+
+    /** 单独交给 helper 做 put＋commit，避开 KTX `edit {}` 把 commit 换成丢弃布尔的建议。 */
+    private fun commitOn(editor: SharedPreferences.Editor, key: String, value: String): Boolean {
+        editor.putString(key, value)
+        return editor.commit()
     }
 
     companion object {
