@@ -1540,6 +1540,11 @@ internal object BaopuRuntime {
         // 空了，公共副本回灌回来，判决历史不随卸载消失（283 的前置）。
         VerdictExperienceStore.install(workspaceRoot(appCtx), File(appCtx.filesDir, BaopuKernel.Data.DIR_GLOBAL_MEMORY))
         VerdictExperienceStore.sync()
+        // 第一千五百零四批：御批权威账 → 208 决策记录的缺失补偿（启动对账点，全进程只此一处）。
+        // 此时 DecisionLedger.install（御批账与 208 共用这棵根）已装配、判决经验回灌 sync 已跑完：
+        // 上一进程若「御批落盘成功、208 写失败」，缺行在此按稳定事件键幂等补写；旧格式 conflict:<id> 行
+        // 原地认作已记账（不重写不改历史），普通御案不补，读失败/坏行整次不写可重试、不回退御批不重发 950。
+        com.example.zhengdao.baopu.agent.ConflictRoyalWiring.reconcile()
         // 第二百九十八批：**判决时真查表**的装配点（进化环第三圈）。283 把学到的东西写在
         // 内存桩里（进程一散就没了），宰相判"弹不弹"时从没查过那张表——本批补这条链：
         // 换成落盘账本（`抱朴记忆/判决经验账.jsonl`）⇒ 当场把账折成**不可变快照** ⇒

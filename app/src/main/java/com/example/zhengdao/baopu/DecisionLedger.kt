@@ -325,6 +325,38 @@ internal object DecisionLedger : LedgerPort {
             null
         }
 
+    /**
+     * 全量严格读（第一千五百零四批：御批账→208 对账用）。
+     *
+     * 与 [read] 的区别：坏行／读失败不再静默跳过，而是返回 null——对账调用方据此**整次不写**
+     * （宁可这次不补，也不往读不动的账后追加，更不覆盖/改写历史行）。
+     *
+     * @return 全本行（文件不存在 ⇒ 空表）；读不动／不是普通文件／碰到坏行 ⇒ null（并留 [lastError]）
+     */
+    @Synchronized
+    internal fun readAllStrict(globalRoot: File): List<DecisionRecord>? = runCatching {
+        val f = fileIn(globalRoot)
+        if (!f.exists()) return@runCatching emptyList()
+        if (!f.isFile) {
+            lastError = "决策记录读失败（不是普通文件）"
+            return@runCatching null
+        }
+        val rows = mutableListOf<DecisionRecord>()
+        for (line in f.readLines(Charsets.UTF_8)) {
+            if (line.isBlank()) continue
+            val parsed = parseLine(line)
+            if (parsed == null) {
+                lastError = "对账碰到坏行，这次不追加"
+                return@runCatching null
+            }
+            rows += parsed
+        }
+        rows
+    }.getOrElse {
+        lastError = "决策记录读失败：${it.javaClass.simpleName}: ${it.message}"
+        null
+    }
+
     /** 口径变更点的事件键（`evidence` 与键逐字相同——249 那条纪律）。 */
     const val POLICY_EVENT_KEY = "ledger_policy:exec_then_record"
 

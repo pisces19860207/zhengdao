@@ -126,6 +126,12 @@ internal object TriggerWiring {
         safe("用户画像") {
             com.example.zhengdao.baopu.userprofile.UserValuesWiring.onRunSettled(ctx, sessionId)
         }
+        // 第一千五百零四批 · 御批账 → 208 决策记录补偿（收工对账点，沿用现成的周期同步链路）：
+        // 御批成功但 208 写失败留下的缺行，在收工后再扫一遍御批账幂等补齐（不改御批、不重发 950）；
+        // 两个账本根已在装配期装好；旁路、不计 ran，异常由 safe 兜住只记一行日志。
+        safe("御批208补偿") {
+            com.example.zhengdao.baopu.agent.ConflictRoyalWiring.reconcile()
+        }
         return ran
     }
 
