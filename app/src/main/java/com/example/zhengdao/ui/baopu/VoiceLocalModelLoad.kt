@@ -37,6 +37,25 @@ internal class LocalModelLoadBinding(
             install = { installer.installMissing() },
         )
     }
+
+    /**
+     * 第 1494 批 · 文件元数据复核（IO 上跑，不占组合/主线程）：READY 后文件被删 / 尺寸或修改时间变了，
+     * 才失效并重新完整 SHA-256 校验；没变则连字节都不读、不重算哈希。
+     */
+    fun refreshIfStale() {
+        gate.refreshIfStale(
+            stale = { installer.isStateStale() },
+            probe = { installer.probe() },
+            install = { installer.installMissing() },
+        )
+    }
+
+    /** 第 1494 批 · 显式刷新（用户重试 / 重新安装后）：作废状态缓存与 READY 复用，下一次重新完整校验。 */
+    fun forceRefresh() {
+        installer.invalidateState()
+        gate.invalidate()
+        requestLoad()
+    }
 }
 
 /**
@@ -49,6 +68,8 @@ internal fun rememberLocalModelLoad(ctx: Context): LocalModelLoadBinding {
     val binding = remember(app) {
         LocalModelLoadBinding(AsrModelInstaller(app), VoiceLocalModelGate.gate)
     }
+    // 1494：进入页面时先做一次元数据复核（IO 上跑；指纹没变不读字节），再走常规受管请求。
+    LaunchedEffect(binding) { binding.refreshIfStale() }
     LaunchedEffect(binding) { binding.requestLoad() }
     return binding
 }

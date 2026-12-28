@@ -106,10 +106,15 @@ internal object AsrModelCatalog {
     /**
      * 状态判据：缺 → ABSENT；0 字节 → EMPTY；大小/哈希不符 → CORRUPT；全对 → READY。
      * 负例就在这几行里：把任一哈希改一个字符必须立刻从 READY 变 CORRUPT。
+     * 第 1494 批：`entries` 默认仍是随包清单 [ENTRIES]；受控状态缓存可注入同口径的小清单做行为判据。
      */
-    fun stateOf(readings: Map<String, AsrModelReading>, schema: Int = SCHEMA): AsrModelState {
+    fun stateOf(
+        readings: Map<String, AsrModelReading>,
+        schema: Int = SCHEMA,
+        entries: List<AsrModelEntry> = ENTRIES,
+    ): AsrModelState {
         if (schema != SCHEMA) return AsrModelState.INCOMPATIBLE
-        for (entry in ENTRIES) {
+        for (entry in entries) {
             val seen = readings[entry.name] ?: return AsrModelState.ABSENT
             if (!seen.exists) return AsrModelState.ABSENT
             if (seen.bytes <= 0L) return AsrModelState.EMPTY

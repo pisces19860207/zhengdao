@@ -103,7 +103,7 @@ internal fun VoiceSettingsCard() {
                 value = "",
                 enabled = true,
                 note = "",
-                onClick = { localLoad.requestLoad() },
+                onClick = { localLoad.forceRefresh() },
             )
         }
         VoiceOptionRow(

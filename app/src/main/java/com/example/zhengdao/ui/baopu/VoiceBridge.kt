@@ -292,6 +292,8 @@ internal fun rememberVoiceBridge(
                     val now = engine.granted()
                     if (now != granted) granted = now
                     if (now) deniedBefore = false
+                    // 1494：回前台时做一次轻量元数据复核（IO 上跑）；文件未变不读字节不重算 SHA，变了才重校验。
+                    localLoad.refreshIfStale()
                 }
                 Lifecycle.Event.ON_STOP -> controller.interrupt(VoiceHoldInterrupt.BACKGROUND)
                 else -> Unit

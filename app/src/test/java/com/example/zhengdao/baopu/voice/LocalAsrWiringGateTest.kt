@@ -47,6 +47,7 @@ class LocalAsrWiringGateTest {
 
     private fun localSources(): Map<String, String> = listOf(
         "AsrModelCatalog" to voiceSrc("AsrModelCatalog"),
+        "AsrModelStateCache" to voiceSrc("AsrModelStateCache"),
         "AsrModelLoadGate" to voiceSrc("AsrModelLoadGate"),
         "SpeechPortSelector" to voiceSrc("SpeechPortSelector"),
         "AsrModelInstaller" to mainSrc("AsrModelInstaller"),
@@ -142,15 +143,54 @@ class LocalAsrWiringGateTest {
     }
 
     @Test
+    fun `1494_状态缓存受控失效_组合只读内存态_失效走显式或元数据复核`() {
+        val cache = localSources()["AsrModelStateCache"]!!
+        // 缓存只在内存：不落盘、不跨进程持久信任。
+        for (bad in listOf("SharedPreferences", "FileOutputStream", "writeText(", "writeBytes(", "ObjectOutputStream", "DataStore", "openFileOutput")) {
+            assertFalse("状态缓存不许落盘持久化：$bad", cache.contains(bad))
+        }
+        val installer = localSources()["AsrModelInstaller"]!!
+        assertTrue("状态读取要过进程锁，防止读到写一半的模型", installer.contains("fun state(schema: Int = manifestSchema()): AsrModelState = synchronized(INSTALL_LOCK)"))
+        val gate = localSources()["AsrModelLoadGate"]!!
+        for (tok in listOf("fun invalidate()", "fun refreshIfStale(", "runCatching { stale() }")) {
+            assertTrue("加载闸缺失效/复核入口 $tok", gate.contains(tok))
+        }
+        val binding = localSources()["VoiceLocalModelLoad"]!!
+        for (tok in listOf("fun refreshIfStale()", "fun forceRefresh()", "installer.isStateStale()", "gate.invalidate()", "installer.invalidateState()")) {
+            assertTrue("受管加载缺失效接线 $tok", binding.contains(tok))
+        }
+        val bridge = localSources()["VoiceBridge"]!!
+        assertTrue("回到前台要做一次元数据复核", bridge.contains("localLoad.refreshIfStale()"))
+        val card = localSources()["VoiceSettingsCard"]!!
+        assertTrue("重试按钮是显式刷新入口", card.contains("localLoad.forceRefresh()"))
+        // 组合期仍只能读内存态：组合文件不许出现任何直读文件/哈希/同步 state 的形状。
+        for ((name, src) in listOf("VoiceBridge" to bridge, "VoiceSettingsCard" to card)) {
+            for (bad in listOf("modelInstaller", "AsrModelInstaller(", "readBytes", "MessageDigest", "AsrModelStateCache")) {
+                assertFalse("$name 组合期不许直碰模型状态缓存/文件：$bad", src.contains(bad))
+            }
+        }
+    }
+
+    @Test
     fun `首启落位不崩_解压复制与校验都有异常兜底`() {
         val installer = localSources()["AsrModelInstaller"]!!
         for (tok in listOf(
             "runCatching", "getOrNull()", "getOrDefault(", "GZIPInputStream", "MessageDigest",
-            "AsrModelCatalog.stateOf(", "AsrModelCatalog.ENTRIES",
-            "fun probe()", "fun installMissing()", "synchronized(INSTALL_LOCK)",
+            "AsrModelCatalog.ENTRIES", "fun probe()", "fun installMissing()", "synchronized(INSTALL_LOCK)",
+            "stateCache().state(schema)", "stateCache().invalidate()", "invalidateState()", "isStateStale()",
         )) {
             assertTrue("安装器缺 $tok", installer.contains(tok))
         }
+        // 1494：逐文件 readBytes + SHA-256 与 stateOf 判据收进受控缓存；安装完成前的 invalidate 必须还在安装函数里。
+        val cache = localSources()["AsrModelStateCache"]!!
+        for (tok in listOf("readBytes()", "MessageDigest", "AsrModelCatalog.stateOf(", "fun invalidate()", "fun isStale()")) {
+            assertTrue("状态缓存缺 $tok", cache.contains(tok))
+        }
+        val installBody = installer.substringAfter("private fun install(").substringBefore("private fun writeOne(")
+        assertTrue(
+            "安装完成必须作废旧缓存后再 state() 全量校验",
+            installBody.indexOf("stateCache().invalidate()") in 0 until installBody.indexOf("state(schema)"),
+        )
         // 本地引擎构造失败也不许崩：构造与解码都在兜底里。
         val engine = localSources()["LocalSpeechEngine"]!!
         assertTrue(engine.contains("buildRecognizer(): OnlineRecognizer? = runCatching"))

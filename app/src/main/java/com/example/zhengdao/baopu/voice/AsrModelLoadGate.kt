@@ -78,6 +78,49 @@ internal class AsrModelLoadGate(
         }
     }
 
+    /**
+     * 第 1494 批 · 显式失效：丢掉 READY 复用，下一次 [request] 必须重新 probe / install。
+     * 只清进程内状态，不碰文件；运行中忽略（当前那轮结束时会落真实终态，不会被旧的 READY 覆盖）。
+     */
+    fun invalidate() {
+        synchronized(lock) {
+            if (running) return
+            ready = false
+            _status.value = LocalModelStatus.CHECKING
+        }
+    }
+
+    /**
+     * 第 1494 批 · 对 READY 缓存做一次轻量元数据复核（全程在 IO 调度器上，不占调用线程）。
+     *
+     * [stale] 为假 ⇒ 文件指纹没变：不 probe、不读字节、不算 SHA-256，原 READY 继续有效（本次只多几次元数据 stat）；
+     * [stale] 为真 ⇒ 置 CHECKING 并走常规 probe →（必要时）install 重新完整校验；
+     * 返回是否真的投出了复核任务（运行中或尚未 READY 时返回 false，保持单飞）。
+     */
+    fun refreshIfStale(
+        stale: () -> Boolean,
+        probe: () -> AsrModelState,
+        install: () -> AsrModelState,
+    ): Boolean {
+        synchronized(lock) {
+            if (running || !ready) return false
+            running = true
+        }
+        scope.launch {
+            val changed = runCatching { stale() }.getOrDefault(false)
+            if (!changed) {
+                synchronized(lock) { running = false }
+                return@launch
+            }
+            synchronized(lock) {
+                ready = false
+                _status.value = LocalModelStatus.CHECKING
+            }
+            runLoad(probe, install)
+        }
+        return true
+    }
+
     private fun runLoad(probe: () -> AsrModelState, install: () -> AsrModelState) {
         val result = runCatching {
             val before = probe()

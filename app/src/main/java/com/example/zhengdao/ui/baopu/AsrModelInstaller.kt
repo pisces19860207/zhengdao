@@ -4,8 +4,9 @@ package com.example.zhengdao.ui.baopu
 import android.content.Context
 import com.example.zhengdao.baopu.voice.AsrModelCatalog
 import com.example.zhengdao.baopu.voice.AsrModelEntry
-import com.example.zhengdao.baopu.voice.AsrModelReading
 import com.example.zhengdao.baopu.voice.AsrModelState
+import com.example.zhengdao.baopu.voice.AsrModelStateCache
+import com.example.zhengdao.baopu.voice.AsrModelStateCaches
 import java.io.File
 import java.io.InputStream
 import java.security.MessageDigest
@@ -52,9 +53,25 @@ internal class AsrModelInstaller(private val ctx: Context) {
         return install(AsrModelCatalog.SCHEMA)
     }
 
-    /** 当前私有目录的真实状态（缺 / 空 / 坏 / 不兼容 / 就绪）。 */
-    fun state(schema: Int = manifestSchema()): AsrModelState =
-        AsrModelCatalog.stateOf(readings(), schema)
+    /**
+     * 当前私有目录的真实状态（缺 / 空 / 坏 / 不兼容 / 就绪）。
+     * 第 1494 批：走进程内受控状态缓存——元数据指纹不变时直接命中（零 readBytes、零 SHA-256）；
+     * 首次 / 文件缺失或尺寸、修改时间变化 / 显式失效后重新完整校验。与安装共用 [INSTALL_LOCK]，
+     * 避免读到写了一半的模型文件。
+     */
+    fun state(schema: Int = manifestSchema()): AsrModelState = synchronized(INSTALL_LOCK) {
+        stateCache().state(schema)
+    }
+
+    /** 第 1494 批：显式失效（重新安装、显式刷新）；下一次 [state] 必须重新完整读取 + SHA-256。 */
+    fun invalidateState() {
+        stateCache().invalidate()
+    }
+
+    /** 第 1494 批：缓存指纹是否已与磁盘元数据不符（只看存在 / 尺寸 / 修改时间，不读字节）。 */
+    fun isStateStale(): Boolean = stateCache().isStale()
+
+    private fun stateCache(): AsrModelStateCache = AsrModelStateCaches.forDir(installDir())
 
     /** 给本地引擎的三个绝对路径；只在 READY 之后调用。 */
     fun paths(): Map<String, String> =
@@ -68,6 +85,8 @@ internal class AsrModelInstaller(private val ctx: Context) {
         for (entry in AsrModelCatalog.ENTRIES) {
             if (!writeOne(dir, entry)) return@synchronized AsrModelState.CORRUPT
         }
+        // 1494：安装完成必须重新完整校验——旧缓存一律作废，不靠时间戳碰运气。
+        stateCache().invalidate()
         state(schema)
     }
 
@@ -109,20 +128,6 @@ internal class AsrModelInstaller(private val ctx: Context) {
         val raw = ctx.assets.open(AsrModelCatalog.ASSET_DIR + "/" + entry.asset)
         return if (entry.gzip) GZIPInputStream(raw) else raw
     }
-
-    private fun readings(): Map<String, AsrModelReading> =
-        AsrModelCatalog.ENTRIES.associate { entry ->
-            val f = File(installDir(), entry.name)
-            val seen = runCatching {
-                if (!f.isFile) {
-                    AsrModelReading(false, 0L, "")
-                } else {
-                    val bytes = f.readBytes()
-                    AsrModelReading(true, bytes.size.toLong(), hex(MessageDigest.getInstance("SHA-256").digest(bytes)))
-                }
-            }.getOrDefault(AsrModelReading(false, 0L, ""))
-            entry.name to seen
-        }
 
     /** manifest.json 只是随包可核对的镜像；schema 不符即「不兼容」，不许拿旧模型硬跑。 */
     private fun manifestSchema(): Int = runCatching {
