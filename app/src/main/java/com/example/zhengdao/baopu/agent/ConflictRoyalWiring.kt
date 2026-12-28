@@ -61,8 +61,12 @@ internal object ConflictRoyalWiring {
      *
      * 御批账是权威账：先落盘成功（并触发唯一 950 反馈入口），再记 208；御批账写失败 ⇒ null、不写 208。
      *
+     * 1504：与 [reconcile] 同锁（`@Synchronized` 同一监视器）——正常御批写旧格式行走完后对账才看盘，
+     * 对账补写新键行走完后正常御批才落盘，避免「旧行 + 新键行」同一条御批的竞态双写。
+     *
      * @return 208 的那一行；没装配落点/御批账写失败 ⇒ null
      */
+    @Synchronized
     fun record(
         conflict: OpinionConflict,
         verdict: RoyalVerdict,
@@ -104,9 +108,10 @@ internal object ConflictRoyalWiring {
      * - 补记行保持 208 既有字段形状与 [DecisionKind.ADVISOR_OPINION] 语义，只带御批账确有的
      *   （op／裁定／时刻），不编造冲突双方的 gist 或来源，也不修改御批账格式。
      *
-     * 生产触发点：`BaopuRuntime` 装配收尾（`DecisionLedger.install`＋`VerdictExperienceStore.sync()` 之后）
+     * 生产触发点：`BaopuRuntime` 装配收尾（`DecisionLedger.install` 与判决经验回灌之后）
      * 与 `TriggerWiring.onRunSettled` 收工同步链（两个账本根都已装配之后）。
      */
+    @Synchronized
     fun reconcile(): Royal208ReconcileResult {
         val root = DecisionLedger.installedRoot()
             ?: return Royal208ReconcileResult(aborted = true, reason = "账本根未装配")
