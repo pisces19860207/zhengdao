@@ -12,12 +12,12 @@
     <string name="voice_fail_timeout">No final result arrived, so the half sentence we heard is in the input box — edit it as you like.</string>
     <string name="voice_fail_permission">Microphone permission is gone. Tap Enable, then try again.</string>
     <string name="voice_guide_action">Enable</string>
-    <string name="voice_permission_guide">Microphone permission is missing. Tap Enable; audio stays on this device.</string>
+    <string name="voice_permission_guide">Microphone permission is missing. Tap Enable; this app never uploads audio and keeps it only in a memory buffer that is cleared afterwards.</string>
     <string name="voice_denied_guide">Microphone permission was denied: open Settings → Apps → Permissions to enable it.</string>
     <string name="voice_system_unavailable">No system speech recognition service is available on this device.</string>
     <string name="voice_local_missing">Local model is not installed. Switch back to system recognition in Settings.</string>
     <string name="voice_settings_card">Voice input</string>
-    <string name="voice_settings_desc">Results only fill the input box and are never sent automatically; Cancel discards the whole draft. Audio is never uploaded or saved; the ledger stores only duration, source and success.</string>
+    <string name="voice_settings_desc">Results only fill the input box and are never sent automatically; Cancel discards the whole draft. This app never uploads or saves audio to disk; the ledger stores only duration, source and success. Whether the system recognizer transmits audio is decided by the system service.</string>
     <string name="voice_mode_title">How to speak</string>
     <string name="voice_mode_hold">Press and hold (release to finish)</string>
     <string name="voice_mode_tap">Tap to start / tap again to finish</string>
@@ -41,7 +41,7 @@
     <string name="voice_hold_cancelled">Recording cancelled</string>
     <string name="voice_use_keyboard">Use keyboard</string>
     <string name="voice_cause_system_unavailable">Recognition unavailable: no system speech recognition service was found. You can switch to the keyboard.</string>
-    <string name="voice_cause_network_unavailable">Network unavailable: the system recognizer reported a network error (this app never uploads audio). You can switch to the keyboard.</string>
+    <string name="voice_cause_network_unavailable">Network unavailable: the system recognizer reported a network error (this app does not upload audio itself). You can switch to the keyboard.</string>
     <string name="voice_cause_no_chinese_pack">No Chinese speech recognition package is available. You can switch to the keyboard.</string>
     <string name="voice_send_on_release_title">Send on release</string>
     <string name="voice_send_on_release_off">Off (default)</string>

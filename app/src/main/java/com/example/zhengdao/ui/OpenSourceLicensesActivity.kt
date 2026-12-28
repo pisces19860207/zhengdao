@@ -175,7 +175,7 @@ private val ENTRIES = listOf(
             " licenses/ASSETS.md 与 THIRD-PARTY-LICENSES.md §10",
         obligation = "Apache-2.0 第 4(a) 条：随分发物给接收者许可证副本（即本页这份正文）；" +
             "第 4(c) 条：保留上游版权与归属声明，AAR 与模型文件字节未修改；" +
-            "第 4(d) 条：上游 AAR 无 NOTICE 文件，不适用。模型只读、离线，音频不出机。",
+            "第 4(d) 条：上游 AAR 无 NOTICE 文件，不适用。模型只读、离线；LOCAL（sherpa-onnx）本地模型通道音频不出机。",
     ),
     LicenseEntry(
         title = "正文来源与校验记录",

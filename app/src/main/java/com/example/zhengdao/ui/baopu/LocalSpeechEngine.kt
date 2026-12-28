@@ -23,7 +23,7 @@ import com.k2fsa.sherpa.onnx.OnlineStream
 import com.k2fsa.sherpa.onnx.OnlineZipformer2CtcModelConfig
 
 /**
- * 第六百九十三批 · LOCAL 档的唯一生产实现（sherpa-onnx 流式中文，离线）。
+ * 第六百九十三批 · LOCAL 档的唯一生产实现（sherpa-onnx 流式中文，内置离线、音频不离开设备）。
  *
  * 与 [AndroidSpeechEngine] 平级：两者都实现 [SpeechSessionPort]，共用 [VoiceSession] 的
  * 相位、3 秒兜底、12 秒探测、四档失败与「转完只进输入框」。差别只有音频从哪来：

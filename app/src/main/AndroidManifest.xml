@@ -55,8 +55,10 @@
          里按需请求（见 BaopuComposer 的 RequestPermission）。 -->
     <uses-permission android:name="android.permission.CAMERA" />
 
-    <!-- 语音输入（第六百三十三批）：系统自带 ASR 走本机离线服务，音频只过内存、不上传、
-         不落盘、不申请设备租约。运行时在输入框就地请求（与 CAMERA 同款房型）。 -->
+    <!-- 语音输入（第六百三十三批，1492 纠正）：系统自带 ASR 走系统识别服务（只设
+         EXTRA_PREFER_OFFLINE 偏好，不保证服务不联网/不外传）；App 侧音频只过内存、不主动上传、
+         不落盘、不申请设备租约。LOCAL（sherpa-onnx）本地模型通道内置离线、零网络。
+         运行时在输入框就地请求（与 CAMERA 同款房型）。 -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
     <!-- 精确闹钟（第一百六十七批 · 定时任务 v1）：**只声明 SCHEDULE_EXACT_ALARM，

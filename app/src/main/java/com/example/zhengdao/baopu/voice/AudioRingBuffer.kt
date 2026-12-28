@@ -6,7 +6,8 @@ package com.example.zhengdao.baopu.voice
  *
  * 系统 ASR 的 RecognitionListener.onBufferReceived 会把 PCM 回调给 App；这里只做定长
  * 内存环形缓冲，**没有 File / OutputStream / 缓存目录 / 日志**。会话一结束（转完、取消、
- * 出错、页面销毁）就 [clear] 覆写清零，音频不在设备上留下任何副本。
+ * 出错、页面销毁）就 [clear] 覆写清零，本应用不在设备上留下音频副本；
+ * 系统识别服务自身是否留存不在本应用控制内。
  */
 internal class AudioRingBuffer(private val capacityBytes: Int) {
 

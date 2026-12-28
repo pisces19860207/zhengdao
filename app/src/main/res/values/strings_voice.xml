@@ -12,12 +12,12 @@
     <string name="voice_fail_timeout">没等到最终结果，已把听到的半句放进输入框，你可以直接改。</string>
     <string name="voice_fail_permission">麦克风权限没了。点「去开启」授权后再试。</string>
     <string name="voice_guide_action">去开启</string>
-    <string name="voice_permission_guide">没给麦克风权限，说不了话。点「去开启」授权；音频只在本机处理。</string>
+    <string name="voice_permission_guide">没给麦克风权限，说不了话。点「去开启」授权；本应用不主动上传音频，音频只在内存缓冲、用完清零。</string>
     <string name="voice_denied_guide">麦克风权限被拒：请到 设置 → 应用 → 权限 手动开启。</string>
     <string name="voice_system_unavailable">本机没有可用的系统语音识别服务，麦克风暂不可用。</string>
     <string name="voice_local_missing">本地模型未安装，麦克风暂不可用。可在设置里切回系统自带识别。</string>
     <string name="voice_settings_card">语音输入</string>
-    <string name="voice_settings_desc">转完只进输入框，不自动发送；取消则整段丢弃。音频不上传、不保存，账只记时长、来源与是否成功。</string>
+    <string name="voice_settings_desc">转完只进输入框，不自动发送；取消则整段丢弃。本应用不主动上传、不落盘保存音频，账只记时长、来源与是否成功；系统识别服务是否外传由系统服务决定。</string>
     <string name="voice_mode_title">说话方式</string>
     <string name="voice_mode_hold">按住说（松手结束）</string>
     <string name="voice_mode_tap">点按开始 / 再点结束</string>
@@ -41,7 +41,7 @@
     <string name="voice_hold_cancelled">已取消这次录音</string>
     <string name="voice_use_keyboard">改用键盘</string>
     <string name="voice_cause_system_unavailable">识别不可用：本机没有可用的语音识别服务。可改用键盘输入。</string>
-    <string name="voice_cause_network_unavailable">网络不可用：系统语音识别服务报告网络错误（本应用不上传音频）。可改用键盘输入。</string>
+    <string name="voice_cause_network_unavailable">网络不可用：系统语音识别服务报告网络错误（本应用不主动上传音频）。可改用键盘输入。</string>
     <string name="voice_cause_no_chinese_pack">没有可用的中文语音识别包。可改用键盘输入。</string>
     <string name="voice_send_on_release_title">松手即发送</string>
     <string name="voice_send_on_release_off">已关闭（默认）</string>

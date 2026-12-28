@@ -16,7 +16,7 @@ import com.example.zhengdao.core.RunLog
 import java.util.Locale
 
 /**
- * 系统 TTS 朗读（手机自带的朗读引擎，不联网、不引第三方库）。
+ * 系统 TTS 朗读（手机自带的朗读引擎，不引第三方库；是否联网取决于系统朗读引擎）。
  *
  * 三条纪律：
  * 1. **引擎是异步就绪的**：`TextToSpeech` 构造后要等 `onInit(SUCCESS)` 才能说话 ——

@@ -27,9 +27,11 @@ import java.io.File
 /**
  * 第六百三十三批 · 系统自带 ASR 的唯一生产实现（装配层）。
  *
- * 口径：
+ * 口径（1492 纠正）：
  * - 启动前先 `SpeechRecognizer.isRecognitionAvailable`（本机实测有 MagicVoice 服务）；
- * - `EXTRA_PREFER_OFFLINE = true` ＋ App 侧零网络调用 ⇒ **音频永不离开设备**；
+ * - `EXTRA_PREFER_OFFLINE = true` 只是偏好提示，不保证系统识别器一定只离线、绝不联网；
+ * - App 侧不发起网络调用、不主动上传；音频只进 [AudioRingBuffer] 内存缓冲，[release] 时覆写清零；
+ *   系统识别服务自身是否联网/外传不在本应用控制内，不作承诺；
  * - 系统回调 [RecognitionListener.onBufferReceived] 的 PCM 只进 [AudioRingBuffer] 内存，
  *   [release] 时覆写清零；没有 File / 缓存目录 / 上传 / 设备租约；
  * - 本地模型未装（默认）⇒ [installed] 返回 false，设置项灰掉，不假装可用。
@@ -106,7 +108,7 @@ internal class AndroidSpeechEngine(private val ctx: Context) :
         File(File(ctx.filesDir, VoiceLedger.DIR_NAME), VoiceLedger.FILE_NAME),
     )
 
-    /** 只要离线识别；不声明任何语言偏好以外的联网参数。 */
+    /** 只设离线偏好（EXTRA_PREFER_OFFLINE 仅偏好提示，不保证系统识别器不联网）；App 侧不声明任何联网参数。 */
     private fun offlineIntent(): Intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
         .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
         .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
@@ -126,7 +128,7 @@ internal class AndroidSpeechEngine(private val ctx: Context) :
             callback?.onAmplitude(VoiceLevels.fromRms(rmsdB))
         }
 
-        /** 音频只在这里过一趟内存缓冲，绝不落盘 / 不进账 / 不进日志。 */
+        /** App 侧音频只在这里过一趟内存缓冲，不落盘 / 不进账 / 不进日志；系统识别服务自身处理不在本应用控制内。 */
         override fun onBufferReceived(buffer: ByteArray?) {
             if (buffer != null) audio.write(buffer)
         }

@@ -83,11 +83,11 @@ class VoicePrivacyGateTest {
     }
 
     @Test
-    fun `启动前先查系统ASR_且请求离线识别_音频只进内存缓冲`() {
+    fun `启动前先查系统ASR_只设离线偏好_音频只进内存缓冲`() {
         val engine = sources()["AndroidSpeechEngine.kt"]
             ?: throw AssertionError("生产装配文件没读到")
         assertTrue("启动前必须 SpeechRecognizer.isRecognitionAvailable", engine.contains("SpeechRecognizer.isRecognitionAvailable("))
-        assertTrue("必须请求离线识别（音频不离开设备）", engine.contains("RecognizerIntent.EXTRA_PREFER_OFFLINE"))
+        assertTrue("只设离线偏好 EXTRA_PREFER_OFFLINE（偏好提示，不保证系统识别器不联网）", engine.contains("RecognizerIntent.EXTRA_PREFER_OFFLINE"))
         assertTrue("系统回调的 PCM 只写内存", engine.contains("audio.write(buffer)"))
         assertTrue("会话结束缓冲清零", engine.contains("audio.clear()"))
         assertTrue("onBufferReceived 是音频唯一入口", engine.contains("onBufferReceived("))
