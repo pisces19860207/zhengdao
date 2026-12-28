@@ -5,14 +5,23 @@
 //   · 落盘文件：<账根>/脑影状态.json（与 脑影.jsonl 同级）；版本/迁移见 [ShadowCarryFormat]；
 //   · 保存时机/频率：每轮收工（[BrainShadow.onRoundEnd]）有活跃步才写一次，一轮一账根一文件；
 //     安静轮零步进 ⇒ 状态不变不重写；原子替换（临时文件 + REPLACE_EXISTING）；
-//   · 恢复时机：进程重启后首次触碰该账根（netFor / onRoundEnd）懒加载一次；无文件/坏档 ⇒ 从零不崩；
-//   · 隔离/共享：按账根绝对路径分桶，不同账根互不串；同一账根跨会话/跨进程共享；
+//   · 恢复时机：进程重启后首次触碰该账根（netFor / onRoundEnd）懒加载一次；
+//   · 第一千五百零二批：读取来源四态 ABSENT / READ_FAILED / CORRUPT / VALID：
+//     ABSENT（无文件）⇒ 沿用首次新网；CORRUPT（坏 JSON/不兼容）⇒ 沿用 .bad 隔离；
+//     READ_FAILED（文件存在但读 I/O 失败）⇒ 保留旧档、不隔离不删、不登记持久网、save 恒拒绝
+//     覆盖（上层仍可拿一次性临时网跑本轮）；VALID ⇒ 正常恢复/迁移；
+//   · 共享边界：同一账根跨进程共享同一文件，但**不保证多进程同时保存**（无文件锁/版本比较；
+//     唯一临时文件名只避免临时文件互相覆盖/误删，进程内由本对象 synchronized 串行）；
 //   · 过期清理：TTL=30 天；载入时按 savedAtMs 判过期并删文件；每轮收工/显式 [pruneExpired]
-//     按 lastAccessMs 清理内存 byRoot 桶并删过期文件；无墙钟（nowMs 由接线层传入，缺省 -1 不判过期）。
+//     按 lastAccessMs 清理内存 byRoot 桶并删过期文件（READ_FAILED 桶只清内存不删旧档）；
+//     无墙钟（nowMs 由接线层传入，缺省 -1 不判过期）。
 // 不落盘什么：拓扑（入边表）、权重、偏置——由 `Random(seed xor fnv1a(zoneId))` 确定性重建，不改模型。
 package com.example.zhengdao.baopu.brain
 
 import java.io.File
+
+/** 1502：账根载入来源四态（旧版迁移仍归 VALID；不兼容与坏档归 CORRUPT）。 */
+internal enum class CarrySource { ABSENT, READ_FAILED, CORRUPT, VALID }
 
 internal object ShadowCarry {
 
@@ -35,6 +44,7 @@ internal object ShadowCarry {
         var state: String = "未载入"
         var lastSave: String = "未落盘"
         var needsUpgrade = false
+        var source: CarrySource? = null
     }
 
     private val byRoot = HashMap<String, Bucket>()
@@ -51,7 +61,12 @@ internal object ShadowCarry {
     fun netFor(root: File, zoneId: String, nowMs: Long = NO_TIME): ShadowNet = synchronized(this) {
         val key = rootKey(root)
         val bucket = byRoot.getOrPut(key) { Bucket(root).also { load(it, nowMs) } }
-        val net = bucket.nets.getOrPut(zoneId) { ShadowNet(zoneId) }
+        // 1502：READ_FAILED 桶不登记持久网；仍给一次性临时网跑本轮，save 恒拒绝覆盖旧档。
+        val net = if (bucket.source == CarrySource.READ_FAILED) {
+            ShadowNet(zoneId)
+        } else {
+            bucket.nets.getOrPut(zoneId) { ShadowNet(zoneId) }
+        }
         touch(bucket, nowMs)
         lastRootKey = key
         net
@@ -59,6 +74,9 @@ internal object ShadowCarry {
 
     /** 该账根当前持有的物类数（读数行/测试用；未载入前为 0）。 */
     fun heldZones(root: File): Int = synchronized(this) { byRoot[rootKey(root)]?.nets?.size ?: 0 }
+
+    /** 1502：该账根载入来源四态（测试/诊断用；未载入 ⇒ null）。 */
+    fun sourceOf(root: File): CarrySource? = synchronized(this) { byRoot[rootKey(root)]?.source }
 
     /** 该账根是否刚从 v0 迁移、尚未写回 v1（安静轮也要补写一次）。 */
     fun pendingUpgrade(root: File): Boolean = synchronized(this) { byRoot[rootKey(root)]?.needsUpgrade == true }
@@ -70,6 +88,12 @@ internal object ShadowCarry {
     fun save(root: File, nowMs: Long = NO_TIME): Boolean {
         return synchronized(this) {
             val bucket = byRoot[rootKey(root)] ?: return false
+            if (bucket.source == CarrySource.READ_FAILED) {
+                // 1502：读失败保护——旧档可能完好，绝不用新网覆盖；可观测但不抛。
+                bucket.lastSave = "失败"
+                touch(bucket, nowMs)
+                return false
+            }
             val zones = bucket.nets.values.sortedBy { it.zoneId }.map { zoneStateOf(it) }
             val savedAt = if (nowMs >= 0) nowMs else 0L
             val text = ShadowCarryFormat.encode(CarrySnapshot(ShadowCarryFormat.CURRENT_VERSION, savedAt, zones))
@@ -93,7 +117,8 @@ internal object ShadowCarry {
             }
             for ((key, bucket) in dead) {
                 byRoot.remove(key)
-                ShadowRecorder.deleteState(bucket.root)
+                // 1502：READ_FAILED 桶只清内存，绝不删盘上旧档。
+                if (bucket.source != CarrySource.READ_FAILED) ShadowRecorder.deleteState(bucket.root)
                 if (lastRootKey == key) lastRootKey = null
             }
             dead.size
@@ -126,24 +151,34 @@ internal object ShadowCarry {
 
     private fun load(bucket: Bucket, nowMs: Long) {
         bucket.loaded = true
-        val text = runCatching { ShadowRecorder.readState(bucket.root) }.getOrNull()
-        if (text == null) {
+        val read = ShadowRecorder.readState(bucket.root)
+        if (read.kind == StateReadKind.FAILED) {
+            // 1502：读失败 ≠ absent：保留旧档、不隔离不删、不建新网。
+            bucket.source = CarrySource.READ_FAILED
+            bucket.state = "读取失败"
+            return
+        }
+        if (read.kind == StateReadKind.ABSENT) {
+            bucket.source = CarrySource.ABSENT
             bucket.state = "新网"
             return
         }
-        val result = ShadowCarryFormat.decode(text)
+        val result = ShadowCarryFormat.decode(read.text ?: "")
         if (result.status == CarryReadStatus.INCOMPATIBLE || result.status == CarryReadStatus.CORRUPT) {
             ShadowRecorder.quarantineState(bucket.root)
+            bucket.source = CarrySource.CORRUPT
             bucket.state = if (result.status == CarryReadStatus.INCOMPATIBLE) "不兼容已隔离" else "损坏已隔离"
             return
         }
         val snapshot = result.snapshot
         if (snapshot == null) {
+            bucket.source = CarrySource.ABSENT
             bucket.state = "新网"
             return
         }
         if (expired(snapshot, bucket.root, nowMs)) {
             ShadowRecorder.deleteState(bucket.root)
+            bucket.source = CarrySource.VALID
             bucket.state = "已过期清理"
             return
         }
@@ -152,6 +187,7 @@ internal object ShadowCarry {
             applyState(net, zone)
             bucket.nets[zone.zoneId] = net
         }
+        bucket.source = CarrySource.VALID
         bucket.state = if (result.status == CarryReadStatus.MIGRATED) "已迁移" else "已恢复"
         bucket.needsUpgrade = result.status == CarryReadStatus.MIGRATED
         touch(bucket, nowMs)

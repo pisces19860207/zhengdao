@@ -11,12 +11,29 @@
 // 边界：账本只**追加**，不读、不改、不删；一轮一物类一行，写失败只抛出给接线层兜底
 // （接线层按"没有它"处理，绝不影响主链）。
 // 第一千四百七十批：跨进程状态文件（脑影状态.json）的读写也归这里——保持"brain 包唯一写盘口"。
+// 第一千五百零二批：
+//   · 读状态区分 ABSENT（文件真不存在）/ OK / FAILED（存在但读 I/O 失败，不得当 absent）；
+//   · 保存用每次唯一临时文件名（同目录 + 进程随机 nonce + 递增序号，非固定 .tmp），写完原子替换；
+//     失败只清本次自己的临时文件，不删别人的；
+//   · 并发边界：未加文件锁、未做版本比较，**不保证多进程同时保存**（唯一临时名只避免互相
+//     覆盖/误删临时文件；同进程多写手请经 ShadowCarry.save 的 synchronized 串行化）。
 package com.example.zhengdao.baopu.brain
 
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.util.Locale
+import java.util.UUID
+import java.util.concurrent.atomic.AtomicLong
+
+/** 1502：状态读取结果类别（FAILED = 文件存在但读 I/O 失败，绝不并入 ABSENT）。 */
+internal enum class StateReadKind { ABSENT, OK, FAILED }
+
+internal data class StateReadOutcome(
+    val kind: StateReadKind,
+    val text: String? = null,
+    val detail: String = "",
+)
 
 /** 影子账本：一行一条对照记录。 */
 internal class ShadowRecorder(private val file: File) {
@@ -59,24 +76,60 @@ internal class ShadowRecorder(private val file: File) {
         /** 1470：状态文件路径。 */
         fun stateFile(globalRoot: File): File = File(globalRoot, STATE_FILE_NAME)
 
-        /** 1470：读状态原文（无文件 ⇒ null；读失败抛出，由调用方兜底）。 */
-        fun readState(globalRoot: File): String? {
+        /** 1502：仅测试注入（模拟读 I/O 失败）；默认 null 走真实文件读取。 */
+        @Volatile
+        internal var readStateTestHook: ((File) -> String?)? = null
+
+        /** 1502：仅测试注入（临时文件已写、原子改名前）；默认 null。 */
+        @Volatile
+        internal var beforeReplaceTestHook: ((File, File) -> Unit)? = null
+
+        private val tempNonce: String = UUID.randomUUID().toString().replace("-", "")
+        private val tempSeq = AtomicLong(0L)
+
+        /** 1502：每次唯一的同目录临时文件名（进程随机 nonce + 递增序号，不是固定 .tmp）。 */
+        internal fun newTempFile(globalRoot: File): File =
+            File(globalRoot, STATE_FILE_NAME + ".tmp." + tempNonce + "-" + tempSeq.incrementAndGet())
+
+        /** 1502：读状态原文：ABSENT=文件不存在；OK=读到文本；FAILED=存在但读失败（调用方保留旧档）。 */
+        fun readState(globalRoot: File): StateReadOutcome {
             val file = stateFile(globalRoot)
-            return if (file.isFile) file.readText(Charsets.UTF_8) else null
+            return try {
+                val hook = readStateTestHook
+                if (hook != null) {
+                    val text = hook(file)
+                    if (text == null) {
+                        StateReadOutcome(StateReadKind.ABSENT)
+                    } else {
+                        StateReadOutcome(StateReadKind.OK, text)
+                    }
+                } else if (!file.exists()) {
+                    StateReadOutcome(StateReadKind.ABSENT)
+                } else {
+                    StateReadOutcome(StateReadKind.OK, file.readText(Charsets.UTF_8))
+                }
+            } catch (e: Exception) {
+                StateReadOutcome(StateReadKind.FAILED, detail = e.javaClass.simpleName)
+            }
         }
 
         /**
-         * 1470：原子写状态（临时文件 → REPLACE_EXISTING；同卷优先 ATOMIC_MOVE）。
-         * 失败返回 false 不抛给收工链；brain 包唯一写盘口仍是本文件。
+         * 1470/1502：唯一临时文件 → 写 → 原子替换（同卷优先 ATOMIC_MOVE，不支持退 REPLACE_EXISTING）。
+         * 失败只清本次自己的临时文件并返回 false 不抛给收工链。
+         * 仅单进程内由 ShadowCarry.synchronized 串行；**不保证多进程同时保存**（无文件锁/版本比较）。
          */
-        fun writeState(globalRoot: File, text: String): Boolean = runCatching {
-            globalRoot.mkdirs()
-            val target = stateFile(globalRoot)
-            val tmp = File(globalRoot, STATE_FILE_NAME + ".tmp")
-            tmp.writeText(text, Charsets.UTF_8)
-            replaceState(tmp, target)
-            true
-        }.getOrDefault(false)
+        fun writeState(globalRoot: File, text: String): Boolean {
+            val tmp = newTempFile(globalRoot)
+            val ok = runCatching {
+                globalRoot.mkdirs()
+                tmp.writeText(text, Charsets.UTF_8)
+                beforeReplaceTestHook?.invoke(tmp, stateFile(globalRoot))
+                replaceState(tmp, stateFile(globalRoot))
+                true
+            }.getOrDefault(false)
+            if (!ok) runCatching { tmp.delete() }
+            return ok
+        }
 
         /** 1470：不兼容/损坏档移到 .bad 隔离（原文件不在 ⇒ false）。 */
         fun quarantineState(globalRoot: File): Boolean {
