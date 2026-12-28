@@ -129,6 +129,13 @@ def _copy_verified(src, out_root, rel_dest, kind, notes=None, expected_sha=None)
         entry["sourceSha256Before"] = before_hash
         entry["expectedSourceSha256"] = expected_sha
         entry["sourceStable"] = stable and expected_sha == before_hash == copy_hash
+        if not entry["sourceStable"]:
+            # 扫描后才知源在复制期间变了：把本轮刚写的副本删掉，故不稳 PNG 不落盘。
+            try:
+                os.remove(dest)
+            except OSError as e:
+                entry["notes"] = ((notes + "; ") if notes else "") + "discard_copy_failed:" + str(e)
+                return entry, data
     if notes:
         entry["notes"] = notes
     return entry, data

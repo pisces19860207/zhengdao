@@ -192,6 +192,35 @@ def test_changed_between_extract_and_copy():
     print("PASS T2: 提取后/复制前源 PNG 被改→changed_before_copy、pngSourceStable=False、总汇总 False、零混合版本落盘")
 
 
+def test_changed_during_copy_discards_written_copy():
+    with tempfile.TemporaryDirectory(prefix="zd-1516-copywritechange-") as tmp:
+        ws, fixtures = build_basic_ws(tmp)
+        root_path = fixtures["root"][0]
+        mutated_png, _ = card_png({"name": "复制期间被替换"}, color=b"\x01\x02\x03", keyword="ccv3")
+        orig_write = TOOL._write_new_bytes
+        hit = [False]
+
+        def mutate_after_write(out_root, rel_dest, data):
+            written = orig_write(out_root, rel_dest, data)
+            if not hit[0] and rel_dest.replace(os.sep, "/").startswith("png-files/") and "独立角色卡" in rel_dest:
+                hit[0] = True
+                with open(root_path, "wb") as f:
+                    f.write(mutated_png)
+            return written
+
+        out = os.path.join(tmp, "out")
+        with patch("_write_new_bytes")(mutate_after_write):
+            m = TOOL.main_export(ws, out, [])
+        assert hit[0], "测试未命中复制期间改源窗口"
+        item = find_png_card(m, "独立角色卡")
+        assert item["pngSourceStable"] is False
+        assert item["pngSourceStabilityReason"] == "changed_during_copy"
+        assert "copiedPngRelPath" not in item and "pngSha256" not in item
+        assert m["summary"]["allSourceFilesStable"] is False
+        assert not any("独立角色卡" in p for p in out_files(out)), "changed_during_copy 仍把副本留在输出目录"
+    print("PASS T7: 复制期间改源→changed_during_copy、刚写副本已清、总汇总 False")
+
+
 def test_changed_during_extract():
     with tempfile.TemporaryDirectory(prefix="zd-1516-extractchange-") as tmp:
         ws, fixtures = build_basic_ws(tmp)
@@ -344,6 +373,7 @@ def test_cli_explicit_failure_on_unstable_png():
 if __name__ == "__main__":
     test_stable_png_triple_sha_and_summary()
     test_changed_between_extract_and_copy()
+    test_changed_during_copy_discards_written_copy()
     test_changed_during_extract()
     test_products_png_changed_after_copy()
     test_png_failure_and_missing_paths()
