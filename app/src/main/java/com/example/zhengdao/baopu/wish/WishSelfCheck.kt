@@ -5,6 +5,12 @@
 // 纯函数，无 IO；三类产物各有机械判据（派工单 §六/§七/§九）。
 package com.example.zhengdao.baopu.wish
 
+import com.example.zhengdao.baopu.cards.Citation
+import com.example.zhengdao.baopu.cards.CitationMessages
+import com.example.zhengdao.baopu.cards.CitationReject
+import com.example.zhengdao.baopu.cards.CitationVerdict
+import com.example.zhengdao.baopu.cards.OutputCitationGate
+
 /** 自检结论（闭集；Pass 只从机械判定来，不从模型来）。 */
 sealed interface SelfCheckVerdict {
     data class Pass(val detail: String) : SelfCheckVerdict
@@ -23,9 +29,17 @@ data class SkillTrialReading(
     val sampleMatch: Boolean,
 )
 
-/** 内容校验读数（从 OutputCitationGate/台账查重提取的机械事实）。 */
+/**
+ * 内容校验读数（从 OutputCitationGate/台账查重提取的机械事实）。
+ *
+ * 1501：依据不再按「顿号／逗号数非空项」算数，而是把按 465 引用契约解析出的
+ * [citations] 与真实来源存在性 [exists] 交 [OutputCitationGate.check] 判定。
+ * 固定占位依据、悬空来源、0 引用都过不去。
+ */
 data class ContentCheckReading(
-    val citationCount: Int,
+    val citations: List<Citation>,
+    val exists: (Citation) -> Boolean,
+    val messages: CitationMessages,
     val wordCount: Int,
     val minWords: Int,
     val maxWords: Int,
@@ -61,14 +75,20 @@ internal object WishSelfCheck {
         return SelfCheckVerdict.Pass("试跑全通＋样例一致＋真文件不变")
     }
 
-    /** 内容：依据非空＋字数结构＋台账查重（派工单 §七③）。 */
+    /** 内容：465 依据闸（形状＋真实来源存在性）＋字数结构＋台账查重（派工单 §七③）。 */
     fun checkContent(r: ContentCheckReading): SelfCheckVerdict {
-        if (r.citationCount <= 0) return SelfCheckVerdict.Fail("依据为空（465 闸）")
+        val gate = OutputCitationGate.check(r.citations, r.exists, r.messages)
+        if (gate is CitationVerdict.Reject) {
+            if (gate.reason == CitationReject.EMPTY) {
+                return SelfCheckVerdict.Fail("依据为空（465 闸）")
+            }
+            return SelfCheckVerdict.Fail("依据核验未过（465 闸 ${gate.reason}）：${gate.detail}")
+        }
         if (r.wordCount < r.minWords || r.wordCount > r.maxWords) {
             return SelfCheckVerdict.Fail("字数 ${r.wordCount} 不在 ${r.minWords}–${r.maxWords} 区间")
         }
         if (r.duplicateCount > 0) return SelfCheckVerdict.Fail("台账查重命中 ${r.duplicateCount} 条")
-        return SelfCheckVerdict.Pass("依据非空＋字数合规＋台账无重复")
+        return SelfCheckVerdict.Pass("依据经 465 闸核验＋字数合规＋台账无重复")
     }
 
     /** 小说：三级齐＋人物名一致＋续写只追加＋目录合规（派工单 §九 ①②④⑤）。 */

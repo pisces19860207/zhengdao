@@ -9,6 +9,7 @@ package com.example.zhengdao.baopu.wish
 
 import com.example.zhengdao.baopu.PersonaFiles
 import com.example.zhengdao.baopu.agent.WishIOWiring
+import com.example.zhengdao.baopu.cards.CitationMessages
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -40,11 +41,24 @@ class WishSandboxIOTest {
 
     private fun tempDir(tag: String) = File.createTempFile(tag, "").let { it.delete(); it.mkdirs(); it }
 
-    private fun persona(): PersonaFiles {
+    private fun persona(withRealSource: Boolean = true): PersonaFiles {
         val proj = tempDir("zd-w516-proj").also { personaDirs += it }
         val glob = tempDir("zd-w516-glob").also { personaDirs += it }
+        if (withRealSource) {
+            // 465 的真实人设来源：内容草稿的依据行只能从这份真文件反查，不再塞固定占位。
+            File(proj, "人设-本项目.md").writeText("## 语气\n- 短句，不铺陈\n", Charsets.UTF_8)
+        }
         return PersonaFiles(projectRoot = proj, globalRoot = glob)
     }
+
+    /** 465 闸文案（与 strings_baopu_cards.xml 同值）。 */
+    internal fun citationMessages(): CitationMessages = CitationMessages(
+        prefix = "依据：",
+        emptyHint = "先读人设/知识库",
+        ledgerHint = "台账只用于查重，不能当依据",
+        badRefHint = "依据来源要写文件:行 或 URL+日期",
+        danglingHint = "依据指向的条目不存在：%1\$s",
+    )
 
     /** 技能资产读件：生产接 Context.assets，测试接仓库同一段字节（同一份文件）。 */
     private fun repoAsset(name: String): String? {
@@ -53,9 +67,10 @@ class WishSandboxIOTest {
         return if (f.isFile) f.readText(Charsets.UTF_8) else null
     }
 
-    private fun ports() = WishIOWiring.ports(
-        workspace = workspace, persona = persona(), cacheRoot = cacheRoot,
+    private fun ports(p: PersonaFiles = persona()) = WishIOWiring.ports(
+        workspace = workspace, persona = p, cacheRoot = cacheRoot,
         readSkillAsset = ::repoAsset, stamp = { "20261107-090000" },
+        citationMessages = citationMessages(),
     )
 
     private fun runThrough(product: WishProduct, wish: String, id: String): RehearsalReading {

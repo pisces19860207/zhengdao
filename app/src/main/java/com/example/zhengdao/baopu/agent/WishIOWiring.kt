@@ -17,7 +17,18 @@ import com.example.zhengdao.baopu.ArtifactDeleteRules
 import com.example.zhengdao.baopu.PersonaFiles
 import com.example.zhengdao.baopu.SkillRules
 import com.example.zhengdao.baopu.SkillStore
+import com.example.zhengdao.baopu.cards.Citation
+import com.example.zhengdao.baopu.cards.CitationHitCache
+import com.example.zhengdao.baopu.cards.CitationKind
+import com.example.zhengdao.baopu.cards.CitationMessages
+import com.example.zhengdao.baopu.cards.CitationRefs
+import com.example.zhengdao.baopu.cards.CitationSourceDoc
+import com.example.zhengdao.baopu.cards.CitationSourceView
+import com.example.zhengdao.baopu.cards.CitationVerdict
+import com.example.zhengdao.baopu.cards.OutputCitationGate
+import com.example.zhengdao.baopu.cards.OutputCitationSources
 import com.example.zhengdao.baopu.science.time.RealClock
+import com.example.zhengdao.core.scan.ScanTolerance
 import com.example.zhengdao.baopu.wish.ContentCheckReading
 import com.example.zhengdao.baopu.wish.NovelCheckReading
 import com.example.zhengdao.baopu.wish.RehearsalReading
@@ -68,6 +79,9 @@ internal object WishIOWiring {
     /**
      * 全套真端口（装配层一次成形）。[readSkillAsset] 给「技能名 ⇒ 正文」：
      * 生产接 `Context.assets`，测试接仓库文件——本件不认识 Context。
+     *
+     * 1501：[citationSourceView] 给 465 的真实来源视图（默认按工作区／人设／本轮搜索现建），
+     * [citationMessages] 给 strings.xml 的闸文案；内容草稿的依据行与依据核验共用这一份真源。
      */
     fun ports(
         workspace: File,
@@ -75,18 +89,50 @@ internal object WishIOWiring {
         cacheRoot: File,
         readSkillAsset: (String) -> String?,
         stamp: () -> String,
+        citationMessages: CitationMessages,
+        citationSourceView: () -> CitationSourceView = { citationSourceView(workspace, persona) },
     ): WishPorts {
         val skillDraft = WishWiring.skillWriteDraft(
             workspace, skillGlobalRoot(persona, workspace), persona, stamp(),
         )
         return WishPorts(
-            generateBody = { ctx -> generateBody(ctx) },
+            generateBody = { ctx -> generateBody(ctx, citationSourceView()) },
             writeDraft = { ctx, body -> writeDraft(workspace, persona, skillDraft, ctx, body) },
-            runRehearsal = { ctx -> rehearse(workspace, cacheRoot, readSkillAsset, ctx) },
+            runRehearsal = { ctx ->
+                rehearse(workspace, cacheRoot, readSkillAsset, citationSourceView(), citationMessages, ctx)
+            },
             collectCheck = { ctx -> collect(ctx) },
             doPromote = { ctx -> promote(workspace, persona, ctx, stamp()) },
             doRollback = { ctx, reason -> rollback(workspace, persona, ctx, reason, stamp()) },
         )
+    }
+
+    /**
+     * 465 的真实来源视图（与 `BaopuChatController.citationView` 同口径；台账只查重、绝不进依据）。
+     * 人设取项目层优先、全局层次之；知识库只认 `知识库/整理|原始` 下登记过的 md；
+     * 搜索取本轮 [CitationHitCache] 生产域快照。
+     */
+    internal fun citationSourceView(workspace: File, persona: PersonaFiles): CitationSourceView {
+        val docs = ArrayList<CitationSourceDoc>(4)
+        val project = persona.projectFile()
+        val global = persona.globalFile()
+        var personaRel: String? = null
+        if (project.isFile) {
+            personaRel = "抱朴记忆/人设-本项目.md"
+            docs += CitationSourceDoc(personaRel, project)
+        } else if (global.isFile) {
+            personaRel = "抱朴记忆/全局/人设.md"
+            docs += CitationSourceDoc(personaRel, global)
+        }
+        val kbRoot = File(workspace, "知识库")
+        listOf("整理", "原始").forEach { sub ->
+            val dir = File(kbRoot, sub)
+            ScanTolerance.listTolerant(dir).entries
+                .filter { it.isFile && it.name.endsWith(".md") }
+                .sortedBy { it.name }
+                .forEach { f -> docs += CitationSourceDoc("知识库/$sub/${f.name}", f) }
+        }
+        return CitationSourceView(docs, personaRel, CitationHitCache.snapshot())
     }
 
     /** 技能全局根：与 SkillTools 同一条推导（人设全局文件的父目录；退回工作区根）。 */
@@ -95,9 +141,9 @@ internal object WishIOWiring {
 
     // ── ③ 草稿生成（确定性骨架；内容质量不在本批判据内，报告里写明） ─────────
 
-    private fun generateBody(ctx: WishContext): String = when (ctx.product) {
+    private fun generateBody(ctx: WishContext, view: CitationSourceView): String = when (ctx.product) {
         WishProduct.SKILL -> skillBody(ctx)
-        WishProduct.CONTENT -> contentDraft(ctx)
+        WishProduct.CONTENT -> contentDraft(ctx, view)
         WishProduct.NOVEL -> novelChapter(ctx)
     }
 
@@ -112,11 +158,13 @@ internal object WishIOWiring {
             "2. 按既定格式整理成稿，一次只改一处，改前留备份。\n" +
             "3. 写完重读一遍，与目标对上了才算完；对不上就回上一步。\n"
 
-    /** 内容草稿卡骨架：依据行非空（465 的形状格）＋字数落在区间内。 */
-    private fun contentDraft(ctx: WishContext): String {
+    /** 内容草稿卡骨架：依据行只从真实来源取（无真源则留空由 465 闸如实拒）＋字数落在区间内。 */
+    private fun contentDraft(ctx: WishContext, view: CitationSourceView): String {
         val goal = goalOf(ctx)
+        val first = OutputCitationSources.collect(view).firstOrNull()
+        val citationLine = if (first == null) "依据：" else OutputCitationGate.line(listOf(first), "依据：")
         val base = "标题：许愿草稿-${WishWiring.skillName(goal) ?: "无题"}\n" +
-            "依据：人设第 1 条（许愿流水线试跑样例，转正前不进台账）\n" +
+            "$citationLine\n" +
             "$goal\n\n" +
             "（许愿草稿卡：灰度期只落草稿。开头一句点题；中段给做法；结尾一句收束。）\n"
         return padTo(base, CONTENT_MIN_WORDS) { "本段为骨架占位，按微头条流程的口径补写。$goal。" }
@@ -167,10 +215,12 @@ internal object WishIOWiring {
         workspace: File,
         cacheRoot: File,
         readSkillAsset: (String) -> String?,
+        view: CitationSourceView,
+        messages: CitationMessages,
         ctx: WishContext,
     ): RehearsalReading = when (ctx.product) {
         WishProduct.SKILL -> rehearseSkill(workspace, ctx)
-        WishProduct.CONTENT -> rehearseContent(workspace, readSkillAsset, ctx)
+        WishProduct.CONTENT -> rehearseContent(workspace, readSkillAsset, view, messages, ctx)
         WishProduct.NOVEL -> rehearseNovel(workspace, cacheRoot, ctx)
     }
 
@@ -207,10 +257,15 @@ internal object WishIOWiring {
         return stash(ctx, RehearsalReading(sample && untouched, untouched, "技能草稿试读：$name"))
     }
 
-    /** 内容试跑：技能取数读资产；`产物/` 只读（查重＋前后 hash）；稿只认草稿目录那份。 */
+    /**
+     * 内容试跑：技能取数读资产；`产物/` 只读（查重＋前后 hash）；稿只认草稿目录那份。
+     * 1501：依据按 465 引用契约解析后交真实 [OutputCitationGate.check]，读数与自检共用同一份真源。
+     */
     private fun rehearseContent(
         workspace: File,
         readSkillAsset: (String) -> String?,
+        view: CitationSourceView,
+        messages: CitationMessages,
         ctx: WishContext,
     ): RehearsalReading {
         val draft = File(draftDir(workspace, ctx.wishId), CONTENT_DRAFT)
@@ -220,21 +275,29 @@ internal object WishIOWiring {
         val text = draft.readText()
         val real = productDir(workspace)
         val before = hashTree(real)
-        val cite = citationCount(text)
+        val citations = parseCitations(text, view)
+        val exists = OutputCitationSources.exists(view)
+        val gate = OutputCitationGate.check(citations, exists, messages)
         val words = NovelProjectStore.wordCount(text)
         val dups = ledgerDuplicates(workspace, text)
         val after = hashTree(real)
         readings[ctx.wishId] = ContentCheckReading(
-            citationCount = cite, wordCount = words,
-            minWords = CONTENT_MIN_WORDS, maxWords = CONTENT_MAX_WORDS, duplicateCount = dups,
+            citations = citations, exists = exists, messages = messages,
+            wordCount = words, minWords = CONTENT_MIN_WORDS, maxWords = CONTENT_MAX_WORDS,
+            duplicateCount = dups,
         )
         val untouched = before == after
-        val ok = skill.isNotBlank() && cite > 0 && words in CONTENT_MIN_WORDS..CONTENT_MAX_WORDS && dups == 0
+        val gateNote = when (gate) {
+            is CitationVerdict.Pass -> "依据核验过 ${citations.size} 条"
+            is CitationVerdict.Reject -> "依据核验拒 ${gate.reason}：${gate.detail}"
+        }
+        val ok = skill.isNotBlank() && gate is CitationVerdict.Pass &&
+            words in CONTENT_MIN_WORDS..CONTENT_MAX_WORDS && dups == 0
         return stash(
             ctx,
             RehearsalReading(
                 ok, untouched,
-                "技能 ${skill.length} 字；依据 $cite 条；字数 $words；台账查重命中 $dups",
+                "技能 ${skill.length} 字；$gateNote；字数 $words；台账查重命中 $dups",
             ),
         )
     }
@@ -472,10 +535,35 @@ internal object WishIOWiring {
         text.lineSequence().firstOrNull { it.startsWith("标题：") }
             ?.removePrefix("标题：")?.trim().orEmpty().ifEmpty { "许愿稿" }
 
-    /** 依据行的条数（`依据：a、b、c` ⇒ 3；缺行 ⇒ 0）。 */
-    private fun citationCount(text: String): Int =
-        text.lineSequence().firstOrNull { it.startsWith("依据：") }
-            ?.removePrefix("依据：")?.split("、", "，", ",")?.count { it.isNotBlank() } ?: 0
+    /**
+     * 按 465 引用契约解析草稿「依据：」行（`依据：a、b、c` ⇒ 引用列表；缺行 ⇒ 空表）。
+     * · `文件:行`／`URL 日期` 直接成引用：形状与存在性交给 465 闸；
+     * · 卡面短标签按 [OutputCitationSources.collect] 反查到真引用（带真实 ref/excerpt）；
+     * · 反查不到者（含固定占位「待补」等）原样入表，由 465 闸按 BAD_REF／LEDGER_SOURCE 拒，
+     *   不做占位符白名单，也不拿格式计数顶替核验。
+     */
+    internal fun parseCitations(text: String, view: CitationSourceView): List<Citation> {
+        val raw = text.lineSequence().firstOrNull { it.startsWith("依据：") }
+            ?.removePrefix("依据：") ?: return emptyList()
+        val collected = OutputCitationSources.collect(view)
+        return raw.split("、", "，", ",")
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .map { resolveCitation(it, collected, view.personaRel) }
+    }
+
+    private fun resolveCitation(
+        item: String,
+        collected: List<Citation>,
+        personaRel: String?,
+    ): Citation {
+        val direct = CitationRefs.fileLine(item)?.let { (rel, _) ->
+            if (rel == personaRel) CitationKind.PERSONA else CitationKind.KNOWLEDGE
+        } ?: CitationRefs.webRef(item)?.let { CitationKind.WEB }
+        if (direct != null) return Citation(direct, item, item)
+        return collected.firstOrNull { it.display == item || it.ref == item }
+            ?: Citation(CitationKind.PERSONA, item, item)
+    }
 
     /** 台账查重：草稿标题的 slug 在既有台账行名里出现几次。 */
     private fun ledgerDuplicates(workspace: File, draft: String): Int {

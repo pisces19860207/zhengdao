@@ -9,8 +9,10 @@
 package com.example.zhengdao.baopu.wish
 
 import android.content.Context
+import com.example.zhengdao.R
 import com.example.zhengdao.baopu.BaopuRuntime
 import com.example.zhengdao.baopu.agent.WishIOWiring
+import com.example.zhengdao.baopu.cards.CitationMessages
 import com.example.zhengdao.baopu.consequence.CanaryBand
 import com.example.zhengdao.baopu.consequence.CanaryCapability
 import com.example.zhengdao.baopu.consequence.CanaryRegistry
@@ -63,10 +65,20 @@ internal object WishFlow {
                 cacheRoot = appCtx.cacheDir,
                 readSkillAsset = { name -> readAsset(appCtx, name) },
                 stamp = ::stamp,
+                citationMessages = citationMessages(appCtx),
             )
             return WishPipeline(workspace, ports).also { pipelineRef = it }
         }
     }
+
+    /** 465 闸文案（strings.xml 单一出处；与 BaopuChatController.citationMessages 同五键）。 */
+    internal fun citationMessages(ctx: Context): CitationMessages = CitationMessages(
+        prefix = ctx.getString(R.string.baopu_citation_prefix),
+        emptyHint = ctx.getString(R.string.baopu_citation_empty_hint),
+        ledgerHint = ctx.getString(R.string.baopu_citation_ledger_hint),
+        badRefHint = ctx.getString(R.string.baopu_citation_bad_ref_hint),
+        danglingHint = ctx.getString(R.string.baopu_citation_dangling_hint),
+    )
 
     /** 技能资产读件（CONTENT 取数的真源；坏路径交 null，试跑照实报读不到）。 */
     private fun readAsset(ctx: Context, name: String): String? = runCatching {

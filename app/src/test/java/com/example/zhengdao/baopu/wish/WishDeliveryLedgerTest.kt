@@ -7,6 +7,7 @@ package com.example.zhengdao.baopu.wish
 
 import com.example.zhengdao.baopu.PersonaFiles
 import com.example.zhengdao.baopu.agent.WishIOWiring
+import com.example.zhengdao.baopu.cards.CitationMessages
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -49,6 +50,8 @@ class WishDeliveryLedgerTest {
     private fun persona(): PersonaFiles {
         val proj = tempDir("zd-w516-dl-proj").also { personaDirs += it }
         val glob = tempDir("zd-w516-dl-glob").also { personaDirs += it }
+        // 465 的真实人设来源：内容草稿依据行从这份真文件反查，不经固定占位。
+        File(proj, "人设-本项目.md").writeText("## 语气\n- 短句，不铺陈\n", Charsets.UTF_8)
         return PersonaFiles(projectRoot = proj, globalRoot = glob)
     }
 
@@ -62,6 +65,13 @@ class WishDeliveryLedgerTest {
             if (f.isFile) f.readText(Charsets.UTF_8) else null
         },
         stamp = { "20261107-090000" },
+        citationMessages = CitationMessages(
+            prefix = "依据：",
+            emptyHint = "先读人设/知识库",
+            ledgerHint = "台账只用于查重，不能当依据",
+            badRefHint = "依据来源要写文件:行 或 URL+日期",
+            danglingHint = "依据指向的条目不存在：%1\$s",
+        ),
     )
 
     @Test
