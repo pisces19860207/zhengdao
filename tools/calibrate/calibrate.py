@@ -20,6 +20,7 @@ import hashlib
 import json
 import re
 import sys
+from datetime import datetime
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -62,6 +63,9 @@ TIMESTAMP_RE = re.compile(
     r"(?:\.[0-9]+)?(?:Z|[+-][0-9]{2}:[0-9]{2})$"
 )
 SAMPLE_ID_RE = re.compile(r"^S-[0-9]{4,8}$")
+
+# capture_meta 短标签长度上限：Python 与 sample_schema.json 的 lens/lighting/session_id 同一口径
+CAPTURE_SHORT_LABEL_MAX_LEN = 32
 
 # 禁止字段名（词根级）：任何图像/路径/特征/人脸/医学诊断字段都不允许出现
 FORBIDDEN_KEY_TOKENS = (
@@ -119,6 +123,25 @@ def load_baseline(path=BASELINE_FILE):
 
 def load_schema(path=SCHEMA_FILE):
     return json.loads(Path(path).read_text(encoding="utf-8"))
+
+
+def valid_iso_timestamp(value):
+    """ISO-8601 形状门槛 + 标准库真实日期时间解析；JSON Schema 只验形状，日历由本函数验。"""
+    if not isinstance(value, str) or not TIMESTAMP_RE.match(value):
+        return False
+    if value.endswith("Z"):
+        iso = value[:-1] + "+00:00"
+    else:
+        off = value[-6:]
+        hh, mm = int(off[1:3]), int(off[4:6])
+        if hh > 23 or mm > 59:
+            return False
+        iso = value
+    try:
+        datetime.fromisoformat(iso)
+    except ValueError:
+        return False
+    return True
 
 
 def _forbidden_key(key):
@@ -188,8 +211,8 @@ def validate_records(records_with_loc, baseline, cfg=None):
             seen_ids.add(sid)
 
         ts = rec.get("timestamp")
-        if not isinstance(ts, str) or not TIMESTAMP_RE.match(ts):
-            errors.append((loc, "BAD_TIMESTAMP", "时间戳须为 ISO-8601"))
+        if not valid_iso_timestamp(ts):
+            errors.append((loc, "BAD_TIMESTAMP", "时间戳须为 ISO-8601 真实日期时间"))
 
         if rec.get("protocol") != PROTOCOL:
             errors.append((loc, "BAD_PROTOCOL", "协议版本须为 " + PROTOCOL))
@@ -247,7 +270,7 @@ def validate_records(records_with_loc, baseline, cfg=None):
                     errors.append((loc, "BAD_CAPTURE_META", k + " 不在枚举内"))
             for k in ("lens", "lighting", "session_id"):
                 v = cm.get(k)
-                if not isinstance(v, str) or not v.strip() or len(v) > 32:
+                if not isinstance(v, str) or not v.strip() or len(v) > CAPTURE_SHORT_LABEL_MAX_LEN:
                     errors.append((loc, "CAPTURE_META_INCOMPLETE", k + " 须为非空短标签"))
 
         if len(errors) == err_before:
@@ -842,6 +865,73 @@ def selftest():
                 not rare_errs and "降级" in sug_text and "815" in sug_text
                 and rr["default_value_modified"] is False
                 and sha256_file(BASELINE_FILE) == baseline_sha_before)
+
+    # T15 真实日期时间校验矩阵：形状 + 日历/时区标准库解析，负例一律 BAD_TIMESTAMP
+    def with_timestamp(ts):
+        def inject(rec, i):
+            if i == 0:
+                rec["timestamp"] = ts
+        return inject
+
+    ts_valid = (
+        "2026-12-25T10:00:00+08:00",
+        "2026-12-25T10:00:00.123Z",
+        "2026-12-25T10:00:00.123456789-05:30",
+        "2024-02-29T23:59:59Z",
+        "2000-02-29T00:00:00+00:00",
+        "2026-12-25T00:00:00-23:59",
+    )
+    ts_invalid = (
+        "2026-13-01T25:61:61+99:99",
+        "2026-02-29T10:00:00+08:00",
+        "1900-02-29T10:00:00Z",
+        "2026-04-31T10:00:00Z",
+        "2026-06-31T10:00:00Z",
+        "2026-09-31T10:00:00Z",
+        "2026-11-31T10:00:00Z",
+        "2026-12-25T24:00:00+08:00",
+        "2026-12-25T10:60:00+08:00",
+        "2026-12-25T10:00:60+08:00",
+        "2026-12-25T10:00:00+08:60",
+        "2026-12-25T10:00:00+24:00",
+        "2026-12-25T10:00:00+99:99",
+        "2026-12-25T10:00:00",
+        "2026-12-25T10:00:00+08",
+    )
+
+    def _ts_errors(ts):
+        return validate_records(
+            _records_to_pairs(synth_records(1, baseline, inject=with_timestamp(ts))), baseline, cfg
+        )[1]
+
+    ts_ok = all(not _ts_errors(ts) for ts in ts_valid)
+    ts_bad = all(any(e[1] == "BAD_TIMESTAMP" for e in _ts_errors(ts)) for ts in ts_invalid)
+    t15 = check("T15 真实日期时间矩阵（闰年/小数秒/Z/偏移正例，非法日历与偏移负例）",
+                ts_ok and ts_bad, "正例 %d 条、负例 %d 条" % (len(ts_valid), len(ts_invalid)))
+
+    # T16 session_id 上限：Schema 与 Python 同一常量 32，32 通过 / 33 拒绝
+    def with_session_id(sid):
+        def inject(rec, i):
+            if i == 0:
+                rec["capture_meta"]["session_id"] = sid
+        return inject
+
+    cm_props = schema["properties"]["capture_meta"]["properties"]
+    sid_schema_max = cm_props["session_id"].get("maxLength")
+    schema_aligned = (sid_schema_max == CAPTURE_SHORT_LABEL_MAX_LEN
+                      and all(cm_props[k].get("maxLength") == CAPTURE_SHORT_LABEL_MAX_LEN
+                              for k in ("lens", "lighting", "session_id")))
+
+    def _sid_errors(sid):
+        return validate_records(
+            _records_to_pairs(synth_records(1, baseline, inject=with_session_id(sid))), baseline, cfg
+        )[1]
+
+    e32 = _sid_errors("s" * CAPTURE_SHORT_LABEL_MAX_LEN)
+    e33 = _sid_errors("s" * (CAPTURE_SHORT_LABEL_MAX_LEN + 1))
+    t16 = check("T16 session_id 上限 Schema/Python 一致 32 通过 33 拒绝",
+                schema_aligned and not e32 and any(e[1] == "CAPTURE_META_INCOMPLETE" for e in e33),
+                "schema=%s python=%d" % (sid_schema_max, CAPTURE_SHORT_LABEL_MAX_LEN))
 
     # T12 变异自证（4 刀内存变异，核具体哪条自测断言被咬住）
     def mutate_and_test(name, cfg_mut, expected_fail):
