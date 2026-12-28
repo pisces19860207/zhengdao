@@ -116,6 +116,7 @@ import com.example.zhengdao.baopu.policy.PolicyRuntime
 import com.example.zhengdao.baopu.profile.ProfileIntakeWiring
 import com.example.zhengdao.baopu.profile.UserProfileBlackbox
 import com.example.zhengdao.baopu.profile.VerdictExperienceStore
+import com.example.zhengdao.baopu.science.time.RealClock
 import com.example.zhengdao.baopu.spend.PrefsSpendBudgetStorage
 import com.example.zhengdao.baopu.spend.SpendBudgetRuntime
 import com.example.zhengdao.baopu.spend.SpendBudgetStore
@@ -179,9 +180,12 @@ internal object BaopuRuntime {
     @Volatile
     private var spendBudget: SpendBudgetStore? = null
 
-    /** 外发花费权重表（assets 读一次；读坏 ⇒ null ⇒ 报告里明说预算闸未安装，不猜权重）。 */
+    /** 外发花费权重表（assets 读一次；读坏 ⇒ null ⇒ fail-closed，不猜权重）。 */
     @Volatile
     private var spendWeightsCache: SpendWeights? = null
+
+    @Volatile
+    private var spendWeightsError: String? = null
 
     /** OAuth 授权流程（进程级单例；token 只在它背后的加密存储里）。 */
     // 同对象的 dbInstance/engineInstance/mcpSource 全有 @Volatile，唯独它漏了：装配线程
@@ -870,23 +874,45 @@ internal object BaopuRuntime {
         }
     }
 
-    /** 717：读随包权重表（读坏/校验不过 ⇒ null，绝不回落到代码里写死的权重）。 */
+    /** 717/1500：读随包权重表（读坏/校验/schema/日期不过 ⇒ null，绝不回落到代码里写死的权重）。 */
     internal fun spendWeights(context: Context): SpendWeights? {
         spendWeightsCache?.let { return it }
+        spendWeightsError = null
         val text = runCatching {
             context.applicationContext.assets.open(SpendWeights.ASSET_PATH)
                 .bufferedReader(Charsets.UTF_8).use { it.readText() }
         }.getOrNull()
-        val parsed = text?.let { runCatching { SpendWeights.parse(it) }.getOrNull() }
-        if (parsed != null) spendWeightsCache = parsed
+        if (text == null) {
+            spendWeightsError = "权重表读不到（${SpendWeights.ASSET_PATH}）"
+            return null
+        }
+        val parsed = runCatching { SpendWeights.parse(text) }.getOrElse {
+            spendWeightsError = "权重表解析失败：${it.message ?: it.javaClass.simpleName}"
+            return null
+        }
+        val invalid = parsed.validForInstall(RealClock.nowMillis())
+        if (invalid != null) {
+            spendWeightsError = invalid
+            return null
+        }
+        spendWeightsCache = parsed
         return parsed
     }
 
-    /** 717：装配外发花费预算闸（三处外发路径统一经 [SpendBudgetRuntime] 查预算/记账）。 */
+    /** 1500：权重表不可用的具体原因（供 fail-closed 状态与日志使用）。 */
+    internal fun spendWeightsError(context: Context): String? {
+        spendWeights(context)
+        return spendWeightsError
+    }
+
+    /** 717/1500：装配外发花费预算闸；权重坏时装 fail-closed 状态，绝不放行外发。 */
     private fun installSpendBudget(appCtx: Context) {
         val weights = spendWeights(appCtx)
         if (weights == null) {
-            RunLog.log("外发花费预算：权重表读不到/校验失败（${SpendWeights.ASSET_PATH}），预算闸未安装")
+            val reason = spendWeightsError(appCtx)
+                ?: "权重表读不到/校验失败（${SpendWeights.ASSET_PATH}）"
+            RunLog.log("外发花费预算：权重表不可用，预算闸 fail-closed（$reason）")
+            SpendBudgetRuntime.installFailClosed(reason)
             return
         }
         SpendBudgetRuntime.install(spendBudgetStore(appCtx), weights)

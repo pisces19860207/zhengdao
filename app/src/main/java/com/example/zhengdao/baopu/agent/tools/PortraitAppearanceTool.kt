@@ -378,7 +378,8 @@ internal object PortraitAppearanceTool {
         if (dataUrl == null) {
             return ToolOutcome.Failed("认不出图片格式（只发 png/jpg/webp）：$rel")
         }
-        // 717 花费预算闸（每次外发前查）：超预算不改本地动作、也不发请求——出「预算已用尽」卡。
+        // 717/1500 花费预算闸：guard 即原子预占（锁内查＋预留＋先落盘）；
+        // 超预算出「预算已用尽」卡，权重/账本坏 ⇒ fail-closed；发送失败释放预占。
         val spend = SpendBudgetRuntime.guard(SpendAction.VISION_DESCRIBE, 1)
         if (spend is SpendVerdict.Blocked) {
             PortraitLedger.appendAccount(
@@ -387,14 +388,24 @@ internal object PortraitAppearanceTool {
             )
             return ToolOutcome.Failed(spend.card.text())
         }
-        // 717：视觉描述这一次外发真发生才记一行 usage（单位数取自权重表，动作名=视觉描述）。
-        SpendBudgetRuntime.record(SpendAction.VISION_DESCRIBE, "portrait_appearance describe $rel")
+        if (spend is SpendVerdict.FailClosed) {
+            PortraitLedger.appendAccount(
+                root,
+                account(e, PortraitLedger.OP_DESCRIBE, rel, sentOut = false, ok = false, note = "预算不可用"),
+            )
+            return ToolOutcome.Failed(spend.reason)
+        }
+        val reservation = (spend as SpendVerdict.Allow).reservation
         val description = try {
             PortraitDescribeGate.clamp(e.port.describe(dataUrl, PortraitDescribeGate.PROMPT))
         } catch (t: Throwable) {
+            if (reservation != null) SpendBudgetRuntime.release(reservation)
             PortraitLedger.appendAccount(root, account(e, PortraitLedger.OP_DESCRIBE, rel, true, false, t.message ?: "失败"))
             return ToolOutcome.Failed("视觉模型请求失败：${t.message}")
         }
+        // 717/1500：发送成功后提交预占（按 requestId 幂等，账里一行 usage）。
+        SpendBudgetRuntime.record(SpendAction.VISION_DESCRIBE, "portrait_appearance describe $rel",
+            reservation = reservation)
         PortraitLedger.appendAccount(
             root, account(e, PortraitLedger.OP_DESCRIBE, rel, sentOut = true, ok = true, note = ""),
         )

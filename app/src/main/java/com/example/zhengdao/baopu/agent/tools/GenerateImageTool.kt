@@ -15,6 +15,7 @@ import com.example.zhengdao.baopu.MediaPublish
 import com.example.zhengdao.baopu.Provider
 import com.example.zhengdao.baopu.spend.SpendAction
 import com.example.zhengdao.baopu.spend.SpendBudgetRuntime
+import com.example.zhengdao.baopu.spend.SpendReservation
 import com.example.zhengdao.baopu.spend.SpendVerdict
 import com.example.zhengdao.core.RunLog
 import com.example.zhengdao.core.TimeFormats
@@ -175,44 +176,53 @@ internal object GenerateImageTool {
             mime to Base64.getEncoder().encodeToString(bytes)
         }
 
-        // 717 花费预算闸（每次外发前查）：按张数一次查足，超预算就停下并出「预算已用尽」卡，
-        // 不静默降级模型、不换成便宜的再发——钱的决策留给人。
+        // 717/1500 花费预算闸：guard 即原子预占（锁内查＋预留＋先落盘），
+        // 超预算出「预算已用尽」卡；权重/账本坏 ⇒ fail-closed 拒绝外发；未决预占在失败时释放。
         val spend = SpendBudgetRuntime.guard(SpendAction.IMAGE_GENERATION, n)
         if (spend is SpendVerdict.Blocked) return ToolOutcome.Failed(spend.card.text())
+        if (spend is SpendVerdict.FailClosed) return ToolOutcome.Failed(spend.reason)
+        val reservation = (spend as SpendVerdict.Allow).reservation
+        var settled = false
+        try {
+            // 模型不写死：先拉清单挑一把；清单里没有 Pro/3.1 ⇒ 如实报错，不回退 2.5。
+            val (model, modelError) = resolveModel(e)
+            if (model == null) return ToolOutcome.Failed(modelError ?: "挑不出可用的生图模型：稍后再试。")
+            e.log("抱朴生图：模型 $model（来自 /models 清单）")
 
-        // 模型不写死：先拉清单挑一把；清单里没有 Pro/3.1 ⇒ 如实报错，不回退 2.5。
-        val (model, modelError) = resolveModel(e)
-        if (model == null) return ToolOutcome.Failed(modelError ?: "挑不出可用的生图模型：稍后再试。")
-        e.log("抱朴生图：模型 $model（来自 /models 清单）")
-
-        val dir = e.artifactDir(root)
-        if (!dir.isDirectory && !dir.mkdirs()) {
-            return ToolOutcome.Failed("建不了产物目录：${dir.absolutePath}。")
-        }
-        val stamp = TimeFormats.fileStamp(e.now())
-        val lines = mutableListOf<String>()
-        for (i in 0 until n) {
-            when (val one = generateOne(e, root, model, text, aspect, ref, dir, stamp, i)) {
-                is ToolOutcome.Ok -> lines += one.text
-                is ToolOutcome.Rejected -> return one
-                is ToolOutcome.Failed -> {
-                    // 已落盘的几张要如实交代，不让它们变成「看不见的额度」。
-                    val prefix = if (lines.isEmpty()) "" else "已落盘 ${lines.size} 张：${lines.joinToString("；")}。"
-                    return ToolOutcome.Failed(prefix + one.error)
+            val dir = e.artifactDir(root)
+            ensureArtifactDir(dir)?.let { return ToolOutcome.Failed(it) }
+            val stamp = TimeFormats.fileStamp(e.now())
+            val lines = mutableListOf<String>()
+            for (i in 0 until n) {
+                when (val one = generateOne(e, root, model, text, aspect, ref, dir, stamp, i, reservation, n)) {
+                    is ToolOutcome.Ok -> lines += one.text
+                    is ToolOutcome.Rejected -> return one
+                    is ToolOutcome.Failed -> {
+                        // 已落盘的几张要如实交代，不让它们变成「看不见的额度」。
+                        val prefix = if (lines.isEmpty()) "" else "已落盘 ${lines.size} 张：${lines.joinToString("；")}。"
+                        return ToolOutcome.Failed(prefix + one.error)
+                    }
                 }
             }
+            val where = displayPath(root, dir)
+            val head = if (n == 1) {
+                "画好了（1 张，在 $where/）："
+            } else {
+                "画好了（$n 张，在 $where/）："
+            }
+            settled = true
+            return ToolOutcome.Ok(
+                head + "\n" + lines.joinToString("\n") { "· $it" } +
+                    "\n（产物只在本机，没有上传；要发给别人，直接拿这个文件发。）",
+            )
+        } finally {
+            if (!settled && reservation != null) SpendBudgetRuntime.release(reservation)
         }
-        val where = displayPath(root, dir)
-        val head = if (n == 1) {
-            "画好了（1 张，在 $where/）："
-        } else {
-            "画好了（$n 张，在 $where/）："
-        }
-        return ToolOutcome.Ok(
-            head + "\n" + lines.joinToString("\n") { "· $it" } +
-                "\n（产物只在本机，没有上传；要发给别人，直接拿这个文件发。）",
-        )
     }
+
+    /** 并发安全建产物目录：mkDirs 竞态输家再查一次 isDirectory（1500 真并发生图）。 */
+    private fun ensureArtifactDir(dir: File): String? =
+        if (dir.isDirectory || dir.mkdirs() || dir.isDirectory) null else "建不了产物目录：${dir.absolutePath}。"
 
     /**
      * 拉 `{base}/models` 挑模型；返回 (模型, 错误)。
@@ -258,6 +268,8 @@ internal object GenerateImageTool {
         dir: File,
         stamp: String,
         index: Int,
+        reservation: SpendReservation?,
+        imageCount: Int,
     ): ToolOutcome {
         val url = LlmWire.endpoint(e.provider.protocol, e.provider.baseUrl, model, stream = false)
         val request = Request.Builder()
@@ -267,9 +279,6 @@ internal object GenerateImageTool {
                 LlmWire.headersOf(e.provider).forEach { (k, v) -> header(k, v) }
             }
             .build()
-
-        // 717：这一张的请求真发出去才记一行 usage（单位数取自权重表，动作名=图像生成）。
-        SpendBudgetRuntime.record(SpendAction.IMAGE_GENERATION, "generate_image model=$model")
 
         val json = try {
             e.http.newCall(request).execute().use { resp ->
@@ -287,6 +296,11 @@ internal object GenerateImageTool {
             e.log("抱朴生图：网络失败 ${t.javaClass.simpleName}")
             return ToolOutcome.Failed("连不上 Gemini（${t.javaClass.simpleName}）：检查网络后再试。")
         }
+
+        // 717/1500：预占已先落盘；这一张 HTTP 发送成功后提交对应单位（部分提交，失败余量在 finally 释放）。
+        val perImage = reservation?.units?.let { it / imageCount }
+        SpendBudgetRuntime.record(SpendAction.IMAGE_GENERATION, "generate_image model=$model",
+            reservation = reservation, units = perImage)
 
         val images = GenerateImage.inlineImagesOf(json)
         if (images.isEmpty()) return ToolOutcome.Failed(GenerateImage.noImageText(json))

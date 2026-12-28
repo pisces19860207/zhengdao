@@ -17,6 +17,7 @@ import com.example.zhengdao.baopu.agent.ToolRegistry
 import com.example.zhengdao.baopu.agent.ToolSpec
 import com.example.zhengdao.baopu.spend.SpendAction
 import com.example.zhengdao.baopu.spend.SpendBudgetRuntime
+import com.example.zhengdao.baopu.spend.SpendSettleResult
 import com.example.zhengdao.baopu.spend.SpendVerdict
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -94,26 +95,44 @@ internal object EvalHarness {
     /** 评测专用的会话号（第五十九批：解锁按会话分格，评测用它自己那一格，不碰任何真会话）。 */
     private const val EVAL_SESSION_ID = 1L
 
-    fun runCase(case: EvalCase, cfg: EvalConfig): CaseResult {
-        // 717 花费预算闸（V35 评测通道每次外发前查）：超预算连临时目录都不建、一个请求不发，
-        // 失败原因就是「预算已用尽」卡全文（含本周用量＋本轮预计）。
+    private sealed interface CasePrep {
+        data class Ready(val dir: File) : CasePrep
+        data class Refused(val result: CaseResult) : CasePrep
+    }
+
+    private fun refusedCase(case: EvalCase, reason: String): CaseResult = CaseResult(
+        id = case.id, note = case.note, ok = false, steps = 0,
+        failures = listOf(reason), finalText = reason, toolCalls = emptyList(), error = null,
+    )
+
+    /** 717/1500 预算闸：原子预占＋提交＋建临时目录；任何失败都在外发前停手。 */
+    private fun prepareCase(case: EvalCase): CasePrep {
         val spend = SpendBudgetRuntime.guard(SpendAction.EVAL_V35, 1)
-        if (spend is SpendVerdict.Blocked) {
-            val card = spend.card.text()
-            return CaseResult(
-                id = case.id,
-                note = case.note,
-                ok = false,
-                steps = 0,
-                failures = listOf(card),
-                finalText = card,
-                toolCalls = emptyList(),
-                error = null,
-            )
+        val refusal = when (spend) {
+            is SpendVerdict.Blocked -> spend.card.text()
+            is SpendVerdict.FailClosed -> spend.reason
+            else -> null
         }
-        // 717：真开跑这一例才记一行 usage（单位数取自权重表，动作名=评测 V35）。
-        SpendBudgetRuntime.record(SpendAction.EVAL_V35, "eval:${case.id}")
-        val dir = kotlin.io.path.createTempDirectory("zd-eval-${case.id}-").toFile()
+        if (refusal != null) return CasePrep.Refused(refusedCase(case, refusal))
+        val reservation = (spend as SpendVerdict.Allow).reservation
+        // 717/1500：预占已先落盘；真开跑这一例即提交（按 requestId 幂等，步骤失败也记）。
+        val settle = SpendBudgetRuntime.record(SpendAction.EVAL_V35, "eval:${case.id}", reservation = reservation)
+        if (settle is SpendSettleResult.Failed) {
+            return CasePrep.Refused(refusedCase(case, "外发预算提交失败，已拒绝外发：${settle.reason}"))
+        }
+        val dir = try {
+            kotlin.io.path.createTempDirectory("zd-eval-${case.id}-").toFile()
+        } catch (t: Throwable) {
+            if (reservation != null) SpendBudgetRuntime.release(reservation)
+            throw t
+        }
+        return CasePrep.Ready(dir)
+    }
+
+    fun runCase(case: EvalCase, cfg: EvalConfig): CaseResult {
+        val prep = prepareCase(case)
+        if (prep is CasePrep.Refused) return prep.result
+        val dir = (prep as CasePrep.Ready).dir
         return try {
             val before = seed(case, dir)
             val reg = registryOf(dir)
