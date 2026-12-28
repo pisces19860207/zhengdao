@@ -17,6 +17,7 @@ import com.example.zhengdao.baopu.SkillPromote
 import com.example.zhengdao.baopu.SkillRules
 import com.example.zhengdao.baopu.SkillStore
 import com.example.zhengdao.baopu.agent.WishIOWiring
+import com.example.zhengdao.baopu.cards.CitationMessages
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -40,6 +41,8 @@ class WishPromoteTransactionTest {
         cacheRoot = tempDir("zd-w1499-cache")
         personaProj = tempDir("zd-w1499-proj")
         personaGlob = tempDir("zd-w1499-glob")
+        // 1501：内容草稿依据行从真实人设来源取；无非空真源时 465 闸会如实拒。
+        File(personaProj, "人设-本项目.md").writeText("## 语气\n- 短句，不铺陈\n", Charsets.UTF_8)
         allRoots.addAll(listOf(workspace, cacheRoot, personaProj, personaGlob))
     }
 
@@ -61,6 +64,13 @@ class WishPromoteTransactionTest {
             if (f.isFile) f.readText(Charsets.UTF_8) else null
         },
         stamp = { "20261228-010000" },
+        citationMessages = CitationMessages(
+            prefix = "依据：",
+            emptyHint = "先读人设/知识库",
+            ledgerHint = "台账只用于查重，不能当依据",
+            badRefHint = "依据来源要写文件:行 或 URL+日期",
+            danglingHint = "依据指向的条目不存在：%1\$s",
+        ),
     )
 
     private fun pipeline() = WishPipeline(workspace, ports()) { 1_000_000L }
