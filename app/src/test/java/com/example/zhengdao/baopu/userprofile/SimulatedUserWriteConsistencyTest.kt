@@ -18,6 +18,7 @@ import com.example.zhengdao.baopu.inspect.Severity
 import com.example.zhengdao.baopu.inspect.Source
 import com.example.zhengdao.baopu.state.profile.CalibrationActionKind
 import com.example.zhengdao.baopu.state.profile.Confidence
+import com.example.zhengdao.baopu.state.profile.DissentCase
 import com.example.zhengdao.baopu.state.profile.LearningTarget
 import com.example.zhengdao.baopu.state.profile.LookbackOutcome
 import com.example.zhengdao.baopu.state.profile.PredictionLedger
@@ -89,6 +90,23 @@ internal class SimulatedUserWriteConsistencyTest {
     private fun ledgerText(): String = SimulatedUserStore.fileIn(root).readText(Charsets.UTF_8)
 
     private fun opLines(op: String): Int = ledgerText().lines().count { it.contains("\"op\":\"$op\"") }
+
+    /** 真实上浮：写 `.conflicts.jsonl`（与 LoopEscalation.surfaceUnresolved 同一落点/同一函数）。 */
+    private fun surface(vararg conflicts: OpinionConflict) {
+        val written = OpinionWiring.recordConflicts(conflicts.toList(), BASE - 5_000L)
+        assertEquals("冲突旁证应真写入", conflicts.size, written)
+    }
+
+    /** 旧格式异见行（1503 之前无 cardKey 字段）：直接追加原样 JSON，模拟升级前的历史账。 */
+    private fun appendLegacyDissent(suggestion: String, decision: String, atMs: Long) {
+        val f = SimulatedUserStore.fileIn(root)
+        f.parentFile?.mkdirs()
+        f.appendText(
+            "{\"v\":1,\"op\":\"dissent\",\"suggestion\":\"$suggestion\"," +
+                "\"userDecision\":\"$decision\",\"at\":$atMs}\n",
+            Charsets.UTF_8,
+        )
+    }
 
     @Test
     fun R1_游标逐消息推进_学习失败停在成功消息_重试不丢不重() {
@@ -349,5 +367,145 @@ internal class SimulatedUserWriteConsistencyTest {
         s = state()
         assertEquals("重放不回潮", 1, s.replayRounds.size)
         assertEquals("校准不重复", 1, s.calibrations.size)
+    }
+
+    // ── 1503：异见同毫秒去重边界（卡片键为真正身份；建议原文独立保存）──────────
+
+    @Test
+    fun R1_1503_同毫秒不同卡_有建议与缺建议回退各留一条() {
+        val cA = conflict("fallback-a")
+        surface(cA)
+        assertNotNull(ConflictRoyalWiring.record(cA, RoyalVerdict.REJECT, BASE))
+        val cardB = "cf:ev:1472:fallback-b:missing"
+        assertNotNull(RoyalDecisionLedger.record(cardB, RoyalVerdict.REJECT, BASE))
+        var s = state()
+        assertEquals("实时入口只落有建议原文的那张卡", 1, s.dissents.size)
+        assertEquals(cA.id, s.dissents.single().cardKey)
+        assertEquals("太假／太套路", s.dissents.single().suggestion)
+
+        // 收工同步：A 按卡片键去重；B 无旁证 ⇒ suggestionOf 回退成 cardKey，仍必须单独留一条
+        val report = SimulatedUserWiring.tick(root, productsDir, emptyList(), BASE + 1_000L)
+        assertEquals("收工同步不报失败：${report.summary}", 0, report.failed)
+        s = state()
+        assertEquals("同毫秒同裁定不同卡各留一条（第一张有建议、第二张缺建议回退）", 2, s.dissents.size)
+        val a = s.dissents.single { it.cardKey == cA.id }
+        val b = s.dissents.single { it.cardKey == cardB }
+        assertEquals("太假／太套路", a.suggestion)
+        assertEquals("缺建议回退值独立保存，不兼作身份", cardB, b.suggestion)
+        assertTrue("两张卡同裁定同时刻", a.userDecision == "已驳" && b.userDecision == "已驳" && a.atMs == BASE && b.atMs == BASE)
+        assertEquals("落盘异见行两笔", 2, opLines(SimulatedUserStore.OP_DISSENT))
+        assertTrue("落盘行带卡片键", ledgerText().contains("\"cardKey\":\"$cardB\""))
+    }
+
+    @Test
+    fun R1_1503_不同卡建议原文相同_同毫秒同裁定各留一条() {
+        val c1 = conflict("same-text-a")
+        val c2 = conflict("same-text-b")
+        surface(c1, c2)
+        assertNotNull(ConflictRoyalWiring.record(c1, RoyalVerdict.REJECT, BASE))
+        assertNotNull(ConflictRoyalWiring.record(c2, RoyalVerdict.REJECT, BASE))
+        val s = state()
+        assertEquals("不同卡相同建议原文不得互相吞掉", 2, s.dissents.size)
+        assertEquals(setOf(c1.id, c2.id), s.dissents.map { it.cardKey }.toSet())
+        assertEquals(setOf("太假／太套路"), s.dissents.map { it.suggestion }.toSet())
+        assertEquals(2, opLines(SimulatedUserStore.OP_DISSENT))
+    }
+
+    @Test
+    fun R1_1503_不同卡建议都缺失回退_同毫秒同裁定各留一条() {
+        val k1 = "cf:ev:1472:no-evidence-1"
+        val k2 = "cf:ev:1472:no-evidence-2"
+        assertNotNull(RoyalDecisionLedger.record(k1, RoyalVerdict.REJECT, BASE))
+        assertNotNull(RoyalDecisionLedger.record(k2, RoyalVerdict.REJECT, BASE))
+        assertEquals("实时入口缺建议原文不落盘", 0, state().dissents.size)
+        SimulatedUserWiring.tick(root, productsDir, emptyList(), BASE + 1_000L)
+        val s = state()
+        assertEquals("两张卡都缺建议回退也必须各留一条", 2, s.dissents.size)
+        assertEquals(setOf(k1, k2), s.dissents.map { it.cardKey }.toSet())
+        assertEquals(setOf(k1, k2), s.dissents.map { it.suggestion }.toSet())
+        assertEquals(2, opLines(SimulatedUserStore.OP_DISSENT))
+    }
+
+    @Test
+    fun R1_1503_同卡同裁定同毫秒重放_有建议与缺建议两方向都幂等() {
+        val cReal = conflict("idem-real")
+        surface(cReal)
+        assertNotNull(ConflictRoyalWiring.record(cReal, RoyalVerdict.REJECT, BASE))
+        assertNotNull(ConflictRoyalWiring.record(cReal, RoyalVerdict.REJECT, BASE))
+        SimulatedUserWiring.tick(root, productsDir, emptyList(), BASE + 1_000L)
+        var s = state()
+        assertEquals("同卡有建议原文重放只留一条", 1, s.dissents.size)
+        assertEquals(cReal.id, s.dissents.single().cardKey)
+        assertEquals("太假／太套路", s.dissents.single().suggestion)
+
+        val kFallback = "cf:ev:1472:idem-fallback"
+        assertNotNull(RoyalDecisionLedger.record(kFallback, RoyalVerdict.REJECT, BASE))
+        assertNotNull(RoyalDecisionLedger.record(kFallback, RoyalVerdict.REJECT, BASE))
+        SimulatedUserWiring.tick(root, productsDir, emptyList(), BASE + 1_000L)
+        s = state()
+        assertEquals("同卡缺建议回退重放只留一条", 2, s.dissents.size)
+        val fb = s.dissents.single { it.cardKey == kFallback }
+        assertEquals(kFallback, fb.suggestion)
+        SimulatedUserWiring.tick(root, productsDir, emptyList(), BASE + 2_000L)
+        assertEquals("再次收工仍不双记", 2, state().dissents.size)
+    }
+
+    @Test
+    fun R2_1503_旧格式行无cardKey_读入混存存回语义与迁移规则() {
+        val legacySuggestion = "太假／太套路"
+        appendLegacyDissent(legacySuggestion, "已驳", BASE)
+        var s = state()
+        assertEquals("旧行缺 cardKey 仍能读", 1, s.dissents.size)
+        val legacy = s.dissents.single()
+        assertEquals("旧行不伪造卡片键", "", legacy.cardKey)
+        assertTrue(legacy.legacy)
+        assertEquals(legacySuggestion, legacy.suggestion)
+
+        // 新行（不同卡、不同建议）与旧行混存：互不吞
+        assertTrue(SimulatedUserStore.appendDissent(root, DissentCase("新建议", "已驳", BASE, "card-new")))
+        s = state()
+        assertEquals("旧行与新行混存各留一条", 2, s.dissents.size)
+        assertTrue(s.dissents.any { it.cardKey == "" && it.suggestion == legacySuggestion })
+        assertTrue(s.dissents.any { it.cardKey == "card-new" && it.suggestion == "新建议" })
+
+        // 迁移规则：旧行缺键只能按旧三元组（建议＋裁定＋时刻）识别，同建议同裁定同刻的新卡不双记
+        assertTrue(SimulatedUserStore.appendDissent(root, DissentCase(legacySuggestion, "已驳", BASE, "card-other")))
+        s = state()
+        assertEquals("旧行按旧三元组去重，升级重放不双记", 2, s.dissents.size)
+
+        // 新行按卡片键去重：同卡同裁定同刻不同建议也视为重复；不同卡同建议各留
+        assertTrue(SimulatedUserStore.appendDissent(root, DissentCase("另一建议", "已驳", BASE, "card-new")))
+        assertTrue(SimulatedUserStore.appendDissent(root, DissentCase("新建议", "已驳", BASE, "card-third")))
+        s = state()
+        assertEquals("新行按卡片键判重，不同卡同建议并存", 3, s.dissents.size)
+        assertEquals(setOf("", "card-new", "card-third"), s.dissents.map { it.cardKey }.toSet())
+        assertEquals(
+            "新行建议原文独立保存，不被卡片键覆盖",
+            "新建议",
+            s.dissents.single { it.cardKey == "card-new" }.suggestion,
+        )
+
+        // 存回（append-only）：旧行原样保留无 cardKey，新行带 cardKey；重启再读语义一致
+        val rawLines = ledgerText().lines().filter { it.contains("\"op\":\"${SimulatedUserStore.OP_DISSENT}\"") }
+        assertEquals("文件为追加不改写：5 条原始行", 5, rawLines.size)
+        assertFalse("旧行原样无 cardKey", rawLines[0].contains("cardKey"))
+        assertTrue("新行写 cardKey", rawLines[1].contains("\"cardKey\":\"card-new\""))
+        val reloaded = SimulatedUserStore.load(root)
+        assertEquals("重启再读仍 3 条（旧行按旧三元组、新行按卡片键）", 3, reloaded.dissents.size)
+        assertEquals(setOf("", "card-new", "card-third"), reloaded.dissents.map { it.cardKey }.toSet())
+    }
+
+    @Test
+    fun R2_1503_旧行在册时真实入口与收工同步不双记_不伪造卡片键() {
+        appendLegacyDissent("太假／太套路", "已驳", BASE)
+        val c = conflict("legacy-sync")
+        surface(c)
+        assertNotNull(ConflictRoyalWiring.record(c, RoyalVerdict.REJECT, BASE))
+        SimulatedUserWiring.tick(root, productsDir, emptyList(), BASE + 1_000L)
+        val s = state()
+        assertEquals("旧行按旧三元组识别，升级后真实入口与收工重放不双记", 1, s.dissents.size)
+        assertEquals("旧行保持无卡片键，不伪造历史关联", "", s.dissents.single().cardKey)
+        assertEquals("太假／太套路", s.dissents.single().suggestion)
+        assertEquals(1, opLines(SimulatedUserStore.OP_DISSENT))
     }
 }

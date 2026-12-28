@@ -343,15 +343,11 @@ internal object SimulatedUserWiring {
         // 实时入口（御批账回调）不知道建议原文 ⇒ 留给下一轮收工按真实旁证补（syncDecisions 带建议）。
         val text = suggestion.trim()
         if (text.isEmpty()) return WriteResult(0, 0)
-        // 1472 验收修：同一次御批在实时入口与收工同步两条路上可能一条带建议原文、一条回退成 cardKey；
-        // 仅「表态＋时刻」会把同毫秒同表态的不同卡误并掉 ⇒ 有建议原文时按原文精确判重，只有回退成 cardKey 时才按表态＋时刻兜底。
-        val seen = state.dissents.any {
-            it.userDecision == verdict.cn && it.atMs == nowMs &&
-                (it.suggestion == text || text == cardKey)
-        }
-        if (seen) return WriteResult(0, 0)
-        val dissent = DissentCase(text, verdict.cn, nowMs)
-        return if (SimulatedUserStore.appendDissent(root, dissent)) WriteResult(1, 0) else WriteResult(0, 1)
+        // 1503：去重按真正身份（卡片键＋裁定＋时刻）；建议原文独立保存，缺建议回退成 cardKey 也不再兼作身份。
+        // 旧行（无卡片键）只能按旧三元组识别（DissentCase.isSameDissent），不把建议文本当成卡片键。
+        val candidate = DissentCase(text, verdict.cn, nowMs, cardKey)
+        if (state.dissents.any { it.isSameDissent(candidate) }) return WriteResult(0, 0)
+        return if (SimulatedUserStore.appendDissent(root, candidate)) WriteResult(1, 0) else WriteResult(0, 1)
     }
 
     // ── ① 预测账生产写入：已上浮待拍板的真实冲突卡 ──────────────────────

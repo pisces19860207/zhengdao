@@ -24,11 +24,25 @@ internal data class DissentCase(
     val suggestion: String,
     val userDecision: String,
     val atMs: Long,
+    /** 1503：稳定卡片关联键（旧行缺此字段 ⇒ 空串，不伪造历史关联）。 */
+    val cardKey: String = "",
 ) {
     init {
         require(suggestion.isNotBlank()) { "分歧必须存建议" }
         require(userDecision.isNotBlank()) { "分歧必须存用户拍板" }
         require(atMs > 0L) { "分歧时间不合法：$atMs" }
+    }
+
+    /** 旧格式行（无卡片键）：只能按旧三元组识别，不能反推归属卡片。 */
+    val legacy: Boolean get() = cardKey.isBlank()
+
+    /**
+     * 1503 去重口径：裁定＋时刻相同后，新行（有卡片键）只按卡片键比；旧行缺键只能按建议原文比
+     * （升级兼容，避免历史重放双记）；建议文本/回退 cardKey 不再兼作新行身份。
+     */
+    fun isSameDissent(other: DissentCase): Boolean {
+        if (userDecision != other.userDecision || atMs != other.atMs) return false
+        return if (!legacy && !other.legacy) cardKey == other.cardKey else suggestion == other.suggestion
     }
 }
 

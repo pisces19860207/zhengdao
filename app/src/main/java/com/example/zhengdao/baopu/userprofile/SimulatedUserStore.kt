@@ -197,7 +197,8 @@ internal object SimulatedUserStore {
     fun appendDissent(root: File, dissent: DissentCase): Boolean = appendRow(
         root,
         JSONObject().put("v", VERSION).put("op", OP_DISSENT).put("suggestion", dissent.suggestion)
-            .put("userDecision", dissent.userDecision).put("at", dissent.atMs),
+            .put("userDecision", dissent.userDecision).put("at", dissent.atMs)
+            .put("cardKey", dissent.cardKey),
     )
 
     fun appendReason(root: File, reason: ExplicitReason): Boolean = appendRow(
@@ -408,9 +409,11 @@ internal object SimulatedUserStore {
     private fun reduceDissent(o: JSONObject, into: MutableList<DissentCase>) {
         val suggestion = o.optString("suggestion"); val decision = o.optString("userDecision")
         val at = o.optLong("at", 0L)
+        val cardKey = o.optString("cardKey")
         if (suggestion.isBlank() || decision.isBlank() || at <= 0L) return
-        if (into.any { it.suggestion == suggestion && it.userDecision == decision && it.atMs == at }) return
-        runCatching { DissentCase(suggestion, decision, at) }.getOrNull()?.let { into += it }
+        val candidate = runCatching { DissentCase(suggestion, decision, at, cardKey) }.getOrNull() ?: return
+        if (into.any { it.isSameDissent(candidate) }) return
+        into += candidate
     }
 
     private fun reduceReason(o: JSONObject, into: MutableList<ExplicitReason>) {
