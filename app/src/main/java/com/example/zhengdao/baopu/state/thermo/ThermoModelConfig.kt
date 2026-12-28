@@ -31,6 +31,15 @@ internal object ThermoModelConfig {
     /** 旧恢复预算（拍）：快 1 / 中 3 / 慢 6，与 [ThermoClock.recoveryBeats] 逐项一致。 */
     val RECOVERY_BEATS: List<Int> = listOf(1, 3, 6)
 
+    /**
+     * 1518 P2 真实七机制开关：默认关，关时走 LEGACY，旧路径逐字节不变。
+     * ○ 工程参数：只控制接线路径，不代表任何人体实测值。
+     */
+    const val REAL_SEVEN_ENABLED_DEFAULT = false
+
+    /** 1518 P2 快照版本号；P0/P1 版本号不动。 */
+    const val P2_MODEL_VERSION = "thermo-p2-2026-12-29"
+
     // ── 内部刻度与边界（○ 工程参数） ──────────────────────────────────
     /** 每整档 1000 毫档（旧 [ThermoClock.PER_GRADE]）。 */
     const val PER_GRADE_MILLI = 1000

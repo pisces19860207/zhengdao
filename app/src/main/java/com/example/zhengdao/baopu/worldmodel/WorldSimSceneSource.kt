@@ -31,6 +31,7 @@ package com.example.zhengdao.baopu.worldmodel
 import com.example.zhengdao.baopu.calibration.CalibrationPhysiology
 import com.example.zhengdao.baopu.state.simulate.SceneState
 import com.example.zhengdao.baopu.state.simulate.SimClock
+import com.example.zhengdao.baopu.state.simulate.SimDim
 
 /**
  * 把真实场景事实翻译成一次推演的输入（1367 门面的三参形状）。
@@ -51,9 +52,19 @@ internal object WorldSimSceneSource {
      */
     fun scene(): WorldSimRuntime.SceneInput? {
         val physio = truePhysio() ?: return null
-        val beat = DefaultSceneInputs.beatOf(physio).copy(pose = SceneSpatialPoseSource.poseForScene())
+        val snapshot = ThermoP2SceneWiring.snapshotOf(physio)
+        val beat = DefaultSceneInputs.beatOf(physio).copy(
+            pose = SceneSpatialPoseSource.poseForScene(),
+            thermoP2 = ThermoP2SceneWiring.realInputsOf(
+                snapshot = snapshot,
+                physio = physio,
+                hits = emptyList(),
+                reading = DefaultSceneInputs.readingProvider?.invoke()?.takeIf { it.usable },
+                priorTurgor = null,
+            ),
+        )
         return WorldSimRuntime.SceneInput(
-            initial = SceneState.start(),
+            initial = SceneState.fromSnapshot(snapshot),
             beats = listOf(beat),
             maxSteps = SimClock.MAX_STEPS,
         )
@@ -66,7 +77,17 @@ internal object WorldSimSceneSource {
      */
     fun sceneFrom(initial: SceneState): WorldSimRuntime.SceneInput? {
         val physio = truePhysio() ?: return null
-        val beat = DefaultSceneInputs.beatOf(physio).copy(pose = SceneSpatialPoseSource.poseForScene())
+        val snapshot = initial.snapshot ?: ThermoP2SceneWiring.snapshotOf(physio)
+        val beat = DefaultSceneInputs.beatOf(physio).copy(
+            pose = SceneSpatialPoseSource.poseForScene(),
+            thermoP2 = ThermoP2SceneWiring.realInputsOf(
+                snapshot = snapshot,
+                physio = physio,
+                hits = emptyList(),
+                reading = DefaultSceneInputs.readingProvider?.invoke()?.takeIf { it.usable },
+                priorTurgor = initial.level(SimDim.PENILE_TURGOR),
+            ),
+        )
         return WorldSimRuntime.SceneInput(
             initial = initial,
             beats = listOf(beat),

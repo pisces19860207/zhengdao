@@ -40,11 +40,19 @@ internal object DefaultSceneInputs {
         val stimulus = stimulusOf(physio)
         val drive = SexualDriveSource.driveFrom(stimulus)
         val reading = runCatching { readingProvider?.invoke() }.getOrNull()?.takeIf { it.usable }
+        val snapshot = ThermoP2SceneWiring.snapshotOf(physio)
         return SimBeat(
             penile = reading?.penile,
             sexualDrive = drive,
             stimulusReading = stimulus,
             surface = SurfaceTick(physiology = physio.inputs, prostate = reading?.prostate),
+            thermoP2 = ThermoP2SceneWiring.realInputsOf(
+                snapshot = snapshot,
+                physio = physio,
+                hits = emptyList(),
+                reading = reading,
+                priorTurgor = null,
+            ),
         )
     }
 

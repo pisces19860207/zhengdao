@@ -7,6 +7,8 @@ package com.example.zhengdao.baopu.state.thermo
 internal enum class ThermoPath {
     LEGACY,
     CONTRACT,
+    /** 1518 P2：真实七机制＋834 消费链；默认永不选中。 */
+    REAL_SEVEN,
 }
 
 internal object LegacySwitch {
@@ -17,4 +19,21 @@ internal object LegacySwitch {
     /** 新契约开关：默认关；与 [path] 互为正反，便于按新口径调用。 */
     fun pathForNewContract(enabled: Boolean = ThermoModelConfig.NEW_CONTRACT_ENABLED_DEFAULT): ThermoPath =
         if (enabled) ThermoPath.CONTRACT else ThermoPath.LEGACY
+
+    /** 1518 P2 真实七机制开关：默认关；沿用 Config 口径，不另造默认开启。 */
+    fun pathForRealSeven(enabled: Boolean = ThermoModelConfig.REAL_SEVEN_ENABLED_DEFAULT): ThermoPath =
+        if (enabled) ThermoPath.REAL_SEVEN else ThermoPath.LEGACY
+
+    /** 生产运行期 P2 开关：默认关；只允许装配/测试显式打开，关时旧路径逐字节不变。 */
+    @Volatile
+    var realSevenEnabled: Boolean = ThermoModelConfig.REAL_SEVEN_ENABLED_DEFAULT
+        private set
+
+    fun setRealSevenEnabled(enabled: Boolean) {
+        realSevenEnabled = enabled
+    }
+
+    fun resetRealSevenEnabled() {
+        realSevenEnabled = ThermoModelConfig.REAL_SEVEN_ENABLED_DEFAULT
+    }
 }

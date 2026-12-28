@@ -34,6 +34,7 @@ import com.example.zhengdao.baopu.state.prepuce.AreaLevel
 import com.example.zhengdao.baopu.state.prepuce.SkinAmount
 import com.example.zhengdao.baopu.state.relation.RelationSheet
 import com.example.zhengdao.baopu.state.surfaceflow.SurfaceFlowClaim
+import com.example.zhengdao.baopu.state.thermo.RealThermoInputs
 import com.example.zhengdao.baopu.state.thermo.ThermoInput
 import com.example.zhengdao.baopu.worldmodel.SpatialPoseProbe
 
@@ -92,6 +93,11 @@ internal data class CarryoverBeat(
 internal data class SimBeat(
     val env: EnvironmentState? = null,
     val thermo: ThermoInput? = null,
+    /**
+     * 1518 P2 真实七机制输入：来自 834 快照＋1369/1468/727 真源；
+     * 缺省 null＝本拍没给真源（不补默认档）。只有 P2 开关打开时才被 [SimStep] 消费。
+     */
+    val thermoP2: RealThermoInputs? = null,
     val fluid: FluidStep? = null,
     val flow: SurfaceFlowClaim? = null,
     val pose: PoseTick? = null,

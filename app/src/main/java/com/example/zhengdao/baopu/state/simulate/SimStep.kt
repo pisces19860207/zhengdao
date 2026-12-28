@@ -153,7 +153,7 @@ internal object SimStep {
         val box = SimBox(cur)
         val ledger = SimLedger(seq)
         stageEnv(cur, beat, box, ledger)
-        stageThermo(beat, box, ledger)
+        stageThermo(cur, beat, box, ledger)
         stageFluid(cur, beat, box, ledger)
         if (box.halt == null) {
             stagePose(beat, box, ledger)
@@ -182,7 +182,37 @@ internal object SimStep {
 
     // ── ② 730 ─────────────────────────────────────────────────────────
 
-    private fun stageThermo(beat: SimBeat, box: SimBox, ledger: SimLedger) {
+    private fun stageThermo(cur: SceneState, beat: SimBeat, box: SimBox, ledger: SimLedger) {
+        // 1518 P2：默认关闭 ⇒ null ⇒ 下面旧路径逐字节不变；打开才消费真实七机制结果。
+        beat.thermoP2?.let { real ->
+            val run = SimParts.thermoRealSeven(real) ?: return@let
+            if (run.verdict.red) {
+                box.stage(
+                    StageTrace(
+                        "730 温湿提睾", StageStatus.BLOCKED,
+                        read = run.verdict.codes.joinToString(","),
+                        note = run.verdict.messages.joinToString("；"),
+                    ),
+                )
+                box.stop(SimCodes.PART_RED, "730 P2 判红：" + run.verdict.messages.joinToString("；"))
+                return
+            }
+            val reading = requireNotNull(run.verdict.reading) { "730 P2 判过却没有读数" }
+            val writes = SimParts.thermoWrites(reading)
+            writes.forEach { ledger.write("730", it) }
+            box.thermo = reading
+            val snapshot = requireNotNull(run.snapshot) { "730 P2 快照不可缺" }
+            box.stage(
+                StageTrace(
+                    "730 温湿提睾", StageStatus.RAN,
+                    oneLine(SimParts.thermoText(reading)),
+                    writes,
+                    note = "P2真实七机制｜快照=" + (cur.snapshot?.version ?: "无") + "｜缺项=" +
+                        snapshot.missingInputs.size + "｜置信=" + snapshot.confidence.label,
+                ),
+            )
+            return
+        }
         val input = beat.thermo
         if (input == null) {
             box.stage(StageTrace("730 温湿提睾", StageStatus.SKIPPED, "本拍没给温湿入参"))

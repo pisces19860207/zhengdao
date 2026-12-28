@@ -38,10 +38,16 @@ import com.example.zhengdao.baopu.state.surfaceflow.SurfaceFlowClaim
 import com.example.zhengdao.baopu.state.surfaceflow.SurfaceFlowResult
 import com.example.zhengdao.baopu.state.surfaceflow.SurfaceFlowRule
 import com.example.zhengdao.baopu.state.surfaceflow.SurfaceVerdict
+import com.example.zhengdao.baopu.state.thermo.LegacySwitch
+import com.example.zhengdao.baopu.state.thermo.RealThermoInputs
 import com.example.zhengdao.baopu.state.thermo.Thermo
+import com.example.zhengdao.baopu.state.thermo.ThermoContract
 import com.example.zhengdao.baopu.state.thermo.ThermoInput
+import com.example.zhengdao.baopu.state.thermo.ThermoPath
 import com.example.zhengdao.baopu.state.thermo.ThermoReading
+import com.example.zhengdao.baopu.state.thermo.ThermoRun
 import com.example.zhengdao.baopu.state.thermo.ThermoVerdict
+import com.example.zhengdao.baopu.state.thermo.runRealSeven
 
 internal object SimParts {
 
@@ -90,6 +96,17 @@ internal object SimParts {
 
     /** 730 的对外门面（判据 → 求值 → 红线闸 → 出口）。 */
     fun thermoJudge(input: ThermoInput): ThermoVerdict = Thermo.judge(input)
+
+    /**
+     * 1518 P2 生产唯一调用口：默认关（[LegacySwitch.realSevenEnabled] = false）⇒ null，
+     * 旧路径逐字节不变；显式打开才调 [ThermoContract.runRealSeven] 走真实七机制。
+     */
+    fun thermoRealSeven(real: RealThermoInputs): ThermoRun? =
+        if (LegacySwitch.pathForRealSeven(LegacySwitch.realSevenEnabled) == ThermoPath.LEGACY) {
+            null
+        } else {
+            ThermoContract.runRealSeven(real)
+        }
 
     /** 730 的读数文本：渲染用它，不另拼一份（730 的格式归 730）。 */
     fun thermoText(reading: ThermoReading): String = Thermo.render(reading)

@@ -135,6 +135,9 @@ private val facilityFiles = mapOf(
             FacilityAddition("ThermoEvolveModel.kt", "914", "P1 演化内核状态/配置/贡献/边界/trace（0–100 定点仅内层）"),
             FacilityAddition("ThermoMechanism.kt", "914", "P1 机制接口与 fixture（默认只接 fixture，不接真实七机制）"),
             FacilityAddition("ThermoEvolver.kt", "914", "P1 确定性演化内核：advance/recover/trend/replay/boundary/snapshot"),
+            FacilityAddition("ThermoRealInputs.kt", "1518", "P2 真实机制三态输入契约：逐项真源与出处、缺源 Unknown/NotApplicable"),
+            FacilityAddition("ThermoRealSeven.kt", "1518", "P2 旧 730 真实七机制 M1..M7 接入，查 MechanismTable 且缺源不回 fixture"),
+            FacilityAddition("ThermoP2Contract.kt", "1518", "P2 ThermoContract.runRealSeven：真源→演化内核→StateSnapshot/ThermoReading"),
         ),
     )
 
