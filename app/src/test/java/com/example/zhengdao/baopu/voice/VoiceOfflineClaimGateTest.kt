@@ -98,6 +98,16 @@ class VoiceOfflineClaimGateTest {
 
     private fun scanDoc(rel: String): List<Hit> = scanRaw(rel, read(rel), allowLocalLine = true)
 
+    /** 系统 TTS 语境里仍把「不联网/不走网络」当承诺的行（只查与 TTS 同行的表达）。 */
+    private fun ttsOfflineHits(file: String, text: String): List<String> =
+        text.lines().filter { line ->
+            val tts = line.contains("TTS", ignoreCase = true) || line.contains("朗读") ||
+                line.contains("Read aloud", ignoreCase = true) || line.contains("Speak and listen", ignoreCase = true)
+            val offline = line.contains("不联网") || line.contains("不走网络") ||
+                line.contains("no network", ignoreCase = true)
+            tts && offline
+        }.map { "$file: $it" }
+
     @Test
     fun `SYSTEM语境不得出现无条件绝对离线承诺`() {
         val hits = buildList {
@@ -106,6 +116,7 @@ class VoiceOfflineClaimGateTest {
             addAll(scanStrings("strings_voice_en.xml", parseStrings("src/main/res/values-en/strings_voice.xml")))
             addAll(scanRaw("AndroidManifest.xml", read("src/main/AndroidManifest.xml"), allowLocalLine = true))
             addAll(scanDoc("README.md"))
+            addAll(scanDoc("README.en.md"))
             addAll(scanDoc(".github/release-notes/v2.3.0.md"))
             addAll(
                 scanRaw(
@@ -145,6 +156,12 @@ class VoiceOfflineClaimGateTest {
         assertTrue("SYSTEM 用户文案绝对句必须被抓到", badString.isNotEmpty())
         val badDoc = scanRaw("README.md", "**音频不出机、不落盘。**", allowLocalLine = true)
         assertTrue("README 绝对句必须被抓到", badDoc.isNotEmpty())
+        val badEnglishDoc = scanRaw(
+            "README.en.md",
+            "**Audio never leaves the device and is never written to disk.**",
+            allowLocalLine = true,
+        )
+        assertTrue("README.en 绝对句必须被抓到", badEnglishDoc.isNotEmpty())
         val badLoophole = scanSources(mapOf("AndroidSpeechEngine.kt" to " * 本地模型未装，音频永不离开设备"))
         assertTrue("SYSTEM 文件借「本地」二字不能洗白绝对句", badLoophole.isNotEmpty())
 
@@ -159,6 +176,29 @@ class VoiceOfflineClaimGateTest {
             mapOf("voice_local_hint" to "本地模型离线，音频不离开设备"),
         )
         assertTrue("LOCAL 用户文案合法承诺不该误伤", goodLocalString.isEmpty())
+    }
+
+    @Test
+    fun `系统TTS不得再承诺不联网_联网与否取决于系统引擎`() {
+        val speaker = read("src/main/java/com/example/zhengdao/ui/baopu/BaopuSpeaker.kt")
+        assertTrue("系统 TTS 要说明联网取决于系统朗读引擎", speaker.contains("是否联网取决于系统朗读引擎"))
+        val files = listOf(
+            "README.md",
+            "README.en.md",
+            "src/main/res/values/strings.xml",
+            "src/main/res/values-en/strings.xml",
+            "src/test/java/com/example/zhengdao/ui/baopu/BaopuSpeakWiringTest.kt",
+        )
+        val hits = files.flatMap { ttsOfflineHits(it, read(it)) }
+        assertTrue("系统 TTS 仍被写成不联网/不走网络：$hits", hits.isEmpty())
+        assertTrue(
+            "负例自检：旧 TTS 口径必须被抓到",
+            ttsOfflineHits("probe.kt", " * 系统 TTS，不联网、不走网络").isNotEmpty(),
+        )
+        assertTrue(
+            "正例自检：取决于系统引擎的表述不得误伤",
+            ttsOfflineHits("probe.kt", " * 系统 TTS；是否联网取决于系统朗读引擎").isEmpty(),
+        )
     }
 
     companion object {

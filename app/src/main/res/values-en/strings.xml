@@ -428,7 +428,7 @@
     <!-- Baopu step-card collapsing (batch 16, item 1): a finished round collapses into one line -->
     <!-- The persistent "Hide details" chip was removed in batch 106 (user request):
          the round-tail inline activity panel now carries the "entry never scrolls away" guarantee. -->
-    <!-- Read aloud (2026-10-18): system TTS only, no network, no library; failures must be spoken out -->
+    <!-- Read aloud (2026-10-18): system TTS only, no third-party library; whether it uses the network depends on the system speech engine; failures must be spoken out -->
     <string name="baopu_speak">Read aloud</string>
     <string name="baopu_speak_failed">System speech engine unavailable</string>
     <string name="baopu_speak_no_language">System speech lacks this language pack</string>

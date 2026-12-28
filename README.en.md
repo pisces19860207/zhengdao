@@ -56,7 +56,7 @@ Baopu and Xuanlan are a pair: one acts, the other sees. Pages go from Xuanlan to
 
 **Write.** Give it an outline and it writes chapter by chapter; keep going, or paste an old draft back and ask for changes. Output is plain files in the workspace — any file manager can open them. Same for code, except code is only displayed, never executed. Long answers collapse into a card you can fold away, so the transcript stays readable.
 
-**Speak and listen.** Hold to talk, or tap and then speak; releasing cancels. With no result after three seconds it says why, and if the system recogniser stops responding it says that too. Any answer can be read aloud ("朗读") through the system voice — no network, no extra package. **Audio never leaves the device and is never written to disk.**
+**Speak and listen.** Hold to talk, or tap and then speak; releasing cancels. With no result after three seconds it says why, and if the system recogniser stops responding it says that too. Any answer can be read aloud ("朗读") through the system voice — no extra package is needed (whether it uses the network depends on the system speech engine). Voice input: **this app does not upload audio on its own and does not save it to disk; the LOCAL (sherpa-onnx) on-device model channel is built in and offline, and audio never leaves the device; system recognition only sets an offline preference and does not guarantee that the system service stops transmitting audio.**
 
 **Schedule.** Say "every morning at eight, turn yesterday's diary into one paragraph" and it creates a scheduled task that fires on its own. Without exact-alarm permission it says "roughly around then" instead of forcing it.
 
@@ -173,4 +173,3 @@ Positioning we use consistently: **Governance-first Agent Runtime**.
 ---
 
 **It asks before it acts, keeps a ledger of what it did, and when it cannot tell, it says so.**
-

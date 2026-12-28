@@ -11,7 +11,8 @@ import com.example.zhengdao.core.RunLog
  * 朗读（系统 TTS）接线守卫 —— 2026-10-18 补上 `接线审计` §5 P4 里「账上写着、代码零命中」的那一条。
  *
  * 五组判据（源码文本级；先剥注释再断言）：
- * ① 用**系统** TTS（`android.speech.tts.TextToSpeech`），不引第三方库、不走网络；
+ * ① 用**系统** TTS（`android.speech.tts.TextToSpeech`），不引第三方库、不写网络地址
+ *    （系统朗读引擎自身是否联网由其决定）；
  * ② 跟着页面生命走：离开抱朴页必须 `release()`（不许后台接着念）；
  * ③ 失败不静默：引擎不可用/缺语言包都要说出来（Toast ＋ RunLog）；
  * ④ 只读**助手**气泡正文（用户自己说的话不用读），且朗读按钮在 SelectionContainer 之外；
@@ -34,10 +35,10 @@ class BaopuSpeakWiringTest {
     private fun list() = code("src/main/java/com/example/zhengdao/ui/baopu/BaopuMessageList.kt")
 
     @Test
-    fun `用系统TTS_不引库_不走网络`() {
+    fun `用系统TTS_不引库_不写网络地址`() {
         val src = speaker()
         assertTrue("必须用系统 TextToSpeech", src.contains("import android.speech.tts.TextToSpeech"))
-        assertFalse("朗读不许走网络（不联网是这条能力的前提）", src.contains("http://") || src.contains("https://"))
+        assertFalse("本模块不写网络地址（系统朗读引擎自身是否联网由其决定）", src.contains("http://") || src.contains("https://"))
         assertFalse("不许引第三方 TTS 库", src.contains("com.google.android.tts"))
     }
 
