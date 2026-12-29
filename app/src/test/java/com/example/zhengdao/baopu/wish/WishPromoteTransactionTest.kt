@@ -162,6 +162,7 @@ class WishPromoteTransactionTest {
         if (link.exists() || Files.isSymbolicLink(link.toPath())) return false
         val sym = runCatching { Files.createSymbolicLink(link.toPath(), targetDir.toPath()) }.isSuccess
         if (sym) return true
+        // platform-gate: allow 理由：Windows 无 symlink 特权时测试夹具需退回 cmd mklink /J 构造真实目录重解析点；只影响测试造盘，不碰生产路径。
         if (System.getProperty("os.name").orEmpty().lowercase().contains("win")) {
             val proc = runCatching {
                 ProcessBuilder("cmd", "/c", "mklink", "/J", link.absolutePath, targetDir.absolutePath)
