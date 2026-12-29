@@ -235,12 +235,18 @@ internal class ThermoRealSeven1518Test {
 
     @Test
     fun `C4_边界事件与912显著事件在P2路径同样生效`() {
-        val real = realAll(thermal = ThermalBand.HOT, humidity = HumidityBand.SATURATED, sweat = 0)
+        // 干风把湿膜目标压到 0 档；输入汗档 3 档⇒量级差 3>2，无显著事件必红。
+        // 原用例 sweat=0、单拍最高只到 1 档，差 1 档永远不进守卫，912 判据等于空转。
+        val real = realAll(
+            thermal = ThermalBand.COOL,
+            humidity = HumidityBand.DRY,
+            wind = WindBand.GUSTY,
+            sweat = 3,
+        )
         val blocked = ThermoContract.runRealSeven(real)
-        if (blocked.verdict.red) {
-            assertTrue(blocked.verdict.codes.contains(MagnitudeGuard.CODE))
-            assertNull(blocked.snapshot)
-        }
+        assertTrue("湿膜 3→0 档无显著事件必须判红", blocked.verdict.red)
+        assertTrue(blocked.verdict.codes.contains(MagnitudeGuard.CODE))
+        assertNull("判红不出快照", blocked.snapshot)
         val allowed = ThermoContract.runRealSeven(real.copy(significantEvents = setOf(SignificantEvent.IMMERSION)))
         assertFalse("带浸水显著事件须放行", allowed.verdict.red)
         assertNotNull(allowed.snapshot)
