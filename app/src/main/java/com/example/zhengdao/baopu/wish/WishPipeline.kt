@@ -28,6 +28,14 @@ internal class WishPipeline(
     /** 本流水线绑定的工作区根（只读给测试/诊断核对缓存归属；流水线只用构造时这一份）。 */
     internal val workspaceRoot: File,
     private val ports: WishPorts,
+    /** 核对正式文件＋业务账确实完整（生产接 WishIOWiring.verifyPromote；测试可注入假件）。 */
+    private val verifyPromote: (WishPromoteReceipt) -> Boolean = { receipt ->
+        WishPromoteTx.formalPresent(workspaceRoot, receipt)
+    },
+    /** 凭据落盘口（1525：默认走原子写；测试注入崩溃/截断模拟）。 */
+    private val writeReceipt: (WishPromoteReceipt) -> Boolean = { receipt ->
+        WishPromoteTx.write(workspaceRoot, receipt)
+    },
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
     companion object {
@@ -173,9 +181,12 @@ internal class WishPipeline(
      *      [WishPromoteTx] 的稳定事件键冻结，失败不报成功、返回可重试的 `PromoteFailed`；
      *   ② 机器账 `许愿/_流水线.jsonl` 的 PROMOTED 一行（带同一事件键）：写失败同样退回
      *      GRAY 并返回 `PromoteFailed`，不落 PROMOTED；
-     *   ③ 事务凭据标 `machineDone=true` 提交——凭据写失败也不报成功，重放按事件键去重。
-     * 重放（[retryPromote] 或下次使用）若已存在该事件键的 PROMOTED 行，直接按盘上凭据
-     * 返回，不重复调 doPromote、不重复落正式文件与任何一行账。
+     *   ③ 事务凭据标 `machineDone=true` 提交——1525 起凭据原子写；凭据写失败也不报成功。
+     *
+     * 1525 收口：机器账已有本事件键的 PROMOTED 行时不再直接报成功，而走 [reconcilePromoted]：
+     *   先三态读凭据（缺失/损坏/半写一律拒绝），再核对正式文件与业务账确实完整，
+     *   才幂等补写 `machineDone=true`；只有凭据完整提交后才返回 `Promoted`。
+     * 重放（[retryPromote]/[reconcilePromote] 或下次使用）不重复调 doPromote、不重复落任何账。
      *
      * 为什么不退回更早的态：草稿与自检结论都在且都过了，唯一没成的是"落库"；退回去等于
      * 抹掉已验证的读数、白烧一次试跑。
@@ -183,20 +194,17 @@ internal class WishPipeline(
     private fun promote(ctx: WishContext, gray: GrayRecord): WishOutcome {
         val key = WishPromoteTx.keyOf(ctx.wishId)
         if (WishLedger.hasPromotedKey(workspaceRoot, key)) {
-            contexts[ctx.wishId] = ctx.copy(stage = WishStage.PROMOTED)
-            return WishOutcome.Promoted(ctx.wishId, ctx.product)
+            return reconcilePromoted(ctx, gray, key)
         }
-        // 1524：已有凭据存在但非法/损坏/路径不安全 ⇒ fail-closed（不 freshTarget、不写任何文件、不改凭据）。
-        WishPromoteTx.readState(workspaceRoot, key).let { state ->
-            if (state is WishReceiptRead.Invalid) return promoteRejected(ctx, gray, state.reason)
+        // 1524/1525：已有凭据存在但非法/损坏/半写/路径不安全 ⇒ fail-closed（不 freshTarget、不改凭据）。
+        receiptBlockedReason(WishPromoteTx.readState(workspaceRoot, key))?.let {
+            return promoteRejected(ctx, gray, it)
         }
         if (!ports.doPromote(ctx)) {
             return promoteFailed(ctx, gray, key, "转正写盘失败", "转正写盘失败（uses=${gray.uses}）")
         }
         val receiptState = WishPromoteTx.readState(workspaceRoot, key)
-        if (receiptState is WishReceiptRead.Invalid) {
-            return promoteRejected(ctx, gray, receiptState.reason)
-        }
+        receiptBlockedReason(receiptState)?.let { return promoteRejected(ctx, gray, it) }
         val entry = WishLedgerEntry(
             wishId = ctx.wishId,
             stage = WishStage.PROMOTED,
@@ -210,14 +218,44 @@ internal class WishPipeline(
             return promoteFailed(ctx, gray, key, "转正机器账写失败，保持灰度待重试（未记 PROMOTED）",
                 "转正机器账写失败（uses=${gray.uses}）")
         }
-        if (receiptState is WishReceiptRead.Present &&
-            !WishPromoteTx.write(workspaceRoot, receiptState.receipt.copy(machineDone = true))
-        ) {
-            return promoteFailed(ctx, gray, key, "转正事务提交凭据写失败（机器账已落，待重放收口）",
-                "转正事务提交未完成（uses=${gray.uses}）")
+        return reconcilePromoted(ctx, gray, key)
+    }
+
+    /**
+     * 1525 · 机器账/凭据对账：机器账已有本事件键的 PROMOTED 行（或刚落完），核对凭据与落盘事实后
+     * 幂等补写 `machineDone=true`。任何一项无法确认 ⇒ 失败退回灰度，不伪报成功、不把 machineDone 改 true。
+     */
+    private fun reconcilePromoted(ctx: WishContext, gray: GrayRecord?, key: String): WishOutcome {
+        val receipt = when (val state = WishPromoteTx.readState(workspaceRoot, key)) {
+            is WishReceiptRead.Valid -> state.receipt
+            WishReceiptRead.Missing -> return reconcileBlocked(ctx, gray, "机器账已有 PROMOTED 但事务凭据缺失")
+            is WishReceiptRead.Damaged ->
+                return reconcileBlocked(ctx, gray, "事务凭据损坏/半写（${state.reason}）")
+            is WishReceiptRead.Invalid ->
+                return reconcileBlocked(ctx, gray, "事务凭据非法（${state.reason}）")
         }
+        if (receipt.wishId != ctx.wishId || receipt.product != ctx.product.name) {
+            return reconcileBlocked(ctx, gray, "事务凭据身份与本次许愿不一致")
+        }
+        if (!verifyPromote(receipt)) {
+            return reconcileBlocked(ctx, gray, "正式文件或业务账无法确认完整，拒绝提交 machineDone")
+        }
+        val committed = receipt.copy(formalDone = true, ledgerDone = true, machineDone = true)
+        if (committed != receipt && !writeReceipt(committed)) {
+            return reconcileBlocked(ctx, gray, "转正事务提交凭据写失败（机器账已落，待重放收口）")
+        }
+        grays[ctx.wishId] = (gray ?: grays[ctx.wishId]
+            ?: GrayRecord(ctx.wishId, ctx.product, uses = ctx.grayUses))
+            .copy(state = GrayState.PROMOTED)
         contexts[ctx.wishId] = ctx.copy(stage = WishStage.PROMOTED)
         return WishOutcome.Promoted(ctx.wishId, ctx.product)
+    }
+
+    /** 非法/损坏/半写都可能被 readState 报出；两者都只退回灰度，不落任何盘。 */
+    private fun receiptBlockedReason(state: WishReceiptRead): String? = when (state) {
+        is WishReceiptRead.Invalid -> state.reason
+        is WishReceiptRead.Damaged -> state.reason
+        else -> null
     }
 
     /** 安全拒绝：凭据非法时只退回内存灰度、不落任何盘（连 PROMOTE_FAILED 也不写）。 */
@@ -227,37 +265,69 @@ internal class WishPipeline(
         return WishOutcome.PromoteFailed(ctx.wishId, ctx.product, "转正事务凭据非法：$reason")
     }
 
+    /**
+     * 对账受阻：退回可重试的灰度态并如实返回失败；**不写机器账/正式文件/业务账**
+     * （重复对账也不产生新行；机器账上已有的 PROMOTED 行保持原样作审计）。
+     */
+    private fun reconcileBlocked(ctx: WishContext, gray: GrayRecord?, reason: String): WishOutcome {
+        val uses = gray?.uses ?: ctx.grayUses
+        if (gray != null) {
+            grays[ctx.wishId] = gray.copy(state = GrayState.GRAY)
+        } else {
+            grays[ctx.wishId]?.let { grays[ctx.wishId] = it.copy(state = GrayState.GRAY) }
+        }
+        contexts[ctx.wishId] = ctx.copy(stage = WishStage.GRAY, grayUses = uses)
+        return WishOutcome.PromoteFailed(ctx.wishId, ctx.product, reason)
+    }
+
     /** 失败一律退回灰度、落 PROMOTE_FAILED、返回失败态；不对外报成功。 */
     private fun promoteFailed(
         ctx: WishContext,
-        gray: GrayRecord,
+        gray: GrayRecord?,
         key: String,
         detail: String,
         reason: String,
     ): WishOutcome {
-        grays[ctx.wishId] = gray.copy(state = GrayState.GRAY)
-        contexts[ctx.wishId] = ctx.copy(stage = WishStage.GRAY, grayUses = gray.uses)
-        log(ctx, WishStage.PROMOTE_FAILED, detail, "uses=${gray.uses}; key=$key")
+        val uses = gray?.uses ?: ctx.grayUses
+        if (gray != null) {
+            grays[ctx.wishId] = gray.copy(state = GrayState.GRAY)
+        } else {
+            grays[ctx.wishId]?.let { grays[ctx.wishId] = it.copy(state = GrayState.GRAY) }
+        }
+        contexts[ctx.wishId] = ctx.copy(stage = WishStage.GRAY, grayUses = uses)
+        log(ctx, WishStage.PROMOTE_FAILED, detail, "uses=$uses; key=$key")
         return WishOutcome.PromoteFailed(ctx.wishId, ctx.product, reason)
     }
 
     /**
      * 显式重试一次转正事务（不额外增加 uses）：供故障恢复与幂等重放调用。
-     * 已成功且机器账凭据在 ⇒ 不再写任何盘，直接返回与盘上一致的 `Promoted`。
+     * 机器账已有 PROMOTED ⇒ 走对账（核实完整后幂等补凭据）；已成功且凭据齐 ⇒ 不再写任何盘。
      */
     fun retryPromote(wishId: String): WishOutcome {
         val ctx = contexts[wishId] ?: return WishOutcome.Rejected("未知的许愿 ID")
+        val key = WishPromoteTx.keyOf(wishId)
+        if (WishLedger.hasPromotedKey(workspaceRoot, key)) {
+            return reconcilePromoted(ctx, grays[wishId], key)
+        }
         if (ctx.stage == WishStage.PROMOTED) {
-            val key = WishPromoteTx.keyOf(wishId)
-            return if (WishLedger.hasPromotedKey(workspaceRoot, key)) {
-                WishOutcome.Promoted(wishId, ctx.product)
-            } else {
-                WishOutcome.PromoteFailed(wishId, ctx.product, "已报转正但机器账缺凭据")
-            }
+            return WishOutcome.PromoteFailed(wishId, ctx.product, "已报转正但机器账缺凭据")
         }
         val gray = grays[wishId] ?: return WishOutcome.Rejected("不在灰度期")
         if (gray.state != GrayState.GRAY) return WishOutcome.Rejected("当前不可重试转正")
         return promote(ctx, gray)
+    }
+
+    /**
+     * 1525 · 显式对账入口（同进程）：机器账已有 PROMOTED 行时核对凭据/正式文件/业务账并补提交凭据；
+     * 重复调用不再写文件/账。跨进程无内存状态时用 `WishIOWiring.reconcilePendingPromotions`。
+     */
+    fun reconcilePromote(wishId: String): WishOutcome {
+        val ctx = contexts[wishId] ?: return WishOutcome.Rejected("未知的许愿 ID")
+        val key = WishPromoteTx.keyOf(wishId)
+        if (!WishLedger.hasPromotedKey(workspaceRoot, key)) {
+            return WishOutcome.PromoteFailed(wishId, ctx.product, "机器账无 PROMOTED 行，无可对账凭据")
+        }
+        return reconcilePromoted(ctx, grays[wishId], key)
     }
 
     /**

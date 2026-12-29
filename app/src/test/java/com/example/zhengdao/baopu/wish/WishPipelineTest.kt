@@ -46,9 +46,39 @@ class WishPipelineTest {
         writeDraft = { _, _ -> draftWritten = true; true },
         runRehearsal = { RehearsalReading(ok = true, realUntouched = true, note = "全通") },
         collectCheck = { SelfCheckVerdict.Pass("机械判定通过") },
-        doPromote = { promoted = true; true },
+        doPromote = { ctx -> promoted = true; writeFakeReceipt(ctx); true },
         doRollback = { _, _ -> rolledBack = true; true },
     )
+
+    /** 1525：转正成功须有完整事务凭据（假端口按真实端口契约留一份落盘凭据＋占位正式文件）。 */
+    private fun writeFakeReceipt(ctx: WishContext) {
+        val target = fakeTarget(ctx)
+        File(root, target).parentFile?.mkdirs()
+        File(root, target).writeText("ok", Charsets.UTF_8)
+        val key = WishPromoteTx.keyOf(ctx.wishId)
+        val receipt = WishPromoteReceipt(
+            eventKey = key,
+            wishId = ctx.wishId,
+            product = ctx.product.name,
+            target = target,
+            formalDone = true,
+            ledgerDone = true,
+            createdAtMs = 1_000_000L,
+        )
+        assertTrue("假端口要能写事务凭据", WishPromoteTx.write(root, receipt))
+    }
+
+    /** 假端口也要用 1524 允许规则内的落点，不能拿任意相对路径绕过凭据路径闸。 */
+    private fun fakeTarget(ctx: WishContext): String = when (ctx.product) {
+        WishProduct.SKILL -> "技能/${requireNotNull(WishWiring.skillName(ctx.wishText))}/SKILL.md"
+        WishProduct.CONTENT -> "产物/20261229_许愿_1_占位.md"
+        WishProduct.NOVEL -> {
+            val book = "测试书"
+            File(root, "小说/$book").mkdirs()
+            File(root, "小说/$book/book.json").writeText("{}", Charsets.UTF_8)
+            "小说/$book/正文/第001章-许愿.md"
+        }
+    }
 
     private fun pipeline(ports: WishPorts = happyPorts()) =
         WishPipeline(root, ports) { 1_000_000L }

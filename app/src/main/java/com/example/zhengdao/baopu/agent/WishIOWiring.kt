@@ -50,6 +50,16 @@ import java.security.MessageDigest
 import java.util.Calendar
 import java.util.concurrent.ConcurrentHashMap
 
+/** 1525 · 工作区级对账读数（不依赖内存状态机的启动/人工对账入口用）。 */
+internal data class WishReconcileReport(
+    val fixed: Int,
+    val already: Int,
+    val notPromoted: Int,
+    val blocked: Int,
+    val failed: Int,
+    val damagedFiles: List<String>,
+)
+
 /** 三类取数 IO 的沙盒接线（判据在 WishSelfCheck/WishRedLine；这里只有 IO 与读数提取）。 */
 internal object WishIOWiring {
 
@@ -92,6 +102,7 @@ internal object WishIOWiring {
         stamp: () -> String,
         citationMessages: CitationMessages,
         citationSourceView: () -> CitationSourceView = { citationSourceView(workspace, persona) },
+        faultAt: ((String) -> Unit)? = null,
     ): WishPorts {
         val skillDraft = WishWiring.skillWriteDraft(
             workspace, skillGlobalRoot(persona, workspace), persona, stamp(),
@@ -103,7 +114,7 @@ internal object WishIOWiring {
                 rehearse(workspace, cacheRoot, readSkillAsset, citationSourceView(), citationMessages, ctx)
             },
             collectCheck = { ctx -> collect(ctx) },
-            doPromote = { ctx -> promote(workspace, persona, ctx, stamp()) },
+            doPromote = { ctx -> promote(workspace, persona, ctx, stamp(), faultAt) },
             doRollback = { ctx, reason -> rollback(workspace, persona, ctx, reason, stamp()) },
         )
     }
@@ -381,7 +392,7 @@ internal object WishIOWiring {
     // ── ⑥ 转正／回滚 ────────────────────────────────────────────────────
 
     /**
-     * 1499 · 转正事务的盘上端（正式文件＋业务账）。
+     * 1499 · 转正事务的盘上端（正式文件＋业务账）；1525 起正式文件原子写＋坏凭据不重算落点。
      * 三类产物都在 [WishPromoteTx] 的稳定事件键下先冻落点、再逐步落盘、逐步记凭据；
      * 任一步失败都返回 false（不许吞），重试只读同一份凭据续跑，不产生重复正式文件。
      * 机器账 PROMOTED 一行由 WishPipeline 在三步都确认后才落（两处台账由此配对）。
@@ -391,24 +402,25 @@ internal object WishIOWiring {
         persona: PersonaFiles,
         ctx: WishContext,
         stamp: String,
+        faultAt: ((String) -> Unit)?,
     ): Boolean = runCatching {
         when (ctx.product) {
             WishProduct.SKILL -> WishWiring.skillPromote(workspace, persona, stamp)(ctx)
-            WishProduct.CONTENT -> promoteContentTx(workspace, ctx)
-            WishProduct.NOVEL -> promoteNovelTx(workspace, ctx)
+            WishProduct.CONTENT -> promoteContentTx(workspace, ctx, faultAt)
+            WishProduct.NOVEL -> promoteNovelTx(workspace, ctx, faultAt)
         }
     }.getOrDefault(false)
 
     /**
      * 认已冻落点；首次才由 [freshTarget] 算出并写进 INTENT 凭据。
-     * 1524：凭据存在但非法／损坏／路径不安全一律 fail-closed（返回 null），
-     * 绝不因为 read 返回 null 就退回 [freshTarget] 覆盖旧落点。
+     * 1524：凭据非法／路径不安全一律 fail-closed；1525：损坏/半写同样拒绝，
+     * 绝不把坏凭据当缺失后静默重算目标。
      */
     private fun beginTx(workspace: File, ctx: WishContext, freshTarget: () -> String?): WishPromoteReceipt? {
         val key = WishPromoteTx.keyOf(ctx.wishId)
         return when (val state = WishPromoteTx.readState(workspace, key)) {
-            is WishReceiptRead.Invalid -> null
-            is WishReceiptRead.Present -> {
+            is WishReceiptRead.Invalid, is WishReceiptRead.Damaged -> null
+            is WishReceiptRead.Valid -> {
                 val existing = state.receipt
                 if (existing.wishId != ctx.wishId || existing.product != ctx.product.name) return null
                 if (!targetAllowed(workspace, ctx, existing.target)) return null
@@ -433,7 +445,7 @@ internal object WishIOWiring {
      * （appendLedger 的多写者协议，按文件名去重）；失败不报成功，重试不换名。
      * 1524：正式文件落点每次经 [WishPromoteTx.safeTargetFile] 复核；凭据非法直接拒绝。
      */
-    private fun promoteContentTx(workspace: File, ctx: WishContext): Boolean {
+    private fun promoteContentTx(workspace: File, ctx: WishContext, faultAt: ((String) -> Unit)?): Boolean {
         val draft = File(draftDir(workspace, ctx.wishId), CONTENT_DRAFT)
         if (!draft.isFile) return false
         val text = runCatching { draft.readText(Charsets.UTF_8) }.getOrElse { return false }
@@ -444,7 +456,7 @@ internal object WishIOWiring {
         } ?: return false
         val formal = WishPromoteTx.safeTargetFile(workspace, ctx.product, receipt.target) ?: return false
         if (!receipt.formalDone || !contentMatches(workspace, ctx.product, receipt.target, text)) {
-            if (!writeContentFormal(workspace, ctx.product, receipt.target, text)) return false
+            if (!writeContentFormal(workspace, ctx.product, receipt.target, text, faultAt)) return false
             receipt = receipt.copy(formalDone = true)
             if (!WishPromoteTx.write(workspace, receipt)) return false
         }
@@ -462,12 +474,15 @@ internal object WishIOWiring {
         product: WishProduct,
         target: String,
         text: String,
+        faultAt: ((String) -> Unit)?,
     ): Boolean {
         if (contentMatches(workspace, product, target, text)) return true
         val formal = WishPromoteTx.safeTargetFile(workspace, product, target) ?: return false
         if (formal.exists()) return false
-        return WishPromoteTx.writeTargetText(workspace, product, target, text, overwrite = false) &&
-            contentMatches(workspace, product, target, text)
+        return WishPromoteTx.writeTargetText(
+            workspace, product, target, text, overwrite = false,
+            faultAt = faultAt, stagePrefix = "formal-",
+        ) && contentMatches(workspace, product, target, text)
     }
 
     private fun appendBusinessLedger(workspace: File, fileName: String, text: String): Boolean {
@@ -502,8 +517,8 @@ internal object WishIOWiring {
         return BaopuLongformPolicy.nextFileName(existing, base)
     }
 
-    /** 小说转正：草稿章进真书目录的 `正文/`（落点冻结、同名异内容即拒——续写只追加）。 */
-    private fun promoteNovelTx(workspace: File, ctx: WishContext): Boolean {
+    /** 小说转正：草稿章进真书目录的 `正文/`（落点冻结、同名异内容即拒——续写只追加；1525 原子写）。 */
+    private fun promoteNovelTx(workspace: File, ctx: WishContext, faultAt: ((String) -> Unit)?): Boolean {
         val book = NovelProjectStore.listProjects(workspace).firstOrNull() ?: return false
         val draft = File(draftDir(workspace, ctx.wishId), NOVEL_DRAFT)
         if (!draft.isFile) return false
@@ -519,6 +534,7 @@ internal object WishIOWiring {
                 if (formal.exists()) return false
                 if (!WishPromoteTx.writeTargetText(
                         workspace, ctx.product, receipt.target, text, overwrite = false,
+                        faultAt = faultAt, stagePrefix = "novel-formal-",
                     )
                 ) {
                     return false
@@ -530,6 +546,77 @@ internal object WishIOWiring {
             if (!WishPromoteTx.write(workspace, receipt)) return false
         }
         return contentMatches(workspace, ctx.product, receipt.target, text)
+    }
+
+    // ── ⑧ 对账核验（1525：只读；不写盘、不凭内存记忆） ─────────────────────
+
+    /**
+     * 核对凭据指向的正式文件与业务账确实完整（不认凭据标记，认盘上事实）。
+     * 正式落点必须留在工作区内；产物类必须是冻结落点那一份且内容与草稿一致、业务台账有同一文件名。
+     */
+    internal fun verifyPromote(workspace: File, receipt: WishPromoteReceipt): Boolean {
+        val product = WishProduct.entries.firstOrNull { it.name == receipt.product } ?: return false
+        val formal = WishPromoteTx.safeTargetFile(workspace, product, receipt.target) ?: return false
+        return when (product) {
+            WishProduct.SKILL -> WishWiring.skillDeliverablesPresent(workspace, receipt)
+            WishProduct.CONTENT -> verifyContentDeliverables(workspace, product, formal, receipt)
+            WishProduct.NOVEL -> verifyNovelDeliverables(workspace, product, formal, receipt)
+            else -> false
+        }
+    }
+
+    private fun verifyContentDeliverables(
+        workspace: File,
+        product: WishProduct,
+        formal: File,
+        receipt: WishPromoteReceipt,
+    ): Boolean {
+        if (formal.parentFile?.canonicalFile != productDir(workspace).canonicalFile) return false
+        val draft = File(draftDir(workspace, receipt.wishId), CONTENT_DRAFT)
+        val text = runCatching { draft.readText(Charsets.UTF_8) }.getOrNull() ?: return false
+        return contentMatches(workspace, product, receipt.target, text) && ledgerHasFile(workspace, formal.name)
+    }
+
+    private fun verifyNovelDeliverables(
+        workspace: File,
+        product: WishProduct,
+        formal: File,
+        receipt: WishPromoteReceipt,
+    ): Boolean {
+        val draft = File(draftDir(workspace, receipt.wishId), NOVEL_DRAFT)
+        val text = runCatching { draft.readText(Charsets.UTF_8) }.getOrNull() ?: return false
+        return contentMatches(workspace, product, receipt.target, text)
+    }
+
+    /**
+     * 1525 · 工作区级对账入口（不依赖 contexts/grays 内存；可作启动/人工对账）：
+     * 扫描全部凭据，只处理机器账已有同事件键 PROMOTED 行的：核验完整才补写 machineDone=true；
+     * 无法确认的计入 blocked 且不写凭据；已提交的不再写盘。损坏凭据文件按名计入 blocked，不猜内容。
+     */
+    internal fun reconcilePendingPromotions(workspace: File): WishReconcileReport {
+        val scan = WishPromoteTx.scan(workspace)
+        var fixed = 0
+        var already = 0
+        var notPromoted = 0
+        var blocked = scan.damagedFiles.size
+        var failed = 0
+        for (receipt in scan.receipts) {
+            if (!WishLedger.hasPromotedKey(workspace, receipt.eventKey)) {
+                notPromoted++
+                continue
+            }
+            if (!verifyPromote(workspace, receipt)) {
+                blocked++
+                continue
+            }
+            if (receipt.committed) {
+                already++
+                continue
+            }
+            val committed = receipt.copy(formalDone = true, ledgerDone = true, machineDone = true)
+            if (WishPromoteTx.write(workspace, committed)) fixed++ else failed++
+        }
+        return WishReconcileReport(fixed, already, notPromoted, blocked, failed, scan.damagedFiles)
     }
 
     /** 回滚：技能走 510 的撤销口；内容／小说把草稿改名 `.deleted-<stamp>`（归档不真删）。 */

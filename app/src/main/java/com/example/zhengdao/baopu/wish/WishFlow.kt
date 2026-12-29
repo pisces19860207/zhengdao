@@ -69,7 +69,19 @@ internal object WishFlow {
                 stamp = ::stamp,
                 citationMessages = citationMessages(appCtx),
             )
-            WishPipeline(ws, ports)
+            // 1525 · 启动/装配时做一次凭据—机器账对账（只修可核验完整的未提交凭据；不恢复内存状态机）
+            val reconciled = WishIOWiring.reconcilePendingPromotions(ws)
+            if (reconciled.fixed > 0 || reconciled.blocked > 0 || reconciled.failed > 0) {
+                com.example.zhengdao.core.RunLog.log(
+                    "许愿转正对账：补提交 ${reconciled.fixed}，待核 ${reconciled.blocked}，" +
+                        "写失败 ${reconciled.failed}，损坏凭据 ${reconciled.damagedFiles.size}",
+                )
+            }
+            WishPipeline(
+                workspaceRoot = ws,
+                ports = ports,
+                verifyPromote = { receipt -> WishIOWiring.verifyPromote(ws, receipt) },
+            )
         }
     }
 

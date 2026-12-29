@@ -202,7 +202,9 @@ class WishPipelineCacheTest {
         assertTrue("必须每次按当前工作区根解析",
             code.contains("val workspace = BaopuRuntime.workspaceRoot(appCtx)"))
         assertTrue("必须按键取流水线", code.contains("pipelines.getOrCreate(workspace)"))
-        assertTrue("装配必须用本次解析出的工作区", code.contains("WishPipeline(ws, ports)"))
+        assertTrue("装配必须用本次解析出的工作区",
+            code.contains("WishPipeline(") && code.contains("workspaceRoot = ws") &&
+                code.contains("ports = ports"))
         assertFalse("不得退回进程级单例字段", code.contains("pipelineRef"))
         assertFalse("不得保留进程级可变流水线字段",
             Regex("""private\s+var\s+\w*[Pp]ipeline\w*\s*:""").containsMatchIn(code))

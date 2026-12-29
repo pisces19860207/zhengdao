@@ -8,6 +8,12 @@
 //   · 每一步成功后立刻把进度写回凭据——故障后重跑跳过已完成步，不重复记业务账；
 //   · 机器账 PROMOTED 行带同一事件键（WishLedger.entry.eventKey）——流水线据此去重，
 //     不会出现「两行 PROMOTED」或「对外报成功但盘上缺件」。
+// 第一千五百二十五批 · 凭据写入原子化与读三态（缺失／有效／损坏或半写）：
+//   · 覆盖写不再直接 writeText：同目录唯一临时文件 → 完整写入＋flush＋fsync → 原子 rename 替换；
+//     任一步中断，旧凭据保持完整可读，不会把旧凭据截成半写；
+//   · 读取分三态，坏凭据/只剩半写临时文件一律判 Damaged，禁止当「缺失」后静默重算落点；
+//   · 唯一例外：目标缺失但同目录存在**完整可解析**的凭据临时文件（写完临时文件、rename 前崩）
+//     才走恢复路径原子挪回目标；半写临时文件不自动删、不冒充有效凭据，提供显式清理口。
 // 落点 `<工作区>/许愿/_转正事务/<sha256(eventKey)前24位>.json`，跟许愿账同目录、不进产物目录。
 //
 // 第一千五百二十四批 · 目标路径边界收口：
@@ -24,10 +30,13 @@ import com.example.zhengdao.baopu.agent.NOVEL_ROOT_DIR
 import com.example.zhengdao.ui.baopu.BaopuLongformPolicy
 import org.json.JSONObject
 import java.io.File
+import java.io.FileOutputStream
+import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
 import java.nio.file.LinkOption
 import java.nio.file.OpenOption
 import java.nio.file.Path
+import java.nio.file.StandardCopyOption
 import java.nio.file.StandardOpenOption
 import java.security.MessageDigest
 
@@ -52,18 +61,43 @@ internal data class WishPromoteReceipt(
     val committed: Boolean get() = deliverablesDone && machineDone
 }
 
-/** 凭据读取结果：缺失与存在但非法必须分开（非法一律 fail-closed，不许落到 freshTarget）。 */
+/** 损坏的细分（读三态下 Damaged 再分：正式凭据损坏／只有半写临时件）。 */
+internal enum class WishReceiptDamage { CORRUPT, HALF_WRITTEN }
+
+/**
+ * 凭据读取结论：缺失 / 有效 / 损坏半写 / 路径或身份非法。
+ * 1525 的 Damaged 与 1524 的 Invalid 都表示「存在但不可信」，调用方一律 fail-closed；
+ * 只有 [Missing] 才允许重新计算落点。
+ */
 internal sealed interface WishReceiptRead {
+    /** 目标文件和临时文件都没有：从未落过 INTENT。 */
     object Missing : WishReceiptRead
-    data class Present(val receipt: WishPromoteReceipt) : WishReceiptRead
+
+    /** 目标文件是完整合法凭据（或已从完整临时文件恢复）。 */
+    data class Valid(val receipt: WishPromoteReceipt) : WishReceiptRead
+
+    /** 目标文件坏/半写，或只剩半写临时文件：必须停手，不许静默重算目标。 */
+    data class Damaged(
+        val reason: String,
+        val damage: WishReceiptDamage = WishReceiptDamage.CORRUPT,
+    ) : WishReceiptRead
+
+    /** 路径不安全、事件键不符或目标不合法：一律 fail-closed（不许 freshTarget）。 */
     data class Invalid(val reason: String) : WishReceiptRead
 }
+
+/** 全目录扫描结果（跨进程/启动对账入口用；损坏文件只报文件名，不猜内容）。 */
+internal data class WishReceiptScan(
+    val receipts: List<WishPromoteReceipt>,
+    val damagedFiles: List<String>,
+)
 
 /** 转正事务凭据的读写口（纯 IO 壳；判据在调用方与测试矩阵）。 */
 internal object WishPromoteTx {
 
     const val DIR_NAME = "_转正事务"
     const val KEY_PREFIX = "wish-promote|"
+    private const val TEMP_SUFFIX = ".tmp"
 
     /** 稳定事件键：wishId 在 submit 时生成并落账，进程重启仍可复算。 */
     fun keyOf(wishId: String): String = KEY_PREFIX + wishId
@@ -71,24 +105,98 @@ internal object WishPromoteTx {
     fun fileIn(workspace: File, eventKey: String): File =
         File(File(File(workspace, WishLedger.DIR_NAME), DIR_NAME), "${digest(eventKey)}.json")
 
+    /** 同一事件键的遗留临时文件（同目录、唯一名、`.tmp` 结尾；按名字排序保证可复现）。 */
+    fun tempFiles(workspace: File, eventKey: String): List<File> {
+        val target = safeWorkspaceFile(workspace, credentialRel(eventKey)) ?: return emptyList()
+        val dir = target.parentFile ?: return emptyList()
+        return listTempFiles(dir, target.name + ".")
+    }
+
     /**
-     * 读凭据并验路径边界：缺失 ⇒ [WishReceiptRead.Missing]；
-     * 文件被换成符号链接／目录、JSON 损坏、事件键/字段不合法、目标越界或不在允许规则内
-     * ⇒ [WishReceiptRead.Invalid]（调用方必须直接拒绝，不许 freshTarget）。
+     * 显式清理同一事件键的遗留临时文件（只删 `.tmp`，绝不碰正式凭据）。
+     * 目标有效时旧临时文件已无意义；目标损坏时由人审计后才调用，本函数不替人做决定。
+     */
+    fun cleanupStaleTemps(workspace: File, eventKey: String): Int =
+        tempFiles(workspace, eventKey).count { runCatching { it.delete() }.getOrDefault(false) }
+
+    /**
+     * 读凭据并验路径边界：缺失 ⇒ [WishReceiptRead.Missing]；路径不安全、事件键不符、
+     * 目标越界或不在允许规则内 ⇒ [WishReceiptRead.Invalid]；文件已坏/半写 ⇒ [Damaged]。
      */
     fun readState(workspace: File, eventKey: String): WishReceiptRead {
         val f = safeWorkspaceFile(workspace, credentialRel(eventKey))
             ?: return WishReceiptRead.Invalid("凭据路径不安全")
         val p = f.toPath()
-        if (!Files.exists(p, LinkOption.NOFOLLOW_LINKS)) return WishReceiptRead.Missing
+        if (!Files.exists(p, LinkOption.NOFOLLOW_LINKS)) return recoverOrMissing(workspace, eventKey, f)
         if (!Files.isRegularFile(p, LinkOption.NOFOLLOW_LINKS)) {
             return WishReceiptRead.Invalid("凭据不是普通文件")
         }
         val text = readTextNoFollow(f) ?: return WishReceiptRead.Invalid("凭据读不了")
+        return validateReceipt(workspace, text, eventKey)
+    }
+
+    /** 兼容旧调用：只返回有效凭据（缺失、损坏与非法都返回 null；判流程必须用 [readState]）。 */
+    fun read(workspace: File, eventKey: String): WishPromoteReceipt? =
+        (readState(workspace, eventKey) as? WishReceiptRead.Valid)?.receipt
+
+    /** 全目录扫描（只读；不恢复、不清理；损坏/不合法文件按名报告）。 */
+    fun scan(workspace: File): WishReceiptScan {
+        val dir = safeWorkspaceFile(workspace, "${WishLedger.DIR_NAME}/$DIR_NAME")
+            ?: return WishReceiptScan(emptyList(), listOf(DIR_NAME))
+        if (!Files.isDirectory(dir.toPath(), LinkOption.NOFOLLOW_LINKS)) {
+            return WishReceiptScan(emptyList(), listOf(DIR_NAME))
+        }
+        val files = dir.listFiles { f -> Files.isRegularFile(f.toPath(), LinkOption.NOFOLLOW_LINKS) && f.name.endsWith(".json") }
+            .orEmpty().sortedBy { it.name }
+        val receipts = ArrayList<WishPromoteReceipt>()
+        val damaged = ArrayList<String>()
+        for (file in files) {
+            val state = readTextNoFollow(file)?.let { validateReceipt(workspace, it, null) }
+            val receipt = (state as? WishReceiptRead.Valid)?.receipt
+            if (receipt != null && "${digest(receipt.eventKey)}.json" == file.name) {
+                receipts += receipt
+            } else {
+                damaged += file.name
+            }
+        }
+        return WishReceiptScan(receipts, damaged)
+    }
+
+    private fun recoverOrMissing(workspace: File, eventKey: String, target: File): WishReceiptRead {
+        val temps = tempFiles(workspace, eventKey)
+        if (temps.isEmpty()) return WishReceiptRead.Missing
+        val ordered = temps.sortedWith(
+            compareByDescending<File> { it.lastModified() }.thenByDescending { it.name },
+        )
+        for (tmp in ordered) {
+            val state = readTextNoFollow(tmp)?.let { validateReceipt(workspace, it, eventKey) }
+            if (state is WishReceiptRead.Valid) {
+                return recoverFromTemp(workspace, eventKey, tmp, target, state.receipt)
+            }
+        }
+        return WishReceiptRead.Damaged("只剩半写临时凭据", WishReceiptDamage.HALF_WRITTEN)
+    }
+
+    private fun recoverFromTemp(
+        workspace: File,
+        eventKey: String,
+        tmp: File,
+        target: File,
+        receipt: WishPromoteReceipt,
+    ): WishReceiptRead = runCatching {
+        moveAtomic(tmp.toPath(), target.toPath(), overwrite = true)
+        cleanupStaleTemps(workspace, eventKey)
+        WishReceiptRead.Valid(receipt)
+    }.getOrElse { WishReceiptRead.Damaged("临时凭据恢复失败", WishReceiptDamage.HALF_WRITTEN) }
+
+    /** 解析并校验凭据文本；expectedKey=null 供目录扫描（随后按文件名再核事件键）。 */
+    private fun validateReceipt(workspace: File, text: String, expectedKey: String?): WishReceiptRead {
         val o = runCatching { JSONObject(text) }.getOrNull()
-            ?: return WishReceiptRead.Invalid("凭据 JSON 损坏")
+            ?: return WishReceiptRead.Damaged("凭据 JSON 损坏或半写")
         val key = o.optString("eventKey")
-        if (key != eventKey) return WishReceiptRead.Invalid("凭据事件键不符")
+        if (key.isBlank() || (expectedKey != null && key != expectedKey)) {
+            return WishReceiptRead.Invalid("凭据事件键不符")
+        }
         val receipt = WishPromoteReceipt(
             eventKey = key,
             wishId = o.optString("wishId"),
@@ -101,7 +209,7 @@ internal object WishPromoteTx {
             note = o.optString("note"),
         )
         if (receipt.wishId.isBlank() || receipt.product.isBlank() || receipt.target.isBlank()) {
-            return WishReceiptRead.Invalid("凭据字段缺失")
+            return WishReceiptRead.Damaged("凭据字段缺失", WishReceiptDamage.CORRUPT)
         }
         val product = WishProduct.entries.firstOrNull { it.name == receipt.product }
             ?: return WishReceiptRead.Invalid("凭据产品类型不合法")
@@ -111,16 +219,12 @@ internal object WishPromoteTx {
         if (safeTargetFile(workspace, product, receipt.target) == null) {
             return WishReceiptRead.Invalid("凭据目标路径不安全")
         }
-        return WishReceiptRead.Present(receipt)
+        return WishReceiptRead.Valid(receipt)
     }
-
-    /** 兼容旧调用：仅 Present 返回凭据；缺失与非法都返回 null（生产调用方必须改用 readState）。 */
-    fun read(workspace: File, eventKey: String): WishPromoteReceipt? =
-        (readState(workspace, eventKey) as? WishReceiptRead.Present)?.receipt
 
     /**
      * 首次落 INTENT（冻结 [target]）；凭据已存在时核对事件身份与落点一致后返回旧凭据。
-     * 凭据写不进去／目标不合法／已有凭据非法 ⇒ 返回 null，调用方**一个落盘点都不许动**。
+     * 凭据写不进去／目标不合法／已有凭据损坏、半写或非法 ⇒ 返回 null，调用方**一个落盘点都不许动**。
      */
     fun begin(
         workspace: File,
@@ -132,8 +236,7 @@ internal object WishPromoteTx {
     ): WishPromoteReceipt? {
         if (safeTargetFile(workspace, product, target) == null) return null
         return when (val state = readState(workspace, eventKey)) {
-            is WishReceiptRead.Invalid -> null
-            is WishReceiptRead.Present -> {
+            is WishReceiptRead.Valid -> {
                 val existing = state.receipt
                 if (existing.wishId == wishId && existing.product == product.name &&
                     existing.target == target
@@ -143,6 +246,7 @@ internal object WishPromoteTx {
                     null
                 }
             }
+            is WishReceiptRead.Damaged, is WishReceiptRead.Invalid -> null
             WishReceiptRead.Missing -> {
                 val fresh = WishPromoteReceipt(eventKey, wishId, product.name, target, createdAtMs = nowMs)
                 if (write(workspace, fresh)) fresh else null
@@ -150,21 +254,34 @@ internal object WishPromoteTx {
         }
     }
 
-    /** 全量写回凭据（同一事件键永远同一个文件，覆盖即追加进度，不建第二份）。 */
-    fun write(workspace: File, receipt: WishPromoteReceipt): Boolean {
+    /**
+     * 原子写回凭据（同一事件键永远同一个目标文件，整体替换，不建第二份）：
+     * 同目录唯一临时文件 → 完整写入＋flush＋fsync → 原子 rename 替换；新文件完整落盘前旧凭据保持原样。
+     * [faultAt] 仅测试注入：`half-written`（写一半未 sync）、`temp-written`（临时文件完整、rename 前）。
+     */
+    fun write(
+        workspace: File,
+        receipt: WishPromoteReceipt,
+        faultAt: ((String) -> Unit)? = null,
+    ): Boolean {
+        if (receipt.eventKey.isBlank() || receipt.wishId.isBlank() ||
+            receipt.product.isBlank() || receipt.target.isBlank()
+        ) {
+            return false
+        }
         val product = WishProduct.entries.firstOrNull { it.name == receipt.product } ?: return false
         if (safeTargetFile(workspace, product, receipt.target) == null) return false
-        val o = JSONObject()
-            .put("eventKey", receipt.eventKey)
-            .put("wishId", receipt.wishId)
-            .put("product", receipt.product)
-            .put("target", receipt.target)
-            .put("formalDone", receipt.formalDone)
-            .put("ledgerDone", receipt.ledgerDone)
-            .put("machineDone", receipt.machineDone)
-            .put("createdAtMs", receipt.createdAtMs)
-            .put("note", receipt.note)
-        return writeFileNoFollow(workspace, credentialRel(receipt.eventKey), o.toString() + "\n", overwrite = true)
+        val targetName = fileIn(workspace, receipt.eventKey).name
+        val bytes = (encode(receipt).toString() + "\n").toByteArray(Charsets.UTF_8)
+        return writeAtomicFile(
+            workspace = workspace,
+            relative = credentialRel(receipt.eventKey),
+            bytes = bytes,
+            overwrite = true,
+            tempPrefix = targetName + ".",
+            stagePrefix = "",
+            faultAt = faultAt,
+        ) { dir -> listTempFiles(dir, targetName + ".") }
     }
 
     /** 盘上正式文件是否真在（凭据说完成不算，认盘；目标路径不安全一律 false）。 */
@@ -242,16 +359,29 @@ internal object WishPromoteTx {
         }.getOrNull()
     }
 
-    /** 按产品规则校验目标后写文本（不跟随符号链接；父目录按需创建并复验）。 */
+    /**
+     * 按产品规则校验目标后原子写文本（不跟随符号链接；父目录按需创建并复验）。
+     * [faultAt] 测试注入：`<stagePrefix>half-written` / `<stagePrefix>temp-written`。
+     */
     fun writeTargetText(
         workspace: File,
         product: WishProduct,
         target: String,
         text: String,
         overwrite: Boolean,
+        faultAt: ((String) -> Unit)? = null,
+        stagePrefix: String = "formal-",
     ): Boolean {
         if (safeTargetFile(workspace, product, target) == null) return false
-        return writeFileNoFollow(workspace, target, text, overwrite)
+        return writeAtomicFile(
+            workspace = workspace,
+            relative = target,
+            bytes = text.toByteArray(Charsets.UTF_8),
+            overwrite = overwrite,
+            tempPrefix = ".zd-promote-",
+            stagePrefix = stagePrefix,
+            faultAt = faultAt,
+        ) { dir -> listTempFiles(dir, ".zd-promote-") }
     }
 
     /** 按产品规则校验目标后读文本（不跟随符号链接）。 */
@@ -263,6 +393,78 @@ internal object WishPromoteTx {
     /** 通用工作区相对文本写（不跟随符号链接；非产品目标如技能备份用，仍过安全路径）。 */
     fun writeWorkspaceText(workspace: File, relative: String, text: String, overwrite: Boolean): Boolean =
         writeFileNoFollow(workspace, relative, text, overwrite)
+
+    private fun writeAtomicFile(
+        workspace: File,
+        relative: String,
+        bytes: ByteArray,
+        overwrite: Boolean,
+        tempPrefix: String,
+        stagePrefix: String,
+        faultAt: ((String) -> Unit)?,
+        staleInDir: (File) -> List<File>,
+    ): Boolean {
+        val first = safeWorkspaceFile(workspace, relative) ?: return false
+        if (!writeTargetAllowed(first.toPath(), overwrite)) return false
+        if (!ensureParentDir(first.toPath())) return false
+        val f = safeWorkspaceFile(workspace, relative) ?: return false
+        val p = f.toPath()
+        if (!writeTargetAllowed(p, overwrite)) return false
+        val dir = p.parent?.toFile() ?: return false
+        return runCatching {
+            val stale = staleInDir(dir)
+            val tmp = File.createTempFile(tempPrefix, TEMP_SUFFIX, dir)
+            FileOutputStream(tmp).use { out ->
+                val cut = bytes.size / 2
+                out.write(bytes, 0, cut)
+                out.flush()
+                faultAt?.invoke(stagePrefix + "half-written")
+                out.write(bytes, cut, bytes.size - cut)
+                out.flush()
+                out.fd.sync()
+            }
+            faultAt?.invoke(stagePrefix + "temp-written")
+            moveAtomic(tmp.toPath(), p, overwrite)
+            stale.forEach { runCatching { it.delete() } }
+            true
+        }.getOrDefault(false)
+    }
+
+    private fun listTempFiles(dir: File, prefix: String): List<File> {
+        if (!Files.isDirectory(dir.toPath(), LinkOption.NOFOLLOW_LINKS)) return emptyList()
+        return dir.listFiles { f ->
+            Files.isRegularFile(f.toPath(), LinkOption.NOFOLLOW_LINKS) &&
+                f.name.startsWith(prefix) && f.name.endsWith(TEMP_SUFFIX)
+        }.orEmpty().toList()
+    }
+
+    private fun moveAtomic(src: Path, target: Path, overwrite: Boolean) {
+        val opts = if (overwrite) {
+            arrayOf(StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+        } else {
+            arrayOf(StandardCopyOption.ATOMIC_MOVE)
+        }
+        try {
+            Files.move(src, target, *opts)
+        } catch (notAtomic: AtomicMoveNotSupportedException) {
+            if (overwrite) {
+                Files.move(src, target, StandardCopyOption.REPLACE_EXISTING)
+            } else {
+                Files.move(src, target)
+            }
+        }
+    }
+
+    private fun encode(receipt: WishPromoteReceipt): JSONObject = JSONObject()
+        .put("eventKey", receipt.eventKey)
+        .put("wishId", receipt.wishId)
+        .put("product", receipt.product)
+        .put("target", receipt.target)
+        .put("formalDone", receipt.formalDone)
+        .put("ledgerDone", receipt.ledgerDone)
+        .put("machineDone", receipt.machineDone)
+        .put("createdAtMs", receipt.createdAtMs)
+        .put("note", receipt.note)
 
     private fun writeFileNoFollow(workspace: File, relative: String, text: String, overwrite: Boolean): Boolean {
         val first = safeWorkspaceFile(workspace, relative) ?: return false

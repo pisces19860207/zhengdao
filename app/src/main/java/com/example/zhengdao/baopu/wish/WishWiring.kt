@@ -105,8 +105,8 @@ internal object WishWiring {
         key: String,
         expected: String,
     ): WishPromoteReceipt? = when (val state = WishPromoteTx.readState(projectRoot, key)) {
-        is WishReceiptRead.Invalid -> null
-        is WishReceiptRead.Present -> {
+        is WishReceiptRead.Invalid, is WishReceiptRead.Damaged -> null
+        is WishReceiptRead.Valid -> {
             val existing = state.receipt
             val same = existing.wishId == ctx.wishId && existing.product == ctx.product.name &&
                 existing.target == expected
@@ -154,11 +154,31 @@ internal object WishWiring {
     /** 审计账已记过同一转正（按事务起点时间＋技能名）则跳过，否则真调并认 Boolean。 */
     private fun auditIfNeeded(file: File, name: String, receipt: WishPromoteReceipt): Boolean {
         val auditDir = file.parentFile?.parentFile ?: return false
-        val text = runCatching { SkillAudit.fileIn(auditDir).readText(Charsets.UTF_8) }.getOrNull().orEmpty()
-        val already = SkillPromote.parseLines(text).any {
+        return auditPresent(auditDir, name, receipt) ||
+            SkillPromote.auditPromote(file, "project", name, SkillPromote.REASON_FULL_USES)
+    }
+
+    private fun auditPresent(auditDir: File, name: String, receipt: WishPromoteReceipt): Boolean {
+        val text = runCatching { SkillAudit.fileIn(auditDir).readText(Charsets.UTF_8) }
+            .getOrNull().orEmpty()
+        return SkillPromote.parseLines(text).any {
             it.action == SkillPromote.ACTION_PROMOTE && it.name == name && it.ts >= receipt.createdAtMs
         }
-        return already || SkillPromote.auditPromote(file, "project", name, SkillPromote.REASON_FULL_USES)
+    }
+
+    /**
+     * 1525 · 对账用的只读核验：技能正文已 active 且审计账有该技能本次转正记录（不写盘）。
+     * 凭据里的落点必须落在本项目技能目录内，防伪造/越界凭据把别的文件认成交付物。
+     */
+    internal fun skillDeliverablesPresent(projectRoot: File, receipt: WishPromoteReceipt): Boolean {
+        val product = WishProduct.entries.firstOrNull { it.name == receipt.product } ?: return false
+        if (product != WishProduct.SKILL) return false
+        val formal = WishPromoteTx.safeTargetFile(projectRoot, product, receipt.target) ?: return false
+        if (formal.name != SkillRules.SKILL_FILE) return false
+        val skillDir = formal.parentFile ?: return false
+        if (skillDir.parentFile?.canonicalFile != SkillRules.projectSkillDir(projectRoot).canonicalFile) return false
+        val auditDir = skillDir.parentFile ?: return false
+        return formalPromoted(formal) && auditPresent(auditDir, skillDir.name, receipt)
     }
 
     private fun rollbackSkill(ctx: WishContext, projectRoot: File, personaFiles: PersonaFiles, stamp: String): Boolean {

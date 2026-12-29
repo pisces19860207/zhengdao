@@ -8,6 +8,7 @@ package com.example.zhengdao.baopu.wish
 
 import org.json.JSONObject
 import java.io.File
+import java.io.RandomAccessFile
 
 /** 一条流水线账（JSONL 的一行；键名固定）。 */
 data class WishLedgerEntry(
@@ -44,8 +45,22 @@ internal object WishLedger {
                 .put("evidence", entry.evidence)
                 .put("atMs", entry.atMs)
                 .also { if (entry.eventKey.isNotBlank()) it.put("eventKey", entry.eventKey) }
-            file.appendText(obj.toString() + "\n", Charsets.UTF_8)
+            // 1525：上一轮若在写机器账中途崩了，文件尾可能留一条无换行的半行；
+            // 先补换行再追加，半行按坏行跳过，新一行独立可读（不改旧字节、不改 JSONL 格式）。
+            val lead = if (endsMidLine(file)) "\n" else ""
+            file.appendText(lead + obj.toString() + "\n", Charsets.UTF_8)
             true
+        }.getOrDefault(false)
+    }
+
+    /** 文件末尾不是换行（停在一行中间）⇒ 下次追加前先另起一行。 */
+    private fun endsMidLine(file: File): Boolean {
+        if (!file.isFile || file.length() == 0L) return false
+        return runCatching {
+            RandomAccessFile(file, "r").use { raf ->
+                raf.seek(file.length() - 1)
+                raf.read() != '\n'.code
+            }
         }.getOrDefault(false)
     }
 
