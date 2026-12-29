@@ -129,7 +129,7 @@
           "app/src/test/java/com/example/zhengdao/baopu/predictive/PredictiveProdWiringTest.kt:12",
           "app/src/test/java/com/example/zhengdao/baopu/predictive/PredictiveProdWiringTest.kt:40",
           "app/src/test/java/com/example/zhengdao/baopu/state/causal/CausalScenarios.kt:11",
-          "app/src/test/java/com/example/zhengdao/baopu/state/causal/CausalScenarios.kt:32",
+          "app/src/test/java/com/example/zhengdao/baopu/state/causal/CausalScenarios.kt:33",
           "app/src/test/java/com/example/zhengdao/baopu/state/environment/EnvironmentSolverTest.kt:31",
           "app/src/test/java/com/example/zhengdao/baopu/state/environment/EnvironmentSolverTest.kt:48",
           "app/src/test/java/com/example/zhengdao/baopu/state/environment/EnvironmentSolverTest.kt:75",
@@ -651,20 +651,6 @@
         ],
         "self_file_refs": 0
       }
-    },
-    "FabricVisibilityWire": {
-      "verdict": "wired",
-      "note": "谁接：687 派工单的并行边界明写共享总装（WorldModel/SimStep/LoopService/ZhengdaoApp）归 1469 在改、本单不得碰，故本单只落接缝 FabricVisibilityWire（HeightFieldSource→FabricVisibility 五分区×四因素档），并用夹具高度场独立成测；待 1469 合入后由后续接线批把 WorldModel/SimStep 的 H 输入接到本缝。用途：形轨.布料与着装可见度（五分区/湿衰减/深色不透）。",
-      "auto": {
-        "scan": "B",
-        "decl": "app/src/main/java/com/example/zhengdao/baopu/body/FabricVisibility.kt:386",
-        "prod_refs": [],
-        "test_refs": [
-          "app/src/test/java/com/example/zhengdao/baopu/body/FabricVisibilityTest.kt:18",
-          "app/src/test/java/com/example/zhengdao/baopu/body/FabricVisibilityTest.kt:295"
-        ],
-        "self_file_refs": 0
-      }
     }
   },
   "C": {
@@ -704,8 +690,8 @@
         "decl": "app/src/main/java/com/example/zhengdao/baopu/promptexport/PromptExport.kt:92",
         "prod_refs": [
           "app/src/main/java/com/example/zhengdao/baopu/BaopuRuntime.kt:87",
-          "app/src/main/java/com/example/zhengdao/baopu/BaopuRuntime.kt:1236",
-          "app/src/main/java/com/example/zhengdao/baopu/BaopuRuntime.kt:1241",
+          "app/src/main/java/com/example/zhengdao/baopu/BaopuRuntime.kt:1311",
+          "app/src/main/java/com/example/zhengdao/baopu/BaopuRuntime.kt:1316",
           "app/src/main/java/com/example/zhengdao/baopu/promptexport/PromptExportReceiver.kt:34",
           "app/src/main/java/com/example/zhengdao/baopu/promptexport/PromptExportReceiver.kt:38",
           "app/src/main/java/com/example/zhengdao/ui/baopu/BaopuSettingsScreen.kt:100",
@@ -759,11 +745,11 @@
         "decl": "app/src/main/java/com/example/zhengdao/baopu/state/track/CharacterTrack.kt:87",
         "prod_refs": [
           "app/src/main/java/com/example/zhengdao/baopu/state/summary/RunStateAssembler.kt:24",
-          "app/src/main/java/com/example/zhengdao/baopu/state/summary/RunStateAssembler.kt:43",
-          "app/src/main/java/com/example/zhengdao/baopu/state/summary/RunStateAssembler.kt:109",
-          "app/src/main/java/com/example/zhengdao/baopu/state/summary/StateSummaryWiring.kt:20",
-          "app/src/main/java/com/example/zhengdao/baopu/state/summary/StateSummaryWiring.kt:31",
-          "app/src/main/java/com/example/zhengdao/baopu/state/summary/StateSummaryWiring.kt:45"
+          "app/src/main/java/com/example/zhengdao/baopu/state/summary/RunStateAssembler.kt:44",
+          "app/src/main/java/com/example/zhengdao/baopu/state/summary/RunStateAssembler.kt:112",
+          "app/src/main/java/com/example/zhengdao/baopu/state/summary/StateSummaryWiring.kt:21",
+          "app/src/main/java/com/example/zhengdao/baopu/state/summary/StateSummaryWiring.kt:32",
+          "app/src/main/java/com/example/zhengdao/baopu/state/summary/StateSummaryWiring.kt:48"
         ],
         "test_refs": [
           "app/src/test/java/com/example/zhengdao/baopu/state/anchor/CrossLedgerTest.kt:7",
@@ -958,8 +944,8 @@
         "test_refs": [
           "app/src/test/java/com/example/zhengdao/JudgeCorpusTest.kt:21",
           "app/src/test/java/com/example/zhengdao/JudgeCorpusTest.kt:169",
-          "app/src/test/java/com/example/zhengdao/baopu/checkred/CheckRed947Batch1Test.kt:37",
-          "app/src/test/java/com/example/zhengdao/baopu/checkred/CheckRed947Batch1Test.kt:131",
+          "app/src/test/java/com/example/zhengdao/baopu/checkred/CheckRed947Batch1Test.kt:32",
+          "app/src/test/java/com/example/zhengdao/baopu/checkred/CheckRed947Batch1Test.kt:50",
           "app/src/test/java/com/example/zhengdao/baopu/state/persona/Persona930ModelTest.kt:163",
           "app/src/test/java/com/example/zhengdao/baopu/state/persona/PersonaChecksTest.kt:18",
           "app/src/test/java/com/example/zhengdao/baopu/state/persona/PersonaChecksTest.kt:37",
@@ -976,6 +962,8 @@
         "scan": "wired",
         "decl": "app/src/main/java/com/example/zhengdao/baopu/state/view/ViewChecks.kt:91",
         "prod_refs": [
+          "app/src/main/java/com/example/zhengdao/baopu/state/layering/ProviderBridge.kt:27",
+          "app/src/main/java/com/example/zhengdao/baopu/state/layering/ProviderBridge.kt:117",
           "app/src/main/java/com/example/zhengdao/baopu/state/persona/PersonaEnhancement.kt:36"
         ],
         "test_refs": [
@@ -1166,17 +1154,42 @@
         "scan": "wired",
         "decl": "app/src/main/java/com/example/zhengdao/baopu/body/SilhouetteWire.kt:14",
         "prod_refs": [
-          "app/src/main/java/com/example/zhengdao/baopu/body/FabricVisibility.kt:387"
+          "app/src/main/java/com/example/zhengdao/baopu/body/FabricVisibility.kt:389"
         ],
         "test_refs": [
           "app/src/test/java/com/example/zhengdao/baopu/bio/InsulaTest.kt:11",
           "app/src/test/java/com/example/zhengdao/baopu/bio/InsulaTest.kt:26",
           "app/src/test/java/com/example/zhengdao/baopu/bio/InsulaTest.kt:27",
-          "app/src/test/java/com/example/zhengdao/baopu/body/FabricVisibilityTest.kt:282",
           "app/src/test/java/com/example/zhengdao/baopu/body/FabricVisibilityTest.kt:288",
           "app/src/test/java/com/example/zhengdao/baopu/body/FabricVisibilityTest.kt:294",
-          "app/src/test/java/com/example/zhengdao/baopu/body/FabricVisibilityTest.kt:299",
-          "app/src/test/java/com/example/zhengdao/baopu/body/FabricVisibilityTest.kt:299"
+          "app/src/test/java/com/example/zhengdao/baopu/body/FabricVisibilityTest.kt:300",
+          "app/src/test/java/com/example/zhengdao/baopu/body/FabricVisibilityTest.kt:305",
+          "app/src/test/java/com/example/zhengdao/baopu/body/FabricVisibilityTest.kt:305"
+        ],
+        "self_file_refs": 0
+      }
+    },
+    "FabricVisibilityWire": {
+      "left_ledger_at": "1519（2026-12-29 重跑；687 FabricVisibilityWire 已有生产引用，离开 B 清单）",
+      "wired_at": "state/simulate/FabricVisibilitySource.kt:verdictOf -> FabricVisibilityWire.grade；SimStep.stageSurface -> FabricVisibilitySource.line；WorldModel.fabricVisibility -> SimStep.fabricVisibility",
+      "fact": "真接线，生产可达：1519 把 687 的 FabricVisibilityWire 接进 WorldModel/SimStep 只读链，五分区四因素分档与 ○ 设定来源标签原样保留",
+      "note": "谁接：687 派工单的并行边界明写共享总装（WorldModel/SimStep/LoopService/ZhengdaoApp）归 1469 在改、本单不得碰，故本单只落接缝 FabricVisibilityWire（HeightFieldSource→FabricVisibility 五分区×四因素档），并用夹具高度场独立成测；待 1469 合入后由后续接线批把 WorldModel/SimStep 的 H 输入接到本缝。用途：形轨.布料与着装可见度（五分区/湿衰减/深色不透）。【1519 已按 687 报告 §六完成接线；原 B 区理由到此结束】",
+      "auto": {
+        "scan": "wired",
+        "decl": "app/src/main/java/com/example/zhengdao/baopu/body/FabricVisibility.kt:388",
+        "prod_refs": [
+          "app/src/main/java/com/example/zhengdao/baopu/state/simulate/FabricVisibilitySource.kt:15",
+          "app/src/main/java/com/example/zhengdao/baopu/state/simulate/FabricVisibilitySource.kt:32",
+          "app/src/main/java/com/example/zhengdao/baopu/state/simulate/FabricVisibilitySource.kt:33"
+        ],
+        "test_refs": [
+          "app/src/test/java/com/example/zhengdao/baopu/body/FabricVisibilityTest.kt:18",
+          "app/src/test/java/com/example/zhengdao/baopu/body/FabricVisibilityTest.kt:301",
+          "app/src/test/java/com/example/zhengdao/baopu/state/simulate/FabricVisibilitySourceTest.kt:7",
+          "app/src/test/java/com/example/zhengdao/baopu/state/simulate/FabricVisibilitySourceTest.kt:29",
+          "app/src/test/java/com/example/zhengdao/baopu/state/simulate/FabricVisibilitySourceTest.kt:30",
+          "app/src/test/java/com/example/zhengdao/baopu/state/simulate/FabricVisibilitySourceTest.kt:62",
+          "app/src/test/java/com/example/zhengdao/baopu/state/simulate/FabricVisibilitySourceTest.kt:63"
         ],
         "self_file_refs": 0
       }

@@ -94,6 +94,8 @@ object SubzoneRefs {
         "app/src/main/java/com/example/zhengdao/baopu/state/impact/ImpactMatrix.kt"
     private const val IMPACT_SHEET =
         "app/src/main/java/com/example/zhengdao/baopu/state/impact/ImpactSheet.kt"
+    private const val GROIN_SOURCE =
+        "app/src/main/java/com/example/zhengdao/baopu/state/projection/GroinSource.kt"
 
     val Codes: Set<String> = setOf(
         "apex", "glansbody", "corona", "sulcus", "frenulum",
@@ -138,10 +140,13 @@ object SubzoneRefs {
         ),
         DownstreamReference(
             consumer = "875",
-            status = ReferenceStatus.PLANNED,
+            status = ReferenceStatus.REFERENCED,
             form = ReferenceForm.FULL_TABLE,
             codes = Codes,
-            evidence = "接入时点=875 合入后：外观隆起接入；届时以 SubzoneId.entries.map { it.code } 读全表，当前尚未接入。",
+            evidence = """
+                1519 全表真读：$GROIN_SOURCE:26 `fun subzoneCodes(): Set<String> = SubzoneId.entries.map { it.code }.toSet()`
+                1519 总装校验：$GROIN_SOURCE:39 `if (scene.subzoneCode != null && scene.subzoneCode !in subzoneCodes()) {`
+            """.trimIndent(),
         ),
         DownstreamReference(
             consumer = "886",

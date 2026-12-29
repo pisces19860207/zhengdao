@@ -168,33 +168,6 @@
    },
    {
     "debug_only_refs": [],
-    "file": "app/src/main/java/com/example/zhengdao/baopu/body/FabricVisibility.kt",
-    "file_mates_wired": true,
-    "kind": "object",
-    "line": 386,
-    "list": "B",
-    "member_scan": [],
-    "member_scan_more": 0,
-    "note": "谁接：687 派工单的并行边界明写共享总装（WorldModel/SimStep/LoopService/ZhengdaoApp）归 1469 在改、本单不得碰，故本单只落接缝 FabricVisibilityWire（HeightFieldSource→FabricVisibility 五分区×四因素档），并用夹具高度场独立成测；待 1469 合入后由后续接线批把 WorldModel/SimStep 的 H 输入接到本缝。用途：形轨.布料与着装可见度（五分区/湿衰减/深色不透）。",
-    "package": "com.example.zhengdao.baopu.body",
-    "proguard_hits": [],
-    "self_file_refs": 0,
-    "symbol": "FabricVisibilityWire",
-    "test_refs": [
-     {
-      "file": "app/src/test/java/com/example/zhengdao/baopu/body/FabricVisibilityTest.kt",
-      "line": 18
-     },
-     {
-      "file": "app/src/test/java/com/example/zhengdao/baopu/body/FabricVisibilityTest.kt",
-      "line": 295
-     }
-    ],
-    "verdict": "wired",
-    "wrapper_scan": []
-   },
-   {
-    "debug_only_refs": [],
     "file": "app/src/main/java/com/example/zhengdao/baopu/body/VocabGuard.kt",
     "file_mates_wired": true,
     "kind": "class",
@@ -1046,7 +1019,7 @@
      },
      {
       "file": "app/src/test/java/com/example/zhengdao/baopu/state/causal/CausalScenarios.kt",
-      "line": 32
+      "line": 33
      },
      {
       "file": "app/src/test/java/com/example/zhengdao/baopu/state/environment/EnvironmentSolverTest.kt",
@@ -2530,11 +2503,11 @@
  },
  "summary": {
   "A": 4,
-  "B": 32,
+  "B": 31,
   "C": 3,
   "gates_with_write_path": 6,
-  "not_wired": 30,
+  "not_wired": 29,
   "production_top_level_public": 1342,
-  "wired": 1306
+  "wired": 1307
  }
 }

@@ -42,6 +42,8 @@
 //                      （1519 · 687 布料可见度只读口；生产给源 FabricVisibilitySource → FabricVisibilityWire）
 //   injuryOutcome / injuryLine → state/simulate/SimStep.kt:injuryOutcome / injuryLine
 //                      （1519 · 748 伤情后果只读口；生产给源 InjurySource → InjurySheet；清 pending:748）
+//   groinVerdict / groinLine → state/simulate/SimStep.kt:groinVerdict / groinLine
+//                      （1519 · 875 裆部隆起只读口；生产给源 GroinSource → GroinChecks；1514 两轴隔离）
 //
 // 边界：本件不写任何判定、不重排阶段、不加减系数；simulate 只转发 892.advance，
 // 1347/1357/835/825 的调度都在 892 的 SimStep 里，门面不重复一遍。
@@ -84,6 +86,8 @@ import com.example.zhengdao.baopu.state.impact.PlayfulInput
 import com.example.zhengdao.baopu.state.impact.PlayfulResult
 import com.example.zhengdao.baopu.state.injury.InjuryInput
 import com.example.zhengdao.baopu.state.injury.InjuryOutcome
+import com.example.zhengdao.baopu.state.projection.GroinSceneInput
+import com.example.zhengdao.baopu.state.projection.GroinVerdict
 import com.example.zhengdao.baopu.state.bodyparts.WeightMassView
 import com.example.zhengdao.baopu.state.ejaculation.EjaculationReading
 import com.example.zhengdao.baopu.state.ejaculation.EjaculationChainSpec
@@ -530,4 +534,13 @@ internal object WorldModel {
     fun injuryOutcome(input: InjuryInput?): InjuryOutcome? = SimStep.injuryOutcome(input)
 
     fun injuryLine(input: InjuryInput?): String = SimStep.injuryLine(input)
+
+    /**
+     * groinVerdict / groinLine 口（1519 · 875）：只转发 SimStep → GroinSource → GroinChecks。
+     * 775 十五码全表校验见 [GroinSource.subzoneCodes]；1514 两轴引用账分列输出，不混轴；
+     * 缺输入 ⇒ null / ""，不补默认档。
+     */
+    fun groinVerdict(scene: GroinSceneInput?): GroinVerdict? = SimStep.groinVerdict(scene)
+
+    fun groinLine(scene: GroinSceneInput?): String = SimStep.groinLine(scene)
 }

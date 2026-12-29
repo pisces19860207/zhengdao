@@ -171,19 +171,31 @@ class SubzoneRefsTest {
     }
 
     @Test
-    fun 计划中869875_必须全表且写清各单接入时点() {
-        val timings = mapOf(
-            "869" to "869 合入后：四组接入",
-            "875" to "875 合入后：外观隆起接入",
+    fun 计划中869_必须全表且写清接入时点() {
+        val ref = SubzoneRefs.downstreamRefs.single { it.consumer == "869" }
+        assertEquals("869 尚未接入，不许冒充已引用", ReferenceStatus.PLANNED, ref.status)
+        assertEquals("869 接入时读全表", ReferenceForm.FULL_TABLE, ref.form)
+        assertEquals("869 的全表范围必须跟随 Codes", SubzoneRefs.Codes, ref.codes)
+        assertEquals("全表（${SubzoneRefs.Codes.size}）", ref.scope)
+        assertTrue("869 必须写接入时点", ref.evidence.contains("接入时点=869 合入后：四组接入"))
+    }
+
+    @Test
+    fun 已引用875_全表且证据锚指向总装真读() {
+        val ref = SubzoneRefs.downstreamRefs.single { it.consumer == "875" }
+        assertEquals(ReferenceStatus.REFERENCED, ref.status)
+        assertEquals(ReferenceForm.FULL_TABLE, ref.form)
+        assertEquals(SubzoneRefs.Codes, ref.codes)
+        assertEquals("全表（${SubzoneRefs.Codes.size}）", ref.scope)
+        assertEvidenceLines(ref.evidence, 2)
+        assertTrue(
+            "875 全表读取锚须在场",
+            hasEvidenceAnchor(ref.evidence, "fun subzoneCodes(): Set<String> = SubzoneId.entries.map { it.code }.toSet()"),
         )
-        for ((consumer, timing) in timings) {
-            val ref = SubzoneRefs.downstreamRefs.single { it.consumer == consumer }
-            assertEquals("$consumer 尚未接入，不许冒充已引用", ReferenceStatus.PLANNED, ref.status)
-            assertEquals("$consumer 接入时读全表", ReferenceForm.FULL_TABLE, ref.form)
-            assertEquals("$consumer 的全表范围必须跟随 Codes", SubzoneRefs.Codes, ref.codes)
-            assertEquals("全表（${SubzoneRefs.Codes.size}）", ref.scope)
-            assertTrue("$consumer 必须写接入时点", ref.evidence.contains("接入时点=$timing"))
-        }
+        assertTrue(
+            "875 总装校验锚须在场",
+            hasEvidenceAnchor(ref.evidence, "if (scene.subzoneCode != null && scene.subzoneCode !in subzoneCodes()) {"),
+        )
     }
 
     /**

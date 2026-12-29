@@ -91,6 +91,9 @@ import com.example.zhengdao.baopu.state.impact.PlayfulResult
 import com.example.zhengdao.baopu.state.injury.InjuryInput
 import com.example.zhengdao.baopu.state.injury.InjuryOutcome
 import com.example.zhengdao.baopu.state.injury.InjurySheet
+import com.example.zhengdao.baopu.state.projection.GroinSceneInput
+import com.example.zhengdao.baopu.state.projection.GroinSource
+import com.example.zhengdao.baopu.state.projection.GroinVerdict
 import com.example.zhengdao.baopu.state.thermo.EvolverState
 import com.example.zhengdao.baopu.state.thermo.ThermoReading
 import com.example.zhengdao.baopu.userprofile.DecisionLoadReadPort
@@ -561,7 +564,13 @@ internal object SimStep {
      * 包皮冠沟/体毛轴只作别处读数，不进本步（R3）。
      */
     private fun stageSurface(beat: SimBeat, box: SimBox, ledger: SimLedger) {
-
+        val assembly = joinNote(
+            joinNote(
+                FaceAssembly.note(beat.faceClaims ?: FaceAssembly.claims()),
+                FabricVisibilitySource.line(beat.fabric),
+            ),
+            GroinSource.line(beat.groin),
+        )
         val tick = beat.surface
         if (tick == null) {
             box.stage(
@@ -1201,4 +1210,10 @@ internal object SimStep {
 
     /** 748 伤情后果唯一渲染行：真调 [InjurySource.line] → [InjurySheet.line]；缺输入 ⇒ 明确 absent。 */
     fun injuryLine(input: InjuryInput?): String = InjurySource.line(input)
+
+    /** 875 裆部隆起只读出口：真调 [GroinSource.verdictOf] → GroinChecks.judge；缺输入 ⇒ null（absent）。 */
+    fun groinVerdict(scene: GroinSceneInput?): GroinVerdict? = GroinSource.verdictOf(scene)
+
+    /** 875 总装渲染行：真调 [GroinSource.line]，按 1514 输出轴分列引用；缺输入 ⇒ ""。 */
+    fun groinLine(scene: GroinSceneInput?): String = GroinSource.line(scene)
 }

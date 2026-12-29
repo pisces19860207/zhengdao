@@ -33,6 +33,7 @@ import com.example.zhengdao.baopu.state.impact.ForceKind
 import com.example.zhengdao.baopu.state.impact.ImpactSite
 import com.example.zhengdao.baopu.state.prepuce.AreaLevel
 import com.example.zhengdao.baopu.state.prepuce.SkinAmount
+import com.example.zhengdao.baopu.state.projection.GroinSceneInput
 import com.example.zhengdao.baopu.state.relation.RelationSheet
 import com.example.zhengdao.baopu.state.surfaceflow.SurfaceFlowClaim
 import com.example.zhengdao.baopu.state.thermo.RealThermoInputs
@@ -123,6 +124,8 @@ internal data class SimBeat(
     val fabric: FabricSceneInput? = null,
     /** 1519 · 748 本拍受击场景输入（775 子区＋727 冲击档）；null＝本拍未给 ⇒ 明确 absent。 */
     val injury: InjurySceneInput? = null,
+    /** 1519 · 875 本拍裆部隆起场景输入（775 冻结子区＋875 证据包）；null＝本拍未给 ⇒ 不写 875 读数。 */
+    val groin: GroinSceneInput? = null,
     val events: List<CausalEvent> = emptyList(),
     val carry: CarryoverBeat? = null,
 )
