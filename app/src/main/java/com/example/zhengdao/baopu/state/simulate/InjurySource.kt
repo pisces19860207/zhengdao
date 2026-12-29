@@ -38,9 +38,14 @@ internal object InjurySource {
         if (scene == null) return null
         val mechanism = mechanismOf(scene.force) ?: return null
         val intensity = InjuryLink.fromImpactTier(scene.impactTier) ?: return null
-        val zone = scene.subzoneCode?.let { InjuryLink.fromSubzoneCode(it) }
-            ?: scene.siteId?.let { InjuryLink.fromImpactSiteId(it) }
-            ?: return null
+        val code = scene.subzoneCode
+        val zone = if (code != null) {
+            // 未知 775 子区码是坏输入：fail-closed 返回 absent，不冒异常进 SimStep、也不静默回落粗桶。
+            if (code !in InjuryLink.subzoneCodes()) return null
+            InjuryLink.fromSubzoneCode(code) ?: return null
+        } else {
+            scene.siteId?.let { InjuryLink.fromImpactSiteId(it) } ?: return null
+        }
         return InjuryInput(
             mechanism = mechanism,
             zone = zone,

@@ -89,6 +89,18 @@ internal class InjurySourceTest {
     }
 
     @Test
+    fun `负例_未知775子区码走生产总装_不崩不回落粗桶且明确absent`() {
+        val bad = scene(subzoneCode = "not-a-subzone", siteId = "perineum.x1")
+        assertNull("未知 775 code 不得回落粗桶", InjurySource.inputFrom(bad))
+        assertEquals("受击后果=absent(部位映射越界)", InjurySource.lineFrom(bad))
+        val beat = SimBeat(penile = SimScenarios.penileTick(), injury = bad)
+        val done = SimEngine.advance(SceneState.start(), listOf(beat)) as SimRun.Done
+        val stage = done.trace.steps.single().stages.first { it.part == penileStage }
+        assertTrue("推演读数须落明确 absent", stage.read.contains(InjurySource.ABSENT_TAG))
+        assertFalse("不得残留 pending:748", stage.read.contains("pending:748"))
+    }
+
+    @Test
     fun `缺省_无受击输入_世界模型与推演都走明确absent`() {
         assertNull(WorldModel.injuryOutcome(null))
         assertEquals(InjurySource.ABSENT_TAG, WorldModel.injuryLine(null))
