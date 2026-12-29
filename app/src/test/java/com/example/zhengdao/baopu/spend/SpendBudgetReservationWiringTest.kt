@@ -304,8 +304,32 @@ class SpendBudgetReservationWiringTest {
         assertTrue("不能有非预算失败：$other", other.isEmpty())
         assertEquals("2 次成功 × 2 请求 = 4 个 HTTP 请求", 4, server.requestCount)
         assertEquals("账本 2 行", 2, store.rows().size)
-        assertEquals("总扣 8 单位", 8, store.usedDaily(fixedNow, zone))
+        assertEquals("总扣 8 单位", 8L, store.usedDaily(fixedNow, zone))
         assertTrue(store.summaryLine(fixedNow, zone, "单位").contains("本周 8/8 单位"))
         assertEquals(0, store.pendingRows().size)
+    }
+
+    // ── 1523：账本损坏 fail-closed，真实生图路径 0 请求且不覆盖原盘 ──────────────
+
+    @Test
+    fun `损坏账本_生图零请求不覆盖原盘不清账`() = TempSandbox.use("zd1523-corrupt-outbound") { dir ->
+        val storage = FaultyStorage()
+        val good = SpendBudgetStore(storage)
+        good.record(SpendAction.IMAGE_GENERATION, 4, "原账不能丢", fixedNow)
+        val saved = storage.raw!!
+        val writesBefore = storage.writes
+        val dirty = """{"dailyLimit":20,"weeklyLimit":80,"gateEnabled":true}"""
+        storage.raw = dirty
+        val broken = SpendBudgetStore(storage)
+        assertTrue("缺必需数组判 CORRUPT", broken.isCorrupt())
+        install(broken)
+        imageEnv(dir)
+        val out = GenerateImageTool.run(dir, "画一只猫", "1:1", 1, null)
+        assertTrue("损坏账本必须拒绝外发：$out", out is ToolOutcome.Failed)
+        assertTrue("回执写明损坏", (out as ToolOutcome.Failed).error.contains("损坏"))
+        assertEquals("模型清单与生图一个请求都不许发", 0, server.requestCount)
+        assertEquals("损坏期间 0 次写盘", writesBefore, storage.writes)
+        assertEquals("原坏盘一字未改", dirty, storage.raw)
+        assertTrue("历史原账未清账", saved.contains("原账不能丢"))
     }
 }

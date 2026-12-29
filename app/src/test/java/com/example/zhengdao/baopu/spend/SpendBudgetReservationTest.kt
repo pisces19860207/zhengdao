@@ -81,10 +81,10 @@ class SpendBudgetReservationTest {
         val blocked = results.filterIsInstance<SpendReserveResult.Blocked>()
         assertEquals("日上限 20 / 每图 $unit ⇒ 只许 5 个预占", 5, reserved.size)
         assertEquals("其余 27 个必须 Blocked", 27, blocked.size)
-        assertEquals("未决预占计入已用 = 20", 20, store.usedDaily(now, zone))
+        assertEquals("未决预占计入已用 = 20", 20L, store.usedDaily(now, zone))
         assertEquals("未决预占 5 条", 5, store.pendingRows().size)
         reserved.forEach { assertEquals(SpendSettleResult.Settled(unit), store.commit(it.reservation.requestId)) }
-        assertEquals("全部提交后账本仍恰好 20 单位", 20, store.usedDaily(now, zone))
+        assertEquals("全部提交后账本仍恰好 20 单位", 20L, store.usedDaily(now, zone))
         assertEquals("账本 5 行", 5, store.rows().size)
     }
 
@@ -99,7 +99,7 @@ class SpendBudgetReservationTest {
         assertTrue(r1 is SpendReserveResult.Reserved)
         val r1b = store.reserve("req-1", SpendAction.VISION_DESCRIBE, 1, "n", now, zone, w)
         assertEquals("重复 reserve 返回同一条预占", r1, r1b)
-        assertEquals(unit, store.usedDaily(now, zone))
+        assertEquals(unit.toLong(), store.usedDaily(now, zone))
 
         assertEquals(SpendSettleResult.Settled(unit), store.commit("req-1"))
         val again = store.commit("req-1")
@@ -131,7 +131,7 @@ class SpendBudgetReservationTest {
         val blocked = store.reserve("fail-1", SpendAction.IMAGE_GENERATION, 1, "n", now, zone, w)
         assertTrue("写盘失败必须 FailClosed，绝不放行外发", blocked is SpendReserveResult.FailClosed)
         assertTrue("内存里不能留未落盘预占", store.pendingRows().isEmpty())
-        assertEquals(0, store.usedDaily(now, zone))
+        assertEquals(0L, store.usedDaily(now, zone))
         storage.failWrites = false
         val ok = store.reserve("ok-1", SpendAction.IMAGE_GENERATION, 1, "n", now, zone, w)
         assertTrue(ok is SpendReserveResult.Reserved)
@@ -244,7 +244,7 @@ class SpendBudgetReservationTest {
             currentZone = zone
             val blocked = SpendBudgetRuntime.guard(SpendAction.VISION_DESCRIBE, 1)
             assertTrue("切到 +08 后今日已用 4 ⇒ 拦下（同一进程不重启）", blocked is SpendVerdict.Blocked)
-            assertEquals(4, (blocked as SpendVerdict.Blocked).card.dailyUsed)
+            assertEquals(4L, (blocked as SpendVerdict.Blocked).card.dailyUsed)
         } finally {
             SpendBudgetRuntime.resetForTest()
         }
@@ -263,7 +263,7 @@ class SpendBudgetReservationTest {
         assertTrue(r1 is SpendReserveResult.Reserved)
         val restarted = SpendBudgetStore(storage)
         assertEquals("重启后未决预占 1 条", 1, restarted.pendingRows().size)
-        assertEquals("重启后仍占额度", unit, restarted.usedDaily(now, zone))
+        assertEquals("重启后仍占额度", unit.toLong(), restarted.usedDaily(now, zone))
         assertEquals("重放 reserve 返回同一预占", r1, restarted.reserve("f1", SpendAction.IMAGE_GENERATION, 1, "send前", now, zone, w))
         assertEquals(SpendSettleResult.Settled(unit), restarted.commit("f1"))
         assertTrue("重放 commit 幂等", restarted.commit("f1") is SpendSettleResult.AlreadySettled)
@@ -293,7 +293,7 @@ class SpendBudgetReservationTest {
         assertEquals(SpendSettleResult.Settled(unit), restarted3.commit("f3"))
         assertTrue("再次重放幂等", restarted3.commit("f3") is SpendSettleResult.AlreadySettled)
         assertEquals("总账恰好 2 行（f1 + f3）", 2, restarted3.rows().size)
-        assertEquals(8, restarted3.usedDaily(now, zone))
+        assertEquals(8L, restarted3.usedDaily(now, zone))
     }
 
     // ── 源码断言：三处调用点走预占事务，无三段裸跑 ────────────────────────────

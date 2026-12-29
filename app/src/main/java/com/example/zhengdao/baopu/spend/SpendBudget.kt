@@ -2,6 +2,9 @@
 //
 // 第七百一十七批 · 外发花费预算（日/周两档，抽象「单位」记账；零 Android、JVM 直测）。
 // 第一千五百批 · 原子预占与 fail-closed：预占（检查＋预留＋先落盘）与提交/释放同锁、按 requestId 幂等。
+// 第一千五百二十三批 · 账本损坏 fail-closed 收口：仅「存储值不存在（null）」算首次安装；
+//   空串/空白/非 JSON/缺必需数组或字段/坏行/越界大数一律 CORRUPT，不重置、不跳行、不清账、不覆盖；
+//   日/周累计、估算与预算比较全部 Long，累加以 Math.addExact 防溢出。
 //
 // 分工（派工单 §三）：630 管「装多少工具进上下文」，本文件管「一次动作花多少」。
 // 口径：
@@ -13,9 +16,13 @@
 package com.example.zhengdao.baopu.spend
 
 import com.example.zhengdao.baopu.science.math.MathPolicy
+import java.math.BigDecimal
+import java.math.BigInteger
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.ZoneId
+import kotlin.math.abs
+import kotlin.math.floor
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -44,6 +51,70 @@ internal object SpendLimits {
     }
 }
 
+/** 账本字段严格校验口径（1523）：不静默补默认、不跳行、不截断大数。 */
+private object SpendLedgerRules {
+    /** 单行 units 与单次估算的上界；远大于合法账单（4/1/2 × 张数），但把 Int 溢出值挡在门外。 */
+    const val MAX_UNITS = 1_000_000
+
+    /** 9999-12-31T23:59:59.999Z 的 epoch ms，拒绝 0/负数/天文数字时间戳。 */
+    const val MAX_TS_MS = 253_402_300_799_999L
+
+    const val MAX_NOTE_LEN = 1024
+    const val MAX_REQUEST_ID_LEN = 256
+
+    /** JSON 整数必须精确（拒绝字符串、布尔、小数、超过 2^53 的浮点），并落在 [min, max]。 */
+    fun exactLong(o: JSONObject, key: String, min: Long, max: Long): Long {
+        if (!o.has(key)) throw IllegalArgumentException("账本缺字段：$key")
+        val value = o.get(key)
+        if (value is Boolean || value !is Number) throw IllegalArgumentException("账本字段 $key 不是数字")
+        val n = when (value) {
+            is Int, is Long, is Short, is Byte -> value.toLong()
+            is BigInteger -> value.longValueExact()
+            is BigDecimal -> value.longValueExact()
+            is Double, is Float -> {
+                val d = value.toDouble()
+                if (!d.isFinite() || d != floor(d) || abs(d) > 9_007_199_254_740_992.0) {
+                    throw IllegalArgumentException("账本字段 $key 不是精确整数")
+                }
+                d.toLong()
+            }
+            else -> throw IllegalArgumentException("账本字段 $key 不是合法数字")
+        }
+        if (n < min || n > max) throw IllegalArgumentException("账本字段 $key 越界：$n")
+        return n
+    }
+
+    fun exactString(o: JSONObject, key: String, maxLen: Int, allowBlank: Boolean = false): String {
+        if (!o.has(key)) throw IllegalArgumentException("账本缺字段：$key")
+        val value = o.get(key)
+        if (value !is String) throw IllegalArgumentException("账本字段 $key 不是字符串")
+        if (!allowBlank && value.isBlank()) throw IllegalArgumentException("账本字段 $key 为空")
+        if (value.length > maxLen) throw IllegalArgumentException("账本字段 $key 过长")
+        return value
+    }
+
+    fun exactAction(o: JSONObject): SpendAction {
+        val key = exactString(o, "action", 64)
+        return SpendAction.entries.firstOrNull { it.key == key }
+            ?: throw IllegalArgumentException("账本 action 非法：$key")
+    }
+
+    fun exactTs(o: JSONObject): Long = exactLong(o, "ts", 1L, MAX_TS_MS)
+
+    fun exactUnits(o: JSONObject): Int = exactLong(o, "units", 1L, MAX_UNITS.toLong()).toInt()
+
+    fun exactNote(o: JSONObject): String =
+        if (o.has("note")) exactString(o, "note", MAX_NOTE_LEN, allowBlank = true) else ""
+
+    fun exactArray(root: JSONObject, key: String): JSONArray {
+        if (!root.has(key)) throw IllegalArgumentException("外发账本缺必需数组：$key")
+        return root.getJSONArray(key)
+    }
+
+    fun exactObject(array: JSONArray, index: Int, where: String): JSONObject =
+        array.get(index) as? JSONObject ?: throw IllegalArgumentException("$where[$index] 不是对象")
+}
+
 /** 预算账本的一行 usage（时间＋动作名＋单位数＋备注；不存提示词/图片等私密内容）。 */
 internal data class SpendUsageRow(
     val ts: Long,
@@ -58,17 +129,13 @@ internal data class SpendUsageRow(
         .put("note", note)
 
     companion object {
-        fun fromJson(o: JSONObject): SpendUsageRow? {
-            val action = SpendAction.entries.firstOrNull { it.key == o.optString("action") } ?: return null
-            val units = o.optInt("units", 0)
-            if (units <= 0) return null
-            return SpendUsageRow(
-                ts = o.optLong("ts", 0L),
-                action = action,
-                units = units,
-                note = o.optString("note"),
-            )
-        }
+        /** 严格解析：缺字段/类型错/越界/未知 action 一律抛异常，绝不静默补默认或返回 null。 */
+        fun fromJson(o: JSONObject): SpendUsageRow = SpendUsageRow(
+            ts = SpendLedgerRules.exactTs(o),
+            action = SpendLedgerRules.exactAction(o),
+            units = SpendLedgerRules.exactUnits(o),
+            note = SpendLedgerRules.exactNote(o),
+        )
     }
 }
 
@@ -91,13 +158,13 @@ internal data class SpendReservation(
         .put("ts", ts)
 
     companion object {
-        fun fromJson(o: JSONObject): SpendReservation? {
-            val id = o.optString("requestId")
-            val action = SpendAction.entries.firstOrNull { it.key == o.optString("action") } ?: return null
-            val units = o.optInt("units", 0)
-            if (id.isBlank() || units <= 0) return null
-            return SpendReservation(id, action, units, o.optString("note"), o.optLong("ts", 0L))
-        }
+        fun fromJson(o: JSONObject): SpendReservation = SpendReservation(
+            requestId = SpendLedgerRules.exactString(o, "requestId", SpendLedgerRules.MAX_REQUEST_ID_LEN),
+            action = SpendLedgerRules.exactAction(o),
+            units = SpendLedgerRules.exactUnits(o),
+            note = SpendLedgerRules.exactNote(o),
+            ts = SpendLedgerRules.exactTs(o),
+        )
     }
 }
 
@@ -120,12 +187,18 @@ internal data class SpendSettlement(
         const val COMMITTED = "committed"
         const val RELEASED = "released"
 
-        fun fromJson(o: JSONObject): SpendSettlement? {
-            val id = o.optString("requestId")
-            val action = SpendAction.entries.firstOrNull { it.key == o.optString("action") } ?: return null
-            val outcome = o.optString("outcome")
-            if (id.isBlank() || (outcome != COMMITTED && outcome != RELEASED)) return null
-            return SpendSettlement(id, action, o.optInt("units", 0), o.optLong("ts", 0L), outcome)
+        fun fromJson(o: JSONObject): SpendSettlement {
+            val outcome = SpendLedgerRules.exactString(o, "outcome", 32)
+            if (outcome != COMMITTED && outcome != RELEASED) {
+                throw IllegalArgumentException("账本 outcome 非法：$outcome")
+            }
+            return SpendSettlement(
+                requestId = SpendLedgerRules.exactString(o, "requestId", SpendLedgerRules.MAX_REQUEST_ID_LEN),
+                action = SpendLedgerRules.exactAction(o),
+                units = SpendLedgerRules.exactUnits(o),
+                ts = SpendLedgerRules.exactTs(o),
+                outcome = outcome,
+            )
         }
     }
 }
@@ -154,7 +227,7 @@ internal object SpendWindows {
 internal sealed interface SpendReserveResult {
     data class Reserved(val reservation: SpendReservation) : SpendReserveResult
     data class AlreadySettled(val settlement: SpendSettlement) : SpendReserveResult
-    data class Blocked(val card: SpendExhaustedCard, val estimate: Int) : SpendReserveResult
+    data class Blocked(val card: SpendExhaustedCard, val estimate: Long) : SpendReserveResult
     data class FailClosed(val reason: String) : SpendReserveResult
 }
 
@@ -171,6 +244,7 @@ internal sealed interface SpendSettleResult {
  *
  * 单测与 UI 都拿同一实例：拨盘改了上限，下一次判据立刻按新上限判，不用重启。
  * 1500：预占/提交/释放都在同一把 @Synchronized 锁内，先落盘再返回；写盘失败整体回滚。
+ * 1523：[storage.read()] 返回 null 才是首次安装；空串/空白/坏结构一律 CORRUPT 且不覆盖原盘。
  */
 internal class SpendBudgetStore(
     private val storage: SpendBudgetStorage,
@@ -188,7 +262,7 @@ internal class SpendBudgetStore(
         load()
     }
 
-    /** 读盘；读坏/缺字段一律回到默认值且「闸开着」（fail closed，不自动关），并标记损坏拒绝覆盖。 */
+    /** 读盘；只有 null（键/文件不存在）算首次安装，其余任何读到的内容必须严格解析通过。 */
     @Synchronized
     fun load() {
         dailyLimit = SpendLimits.DEFAULT_DAILY
@@ -198,32 +272,66 @@ internal class SpendBudgetStore(
         pending.clear()
         settled.clear()
         corruptRaw = null
-        val raw = storage.read()
-        if (raw.isNullOrBlank()) return
-        runCatching { parse(raw) }.onFailure {
+        val raw = storage.read() ?: return
+        try {
+            val parsed = parse(raw)
+            dailyLimit = parsed.dailyLimit
+            weeklyLimit = parsed.weeklyLimit
+            gateEnabled = parsed.gateEnabled
+            ledger.addAll(parsed.ledger)
+            pending.putAll(parsed.pending)
+            settled.putAll(parsed.settled)
+            trimSettledLocked()
+        } catch (t: Throwable) {
             corruptRaw = raw
-            log("外发花费账本读坏，按默认值（闸开着，拒绝外发与覆盖）：${it.javaClass.simpleName}")
+            log("外发花费账本损坏，已拒绝外发与覆盖：${t.javaClass.simpleName}")
         }
     }
 
-    private fun parse(raw: String) {
+    private data class ParsedLedger(
+        val dailyLimit: Int,
+        val weeklyLimit: Int,
+        val gateEnabled: Boolean,
+        val ledger: List<SpendUsageRow>,
+        val pending: Map<String, SpendReservation>,
+        val settled: Map<String, SpendSettlement>,
+    )
+
+    /** 严格解析：先全量解析到局部对象，全部通过才提交到内存；任一坏处即抛异常触发 CORRUPT。 */
+    private fun parse(raw: String): ParsedLedger {
         val root = JSONObject(raw)
-        dailyLimit = SpendLimits.clampDaily(root.optInt("dailyLimit", dailyLimit))
-        weeklyLimit = SpendLimits.clampWeekly(root.optInt("weeklyLimit", weeklyLimit))
-        gateEnabled = if (root.has("gateEnabled")) root.optBoolean("gateEnabled", true) else true
-        val rows = root.optJSONArray("ledger") ?: JSONArray()
+        val daily = SpendLedgerRules.exactLong(root, "dailyLimit", 1L, Int.MAX_VALUE.toLong()).toInt()
+        val weekly = SpendLedgerRules.exactLong(root, "weeklyLimit", 1L, Int.MAX_VALUE.toLong()).toInt()
+        require(daily == SpendLimits.clampDaily(daily)) { "账本 dailyLimit 不在合法 4 步进档位：$daily" }
+        require(weekly == SpendLimits.clampWeekly(weekly)) { "账本 weeklyLimit 不在合法 4 步进档位：$weekly" }
+        val gate = if (root.has("gateEnabled")) {
+            root.get("gateEnabled") as? Boolean ?: throw IllegalArgumentException("账本 gateEnabled 不是布尔")
+        } else true
+
+        val rows = SpendLedgerRules.exactArray(root, "ledger")
+        val parsedLedger = ArrayList<SpendUsageRow>(rows.length())
         for (i in 0 until rows.length()) {
-            rows.optJSONObject(i)?.let { SpendUsageRow.fromJson(it) }?.let { ledger.add(it) }
+            parsedLedger.add(SpendUsageRow.fromJson(SpendLedgerRules.exactObject(rows, i, "ledger")))
         }
-        val pendingRows = root.optJSONArray("reservations") ?: JSONArray()
+        val pendingRows = SpendLedgerRules.exactArray(root, "reservations")
+        val parsedPending = LinkedHashMap<String, SpendReservation>()
         for (i in 0 until pendingRows.length()) {
-            pendingRows.optJSONObject(i)?.let { SpendReservation.fromJson(it) }?.let { pending[it.requestId] = it }
+            val r = SpendReservation.fromJson(SpendLedgerRules.exactObject(pendingRows, i, "reservations"))
+            require(!parsedPending.containsKey(r.requestId)) { "账本 reservations 重复 requestId：${r.requestId}" }
+            parsedPending[r.requestId] = r
         }
-        val settledRows = root.optJSONArray("settled") ?: JSONArray()
+        val settledRows = SpendLedgerRules.exactArray(root, "settled")
+        val parsedSettled = LinkedHashMap<String, SpendSettlement>()
         for (i in 0 until settledRows.length()) {
-            settledRows.optJSONObject(i)?.let { SpendSettlement.fromJson(it) }?.let { settled[it.requestId] = it }
+            val s = SpendSettlement.fromJson(SpendLedgerRules.exactObject(settledRows, i, "settled"))
+            require(!parsedSettled.containsKey(s.requestId)) { "账本 settled 重复 requestId：${s.requestId}" }
+            parsedSettled[s.requestId] = s
         }
-        trimSettledLocked()
+        // 一致性：同一 requestId 不能既未决又已结算（否则重放语义自相矛盾）。
+        for (id in parsedPending.keys) {
+            require(!parsedSettled.containsKey(id)) { "账本 requestId 同时未决与已结算：$id" }
+        }
+        return ParsedLedger(daily, weekly, gate, parsedLedger, parsedPending, parsedSettled)
     }
 
     /** 幂等缓存有界，防止长期运行 JSON 无限增长。 */
@@ -326,6 +434,8 @@ internal class SpendBudgetStore(
     /** 外发真发生时记一行 usage；失败/被拦的外发不记（0 外发＝0 花费）。 */
     @Synchronized fun record(action: SpendAction, units: Int, note: String, nowMs: Long) {
         if (units <= 0) return
+        require(units <= SpendLedgerRules.MAX_UNITS) { "单笔记账单位数越界：$units" }
+        require(nowMs in 1L..SpendLedgerRules.MAX_TS_MS) { "单笔记账时间戳越界：$nowMs" }
         applyAndPersist { ledger.add(SpendUsageRow(nowMs, action, units, note)) }
     }
 
@@ -335,17 +445,23 @@ internal class SpendBudgetStore(
 
     @Synchronized fun settledRows(): List<SpendSettlement> = settled.values.toList()
 
-    @Synchronized fun usedDaily(nowMs: Long, zone: ZoneId): Int {
-        val start = SpendWindows.dayStartMs(nowMs, zone)
-        return ledger.filter { SpendWindows.inRange(it.ts, start, nowMs) }.sumOf { it.units } +
-            pending.values.filter { SpendWindows.inRange(it.ts, start, nowMs) }.sumOf { it.units }
+    /** Long 累加，Math.addExact 防溢出（1523：绝不让 Int 溢出变负数放行）。 */
+    private fun sumUsageInRange(startMs: Long, nowMs: Long): Long {
+        var sum = 0L
+        for (row in ledger) {
+            if (SpendWindows.inRange(row.ts, startMs, nowMs)) sum = Math.addExact(sum, row.units.toLong())
+        }
+        for (r in pending.values) {
+            if (SpendWindows.inRange(r.ts, startMs, nowMs)) sum = Math.addExact(sum, r.units.toLong())
+        }
+        return sum
     }
 
-    @Synchronized fun usedWeekly(nowMs: Long, zone: ZoneId): Int {
-        val start = SpendWindows.weekStartMs(nowMs, zone)
-        return ledger.filter { SpendWindows.inRange(it.ts, start, nowMs) }.sumOf { it.units } +
-            pending.values.filter { SpendWindows.inRange(it.ts, start, nowMs) }.sumOf { it.units }
-    }
+    @Synchronized fun usedDaily(nowMs: Long, zone: ZoneId): Long =
+        sumUsageInRange(SpendWindows.dayStartMs(nowMs, zone), nowMs)
+
+    @Synchronized fun usedWeekly(nowMs: Long, zone: ZoneId): Long =
+        sumUsageInRange(SpendWindows.weekStartMs(nowMs, zone), nowMs)
 
     /** 在锁内一次算完日/周/上限，避免多次读之间状态漂移。 */
     @Synchronized fun evaluate(
@@ -356,23 +472,39 @@ internal class SpendBudgetStore(
         weights: SpendWeights,
     ): SpendVerdict {
         if (corruptRaw != null) return SpendVerdict.FailClosed(corruptReason()!!)
-        val estimate = weights.weightOf(action) * units
+        if (units <= 0) return SpendVerdict.FailClosed("外发预算估算单位数非正：$units")
+        val estimate = try {
+            Math.multiplyExact(weights.weightOf(action).toLong(), units.toLong())
+        } catch (t: ArithmeticException) {
+            return SpendVerdict.FailClosed("外发预算估算溢出")
+        }
+        if (estimate > SpendLedgerRules.MAX_UNITS) {
+            return SpendVerdict.FailClosed("外发预算估算越界：$estimate")
+        }
         if (!gateEnabled) return SpendVerdict.Allow(estimate)
-        val dayUsed = usedDaily(nowMs, zone)
-        val weekUsed = usedWeekly(nowMs, zone)
-        val dayLimit = dailyLimit
-        val weekLimit = weeklyLimit
-        val overDay = dayUsed + estimate > dayLimit
-        val overWeek = weekUsed + estimate > weekLimit
+        val dayUsed: Long
+        val weekUsed: Long
+        val overDay: Boolean
+        val overWeek: Boolean
+        try {
+            dayUsed = usedDaily(nowMs, zone)
+            weekUsed = usedWeekly(nowMs, zone)
+            val dayLimit = dailyLimit.toLong()
+            val weekLimit = weeklyLimit.toLong()
+            overDay = Math.addExact(dayUsed, estimate) > dayLimit
+            overWeek = Math.addExact(weekUsed, estimate) > weekLimit
+        } catch (t: ArithmeticException) {
+            return SpendVerdict.FailClosed("外发预算累计溢出")
+        }
         if (!overDay && !overWeek) return SpendVerdict.Allow(estimate)
         return SpendVerdict.Blocked(
             SpendExhaustedCard(
                 action = action,
                 tier = if (overWeek) SpendLimitTier.WEEK else SpendLimitTier.DAY,
                 dailyUsed = dayUsed,
-                dailyLimit = dayLimit,
+                dailyLimit = dailyLimit,
                 weeklyUsed = weekUsed,
-                weeklyLimit = weekLimit,
+                weeklyLimit = weeklyLimit,
                 roundEstimate = estimate,
                 unitLabel = weights.unitLabel,
                 source = weights.source,
@@ -397,6 +529,8 @@ internal class SpendBudgetStore(
         weights: SpendWeights,
     ): SpendReserveResult {
         require(requestId.isNotBlank()) { "预占 requestId 不能为空" }
+        require(requestId.length <= SpendLedgerRules.MAX_REQUEST_ID_LEN) { "预占 requestId 过长" }
+        require(note.length <= SpendLedgerRules.MAX_NOTE_LEN) { "预占备注过长" }
         require(units > 0) { "预占单位数必须为正" }
         if (corruptRaw != null) return SpendReserveResult.FailClosed(corruptReason()!!)
         settled[requestId]?.let { return SpendReserveResult.AlreadySettled(it) }
@@ -407,7 +541,7 @@ internal class SpendBudgetStore(
             is SpendVerdict.FailClosed -> return SpendReserveResult.FailClosed(verdict.reason)
             is SpendVerdict.Allow -> Unit
         }
-        val reservation = SpendReservation(requestId, action, verdict.estimate, note, nowMs)
+        val reservation = SpendReservation(requestId, action, verdict.estimate.toInt(), note, nowMs)
         return try {
             applyAndPersist { pending[requestId] = reservation }
             SpendReserveResult.Reserved(reservation)
@@ -420,10 +554,14 @@ internal class SpendBudgetStore(
     /** 提交已预留额度（units 为空则提交全部；部分提交用于多张生图逐张结算）；幂等。 */
     @Synchronized
     fun commit(requestId: String, units: Int? = null, note: String? = null): SpendSettleResult {
+        if (corruptRaw != null) return SpendSettleResult.Failed(corruptReason()!!)
         settled[requestId]?.let { return SpendSettleResult.AlreadySettled(it) }
         val r = pending[requestId] ?: return SpendSettleResult.Unknown(requestId)
         val take = units ?: r.units
         if (take <= 0 || take > r.units) return SpendSettleResult.Failed("提交单位数越界")
+        if (note != null && note.length > SpendLedgerRules.MAX_NOTE_LEN) {
+            return SpendSettleResult.Failed("提交备注过长")
+        }
         return try {
             applyAndPersist {
                 ledger.add(SpendUsageRow(r.ts, r.action, take, note ?: r.note))
@@ -445,6 +583,7 @@ internal class SpendBudgetStore(
     /** 释放未决预占（发送失败/取消）；幂等。 */
     @Synchronized
     fun release(requestId: String, units: Int? = null): SpendSettleResult {
+        if (corruptRaw != null) return SpendSettleResult.Failed(corruptReason()!!)
         settled[requestId]?.let { return SpendSettleResult.AlreadySettled(it) }
         val r = pending[requestId] ?: return SpendSettleResult.Unknown(requestId)
         val give = units ?: r.units
@@ -475,6 +614,9 @@ internal class SpendBudgetStore(
 
     companion object {
         private const val MAX_SETTLED = 512
+
+        /** 单行 units / 单次估算上界（供 [SpendBudgetRuntime] 记账前校验，避免写盘后被判损坏）。 */
+        const val MAX_UNITS_PER_ROW: Int = SpendLedgerRules.MAX_UNITS
     }
 }
 
@@ -485,11 +627,11 @@ internal enum class SpendLimitTier(val label: String) { DAY("今日上限"), WEE
 internal data class SpendExhaustedCard(
     val action: SpendAction,
     val tier: SpendLimitTier,
-    val dailyUsed: Int,
+    val dailyUsed: Long,
     val dailyLimit: Int,
-    val weeklyUsed: Int,
+    val weeklyUsed: Long,
     val weeklyLimit: Int,
-    val roundEstimate: Int,
+    val roundEstimate: Long,
     val unitLabel: String,
     val source: String,
     val asOf: String,
@@ -514,14 +656,14 @@ internal data class SpendExhaustedCard(
 
 /** 预算闸的判定（同一入参两次结果相同；损坏账本一律 [FailClosed]）。 */
 internal sealed interface SpendVerdict {
-    val estimate: Int
+    val estimate: Long
 
-    data class Allow(override val estimate: Int, val reservation: SpendReservation? = null) : SpendVerdict
+    data class Allow(override val estimate: Long, val reservation: SpendReservation? = null) : SpendVerdict
 
-    data class Blocked(val card: SpendExhaustedCard, override val estimate: Int) : SpendVerdict
+    data class Blocked(val card: SpendExhaustedCard, override val estimate: Long) : SpendVerdict
 
     /** 权重/账本不可用或落盘失败 ⇒ 拒绝外发，绝不当 Allow(0) 放行。 */
-    data class FailClosed(val reason: String, override val estimate: Int = 0) : SpendVerdict
+    data class FailClosed(val reason: String, override val estimate: Long = 0) : SpendVerdict
 }
 
 /** 预算闸（建议性关卡：不接管 RiskMatrix / GuardPipeline 的判定，只在工具内每次外发前查一次）。 */

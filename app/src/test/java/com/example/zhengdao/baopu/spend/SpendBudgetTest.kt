@@ -106,8 +106,8 @@ class SpendBudgetTest {
         store.record(SpendAction.VISION_DESCRIBE, 1, "周一", at(2026, 12, 21))
         store.record(SpendAction.VISION_DESCRIBE, 2, "昨天", at(2026, 12, 23))
         store.record(SpendAction.VISION_DESCRIBE, 4, "今天", at(2026, 12, 24, 9))
-        assertEquals("今日窗只算今天：4", 4, store.usedDaily(now, zone))
-        assertEquals("周窗从周一 00:00 起：1+2+4=7（不含上周日）", 7, store.usedWeekly(now, zone))
+        assertEquals("今日窗只算今天：4", 4L, store.usedDaily(now, zone))
+        assertEquals("周窗从周一 00:00 起：1+2+4=7（不含上周日）", 7L, store.usedWeekly(now, zone))
     }
 
     @Test
@@ -155,7 +155,7 @@ class SpendBudgetTest {
         val store = SpendBudgetStore(MemoryStorage())
         val verdict = SpendGate.check(store, w, SpendAction.IMAGE_GENERATION, 1, now, zone)
         assertTrue("预算内必须 Allow", verdict is SpendVerdict.Allow)
-        assertEquals(w.weightOf(SpendAction.IMAGE_GENERATION), verdict.estimate)
+        assertEquals(w.weightOf(SpendAction.IMAGE_GENERATION).toLong(), verdict.estimate)
     }
 
     @Test

@@ -121,7 +121,7 @@ internal object SpendBudgetRuntime {
         val rid = requestId ?: nextRequestId(action, nowMs)
         val result = store.reserve(rid, action, count, "", nowMs, cur.zoneProvider(), cur.weights)
         return when (result) {
-            is SpendReserveResult.Reserved -> SpendVerdict.Allow(result.reservation.units, result.reservation)
+            is SpendReserveResult.Reserved -> SpendVerdict.Allow(result.reservation.units.toLong(), result.reservation)
             is SpendReserveResult.AlreadySettled -> SpendVerdict.FailClosed(
                 "重复 requestId 已结算，禁止重复外发：${result.settlement.requestId}",
             )
@@ -161,7 +161,9 @@ internal object SpendBudgetRuntime {
         }
         if (cur.weights == null) return null
         val n = if (count < 1) 1 else count
-        store.record(action, cur.weights.weightOf(action) * n, note, cur.now())
+        val units = Math.multiplyExact(cur.weights.weightOf(action).toLong(), n.toLong())
+        require(units <= SpendBudgetStore.MAX_UNITS_PER_ROW) { "外发预算估算越界：$units" }
+        store.record(action, units.toInt(), note, cur.now())
         return null
     }
 

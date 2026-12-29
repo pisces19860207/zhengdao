@@ -70,6 +70,6 @@ internal object SpendBudgetDial {
     }
 
     /** 拨盘下方的用量读数（与状态摘要同源：都读 [com.example.zhengdao.baopu.spend.SpendBudgetStore]）。 */
-    fun usageText(dayUsed: Int, dayLimit: Int, weekUsed: Int, weekLimit: Int, unitLabel: String): String =
+    fun usageText(dayUsed: Long, dayLimit: Int, weekUsed: Long, weekLimit: Int, unitLabel: String): String =
         "本周已用 $weekUsed/$weekLimit $unitLabel · 今日 $dayUsed/$dayLimit $unitLabel"
 }
