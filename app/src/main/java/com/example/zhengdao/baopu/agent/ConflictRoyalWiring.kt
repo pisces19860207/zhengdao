@@ -16,6 +16,7 @@ import com.example.zhengdao.baopu.DecisionLedger
 import com.example.zhengdao.baopu.DecisionRecord
 import com.example.zhengdao.baopu.inspect.OpinionConflict
 import com.example.zhengdao.core.RunLog
+import java.io.File
 
 /**
  * 第一千五百零四批：御批账→208 对账一次运行的结果（只计数，不改任何账行）。
@@ -38,6 +39,9 @@ internal data class Royal208ReconcileResult(
     val reason: String = "",
 )
 
+/** 1504：单条御批对账后的落点（循环里只做计数／遇失败即停）。 */
+private enum class ReconcileOutcome { APPENDED, DUPLICATE, LEGACY, FAILED }
+
 internal object ConflictRoyalWiring {
 
     /** 537 正常路径写进 208 的旧 evidence 前缀（`conflict:<conflict.id>`）；历史行一个字节不改。 */
@@ -55,6 +59,12 @@ internal object ConflictRoyalWiring {
      */
     internal fun reconcileEventKeyOf(decision: RoyalDecision): String =
         "$LEGACY_EVIDENCE_PREFIX${decision.opinionId}:${decision.verdict.wire}:${decision.atMs}"
+
+    /** 回放里只留应有 208 的冲突御批，并按时刻升序补写。 */
+    private fun conflictDecisions(): List<RoyalDecision> =
+        RoyalDecisionLedger.replay()
+            .filter { it.opinionId.startsWith(CONFLICT_ID_PREFIX) && it.atMs > 0L }
+            .sortedBy { it.atMs }
 
     /**
      * 裁一次冲突：御批账一行（压制重复上卡）＋ 208 一行（决策中心可查）。
@@ -115,9 +125,7 @@ internal object ConflictRoyalWiring {
     fun reconcile(): Royal208ReconcileResult {
         val root = DecisionLedger.installedRoot()
             ?: return Royal208ReconcileResult(aborted = true, reason = "账本根未装配")
-        val decisions = RoyalDecisionLedger.replay()
-            .filter { it.opinionId.startsWith(CONFLICT_ID_PREFIX) && it.atMs > 0L }
-            .sortedBy { it.atMs }
+        val decisions = conflictDecisions()
         if (decisions.isEmpty()) return Royal208ReconcileResult()
         // 208 读盘失败／坏行：整次不写（也不往读不出来的账后硬追加），保留可重试状态。
         val existing = DecisionLedger.readAllStrict(root)
@@ -131,19 +139,11 @@ internal object ConflictRoyalWiring {
         var duplicate = 0
         var failed = 0
         for (d in decisions) {
-            if (hasLegacyRow(existing, d)) {
-                legacyHit++
-                continue
-            }
-            val key = reconcileEventKeyOf(d)
-            if (existing.any { it.evidence == key }) {
-                duplicate++
-                continue
-            }
-            when (DecisionLedger.recordOnce(root, key, backfillDraft(d))) {
-                DecisionAppend.APPENDED -> appended++
-                DecisionAppend.DUPLICATE -> duplicate++
-                DecisionAppend.FAILED -> {
+            when (reconcileOne(root, existing, d)) {
+                ReconcileOutcome.APPENDED -> appended++
+                ReconcileOutcome.LEGACY -> legacyHit++
+                ReconcileOutcome.DUPLICATE -> duplicate++
+                ReconcileOutcome.FAILED -> {
                     failed++
                     break
                 }
@@ -157,6 +157,22 @@ internal object ConflictRoyalWiring {
             )
         }
         return result
+    }
+
+    /** 单条御批对账：旧行认领 → 新键命中 → 走 [DecisionLedger.recordOnce] 补写。 */
+    private fun reconcileOne(
+        root: File,
+        existing: List<DecisionRecord>,
+        decision: RoyalDecision,
+    ): ReconcileOutcome {
+        if (hasLegacyRow(existing, decision)) return ReconcileOutcome.LEGACY
+        val key = reconcileEventKeyOf(decision)
+        if (existing.any { it.evidence == key }) return ReconcileOutcome.DUPLICATE
+        return when (DecisionLedger.recordOnce(root, key, backfillDraft(decision))) {
+            DecisionAppend.APPENDED -> ReconcileOutcome.APPENDED
+            DecisionAppend.DUPLICATE -> ReconcileOutcome.DUPLICATE
+            DecisionAppend.FAILED -> ReconcileOutcome.FAILED
+        }
     }
 
     /** 旧格式 208 行（537 正常路径）是否已覆盖这条御批：三要素全同才算同一条，避免吞掉后一次裁定。 */
