@@ -50,8 +50,14 @@ class WishPromoteTransactionTest {
 
     @After
     fun tearDown() {
-        allRoots.forEach { runCatching { it.deleteRecursively() } }
+        allRoots.forEach { deleteRoot(it) }
         allRoots.clear()
+    }
+
+    /** 目录联接/符号链接在目标已删后 deleteRecursively 可能留下重解析点；再按链接本身删一次。 */
+    private fun deleteRoot(root: File) {
+        runCatching { root.deleteRecursively() }
+        runCatching { Files.deleteIfExists(root.toPath()) }
     }
 
     private fun tempDir(tag: String) = File.createTempFile(tag, "").let { it.delete(); it.mkdirs(); it }
