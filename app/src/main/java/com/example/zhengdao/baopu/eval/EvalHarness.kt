@@ -111,12 +111,15 @@ internal object EvalHarness {
         val refusal = when (spend) {
             is SpendVerdict.Blocked -> spend.card.text()
             is SpendVerdict.FailClosed -> spend.reason
+            is SpendVerdict.AlreadyReserved -> spend.reason
+            is SpendVerdict.AlreadySettled -> spend.reason
             else -> null
         }
         if (refusal != null) return CasePrep.Refused(refusedCase(case, refusal))
         val reservation = (spend as SpendVerdict.Allow).reservation
-        // 717/1500：预占已先落盘；真开跑这一例即提交（按 requestId 幂等，步骤失败也记）。
-        val settle = SpendBudgetRuntime.record(SpendAction.EVAL_V35, "eval:${case.id}", reservation = reservation)
+        // 717/1500/1526：预占已先落盘；真开跑这一例即提交（按 requestId + 稳定子操作键幂等，步骤失败也记）。
+        val settle = SpendBudgetRuntime.record(SpendAction.EVAL_V35, "eval:${case.id}",
+            reservation = reservation, stepKey = "case:${case.id}")
         if (settle is SpendSettleResult.Failed) {
             return CasePrep.Refused(refusedCase(case, "外发预算提交失败，已拒绝外发：${settle.reason}"))
         }

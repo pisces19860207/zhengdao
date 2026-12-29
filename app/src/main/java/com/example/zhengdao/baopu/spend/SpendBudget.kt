@@ -61,6 +61,7 @@ private object SpendLedgerRules {
 
     const val MAX_NOTE_LEN = 1024
     const val MAX_REQUEST_ID_LEN = 256
+    const val MAX_COMMIT_KEY_LEN = 1024
 
     /** JSON 整数必须精确（拒绝字符串、布尔、小数、超过 2^53 的浮点），并落在 [min, max]。 */
     fun exactLong(o: JSONObject, key: String, min: Long, max: Long): Long {
@@ -203,6 +204,41 @@ internal data class SpendSettlement(
     }
 }
 
+/**
+ * 已消费的子操作键（requestId + 稳定 stepKey；1526）。
+ * 同一 requestId 下的每张图/每次描述/每例评测各有自己的键，重复提交不会重复扣剩余预占。
+ */
+internal data class SpendCommitStep(
+    val key: String,
+    val requestId: String,
+    val units: Int,
+    val ts: Long,
+) {
+    fun toJson(): JSONObject = JSONObject()
+        .put("key", key)
+        .put("requestId", requestId)
+        .put("units", units)
+        .put("ts", ts)
+
+    companion object {
+        fun of(requestId: String, stepKey: String, units: Int, ts: Long): SpendCommitStep =
+            SpendCommitStep("$requestId:$stepKey", requestId, units, ts)
+
+        fun fromJson(o: JSONObject): SpendCommitStep {
+            val key = SpendLedgerRules.exactString(o, "key", SpendLedgerRules.MAX_COMMIT_KEY_LEN)
+            val requestId = SpendLedgerRules.exactString(
+                o, "requestId", SpendLedgerRules.MAX_REQUEST_ID_LEN,
+            )
+            val units = SpendLedgerRules.exactUnits(o)
+            val ts = SpendLedgerRules.exactTs(o)
+            require(key.length > requestId.length + 1 && key.startsWith("$requestId:")) {
+                "账本 committedSteps key 与 requestId 不符"
+            }
+            return SpendCommitStep(key, requestId, units, ts)
+        }
+    }
+}
+
 /** 预算账本的落盘口（生产走 SharedPreferences 同步写，单测走内存夹具；整份 JSON 读/写）。 */
 internal interface SpendBudgetStorage {
     fun read(): String?
@@ -226,15 +262,19 @@ internal object SpendWindows {
 /** [SpendBudgetStore.reserve] 的结果；所有分支都不允许「检查过但没落盘就放行」。 */
 internal sealed interface SpendReserveResult {
     data class Reserved(val reservation: SpendReservation) : SpendReserveResult
+    /** 同一 requestId 已预占但未结算：严格入口返回它，禁止第二次外部请求。 */
+    data class AlreadyReserved(val reservation: SpendReservation) : SpendReserveResult
     data class AlreadySettled(val settlement: SpendSettlement) : SpendReserveResult
     data class Blocked(val card: SpendExhaustedCard, val estimate: Long) : SpendReserveResult
     data class FailClosed(val reason: String) : SpendReserveResult
 }
 
-/** [SpendBudgetStore.commit] / [release] 的结果（幂等）。 */
+/** [SpendBudgetStore.commit] / [commitStep] / [release] 的结果（幂等）。 */
 internal sealed interface SpendSettleResult {
     data class Settled(val units: Int) : SpendSettleResult
     data class AlreadySettled(val settlement: SpendSettlement) : SpendSettleResult
+    /** 同一 requestId + stepKey 已消费：重试不重复扣剩余预占。 */
+    data class AlreadyCommittedStep(val key: String, val units: Int) : SpendSettleResult
     data class Unknown(val requestId: String) : SpendSettleResult
     data class Failed(val reason: String) : SpendSettleResult
 }
@@ -256,6 +296,7 @@ internal class SpendBudgetStore(
     private val ledger = ArrayList<SpendUsageRow>()
     private val pending = LinkedHashMap<String, SpendReservation>()
     private val settled = LinkedHashMap<String, SpendSettlement>()
+    private val consumedSteps = LinkedHashMap<String, SpendCommitStep>()
     private var corruptRaw: String? = null
 
     init {
@@ -271,6 +312,7 @@ internal class SpendBudgetStore(
         ledger.clear()
         pending.clear()
         settled.clear()
+        consumedSteps.clear()
         corruptRaw = null
         val raw = storage.read() ?: return
         try {
@@ -281,7 +323,9 @@ internal class SpendBudgetStore(
             ledger.addAll(parsed.ledger)
             pending.putAll(parsed.pending)
             settled.putAll(parsed.settled)
+            consumedSteps.putAll(parsed.consumedSteps)
             trimSettledLocked()
+            trimCommittedLocked()
         } catch (t: Throwable) {
             corruptRaw = raw
             log("外发花费账本损坏，已拒绝外发与覆盖：${t.javaClass.simpleName}")
@@ -295,6 +339,7 @@ internal class SpendBudgetStore(
         val ledger: List<SpendUsageRow>,
         val pending: Map<String, SpendReservation>,
         val settled: Map<String, SpendSettlement>,
+        val consumedSteps: Map<String, SpendCommitStep>,
     )
 
     /** 严格解析：先全量解析到局部对象，全部通过才提交到内存；任一坏处即抛异常触发 CORRUPT。 */
@@ -331,7 +376,21 @@ internal class SpendBudgetStore(
         for (id in parsedPending.keys) {
             require(!parsedSettled.containsKey(id)) { "账本 requestId 同时未决与已结算：$id" }
         }
-        return ParsedLedger(daily, weekly, gate, parsedLedger, parsedPending, parsedSettled)
+        val parsedSteps = parseCommittedSteps(root)
+        return ParsedLedger(daily, weekly, gate, parsedLedger, parsedPending, parsedSettled, parsedSteps)
+    }
+
+    /** committedSteps 为 1526 新增：旧账本无此键合法；有则必须全量严格通过，坏行直接 CORRUPT。 */
+    private fun parseCommittedSteps(root: JSONObject): Map<String, SpendCommitStep> {
+        if (!root.has("committedSteps")) return emptyMap()
+        val rows = SpendLedgerRules.exactArray(root, "committedSteps")
+        val parsed = LinkedHashMap<String, SpendCommitStep>()
+        for (i in 0 until rows.length()) {
+            val step = SpendCommitStep.fromJson(SpendLedgerRules.exactObject(rows, i, "committedSteps"))
+            require(!parsed.containsKey(step.key)) { "账本 committedSteps 重复 key：${step.key}" }
+            parsed[step.key] = step
+        }
+        return parsed
     }
 
     /** 幂等缓存有界，防止长期运行 JSON 无限增长。 */
@@ -339,6 +398,15 @@ internal class SpendBudgetStore(
         while (settled.size > MAX_SETTLED) {
             val oldest = settled.keys.first()
             settled.remove(oldest)
+        }
+    }
+
+    /** 已消费子操作键同样有界；仍活着（未决或已结算）的请求键优先保留。 */
+    private fun trimCommittedLocked() {
+        while (consumedSteps.size > MAX_COMMITTED_STEPS) {
+            val removable = consumedSteps.values.firstOrNull { it.requestId !in pending && it.requestId !in settled }
+                ?: return
+            consumedSteps.remove(removable.key)
         }
     }
 
@@ -352,6 +420,8 @@ internal class SpendBudgetStore(
         pending.values.forEach { res.put(it.toJson()) }
         val done = JSONArray()
         settled.values.forEach { done.put(it.toJson()) }
+        val steps = JSONArray()
+        consumedSteps.values.forEach { steps.put(it.toJson()) }
         val root = JSONObject()
             .put("dailyLimit", dailyLimit)
             .put("weeklyLimit", weeklyLimit)
@@ -359,6 +429,7 @@ internal class SpendBudgetStore(
             .put("ledger", rows)
             .put("reservations", res)
             .put("settled", done)
+            .put("committedSteps", steps)
         // 同步写：失败抛出，绝不在内存里先改后吞。
         storage.write(root.toString())
     }
@@ -370,11 +441,12 @@ internal class SpendBudgetStore(
         val ledger: List<SpendUsageRow>,
         val pending: Map<String, SpendReservation>,
         val settled: Map<String, SpendSettlement>,
+        val consumedSteps: Map<String, SpendCommitStep>,
     )
 
     private fun snapshot(): Snapshot = Snapshot(
         dailyLimit, weeklyLimit, gateEnabled,
-        ledger.toList(), LinkedHashMap(pending), LinkedHashMap(settled),
+        ledger.toList(), LinkedHashMap(pending), LinkedHashMap(settled), LinkedHashMap(consumedSteps),
     )
 
     private fun restore(s: Snapshot) {
@@ -387,6 +459,8 @@ internal class SpendBudgetStore(
         pending.putAll(s.pending)
         settled.clear()
         settled.putAll(s.settled)
+        consumedSteps.clear()
+        consumedSteps.putAll(s.consumedSteps)
     }
 
     /** 变更内存态后必须同步落盘；写盘失败整体回滚，保证「内存＝盘」。 */
@@ -457,6 +531,15 @@ internal class SpendBudgetStore(
         return sum
     }
 
+    /** 未决预占的审计读数（落盘可查；失败恢复前不会静默消失）。 */
+    @Synchronized fun pendingAuditLine(): String =
+        if (pending.isEmpty()) "外发花费未决预占：0 条"
+        else "外发花费未决预占：${pending.size} 条（${pending.keys.joinToString("、")}）"
+
+    /** 某一 requestId 已消费的子操作键（对账/重试时区分已付款步骤与未付款步骤）。 */
+    @Synchronized fun consumedStepKeys(requestId: String): List<String> =
+        consumedSteps.values.filter { it.requestId == requestId }.map { it.key }
+
     @Synchronized fun usedDaily(nowMs: Long, zone: ZoneId): Long =
         sumUsageInRange(SpendWindows.dayStartMs(nowMs, zone), nowMs)
 
@@ -518,8 +601,27 @@ internal class SpendBudgetStore(
      * 原子预占：同一把锁内查额度＋预留＋先落盘；返回后调用方才可外发。
      * 重复 requestId：未决时返回原预占、已结算时返回 [SpendReserveResult.AlreadySettled]，不重复扣。
      */
+    /** 1500 兼容入口：重复未决预占仍返回原 [SpendReserveResult.Reserved]；外发放行请用 [reserveStrict]。 */
     @Synchronized
     fun reserve(
+        requestId: String,
+        action: SpendAction,
+        units: Int,
+        note: String,
+        nowMs: Long,
+        zone: ZoneId,
+        weights: SpendWeights,
+    ): SpendReserveResult = when (val r = reserveStrict(requestId, action, units, note, nowMs, zone, weights)) {
+        is SpendReserveResult.AlreadyReserved -> SpendReserveResult.Reserved(r.reservation)
+        else -> r
+    }
+
+    /**
+     * 严格预占（1526）：同一 requestId 重复预占返回 [SpendReserveResult.AlreadyReserved]，
+     * 已结算返回 [SpendReserveResult.AlreadySettled]，两者都不能转成 Allow 放行第二次外发。
+     */
+    @Synchronized
+    fun reserveStrict(
         requestId: String,
         action: SpendAction,
         units: Int,
@@ -534,11 +636,13 @@ internal class SpendBudgetStore(
         require(units > 0) { "预占单位数必须为正" }
         if (corruptRaw != null) return SpendReserveResult.FailClosed(corruptReason()!!)
         settled[requestId]?.let { return SpendReserveResult.AlreadySettled(it) }
-        pending[requestId]?.let { return SpendReserveResult.Reserved(it) }
+        pending[requestId]?.let { return SpendReserveResult.AlreadyReserved(it) }
         val verdict = evaluate(action, units, nowMs, zone, weights)
         when (verdict) {
             is SpendVerdict.Blocked -> return SpendReserveResult.Blocked(verdict.card, verdict.estimate)
             is SpendVerdict.FailClosed -> return SpendReserveResult.FailClosed(verdict.reason)
+            is SpendVerdict.AlreadyReserved -> return SpendReserveResult.AlreadyReserved(verdict.reservation)
+            is SpendVerdict.AlreadySettled -> return SpendReserveResult.AlreadySettled(verdict.settlement)
             is SpendVerdict.Allow -> Unit
         }
         val reservation = SpendReservation(requestId, action, verdict.estimate.toInt(), note, nowMs)
@@ -580,6 +684,54 @@ internal class SpendBudgetStore(
         }
     }
 
+    /**
+     * 带稳定子操作键的提交（1526）：同一 requestId+stepKey 重复提交只返回 [SpendSettleResult.AlreadyCommittedStep]，
+     * 不重复扣剩余预占；全部子操作消费完后写入结算记录并移除未决预占。
+     */
+    @Synchronized
+    fun commitStep(
+        requestId: String,
+        stepKey: String,
+        units: Int,
+        note: String? = null,
+    ): SpendSettleResult {
+        if (corruptRaw != null) return SpendSettleResult.Failed(corruptReason()!!)
+        require(requestId.isNotBlank()) { "提交 requestId 不能为空" }
+        require(requestId.length <= SpendLedgerRules.MAX_REQUEST_ID_LEN) { "提交 requestId 过长" }
+        require(stepKey.isNotBlank()) { "提交子操作键不能为空" }
+        require(note == null || note.length <= SpendLedgerRules.MAX_NOTE_LEN) { "提交备注过长" }
+        val key = "$requestId:$stepKey"
+        if (key.length > SpendLedgerRules.MAX_COMMIT_KEY_LEN) {
+            return SpendSettleResult.Failed("提交子操作键过长")
+        }
+        // 先查已消费子操作键：即使整笔已结算，重放单个步骤仍报「已消费」而非「整笔已结算」。
+        consumedSteps[key]?.let { return SpendSettleResult.AlreadyCommittedStep(it.key, it.units) }
+        settled[requestId]?.let { return SpendSettleResult.AlreadySettled(it) }
+        val r = pending[requestId] ?: return SpendSettleResult.Unknown(requestId)
+        if (units <= 0 || units > r.units) return SpendSettleResult.Failed("提交单位数越界")
+        return try {
+            val step = SpendCommitStep.of(requestId, stepKey, units, r.ts)
+            applyAndPersist {
+                ledger.add(SpendUsageRow(r.ts, r.action, units, note ?: r.note))
+                consumedSteps[key] = step
+                val total = consumedSteps.values.filter { it.requestId == requestId }.sumOf { it.units }
+                val remain = r.units - units
+                if (remain == 0) {
+                    pending.remove(requestId)
+                    settled[requestId] = SpendSettlement(requestId, r.action, total, r.ts, SpendSettlement.COMMITTED)
+                    trimSettledLocked()
+                } else {
+                    pending[requestId] = r.copy(units = remain)
+                }
+                trimCommittedLocked()
+            }
+            SpendSettleResult.Settled(units)
+        } catch (t: Throwable) {
+            log("外发花费子操作提交写盘失败（预占仍保留）：${t.javaClass.simpleName}")
+            SpendSettleResult.Failed("预算账本落盘失败：${t.javaClass.simpleName}")
+        }
+    }
+
     /** 释放未决预占（发送失败/取消）；幂等。 */
     @Synchronized
     fun release(requestId: String, units: Int? = null): SpendSettleResult {
@@ -614,6 +766,7 @@ internal class SpendBudgetStore(
 
     companion object {
         private const val MAX_SETTLED = 512
+        private const val MAX_COMMITTED_STEPS = 2048
 
         /** 单行 units / 单次估算上界（供 [SpendBudgetRuntime] 记账前校验，避免写盘后被判损坏）。 */
         const val MAX_UNITS_PER_ROW: Int = SpendLedgerRules.MAX_UNITS
@@ -658,12 +811,33 @@ internal data class SpendExhaustedCard(
 internal sealed interface SpendVerdict {
     val estimate: Long
 
-    data class Allow(override val estimate: Long, val reservation: SpendReservation? = null) : SpendVerdict
+    /** 供调用方统一回显拒绝原因；Allow 为空串。 */
+    fun denyReason(): String
 
-    data class Blocked(val card: SpendExhaustedCard, override val estimate: Long) : SpendVerdict
+    data class Allow(override val estimate: Long, val reservation: SpendReservation? = null) : SpendVerdict {
+        override fun denyReason(): String = ""
+    }
+
+    /** 同一 requestId 已预占未结算：禁止第二次外发（1526）。 */
+    data class AlreadyReserved(val reservation: SpendReservation, val reason: String) : SpendVerdict {
+        override val estimate: Long get() = reservation.units.toLong()
+        override fun denyReason(): String = reason
+    }
+
+    /** 同一 requestId 已结算：禁止重放外发（1526）。 */
+    data class AlreadySettled(val settlement: SpendSettlement, val reason: String) : SpendVerdict {
+        override val estimate: Long get() = 0L
+        override fun denyReason(): String = reason
+    }
+
+    data class Blocked(val card: SpendExhaustedCard, override val estimate: Long) : SpendVerdict {
+        override fun denyReason(): String = card.text()
+    }
 
     /** 权重/账本不可用或落盘失败 ⇒ 拒绝外发，绝不当 Allow(0) 放行。 */
-    data class FailClosed(val reason: String, override val estimate: Long = 0) : SpendVerdict
+    data class FailClosed(val reason: String, override val estimate: Long = 0L) : SpendVerdict {
+        override fun denyReason(): String = reason
+    }
 }
 
 /** 预算闸（建议性关卡：不接管 RiskMatrix / GuardPipeline 的判定，只在工具内每次外发前查一次）。 */

@@ -16,6 +16,7 @@ import com.example.zhengdao.baopu.Provider
 import com.example.zhengdao.baopu.spend.SpendAction
 import com.example.zhengdao.baopu.spend.SpendBudgetRuntime
 import com.example.zhengdao.baopu.spend.SpendReservation
+import com.example.zhengdao.baopu.spend.SpendSettleResult
 import com.example.zhengdao.baopu.spend.SpendVerdict
 import com.example.zhengdao.core.RunLog
 import com.example.zhengdao.core.TimeFormats
@@ -29,6 +30,9 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
 
 internal object GenerateImageTool {
+
+    /** 1526：外部 HTTP 已成功但预算提交失败 ⇒ 中断后续外发、不释放已发生费用。 */
+    private class BudgetSettleFailure(val reason: String) : RuntimeException(reason)
 
     const val ARG_PROMPT = "prompt"
     const val ARG_SIZE = "size"
@@ -181,8 +185,12 @@ internal object GenerateImageTool {
         val spend = SpendBudgetRuntime.guard(SpendAction.IMAGE_GENERATION, n)
         if (spend is SpendVerdict.Blocked) return ToolOutcome.Failed(spend.card.text())
         if (spend is SpendVerdict.FailClosed) return ToolOutcome.Failed(spend.reason)
+        if (spend is SpendVerdict.AlreadyReserved) return ToolOutcome.Failed(spend.reason)
+        if (spend is SpendVerdict.AlreadySettled) return ToolOutcome.Failed(spend.reason)
         val reservation = (spend as SpendVerdict.Allow).reservation
+        val lines = mutableListOf<String>()
         var settled = false
+        var settleFailed = false
         try {
             // 模型不写死：先拉清单挑一把；清单里没有 Pro/3.1 ⇒ 如实报错，不回退 2.5。
             val (model, modelError) = resolveModel(e)
@@ -192,7 +200,6 @@ internal object GenerateImageTool {
             val dir = e.artifactDir(root)
             ensureArtifactDir(dir)?.let { return ToolOutcome.Failed(it) }
             val stamp = TimeFormats.fileStamp(e.now())
-            val lines = mutableListOf<String>()
             for (i in 0 until n) {
                 when (val one = generateOne(e, root, model, text, aspect, ref, dir, stamp, i, reservation, n)) {
                     is ToolOutcome.Ok -> lines += one.text
@@ -215,8 +222,12 @@ internal object GenerateImageTool {
                 head + "\n" + lines.joinToString("\n") { "· $it" } +
                     "\n（产物只在本机，没有上传；要发给别人，直接拿这个文件发。）",
             )
+        } catch (b: BudgetSettleFailure) {
+            settleFailed = true
+            val prefix = if (lines.isEmpty()) "" else "已落盘 ${lines.size} 张：${lines.joinToString("；")}。"
+            return ToolOutcome.Failed(prefix + SpendBudgetRuntime.settleFailureText(b.reason))
         } finally {
-            if (!settled && reservation != null) SpendBudgetRuntime.release(reservation)
+            if (!settled && !settleFailed && reservation != null) SpendBudgetRuntime.release(reservation)
         }
     }
 
@@ -297,10 +308,14 @@ internal object GenerateImageTool {
             return ToolOutcome.Failed("连不上 Gemini（${t.javaClass.simpleName}）：检查网络后再试。")
         }
 
-        // 717/1500：预占已先落盘；这一张 HTTP 发送成功后提交对应单位（部分提交，失败余量在 finally 释放）。
+        // 717/1500/1526：预占已先落盘；这一张 HTTP 发送成功后按稳定子操作键提交对应单位。
+        // commit 失败或抛异常必须中断后续外发并 fail-closed，不释放已发生的费用（由调用方对账恢复）。
         val perImage = reservation?.units?.let { it / imageCount }
-        SpendBudgetRuntime.record(SpendAction.IMAGE_GENERATION, "generate_image model=$model",
-            reservation = reservation, units = perImage)
+        val settle = runCatching {
+            SpendBudgetRuntime.record(SpendAction.IMAGE_GENERATION, "generate_image model=$model",
+                reservation = reservation, units = perImage, stepKey = "image:$index")
+        }.getOrElse { SpendSettleResult.Failed(it.javaClass.simpleName) }
+        if (settle is SpendSettleResult.Failed) throw BudgetSettleFailure(settle.reason)
 
         val images = GenerateImage.inlineImagesOf(json)
         if (images.isEmpty()) return ToolOutcome.Failed(GenerateImage.noImageText(json))

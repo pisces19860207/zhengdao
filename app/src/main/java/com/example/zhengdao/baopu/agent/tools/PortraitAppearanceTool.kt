@@ -33,6 +33,7 @@ import com.example.zhengdao.baopu.Provider
 import com.example.zhengdao.baopu.VisionRules
 import com.example.zhengdao.baopu.spend.SpendAction
 import com.example.zhengdao.baopu.spend.SpendBudgetRuntime
+import com.example.zhengdao.baopu.spend.SpendSettleResult
 import com.example.zhengdao.baopu.spend.SpendVerdict
 import com.example.zhengdao.baopu.portrait.Extent
 import com.example.zhengdao.baopu.portrait.PortraitAccount
@@ -395,6 +396,13 @@ internal object PortraitAppearanceTool {
             )
             return ToolOutcome.Failed(spend.reason)
         }
+        if (spend is SpendVerdict.AlreadyReserved || spend is SpendVerdict.AlreadySettled) {
+            PortraitLedger.appendAccount(
+                root,
+                account(e, PortraitLedger.OP_DESCRIBE, rel, sentOut = false, ok = false, note = "禁止重复外发"),
+            )
+            return ToolOutcome.Failed(spend.denyReason())
+        }
         val reservation = (spend as SpendVerdict.Allow).reservation
         val description = try {
             PortraitDescribeGate.clamp(e.port.describe(dataUrl, PortraitDescribeGate.PROMPT))
@@ -403,9 +411,19 @@ internal object PortraitAppearanceTool {
             PortraitLedger.appendAccount(root, account(e, PortraitLedger.OP_DESCRIBE, rel, true, false, t.message ?: "失败"))
             return ToolOutcome.Failed("视觉模型请求失败：${t.message}")
         }
-        // 717/1500：发送成功后提交预占（按 requestId 幂等，账里一行 usage）。
-        SpendBudgetRuntime.record(SpendAction.VISION_DESCRIBE, "portrait_appearance describe $rel",
-            reservation = reservation)
+        // 717/1500/1526：发送成功后按稳定子操作键提交预占；失败/异常不得返回成功，也不释放已发生费用。
+        val settle = runCatching {
+            SpendBudgetRuntime.record(SpendAction.VISION_DESCRIBE, "portrait_appearance describe $rel",
+                reservation = reservation, stepKey = "describe:0")
+        }.getOrElse { SpendSettleResult.Failed(it.javaClass.simpleName) }
+        if (settle is SpendSettleResult.Failed) {
+            PortraitLedger.appendAccount(
+                root,
+                account(e, PortraitLedger.OP_DESCRIBE, rel, sentOut = true, ok = false,
+                    note = SpendBudgetRuntime.SETTLE_FAILURE_HEAD),
+            )
+            return ToolOutcome.Failed(SpendBudgetRuntime.settleFailureText(settle.reason))
+        }
         PortraitLedger.appendAccount(
             root, account(e, PortraitLedger.OP_DESCRIBE, rel, sentOut = true, ok = true, note = ""),
         )
