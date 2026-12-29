@@ -19,7 +19,6 @@
 package com.example.zhengdao.baopu.state.simulate
 
 import com.example.zhengdao.baopu.state.erect.AnglePair
-import com.example.zhengdao.baopu.state.injury.InjuryInput
 import com.example.zhengdao.baopu.state.erect.CoronaState
 import com.example.zhengdao.baopu.state.erect.ErectSheet
 import com.example.zhengdao.baopu.state.erect.HardnessState
@@ -45,7 +44,7 @@ internal enum class PenileState(val label: String) {
  * [zone] 是 731 `getZoneState` 给的一个区级现值（本步取 `shape.radius` 作充血现值）；
  * [sensitivity] 是 734 的当下敏感档（只读，不从青筋/受击反推）；
  * [vein] 是 1009 的一条青筋形数断言（四维＋三组＋驱动，只读）；
- * [injury] 是 748 已判好的受击后果（1519 总装给源 [InjurySource.inputFrom] 生产；缺 ⇒ absent）。
+ * [injuryLine] 是 748 已判好的受击后果行（同包 [InjurySource.line] 生产；缺 ⇒ 明确 absent）。
  */
 internal data class PenileTick(
     val state: PenileState,
@@ -54,7 +53,7 @@ internal data class PenileTick(
     val zone: ZoneState? = null,
     val sensitivity: SensitivityGrade? = null,
     val vein: VeinClaim? = null,
-    val injury: InjuryInput? = null,
+    val injuryLine: String? = null,
 )
 
 /** 一条写：来自哪件（810/926/731）＋落到哪一维。trace 的"写"按来源分开记账。 */
@@ -85,7 +84,7 @@ internal object SimPenile {
         zoneOf(tick.zone, writes, parts, notes)
         sensitivityOf(tick.sensitivity, writes, parts)
         veinOf(tick.vein, writes, parts, notes)
-        parts.add(InjurySource.line(tick.injury))
+        parts.add(tick.injuryLine ?: InjurySource.line(null))
         return PenileRead(
             line = parts.joinToString("｜"),
             writes = writes.toList(),

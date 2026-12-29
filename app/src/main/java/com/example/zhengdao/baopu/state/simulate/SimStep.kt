@@ -494,7 +494,7 @@ internal object SimStep {
             box.stage(StageTrace("810/926/731/734/1009 阴茎状态", StageStatus.ABSENT, "五件都没给", note = note))
             return
         }
-        val read = SimPenile.read(tick.copy(injury = injuryInput))
+        val read = SimPenile.read(tick.copy(injuryLine = InjurySource.line(injuryInput)))
         read.writes.forEach { ledger.write(it.part, it.level) }
         box.stage(
             StageTrace(
