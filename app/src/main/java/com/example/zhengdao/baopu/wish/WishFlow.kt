@@ -21,7 +21,8 @@ import kotlinx.coroutines.withContext
 
 internal object WishFlow {
 
-    @Volatile private var pipelineRef: WishPipeline? = null
+    /** 流水线缓存：按当前规范工作区根分键（同键复用、换键重建；见 [WishPipelineCache]）。 */
+    private val pipelines = WishPipelineCache()
 
     /** 最近一条未决许愿（确认回话省略 wishId 时接它；进程内存活，账上有底）。 */
     @Volatile private var lastPending: String? = null
@@ -52,22 +53,23 @@ internal object WishFlow {
         noticeOf(pipeline.submit(text.trim(), WishTrigger.productOf(text)))
     }
 
-    /** 流水线单例（进程一份；判据在纯函数件里，这里只装配）。 */
+    /**
+     * 取当前工作区的流水线（判据在纯函数件里，这里只装配）。
+     * 每次进入先按**当前**工作区根定键：同键复用，换了工作区就重建，旧根实例不会服务新工作区。
+     */
     fun pipeline(context: Context): WishPipeline {
-        pipelineRef?.let { return it }
-        synchronized(this) {
-            pipelineRef?.let { return it }
-            val appCtx = context.applicationContext
-            val workspace = BaopuRuntime.workspaceRoot(appCtx)
+        val appCtx = context.applicationContext
+        val workspace = BaopuRuntime.workspaceRoot(appCtx)
+        return pipelines.getOrCreate(workspace) { ws ->
             val ports = WishIOWiring.ports(
-                workspace = workspace,
+                workspace = ws,
                 persona = BaopuRuntime.personaFiles(appCtx),
                 cacheRoot = appCtx.cacheDir,
                 readSkillAsset = { name -> readAsset(appCtx, name) },
                 stamp = ::stamp,
                 citationMessages = citationMessages(appCtx),
             )
-            return WishPipeline(workspace, ports).also { pipelineRef = it }
+            WishPipeline(ws, ports)
         }
     }
 

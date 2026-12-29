@@ -25,7 +25,8 @@ data class WishPorts(
 
 /** 许愿流水线编排器（六步，缺一不算）。 */
 internal class WishPipeline(
-    private val workspaceRoot: File,
+    /** 本流水线绑定的工作区根（只读给测试/诊断核对缓存归属；流水线只用构造时这一份）。 */
+    internal val workspaceRoot: File,
     private val ports: WishPorts,
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
