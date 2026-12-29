@@ -467,8 +467,9 @@ internal object SimStep {
      */
     private fun stagePenile(beat: SimBeat, box: SimBox, ledger: SimLedger) {
         val tick = beat.penile
-        // 1519：748 总装给源——本拍显式 InjuryInput 优先，其次由场景受击输入生产；缺 ⇒ 明确 absent。
-        val injuryInput = tick?.injury ?: InjurySource.inputFrom(beat.injury)
+        // 1519：748 总装给源——本拍显式 injuryLine 优先，其次由场景受击输入生产；缺 ⇒ 明确 absent。
+        val injuryInput = InjurySource.inputFrom(beat.injury)
+        val injuryLine = tick?.injuryLine ?: InjurySource.line(injuryInput)
         // 1426：显式 hemodynamics 优先；未给时由 868 性刺激驱动经 HemodynamicSource 产输入；两者都缺 ⇒ 不入读数。
         // 1436：drive 也由上游刺激强度档生产（收进 hemoFromDrive，⑤ 段圈复杂度守在 15 内）。
         val hemo = beat.hemodynamics?.let { HEMO_PREFIX + ErectHemodynamics.evaluate(it).line() }
@@ -486,15 +487,15 @@ internal object SimStep {
         ) {
             val note = if (hemo == null) {
                 "absent(pending:810)｜absent(pending:926)｜absent(pending:731)" +
-                    "｜absent(pending:734)｜absent(pending:1009)｜" + InjurySource.line(injuryInput)
+                    "｜absent(pending:734)｜absent(pending:1009)｜" + injuryLine
             } else {
                 "absent(pending:810)｜absent(pending:926)｜absent(pending:731)" +
-                    "｜absent(pending:734)｜absent(pending:1009)｜" + InjurySource.line(injuryInput) + "｜" + hemo
+                    "｜absent(pending:734)｜absent(pending:1009)｜" + injuryLine + "｜" + hemo
             }
             box.stage(StageTrace("810/926/731/734/1009 阴茎状态", StageStatus.ABSENT, "五件都没给", note = note))
             return
         }
-        val read = SimPenile.read(tick.copy(injuryLine = InjurySource.line(injuryInput)))
+        val read = SimPenile.read(tick.copy(injuryLine = injuryLine))
         read.writes.forEach { ledger.write(it.part, it.level) }
         box.stage(
             StageTrace(
