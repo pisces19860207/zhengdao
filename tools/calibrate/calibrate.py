@@ -127,7 +127,7 @@ def load_schema(path=SCHEMA_FILE):
 
 def valid_iso_timestamp(value):
     """ISO-8601 形状门槛 + 标准库真实日期时间解析；JSON Schema 只验形状，日历由本函数验。"""
-    if not isinstance(value, str) or not TIMESTAMP_RE.match(value):
+    if not isinstance(value, str) or not TIMESTAMP_RE.fullmatch(value):
         return False
     if value.endswith("Z"):
         iso = value[:-1] + "+00:00"
@@ -897,6 +897,8 @@ def selftest():
         "2026-12-25T10:00:00+99:99",
         "2026-12-25T10:00:00",
         "2026-12-25T10:00:00+08",
+        "2026-12-25T10:00:00+08:00\n",
+        "2026-12-25T10:00:00Z\n",
     )
 
     def _ts_errors(ts):
