@@ -13,6 +13,8 @@ internal data class ThermoRun(
     val exposure: ExposureResult?,
     val mechanisms: List<MechanismState>,
     val context: ExposureContext?,
+    /** 1518 P2 跨拍演化状态；旧/新契约未接演化时为 null，消费方下一拍原样传回。 */
+    val evolverState: EvolverState? = null,
 )
 
 internal object ThermoContract {

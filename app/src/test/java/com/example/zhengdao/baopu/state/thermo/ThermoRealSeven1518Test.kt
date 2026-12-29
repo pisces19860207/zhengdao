@@ -297,8 +297,10 @@ internal class ThermoRealSeven1518Test {
     @Test
     fun `C6_真实生产调用点与零fixture回退源码门禁`() {
         val anchors = listOf(
-            "app/src/main/java/com/example/zhengdao/baopu/state/simulate/SimParts.kt" to "ThermoContract.runRealSeven(real)",
-            "app/src/main/java/com/example/zhengdao/baopu/state/simulate/SimStep.kt" to "SimParts.thermoRealSeven(real)",
+            "app/src/main/java/com/example/zhengdao/baopu/state/simulate/SimParts.kt" to
+                "ThermoContract.runRealSeven(real, state = priorState ?: EvolverState.initial())",
+            "app/src/main/java/com/example/zhengdao/baopu/state/simulate/SimStep.kt" to
+                "SimParts.thermoRealSeven(real, cur.thermoP2State)",
             "app/src/main/java/com/example/zhengdao/baopu/worldmodel/ThermoP2SceneWiring.kt" to "SnapshotAssembler.assemble(",
             "app/src/main/java/com/example/zhengdao/baopu/worldmodel/WorldSimSceneSource.kt" to "SceneState.fromSnapshot(snapshot)",
             "app/src/main/java/com/example/zhengdao/baopu/state/thermo/ThermoRealSeven.kt" to "MechanismTable.byId(id).direction(",

@@ -85,6 +85,7 @@ import com.example.zhengdao.baopu.state.impact.FractureView
 import com.example.zhengdao.baopu.state.impact.PlayfulInput
 import com.example.zhengdao.baopu.state.impact.PlayfulLanding
 import com.example.zhengdao.baopu.state.impact.PlayfulResult
+import com.example.zhengdao.baopu.state.thermo.EvolverState
 import com.example.zhengdao.baopu.state.thermo.ThermoReading
 import com.example.zhengdao.baopu.userprofile.DecisionLoadReadPort
 import com.example.zhengdao.baopu.userprofile.SimulatedUserReadPort
@@ -118,6 +119,7 @@ internal class SimBox(initial: SceneState) {
     val stages = ArrayList<StageTrace>()
     var env: EnvReading? = initial.env
     var thermo: ThermoReading? = initial.thermo
+    var thermoP2State: EvolverState? = initial.thermoP2State
     var fluid: FluidBody? = initial.fluid
     var pose: PoseReading? = initial.pose
     var log: CausalLog = initial.log
@@ -185,7 +187,8 @@ internal object SimStep {
     private fun stageThermo(cur: SceneState, beat: SimBeat, box: SimBox, ledger: SimLedger) {
         // 1518 P2：默认关闭 ⇒ null ⇒ 下面旧路径逐字节不变；打开才消费真实七机制结果。
         beat.thermoP2?.let { real ->
-            val run = SimParts.thermoRealSeven(real) ?: return@let
+            val run = SimParts.thermoRealSeven(real, cur.thermoP2State) ?: return@let
+            box.thermoP2State = run.evolverState ?: cur.thermoP2State
             if (run.verdict.red) {
                 box.stage(
                     StageTrace(
@@ -706,6 +709,7 @@ internal object SimStep {
             log = box.log,
             carry = box.carry,
             snapshot = cur.snapshot,
+            thermoP2State = box.thermoP2State,
         )
         return StepRun.Ok(state, trace)
     }
@@ -1164,4 +1168,3 @@ internal object SimStep {
      */
     fun loopQueueLine(rootPath: String?): String = LoopQueueReadPort.line(rootPath)
 }
-

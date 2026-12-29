@@ -19,6 +19,7 @@ import com.example.zhengdao.baopu.state.causal.CausalLog
 import com.example.zhengdao.baopu.state.fluid.FluidBody
 import com.example.zhengdao.baopu.state.geometry.PoseGateState
 import com.example.zhengdao.baopu.state.snapshot.Snapshot
+import com.example.zhengdao.baopu.state.thermo.EvolverState
 import com.example.zhengdao.baopu.state.thermo.ThermoReading
 import com.example.zhengdao.baopu.worldmodel.SpatialPoseReading
 
@@ -69,6 +70,8 @@ internal data class SceneState(
     val carry: CarryoverLedger? = null,
     /** 834 统一状态快照：作为 sceneState 的只读输入原样带着走（只读，不重算任何档）。 */
     val snapshot: Snapshot? = null,
+    /** 1518 P2：730 演化内核跨拍状态（内部定点，只随状态走，不落盘、不渲染）。 */
+    val thermoP2State: EvolverState? = null,
 ) {
 
     /** 取一维的档；没被写过返回 null（不是 0）。 */

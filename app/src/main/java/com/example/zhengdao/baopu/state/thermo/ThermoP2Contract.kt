@@ -15,11 +15,12 @@ internal fun ThermoContract.runRealSeven(
     real: RealThermoInputs,
     enabledMechanisms: Set<String> = MechanismIds.ALL.toSet(),
     dtTicks: Double = ThermoModelConfig.DELTA_TIME_TICKS.toDouble(),
+    state: EvolverState = EvolverState.initial(),
 ): ThermoRun {
     val env = real.environment()
     val mechanisms = RealSevenMechanisms.of(real, enabledMechanisms)
     val step = ThermoEvolver.advance(
-        state = EvolverState.initial(),
+        state = state,
         environment = env,
         dtTicks = dtTicks,
         mechanisms = mechanisms,
@@ -52,7 +53,10 @@ internal fun ThermoContract.runRealSeven(
     val issues = magnitudeIssues + NumericalBan.issues(SnapshotRenderer.render(built))
     if (issues.isNotEmpty()) {
         val codes = issues.map { it.substringBefore(":").trim() }.distinct()
-        return ThermoRun(ThermoPath.REAL_SEVEN, ThermoVerdict.bad(codes, issues), null, null, emptyList(), null)
+        return ThermoRun(
+            ThermoPath.REAL_SEVEN, ThermoVerdict.bad(codes, issues), null, null, emptyList(), null,
+            evolverState = step.after,
+        )
     }
     val exposure = ExposureResult(
         target = built.states,
@@ -67,6 +71,7 @@ internal fun ThermoContract.runRealSeven(
         exposure = exposure,
         mechanisms = emptyList(),
         context = null,
+        evolverState = step.after,
     )
 }
 

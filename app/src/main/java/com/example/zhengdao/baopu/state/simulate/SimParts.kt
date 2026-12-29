@@ -38,6 +38,7 @@ import com.example.zhengdao.baopu.state.surfaceflow.SurfaceFlowClaim
 import com.example.zhengdao.baopu.state.surfaceflow.SurfaceFlowResult
 import com.example.zhengdao.baopu.state.surfaceflow.SurfaceFlowRule
 import com.example.zhengdao.baopu.state.surfaceflow.SurfaceVerdict
+import com.example.zhengdao.baopu.state.thermo.EvolverState
 import com.example.zhengdao.baopu.state.thermo.LegacySwitch
 import com.example.zhengdao.baopu.state.thermo.RealThermoInputs
 import com.example.zhengdao.baopu.state.thermo.Thermo
@@ -101,11 +102,11 @@ internal object SimParts {
      * 1518 P2 生产唯一调用口：默认关（[LegacySwitch.realSevenEnabled] = false）⇒ null，
      * 旧路径逐字节不变；显式打开才调 [ThermoContract.runRealSeven] 走真实七机制。
      */
-    fun thermoRealSeven(real: RealThermoInputs): ThermoRun? =
+    fun thermoRealSeven(real: RealThermoInputs, priorState: EvolverState? = null): ThermoRun? =
         if (LegacySwitch.pathForRealSeven(LegacySwitch.realSevenEnabled) == ThermoPath.LEGACY) {
             null
         } else {
-            ThermoContract.runRealSeven(real)
+            ThermoContract.runRealSeven(real, state = priorState ?: EvolverState.initial())
         }
 
     /** 730 的读数文本：渲染用它，不另拼一份（730 的格式归 730）。 */

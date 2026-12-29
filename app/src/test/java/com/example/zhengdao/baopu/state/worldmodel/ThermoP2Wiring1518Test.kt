@@ -20,6 +20,7 @@ import com.example.zhengdao.baopu.state.physiology.EmotionBand
 import com.example.zhengdao.baopu.state.physiology.HumidityBand
 import com.example.zhengdao.baopu.state.physiology.IndividualBand
 import com.example.zhengdao.baopu.state.physiology.PhysioInputs
+import com.example.zhengdao.baopu.state.simulate.SceneState
 import com.example.zhengdao.baopu.state.simulate.ForceHit
 import com.example.zhengdao.baopu.state.simulate.SimDim
 import com.example.zhengdao.baopu.state.simulate.SimRenderer
@@ -29,6 +30,7 @@ import com.example.zhengdao.baopu.state.snapshot.SnapshotSlot
 import com.example.zhengdao.baopu.state.snapshot.SnapshotSpec
 import com.example.zhengdao.baopu.state.thermo.LegacySwitch
 import com.example.zhengdao.baopu.state.thermo.MechanismIds
+import com.example.zhengdao.baopu.state.thermo.RealThermoInputs
 import com.example.zhengdao.baopu.state.thermo.ThermoContract
 import com.example.zhengdao.baopu.state.thermo.ThermoModelConfig
 import com.example.zhengdao.baopu.state.thermo.ThermoPath
@@ -141,6 +143,26 @@ internal class ThermoP2Wiring1518Test {
         sandMoistureGrade = 0,
     )
 
+    private fun p2Of(temp: AmbientTempBand, hum: HumidityBand): RealThermoInputs =
+        ThermoP2SceneWiring.realInputsOf(
+            snapshot = null,
+            physio = PhysioScene(
+                PhysioInputs(
+                    ambientTemp = temp,
+                    humidity = hum,
+                    activity = ActivityBand.MODERATE,
+                    duration = DurationBand.SHORT,
+                    emotion = EmotionBand.CALM,
+                    individual = IndividualBand.TYPICAL,
+                ),
+                source = "1518夹具·批次跨拍来源",
+                asOf = "2026-12-29",
+            ),
+            hits = emptyList(),
+            reading = null,
+            priorTurgor = null,
+        )
+
     // ── W1：834 快照 → M5 真实风 → ThermoContract P2 → SimStep 真落档 ──────
 
     @Test
@@ -246,5 +268,26 @@ internal class ThermoP2Wiring1518Test {
         assertTrue("真实温度/湿度机制仍在", snap.contributions.any { it.mechanismId == MechanismIds.M2_COLD || it.mechanismId == MechanismIds.M3_HEAT })
         assertNull("无 fixture 贡献", snap.contributions.firstOrNull { it.mechanismId.startsWith("fixture-") })
         assertTrue("缺源置信度下降", snap.confidence.level < com.example.zhengdao.baopu.state.thermo.Confidence.HIGH.level)
+    }
+
+    // ── W5：P2 演化状态跨拍延续，缺源拍不清零，有上拍后 DOWN 可落档 ────────────
+
+    @Test
+    fun `W5_P2跨拍状态随SceneState延续_缺源拍不清零_有上拍后冷机制可降档`() {
+        LegacySwitch.setRealSevenEnabled(true)
+        val base = requireNotNull(WorldSimSceneSource.scene()).beats.single()
+        val hotBeat = base.copy(thermoP2 = p2Of(AmbientTempBand.HOT, HumidityBand.HUMID))
+        val unknownBeat = base.copy(thermoP2 = RealThermoInputs.allUnknown("1518 缺源拍"))
+        val coolBeat = base.copy(thermoP2 = p2Of(AmbientTempBand.COOL, HumidityBand.DRY))
+
+        val one = doneOf(WorldModel.simulate(SceneState.start(), listOf(hotBeat)))
+        assertEquals("热拍体积须升到 1 档", 1, one.state.level(SimDim.THERMO_VOLUME))
+        val two = doneOf(WorldModel.simulate(SceneState.start(), listOf(hotBeat, unknownBeat)))
+        assertEquals("缺源拍沿用上一拍 P2 档位，不得清零", 1, two.state.level(SimDim.THERMO_VOLUME))
+        assertEquals("跨拍演化步数须累计到第 2 拍", 2, two.state.thermoP2State?.step)
+
+        val three = doneOf(WorldModel.simulate(SceneState.start(), listOf(hotBeat, unknownBeat, coolBeat)))
+        assertEquals("有上拍正档后冷机制可把体积降到 0 档", 0, three.state.level(SimDim.THERMO_VOLUME))
+        assertEquals("跨拍状态随 SceneState 传递到第 3 拍", 3, three.state.thermoP2State?.step)
     }
 }
