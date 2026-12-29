@@ -119,6 +119,8 @@ internal data class SimBeat(
     val surface: SurfaceTick? = null,
     /** 1519 · 816 角色档案面部断言（本拍场上的 FaceClaim 列表）；null＝本拍未给，走 FaceAssembly 档案索引，仍缺 ⇒ absent(未声明)。 */
     val faceClaims: List<FaceClaim>? = null,
+    /** 1519 · 687 本拍面料/姿态读数；null＝本拍未给 ⇒ absent，不补默认面料/站姿。 */
+    val fabric: FabricSceneInput? = null,
     val events: List<CausalEvent> = emptyList(),
     val carry: CarryoverBeat? = null,
 )

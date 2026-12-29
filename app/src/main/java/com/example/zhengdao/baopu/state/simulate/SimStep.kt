@@ -22,6 +22,7 @@
 package com.example.zhengdao.baopu.state.simulate
 
 import com.example.zhengdao.baopu.brain.BrainShadow
+import com.example.zhengdao.baopu.body.FabricVisibilityVerdict
 import com.example.zhengdao.baopu.state.activity.ACTIVITY_READ
 import com.example.zhengdao.baopu.state.activity.ActivityFreq
 import com.example.zhengdao.baopu.state.activity.ActivityView
@@ -555,7 +556,10 @@ internal object SimStep {
      * 包皮冠沟/体毛轴只作别处读数，不进本步（R3）。
      */
     private fun stageSurface(beat: SimBeat, box: SimBox, ledger: SimLedger) {
-        val assembly = FaceAssembly.note(beat.faceClaims ?: FaceAssembly.claims())
+        val assembly = joinNote(
+            FaceAssembly.note(beat.faceClaims ?: FaceAssembly.claims()),
+            FabricVisibilitySource.line(beat.fabric),
+        )
         val tick = beat.surface
         if (tick == null) {
             box.stage(
@@ -1186,4 +1190,7 @@ internal object SimStep {
 
     /** 同场面部一行：真调 [FaceAssembly.sceneLine] → [com.example.zhengdao.baopu.state.face.FaceChecks.sceneLine]；空表 ⇒ absent。 */
     fun faceSceneLine(claims: List<FaceClaim>?): String = FaceAssembly.sceneLine(claims.orEmpty())
+
+    /** 687 布料可见度只读出口：真调 [FabricVisibilitySource.verdictOf] → FabricVisibilityWire.grade；缺输入 ⇒ null（absent）。 */
+    fun fabricVisibility(input: FabricSceneInput?): FabricVisibilityVerdict? = FabricVisibilitySource.verdictOf(input)
 }

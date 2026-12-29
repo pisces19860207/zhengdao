@@ -38,6 +38,8 @@
 //   evoProposalIdTaken → state/simulate/SimStep.kt:evoProposalIdTaken （1463 提案 ID 唯一性只读口）
 //   faceLine / faceSceneLine → state/simulate/SimStep.kt:faceLine / faceSceneLine
 //                      （1519 · 816 面部/发型只读口；生产读口 FaceAssembly → FaceSheet/FaceChecks）
+//   fabricVisibility → state/simulate/SimStep.kt:fabricVisibility
+//                      （1519 · 687 布料可见度只读口；生产给源 FabricVisibilitySource → FabricVisibilityWire）
 //
 // 边界：本件不写任何判定、不重排阶段、不加减系数；simulate 只转发 892.advance，
 // 1347/1357/835/825 的调度都在 892 的 SimStep 里，门面不重复一遍。
@@ -48,6 +50,7 @@ import com.example.zhengdao.baopu.agent.EnvReading
 import com.example.zhengdao.baopu.agent.RehearsalPlan
 import com.example.zhengdao.baopu.agent.RehearsalReport
 import com.example.zhengdao.baopu.agent.RehearsalRunner
+import com.example.zhengdao.baopu.body.FabricVisibilityVerdict
 import com.example.zhengdao.baopu.calc.CalcAnswer
 import com.example.zhengdao.baopu.calc.CalcEngine
 import com.example.zhengdao.baopu.state.activity.ActivityFreq
@@ -85,6 +88,7 @@ import com.example.zhengdao.baopu.state.geometry.Rot3
 import com.example.zhengdao.baopu.state.simulate.AfterglowSceneFacts
 import com.example.zhengdao.baopu.state.simulate.BodySceneFacts
 import com.example.zhengdao.baopu.state.simulate.ClimaxSceneFacts
+import com.example.zhengdao.baopu.state.simulate.FabricSceneInput
 import com.example.zhengdao.baopu.state.simulate.SceneActivityHistory
 import com.example.zhengdao.baopu.state.simulate.SceneState
 import com.example.zhengdao.baopu.state.simulate.StimulusReading
@@ -507,4 +511,10 @@ internal object WorldModel {
      * 同场多角色一致性（含 scene() 差异下限），空表走 absent；只读、不进八阶段、不改任何判定。
      */
     fun faceSceneLine(claims: List<FaceClaim>?): String = SimStep.faceSceneLine(claims)
+
+    /**
+     * fabricVisibility 口（1519 · 687）：只转发 SimStep.fabricVisibility → FabricVisibilitySource
+     * → FabricVisibilityWire.grade；分档与 ○ 设定来源标签原样保留；缺输入 ⇒ null（absent）。
+     */
+    fun fabricVisibility(input: FabricSceneInput?): FabricVisibilityVerdict? = SimStep.fabricVisibility(input)
 }
