@@ -26,6 +26,7 @@ import com.example.zhengdao.baopu.state.cavity.ContactBucket
 import com.example.zhengdao.baopu.state.causal.CausalEvent
 import com.example.zhengdao.baopu.state.environment.EnvironmentState
 import com.example.zhengdao.baopu.state.erect.SexualDrive
+import com.example.zhengdao.baopu.state.face.FaceClaim
 import com.example.zhengdao.baopu.state.fluid.FluidStep
 import com.example.zhengdao.baopu.state.geometry.PoseGateState
 import com.example.zhengdao.baopu.state.impact.ForceKind
@@ -116,6 +117,8 @@ internal data class SimBeat(
      */
     val stimulusReading: StimulusReading? = null,
     val surface: SurfaceTick? = null,
+    /** 1519 · 816 角色档案面部断言（本拍场上的 FaceClaim 列表）；null＝本拍未给，走 FaceAssembly 档案索引，仍缺 ⇒ absent(未声明)。 */
+    val faceClaims: List<FaceClaim>? = null,
     val events: List<CausalEvent> = emptyList(),
     val carry: CarryoverBeat? = null,
 )

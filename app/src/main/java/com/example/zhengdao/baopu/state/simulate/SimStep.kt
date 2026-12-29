@@ -68,6 +68,8 @@ import com.example.zhengdao.baopu.state.erect.SexualDrive
 import com.example.zhengdao.baopu.state.ejaculation.EjaculationChain
 import com.example.zhengdao.baopu.state.ejaculation.EjaculationChainSpec
 import com.example.zhengdao.baopu.state.ejaculation.EjaculationReading
+import com.example.zhengdao.baopu.state.face.FaceAssembly
+import com.example.zhengdao.baopu.state.face.FaceClaim
 import com.example.zhengdao.baopu.state.fluid.FluidBody
 import com.example.zhengdao.baopu.state.geometry.PoseGateState
 import com.example.zhengdao.baopu.state.erect.HardnessState
@@ -553,9 +555,15 @@ internal object SimStep {
      * 包皮冠沟/体毛轴只作别处读数，不进本步（R3）。
      */
     private fun stageSurface(beat: SimBeat, box: SimBox, ledger: SimLedger) {
+        val assembly = FaceAssembly.note(beat.faceClaims ?: FaceAssembly.claims())
         val tick = beat.surface
         if (tick == null) {
-            box.stage(StageTrace("827/883/728/929/658/1072 体表与整体状态推进", StageStatus.SKIPPED, "本拍没给体表与整体输入"))
+            box.stage(
+                StageTrace(
+                    "827/883/728/929/658/1072 体表与整体状态推进", StageStatus.SKIPPED,
+                    "本拍没给体表与整体输入", note = assembly,
+                ),
+            )
             return
         }
         val read = SimSurface.read(tick)
@@ -564,7 +572,10 @@ internal object SimStep {
             box.stage(
                 StageTrace(
                     "827/883/728/929/658/1072 体表与整体状态推进", StageStatus.BLOCKED, read.line,
-                    note = joinNote(read.notes.joinToString("；"), block.part + " 判红：" + block.detail),
+                    note = joinNote(
+                        joinNote(read.notes.joinToString("；"), block.part + " 判红：" + block.detail),
+                        assembly,
+                    ),
                 ),
             )
             box.stop(SimCodes.PART_RED, block.part + " 判红：" + block.detail)
@@ -576,7 +587,7 @@ internal object SimStep {
             StageTrace(
                 "827/883/728/929/658/1072 体表与整体状态推进", status, read.line,
                 wrote = read.writes.map { it.level },
-                note = read.notes.joinToString("；"),
+                note = joinNote(read.notes.joinToString("；"), assembly),
             ),
         )
     }
@@ -1167,4 +1178,12 @@ internal object SimStep {
      * 门面 WorldModel.loopQueue 只转发本出口（state/simulate/SimStep.kt:loopQueueLine）。
      */
     fun loopQueueLine(rootPath: String?): String = LoopQueueReadPort.line(rootPath)
+
+    // ── 1519 · 816 面部/发型：世界模型只读出口（⑥ 段真消费同一读口，不新增 stage）────────
+
+    /** 单角色面部一行：真调 [FaceAssembly.line] → [com.example.zhengdao.baopu.state.face.FaceSheet.line]；缺 ⇒ absent(未声明)。 */
+    fun faceLine(claims: List<FaceClaim>?): String = FaceAssembly.line(claims?.firstOrNull())
+
+    /** 同场面部一行：真调 [FaceAssembly.sceneLine] → [com.example.zhengdao.baopu.state.face.FaceChecks.sceneLine]；空表 ⇒ absent。 */
+    fun faceSceneLine(claims: List<FaceClaim>?): String = FaceAssembly.sceneLine(claims.orEmpty())
 }

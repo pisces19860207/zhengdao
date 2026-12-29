@@ -36,6 +36,8 @@
 //                      （899 成年人肢体冲突受伤谱只读口；生产构造点 state/impact/ConflictInjury.kt:evaluate）
 //   conflictSurfaceMin → state/simulate/SimStep.kt:conflictSurfaceMin （1447 生效参数只读口）
 //   evoProposalIdTaken → state/simulate/SimStep.kt:evoProposalIdTaken （1463 提案 ID 唯一性只读口）
+//   faceLine / faceSceneLine → state/simulate/SimStep.kt:faceLine / faceSceneLine
+//                      （1519 · 816 面部/发型只读口；生产读口 FaceAssembly → FaceSheet/FaceChecks）
 //
 // 边界：本件不写任何判定、不重排阶段、不加减系数；simulate 只转发 892.advance，
 // 1347/1357/835/825 的调度都在 892 的 SimStep 里，门面不重复一遍。
@@ -78,6 +80,7 @@ import com.example.zhengdao.baopu.state.impact.PlayfulResult
 import com.example.zhengdao.baopu.state.bodyparts.WeightMassView
 import com.example.zhengdao.baopu.state.ejaculation.EjaculationReading
 import com.example.zhengdao.baopu.state.ejaculation.EjaculationChainSpec
+import com.example.zhengdao.baopu.state.face.FaceClaim
 import com.example.zhengdao.baopu.state.geometry.Rot3
 import com.example.zhengdao.baopu.state.simulate.AfterglowSceneFacts
 import com.example.zhengdao.baopu.state.simulate.BodySceneFacts
@@ -492,4 +495,16 @@ internal object WorldModel {
      * 不进八阶段、不改任何状态；路径空或读盘失败 ⇒ absent 行。
      */
     fun evoPendingApprovals(rootPath: String?): String = SimStep.evoPendingApprovalsLine(rootPath)
+
+    /**
+     * faceLine 口（1519 · 816）：只转发 SimStep.faceLine → FaceAssembly.line → FaceSheet.line。
+     * 单角色面部一行，缺席逐字 absent(未声明)；只读、不进八阶段、不改任何判定。
+     */
+    fun faceLine(claims: List<FaceClaim>?): String = SimStep.faceLine(claims)
+
+    /**
+     * faceSceneLine 口（1519 · 816）：只转发 SimStep.faceSceneLine → FaceAssembly.sceneLine → FaceChecks.sceneLine。
+     * 同场多角色一致性（含 scene() 差异下限），空表走 absent；只读、不进八阶段、不改任何判定。
+     */
+    fun faceSceneLine(claims: List<FaceClaim>?): String = SimStep.faceSceneLine(claims)
 }
