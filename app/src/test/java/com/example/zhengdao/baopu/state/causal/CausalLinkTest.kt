@@ -5,6 +5,7 @@
 package com.example.zhengdao.baopu.state.causal
 
 import com.example.zhengdao.baopu.state.bodyparts.BodyPart
+import com.example.zhengdao.baopu.state.injury.InjuryMechanism
 import com.example.zhengdao.baopu.state.physiology.Fatigue
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -166,7 +167,7 @@ class CausalLinkTest {
     @Test
     fun `反例_伤情为零档时不推受限_这是合法断点`() {
         val strike = InjuryChain.strike(
-            "s", at = 0, site = SiteRef.Part(BodyPart.THIGH), mechanism = InjuryMechanism.FRICTION,
+            "s", at = 0, site = SiteRef.Part(BodyPart.THIGH), mechanism = InjuryMechanism.FRICTION_ABRASION,
             intensity = 0, injury = com.example.zhengdao.baopu.state.injury.InjuryGrade.NONE,
             pain = com.example.zhengdao.baopu.state.injury.PainGrade.NONE, healSpan = Span825.OVERNIGHT,
         )

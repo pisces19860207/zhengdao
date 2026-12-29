@@ -7,6 +7,7 @@ package com.example.zhengdao.baopu.state.causal
 import com.example.zhengdao.baopu.state.environment.HumiditySolver
 import com.example.zhengdao.baopu.state.environment.SolarSolver
 import com.example.zhengdao.baopu.state.injury.InjuryGrade
+import com.example.zhengdao.baopu.state.injury.InjuryMechanism
 import com.example.zhengdao.baopu.state.injury.PainGrade
 import com.example.zhengdao.baopu.state.motion.ComHeightGrade
 import com.example.zhengdao.baopu.state.motion.JointAngleGrade
@@ -107,10 +108,10 @@ class CausalGradeRefTest {
     }
 
     @Test
-    fun `判据六_748机制七类与派工单逐字一致`() {
+    fun `判据六_748机制七类直引真源不镜像`() {
         assertEquals("七类", 7, InjuryMechanism.COUNT)
         assertEquals(
-            listOf("钝击", "挤压", "扭转·牵拉", "摩擦·擦伤", "热（烫/冻）", "化学刺激", "撕裂·裂伤"),
+            listOf("钝击", "挤压", "扭转·牵拉", "摩擦·擦伤", "热（烫/冻）", "化学刺激", "撕裂/裂伤"),
             InjuryMechanism.values().map { it.label },
         )
     }

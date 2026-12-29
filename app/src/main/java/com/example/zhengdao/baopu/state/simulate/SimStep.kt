@@ -88,6 +88,9 @@ import com.example.zhengdao.baopu.state.impact.FractureView
 import com.example.zhengdao.baopu.state.impact.PlayfulInput
 import com.example.zhengdao.baopu.state.impact.PlayfulLanding
 import com.example.zhengdao.baopu.state.impact.PlayfulResult
+import com.example.zhengdao.baopu.state.injury.InjuryInput
+import com.example.zhengdao.baopu.state.injury.InjuryOutcome
+import com.example.zhengdao.baopu.state.injury.InjurySheet
 import com.example.zhengdao.baopu.state.thermo.EvolverState
 import com.example.zhengdao.baopu.state.thermo.ThermoReading
 import com.example.zhengdao.baopu.userprofile.DecisionLoadReadPort
@@ -457,10 +460,12 @@ internal object SimStep {
      * 五件都可缺：缺一件就记一件 `absent(pending:<号>)`，推演继续（R6）。
      * 810 的当前态角度档**不落账**，只拿去和已写的"形态·垂度"探一次：
      * 730 的垂度或 727 的压扁与它不同档 ⇒ 记冲突、整拍收口（R5，不静默取一）。
-     * 受击本体在 ④ 步（727），后果归 748（未合）——这里只记 `absent(pending:748)`。
+     * 受击本体在 ④ 步（727），后果经 1519 总装给源 [InjurySource] 读 748 真源；缺则明确 absent。
      */
     private fun stagePenile(beat: SimBeat, box: SimBox, ledger: SimLedger) {
         val tick = beat.penile
+        // 1519：748 总装给源——本拍显式 InjuryInput 优先，其次由场景受击输入生产；缺 ⇒ 明确 absent。
+        val injuryInput = tick?.injury ?: InjurySource.inputFrom(beat.injury)
         // 1426：显式 hemodynamics 优先；未给时由 868 性刺激驱动经 HemodynamicSource 产输入；两者都缺 ⇒ 不入读数。
         // 1436：drive 也由上游刺激强度档生产（收进 hemoFromDrive，⑤ 段圈复杂度守在 15 内）。
         val hemo = beat.hemodynamics?.let { HEMO_PREFIX + ErectHemodynamics.evaluate(it).line() }
@@ -478,15 +483,15 @@ internal object SimStep {
         ) {
             val note = if (hemo == null) {
                 "absent(pending:810)｜absent(pending:926)｜absent(pending:731)" +
-                    "｜absent(pending:734)｜absent(pending:1009)｜absent(pending:748)"
+                    "｜absent(pending:734)｜absent(pending:1009)｜" + InjurySource.line(injuryInput)
             } else {
                 "absent(pending:810)｜absent(pending:926)｜absent(pending:731)" +
-                    "｜absent(pending:734)｜absent(pending:1009)｜absent(pending:748)｜" + hemo
+                    "｜absent(pending:734)｜absent(pending:1009)｜" + InjurySource.line(injuryInput) + "｜" + hemo
             }
             box.stage(StageTrace("810/926/731/734/1009 阴茎状态", StageStatus.ABSENT, "五件都没给", note = note))
             return
         }
-        val read = SimPenile.read(tick)
+        val read = SimPenile.read(tick.copy(injury = injuryInput))
         read.writes.forEach { ledger.write(it.part, it.level) }
         box.stage(
             StageTrace(
@@ -556,10 +561,7 @@ internal object SimStep {
      * 包皮冠沟/体毛轴只作别处读数，不进本步（R3）。
      */
     private fun stageSurface(beat: SimBeat, box: SimBox, ledger: SimLedger) {
-        val assembly = joinNote(
-            FaceAssembly.note(beat.faceClaims ?: FaceAssembly.claims()),
-            FabricVisibilitySource.line(beat.fabric),
-        )
+
         val tick = beat.surface
         if (tick == null) {
             box.stage(
@@ -1193,4 +1195,10 @@ internal object SimStep {
 
     /** 687 布料可见度只读出口：真调 [FabricVisibilitySource.verdictOf] → FabricVisibilityWire.grade；缺输入 ⇒ null（absent）。 */
     fun fabricVisibility(input: FabricSceneInput?): FabricVisibilityVerdict? = FabricVisibilitySource.verdictOf(input)
+
+    /** 748 伤情后果只读出口：真调 [InjurySheet.evaluate]；缺输入 ⇒ null（absent，不补轻档）。 */
+    fun injuryOutcome(input: InjuryInput?): InjuryOutcome? = input?.let { InjurySheet.evaluate(it) }
+
+    /** 748 伤情后果唯一渲染行：真调 [InjurySource.line] → [InjurySheet.line]；缺输入 ⇒ 明确 absent。 */
+    fun injuryLine(input: InjuryInput?): String = InjurySource.line(input)
 }

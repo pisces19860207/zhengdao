@@ -83,7 +83,9 @@ class CausalSourceAssertTest {
             "state.environment", "state.stimulus", "state.bodyparts",
         ).forEach { p -> assertTrue("必须真的引用 $p", text.contains(p)) }
         assertTrue("824 未落地要写明", Pending824.contains("824"))
-        assertTrue("748 未落地要写明", Pending748.contains("748"))
+        assertFalse("748 已合入，causal 不得残留未落地占位", allCode().contains("Pending748"))
+        assertFalse("748 七类机制不得在 causal 镜像", allCode().contains("enum class InjuryMechanism"))
+        assertTrue("748 机制必须直引 state.injury 真源", allCode().contains("state.injury.InjuryMechanism"))
         assertTrue("825 溯源要写明", Span825Source.ORDER == "825")
     }
 

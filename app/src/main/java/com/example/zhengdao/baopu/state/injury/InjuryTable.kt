@@ -337,4 +337,23 @@ internal object InjuryLink {
     }
 
     fun impactSiteIds(): Set<String> = SITE_TO_ZONE.keys
+
+    /**
+     * 1519 · 775 真子区 code → 727 粗桶 → 13 区；与 [fromImpactSiteId] 同口径的**有损**映射。
+     *
+     * 有损之处照 748 验收注记明示，不假装无损：
+     *   · 多子区并入同一粗桶（apex／glansbody→glans、prepuceInner／Outer／Orifice→PREPUCE）；
+     *   · 775 的 corona／sulcus 都落 ImpactSite.CORONA → [InjuryZone.CORONA]（「龟头冠」），
+     *     粒度与标签相对「冠状沟」有损；
+     *   · 775 十五码中没有 raphe／perineum.x1 路径；会阴仍按 731 越界 sentinel 落 null。
+     */
+    fun fromSubzoneCode(code: String): InjuryZone? {
+        val subzone = com.example.zhengdao.baopu.state.subzone.SubzoneId.entries.firstOrNull { it.code == code }
+            ?: throw IllegalArgumentException("未知 775 子区 code：$code")
+        val site = com.example.zhengdao.baopu.state.impact.ImpactMatrix.siteOf(subzone)
+        return SITE_TO_ZONE.getValue(site.zoneId)
+    }
+
+    fun subzoneCodes(): Set<String> =
+        com.example.zhengdao.baopu.state.subzone.SubzoneId.entries.map { it.code }.toSet()
 }

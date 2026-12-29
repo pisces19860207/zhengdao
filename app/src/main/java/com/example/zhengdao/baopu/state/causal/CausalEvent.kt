@@ -14,6 +14,8 @@
 //      825 §二「缺项 ⇒ 显式标未设定」，静默给 0 就等于凭空造了一个「本来没事」。
 package com.example.zhengdao.baopu.state.causal
 
+import com.example.zhengdao.baopu.state.injury.InjuryMechanism
+
 /** 一次「把某个维度写到某档」的动作。两种写法，闭集。 */
 internal sealed interface GradeWrite {
     val dim: CausalDim

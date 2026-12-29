@@ -18,7 +18,7 @@ import com.example.zhengdao.baopu.state.causal.CausalEvent
 import com.example.zhengdao.baopu.state.causal.CausalKind
 import com.example.zhengdao.baopu.state.causal.DelayedGrade
 import com.example.zhengdao.baopu.state.causal.GradeWrite
-import com.example.zhengdao.baopu.state.causal.InjuryMechanism
+import com.example.zhengdao.baopu.state.injury.InjuryMechanism
 import com.example.zhengdao.baopu.state.causal.SiteRef
 import com.example.zhengdao.baopu.state.causal.Span825
 import com.example.zhengdao.baopu.state.cavity.ContactBucket

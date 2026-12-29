@@ -40,6 +40,8 @@
 //                      （1519 · 816 面部/发型只读口；生产读口 FaceAssembly → FaceSheet/FaceChecks）
 //   fabricVisibility → state/simulate/SimStep.kt:fabricVisibility
 //                      （1519 · 687 布料可见度只读口；生产给源 FabricVisibilitySource → FabricVisibilityWire）
+//   injuryOutcome / injuryLine → state/simulate/SimStep.kt:injuryOutcome / injuryLine
+//                      （1519 · 748 伤情后果只读口；生产给源 InjurySource → InjurySheet；清 pending:748）
 //
 // 边界：本件不写任何判定、不重排阶段、不加减系数；simulate 只转发 892.advance，
 // 1347/1357/835/825 的调度都在 892 的 SimStep 里，门面不重复一遍。
@@ -80,6 +82,8 @@ import com.example.zhengdao.baopu.state.impact.FractureView
 import com.example.zhengdao.baopu.state.bodyparts.WeightMassInput
 import com.example.zhengdao.baopu.state.impact.PlayfulInput
 import com.example.zhengdao.baopu.state.impact.PlayfulResult
+import com.example.zhengdao.baopu.state.injury.InjuryInput
+import com.example.zhengdao.baopu.state.injury.InjuryOutcome
 import com.example.zhengdao.baopu.state.bodyparts.WeightMassView
 import com.example.zhengdao.baopu.state.ejaculation.EjaculationReading
 import com.example.zhengdao.baopu.state.ejaculation.EjaculationChainSpec
@@ -517,4 +521,13 @@ internal object WorldModel {
      * → FabricVisibilityWire.grade；分档与 ○ 设定来源标签原样保留；缺输入 ⇒ null（absent）。
      */
     fun fabricVisibility(input: FabricSceneInput?): FabricVisibilityVerdict? = SimStep.fabricVisibility(input)
+
+    /**
+     * injuryOutcome / injuryLine 口（1519 · 748）：只转发 SimStep → InjurySource → InjurySheet。
+     * 775 子区与 727 冲击档经 [com.example.zhengdao.baopu.state.injury.InjuryLink] 有损落到 13 区；
+     * 缺输入 ⇒ null / 明确 absent，不补默认轻档；渲染行自动带「非医疗判断」。
+     */
+    fun injuryOutcome(input: InjuryInput?): InjuryOutcome? = SimStep.injuryOutcome(input)
+
+    fun injuryLine(input: InjuryInput?): String = SimStep.injuryLine(input)
 }

@@ -11,6 +11,7 @@ import com.example.zhengdao.baopu.state.bodyparts.BodyPart
 import com.example.zhengdao.baopu.state.environment.EnvironmentSolver
 import com.example.zhengdao.baopu.state.environment.EnvironmentState
 import com.example.zhengdao.baopu.state.injury.InjuryGrade
+import com.example.zhengdao.baopu.state.injury.InjuryMechanism
 import com.example.zhengdao.baopu.state.injury.PainGrade
 import com.example.zhengdao.baopu.state.injury.RecoveryGrade
 import com.example.zhengdao.baopu.state.motion.MotionAction

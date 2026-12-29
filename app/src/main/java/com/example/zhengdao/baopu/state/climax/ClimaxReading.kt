@@ -132,7 +132,7 @@ internal object ClimaxPieces {
         PieceStatus("926", "present", REF_926),
         PieceStatus("957", PENDING_957, REF_957),
         PieceStatus("1022", "present", REF_1022),
-        PieceStatus("748", PENDING_748, REF_748),
+        PieceStatus("748", "present", REF_748),
     )
 
     fun line(): String = ALL.joinToString("｜") { it.cell() }

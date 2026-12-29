@@ -31,9 +31,8 @@ internal const val REF_810 = "810 勃起硬度 EHS（只引用，本单不判硬
 internal const val REF_926 = "926 无性欲勃起（只引用，本单不判反射性）"
 internal const val REF_957 = "957 不应期（未合：absent(pending:957)，不自算）"
 internal const val REF_1022 = "1022 射精前兆三征（可选征象，不参与是否发生的判定）"
-internal const val REF_748 = "748 伤情后果（未合：absent(pending:748)；本单不写伤情）"
+internal const val REF_748 = "748 伤情后果（已合入，经 1519 总装只读链；本单不写伤情）"
 
 /** 未合件的 absent 口径：不许自算，原样带在引用件行里。 */
 internal const val PENDING_781 = "absent(pending:781)"
 internal const val PENDING_957 = "absent(pending:957)"
-internal const val PENDING_748 = "absent(pending:748)"

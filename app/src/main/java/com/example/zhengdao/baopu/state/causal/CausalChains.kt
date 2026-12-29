@@ -12,6 +12,7 @@ package com.example.zhengdao.baopu.state.causal
 
 import com.example.zhengdao.baopu.state.environment.EnvironmentState
 import com.example.zhengdao.baopu.state.injury.InjuryGrade
+import com.example.zhengdao.baopu.state.injury.InjuryMechanism
 import com.example.zhengdao.baopu.state.injury.PainGrade
 import com.example.zhengdao.baopu.state.injury.RecoveryGrade
 import com.example.zhengdao.baopu.state.motion.MotionAction

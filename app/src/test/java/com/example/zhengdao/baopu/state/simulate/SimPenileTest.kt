@@ -79,7 +79,7 @@ internal class SimPenileTest {
             "青筋=可见=2（可见）",
             "形数=双干/明显/斜",
             "驱动=",
-            "受击后果=absent(pending:748)",
+            "受击后果=absent(未给748受击输入)",
         ).forEach { piece ->
             assertTrue("读数缺「$piece」：${stage.read}", stage.read.contains(piece))
         }
@@ -196,8 +196,9 @@ internal class SimPenileTest {
         val done = SimEngine.advance(SceneState.start(), listOf(SimBeat(penile = tick))) as SimRun.Done
         val stage = done.trace.steps.single().stages.first { it.part == "810/926/731/734/1009 阴茎状态" }
         assertEquals(StageStatus.ABSENT, stage.status)
-        listOf("pending:810", "pending:926", "pending:731", "pending:734", "pending:1009", "pending:748")
+        listOf("pending:810", "pending:926", "pending:731", "pending:734", "pending:1009", "absent(未给748受击输入)")
             .forEach { token -> assertTrue("缺项没记全：$token｜${stage.note}", stage.note.contains(token)) }
+        assertFalse("五件全缺不得残留 pending:748", stage.note.contains("pending:748"))
         assertNull(done.state.level(SimDim.PENILE_EHS))
         assertNull(done.state.level(SimDim.PENILE_SENS))
         assertNull(done.state.level(SimDim.VEIN_VISIBLE))
@@ -224,10 +225,11 @@ internal class SimPenileTest {
     }
 
     @Test
-    fun `R6_受击后果只记748_不自造受击逻辑`() {
+    fun `R6_受击后果读748真源_缺输入记absent_不自造受击逻辑`() {
         val done = SimEngine.advance(SceneState.start(), listOf(SimScenarios.penileAlignedBeat())) as SimRun.Done
         val stage = done.trace.steps.single().stages.first { it.part == "810/926/731/734/1009 阴茎状态" }
-        assertTrue("受击后果必须记缺：${stage.read}", stage.read.contains("受击后果=absent(pending:748)"))
+        assertTrue("受击后果必须记缺：${stage.read}", stage.read.contains("受击后果=absent(未给748受击输入)"))
+        assertFalse("不得残留 pending:748", stage.read.contains("pending:748"))
         assertTrue("本步不许写伤情维", stage.wrote.none { it.dim == SimDim.INJURY })
     }
 

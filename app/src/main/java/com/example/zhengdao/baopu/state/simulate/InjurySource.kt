@@ -1,0 +1,79 @@
+// 独立开发声明：本文件为本项目原创，不含对第三方源码的拷贝。
+//
+// 第一千五百一十九批 · 748 受伤事件分类与后果映射总装给源：727 冲击 + 775 子区 → state/injury 真源。
+//
+// 只做逐档搬运，不改 748 任何判据阈值与输出词：
+//   · 冲击 0–4 经 [InjuryLink.fromImpactTier] → 3 档强度（0 为无事件，绝不补轻档）；
+//   · 775 真子区 code 优先经 [InjuryLink.fromSubzoneCode] 有损落到 13 区，
+//     否则经 [InjuryLink.fromImpactSiteId] 落 727 粗桶映射；越界 sentinel 返 null（absent）；
+//   · 727 七类力逐类映 748 七机制；负压吸吮无对应伤情机制 ⇒ 明确 absent，不硬塞；
+//   · 唯一渲染口 [InjurySheet.line] 自动带「非医疗判断」，本层不另拼伤情结论。
+package com.example.zhengdao.baopu.state.simulate
+
+import com.example.zhengdao.baopu.state.impact.ForceKind
+import com.example.zhengdao.baopu.state.injury.DepthTier
+import com.example.zhengdao.baopu.state.injury.InjuryInput
+import com.example.zhengdao.baopu.state.injury.InjuryLink
+import com.example.zhengdao.baopu.state.injury.InjuryMechanism
+import com.example.zhengdao.baopu.state.injury.InjuryProfile
+import com.example.zhengdao.baopu.state.injury.InjurySheet
+
+/** 一拍的受击场景输入：775 子区 code 与 727 粗 site id 二选一，均缺 ⇒ absent。 */
+internal data class InjurySceneInput(
+    val force: ForceKind,
+    val impactTier: Int,
+    val subzoneCode: String? = null,
+    val siteId: String? = null,
+    val depth: DepthTier = DepthTier.SHALLOW,
+    val profile: InjuryProfile = InjuryProfile.default(),
+    val elapsedRounds: Int = 0,
+)
+
+/** 748 生产总装给源：把场景受击读数真正送进 748 判据与唯一渲染出口。 */
+internal object InjurySource {
+
+    const val ABSENT_TAG: String = "受击后果=absent(未给748受击输入)"
+
+    fun inputFrom(scene: InjurySceneInput?): InjuryInput? {
+        if (scene == null) return null
+        val mechanism = mechanismOf(scene.force) ?: return null
+        val intensity = InjuryLink.fromImpactTier(scene.impactTier) ?: return null
+        val zone = scene.subzoneCode?.let { InjuryLink.fromSubzoneCode(it) }
+            ?: scene.siteId?.let { InjuryLink.fromImpactSiteId(it) }
+            ?: return null
+        return InjuryInput(
+            mechanism = mechanism,
+            zone = zone,
+            intensity = intensity,
+            depth = scene.depth,
+            profile = scene.profile,
+            elapsedRounds = scene.elapsedRounds,
+        )
+    }
+
+    /** 唯一渲染行：真调 [InjurySheet.evaluate] + [InjurySheet.line]；缺输入 ⇒ 明确 absent。 */
+    fun line(input: InjuryInput?): String =
+        input?.let { "受击后果=" + InjurySheet.line(InjurySheet.evaluate(it)) } ?: ABSENT_TAG
+
+    fun lineFrom(scene: InjurySceneInput?): String =
+        inputFrom(scene)?.let { line(it) } ?: absentOf(scene)
+
+    /** 缺席原因说清是哪一路缺，不把未知写成「没事」。 */
+    private fun absentOf(scene: InjurySceneInput?): String = when {
+        scene == null -> ABSENT_TAG
+        mechanismOf(scene.force) == null -> "受击后果=absent(该力不映748七机制)"
+        InjuryLink.fromImpactTier(scene.impactTier) == null -> "受击后果=absent(冲击零档无受击)"
+        scene.subzoneCode == null && scene.siteId == null -> "受击后果=absent(未给775子区或727部位)"
+        else -> "受击后果=absent(部位映射越界)"
+    }
+
+    /** 727 七类力 → 748 七机制；负压吸吮无对应机制，明确不映。 */
+    private fun mechanismOf(force: ForceKind): InjuryMechanism? = when (force) {
+        ForceKind.BLUNT -> InjuryMechanism.BLUNT
+        ForceKind.COMPRESSION -> InjuryMechanism.COMPRESSION
+        ForceKind.FRICTION -> InjuryMechanism.FRICTION_ABRASION
+        ForceKind.TRACTION, ForceKind.TORSION -> InjuryMechanism.TORSION_TRACTION
+        ForceKind.SHEAR -> InjuryMechanism.LACERATION
+        ForceKind.SUCTION -> null
+    }
+}

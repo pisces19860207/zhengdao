@@ -1,0 +1,102 @@
+// 独立开发声明：本文件为本项目原创，不含对第三方源码的拷贝。
+//
+// 第一千五百一十九批 · 748 受伤事件总装接线行为测试：
+// 正例（775 子区 / 727 部位 → 748 真源 → 世界模型只读口 → 推演一步真消费）、
+// 负例（负压吸吮不映机制、冲击零档、未知子区码、判红档案）、
+// 缺省（null / 无输入 ⇒ 明确 absent，不补轻档、不留 pending:748）。
+package com.example.zhengdao.baopu.state.simulate
+
+import com.example.zhengdao.baopu.state.impact.ForceKind
+import com.example.zhengdao.baopu.state.injury.InjuryLink
+import com.example.zhengdao.baopu.state.injury.InjuryMechanism
+import com.example.zhengdao.baopu.state.injury.InjuryZone
+import com.example.zhengdao.baopu.worldmodel.WorldModel
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+internal class InjurySourceTest {
+
+    private val penileStage = "810/926/731/734/1009 阴茎状态"
+
+    private fun scene(
+        force: ForceKind = ForceKind.BLUNT,
+        tier: Int = 3,
+        subzoneCode: String? = "shaftMid",
+        siteId: String? = null,
+    ): InjurySceneInput = InjurySceneInput(force = force, impactTier = tier, subzoneCode = subzoneCode, siteId = siteId)
+
+    @Test
+    fun `正例_775子区经有损口径真进748判据与唯一渲染行`() {
+        val input = requireNotNull(InjurySource.inputFrom(scene()))
+        assertEquals(InjuryMechanism.BLUNT, input.mechanism)
+        assertEquals(InjuryZone.SHAFT, input.zone)
+        val line = WorldModel.injuryLine(input)
+        assertEquals(InjurySource.line(input), line)
+        assertTrue(line.startsWith("受击后果=机制=钝击|部位=柱身"))
+        assertTrue("748 唯一渲染行带非医疗判断", line.contains("非医疗判断"))
+        val outcome = WorldModel.injuryOutcome(input)
+        assertEquals(input.mechanism, outcome?.mechanism)
+        assertEquals(input.zone, outcome?.zone)
+    }
+
+    @Test
+    fun `正例_775子区与727粗桶同口径且冠状沟有损明示`() {
+        for (code in InjuryLink.subzoneCodes()) {
+            val viaSubzone = InjuryLink.fromSubzoneCode(code)
+            val site = com.example.zhengdao.baopu.state.impact.ImpactMatrix.siteOf(
+                com.example.zhengdao.baopu.state.subzone.SubzoneId.entries.first { it.code == code },
+            )
+            assertEquals("code=$code 必须与 727 粗 site 同口径", InjuryLink.fromImpactSiteId(site.zoneId), viaSubzone)
+        }
+        assertEquals(InjuryZone.CORONA, InjuryLink.fromSubzoneCode("corona"))
+        assertEquals(InjuryZone.CORONA, InjuryLink.fromSubzoneCode("sulcus"))
+        assertEquals(InjuryZone.CORONA, InjuryLink.fromImpactSiteId("corona"))
+    }
+
+    @Test
+    fun `正例_推演一步真消费748场景输入而非占位`() {
+        val beat = SimBeat(penile = SimScenarios.penileTick(), injury = scene(subzoneCode = "shaftMid"))
+        val done = SimEngine.advance(SceneState.start(), listOf(beat)) as SimRun.Done
+        val stage = done.trace.steps.single().stages.first { it.part == penileStage }
+        val expected = WorldModel.injuryLine(requireNotNull(InjurySource.inputFrom(beat.injury)))
+        assertTrue("推演读数必须真含 748 结论：${stage.read}", stage.read.contains(expected))
+        assertFalse("不得残留 pending:748", stage.read.contains("pending:748"))
+        assertFalse("本步不许写伤情维", stage.wrote.any { it.dim == SimDim.INJURY })
+    }
+
+    @Test
+    fun `负例_负压吸吮不映748七机制_明确absent`() {
+        val input = InjurySource.inputFrom(scene(force = ForceKind.SUCTION))
+        assertNull(input)
+        assertEquals("受击后果=absent(该力不映748七机制)", InjurySource.lineFrom(scene(force = ForceKind.SUCTION)))
+    }
+
+    @Test
+    fun `负例_冲击零档无受击_不补轻档`() {
+        assertNull(InjurySource.inputFrom(scene(tier = 0)))
+        assertEquals("受击后果=absent(冲击零档无受击)", InjurySource.lineFrom(scene(tier = 0)))
+    }
+
+    @Test
+    fun `负例_未知775子区码与未给部位_明确报错或absent`() {
+        assertThrows(IllegalArgumentException::class.java) { InjuryLink.fromSubzoneCode("not-a-subzone") }
+        assertEquals("受击后果=absent(未给775子区或727部位)", InjurySource.lineFrom(scene(subzoneCode = null)))
+        assertEquals("受击后果=absent(部位映射越界)", InjurySource.lineFrom(scene(subzoneCode = null, siteId = "perineum.x1")))
+    }
+
+    @Test
+    fun `缺省_无受击输入_世界模型与推演都走明确absent`() {
+        assertNull(WorldModel.injuryOutcome(null))
+        assertEquals(InjurySource.ABSENT_TAG, WorldModel.injuryLine(null))
+        assertEquals(InjurySource.ABSENT_TAG, InjurySource.lineFrom(null))
+        val done = SimEngine.advance(SceneState.start(), listOf(SimScenarios.penileAlignedBeat())) as SimRun.Done
+        val stage = done.trace.steps.single().stages.first { it.part == penileStage }
+        assertTrue(stage.read.contains(InjurySource.ABSENT_TAG))
+        assertFalse(stage.read.contains("pending:748"))
+        assertTrue("缺省不伪装成正常机制行", stage.read.contains("受击后果=absent("))
+    }
+}

@@ -15,10 +15,11 @@
 //   · **不是敏感/青筋的第二套刻度**：敏感只读 734 的 `SensitivityGrade`，青筋只读 1009 的
 //     `VeinClaim`（四维各 0–2、形数三组、驱动因），不拿青筋或受击字段冒充敏感；
 //   · **不是 926 的判据口**：反射事件在它自己那一层判完才进来，这里只搬类别与频度；
-//   · **不造受击后果**：727 的本体在 ④ 步，后果归 748（未合）——这里只记 absent(pending:748)。
+//   · **不造受击后果**：727 的本体在 ④ 步，后果由 748 真源 [InjurySource] 给出；缺读数记明确 absent，不补档。
 package com.example.zhengdao.baopu.state.simulate
 
 import com.example.zhengdao.baopu.state.erect.AnglePair
+import com.example.zhengdao.baopu.state.injury.InjuryInput
 import com.example.zhengdao.baopu.state.erect.CoronaState
 import com.example.zhengdao.baopu.state.erect.ErectSheet
 import com.example.zhengdao.baopu.state.erect.HardnessState
@@ -43,7 +44,8 @@ internal enum class PenileState(val label: String) {
  * [reflex] 是 926 的一次反射事件（可空＝这一拍没有反射）；
  * [zone] 是 731 `getZoneState` 给的一个区级现值（本步取 `shape.radius` 作充血现值）；
  * [sensitivity] 是 734 的当下敏感档（只读，不从青筋/受击反推）；
- * [vein] 是 1009 的一条青筋形数断言（四维＋三组＋驱动，只读）。
+ * [vein] 是 1009 的一条青筋形数断言（四维＋三组＋驱动，只读）；
+ * [injury] 是 748 已判好的受击后果（1519 总装给源 [InjurySource.inputFrom] 生产；缺 ⇒ absent）。
  */
 internal data class PenileTick(
     val state: PenileState,
@@ -52,6 +54,7 @@ internal data class PenileTick(
     val zone: ZoneState? = null,
     val sensitivity: SensitivityGrade? = null,
     val vein: VeinClaim? = null,
+    val injury: InjuryInput? = null,
 )
 
 /** 一条写：来自哪件（810/926/731）＋落到哪一维。trace 的"写"按来源分开记账。 */
@@ -72,7 +75,7 @@ internal data class PenileRead(
 
 internal object SimPenile {
 
-    /** 读一拍。顺序固定：810 → 926 → 731 → 734 → 1009 → 748 占位；同一输入逐字同输出。 */
+    /** 读一拍。顺序固定：810 → 926 → 731 → 734 → 1009 → 748 真源读数；同一输入逐字同输出。 */
     fun read(tick: PenileTick): PenileRead {
         val writes = ArrayList<PenileWrite>()
         val parts = ArrayList<String>()
@@ -82,7 +85,7 @@ internal object SimPenile {
         zoneOf(tick.zone, writes, parts, notes)
         sensitivityOf(tick.sensitivity, writes, parts)
         veinOf(tick.vein, writes, parts, notes)
-        parts.add(IMPACT_TOKEN)
+        parts.add(InjurySource.line(tick.injury))
         return PenileRead(
             line = parts.joinToString("｜"),
             writes = writes.toList(),
@@ -93,9 +96,6 @@ internal object SimPenile {
 
     /** 734 的当下敏感档：只认这一件；读不到就记缺，不拿青筋/受击字段冒充。 */
     private const val SENSITIVITY_TOKEN = "敏感=absent(pending:734)"
-
-    /** 受击本体在 ④ 步的 727，后果归 748——748 未合，照实记缺，不自造受击逻辑。 */
-    private const val IMPACT_TOKEN = "受击后果=absent(pending:748)"
 
     // ── 810 ───────────────────────────────────────────────────────────
 

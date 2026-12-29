@@ -358,7 +358,7 @@ internal class ClimaxChecksTest {
         assertTrue(line.contains("1022=present"))
         assertTrue(line.contains("781=absent(pending:781)"))
         assertTrue(line.contains("957=absent(pending:957)"))
-        assertTrue(line.contains("748=absent(pending:748)"))
+        assertTrue("748 已合入并接总装，引用件在场", line.contains("748=present"))
         assertEquals(9, ClimaxPieces.ALL.size)
     }
 }

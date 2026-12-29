@@ -121,6 +121,8 @@ internal data class SimBeat(
     val faceClaims: List<FaceClaim>? = null,
     /** 1519 · 687 本拍面料/姿态读数；null＝本拍未给 ⇒ absent，不补默认面料/站姿。 */
     val fabric: FabricSceneInput? = null,
+    /** 1519 · 748 本拍受击场景输入（775 子区＋727 冲击档）；null＝本拍未给 ⇒ 明确 absent。 */
+    val injury: InjurySceneInput? = null,
     val events: List<CausalEvent> = emptyList(),
     val carry: CarryoverBeat? = null,
 )

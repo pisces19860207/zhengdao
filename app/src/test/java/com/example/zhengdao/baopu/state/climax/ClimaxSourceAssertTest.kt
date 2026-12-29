@@ -122,7 +122,7 @@ internal class ClimaxSourceAssertTest {
         val raw = rawAll()
         assertTrue(raw.contains("absent(pending:781)"))
         assertTrue(raw.contains("absent(pending:957)"))
-        assertTrue(raw.contains("absent(pending:748)"))
+        assertFalse("748 已合入，生产链路不得残留 pending:748", raw.contains("absent(pending:748)"))
         // 781 未合：本包不定义 pleasure 档位枚举，也不在依据链里伪造 781 条目
         val body = code()
         assertFalse(body.contains("enum class Pleasure"))

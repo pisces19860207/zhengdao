@@ -9,6 +9,7 @@
 package com.example.zhengdao.baopu.state.causal
 
 import com.example.zhengdao.baopu.state.injury.InjuryGrade
+import com.example.zhengdao.baopu.state.injury.InjuryMechanism
 import com.example.zhengdao.baopu.state.injury.PainGrade
 import com.example.zhengdao.baopu.state.physiology.Fatigue
 import org.junit.Assert.assertEquals
@@ -38,7 +39,7 @@ class CausalChainRunTest {
     fun `链一_轻伤也照样推受限_门槛是常态加一档`() {
         val strike = InjuryChain.strike(
             eventId = "m1", at = 0, site = SiteRef.Part(com.example.zhengdao.baopu.state.bodyparts.BodyPart.THIGH),
-            mechanism = InjuryMechanism.FRICTION, intensity = 1,
+            mechanism = InjuryMechanism.FRICTION_ABRASION, intensity = 1,
             injury = InjuryGrade.COLOR, pain = PainGrade.TOUCH, healSpan = Span825.OVERNIGHT,
         )
         val gait = InjuryChain.gaitAfter(strike, at = 1, healSpan = Span825.OVERNIGHT)
