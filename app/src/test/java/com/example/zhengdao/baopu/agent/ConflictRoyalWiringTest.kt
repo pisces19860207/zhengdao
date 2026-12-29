@@ -65,7 +65,7 @@ class ConflictRoyalWiringTest {
 
     @Test
     fun `208 行形状未变_字段集合与既有键一致`() {
-        val row = ConflictRoyalWiring.record(conflict, RoyalVerdict.APPROVE, 1_700_000_000_000L)!!
+        val row = ConflictRoyalWiring.record(conflict, RoyalVerdict.APPROVE, 1_700_000_000_000L).record!!
         val keys = row.toJson().keys().asSequence().toSet()
         assertEquals(
             setOf(

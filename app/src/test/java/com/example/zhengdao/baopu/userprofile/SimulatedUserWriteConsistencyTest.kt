@@ -9,6 +9,7 @@ package com.example.zhengdao.baopu.userprofile
 
 import com.example.zhengdao.baopu.DecisionLedger
 import com.example.zhengdao.baopu.agent.ConflictRoyalWiring
+import com.example.zhengdao.baopu.agent.RoyalConflictStatus
 import com.example.zhengdao.baopu.agent.OpinionWiring
 import com.example.zhengdao.baopu.agent.RoyalDecisionLedger
 import com.example.zhengdao.baopu.agent.RoyalVerdict
@@ -233,7 +234,10 @@ internal class SimulatedUserWriteConsistencyTest {
         val ledgerPath = RoyalDecisionLedger.fileIn(root)
         assertTrue("用同名目录强制御批账追加失败", ledgerPath.mkdirs())
         val c = conflict("ledger-fail")
-        assertNull("御批账未落盘不得返回裁定", ConflictRoyalWiring.record(c, RoyalVerdict.REJECT, BASE))
+        val failed = ConflictRoyalWiring.record(c, RoyalVerdict.REJECT, BASE)
+        assertEquals("御批账未落盘不得返回裁定", RoyalConflictStatus.AUTHORITY_FAILED, failed.status)
+        assertNull("失败时无裁定行", failed.decision)
+        assertNull("失败时无 208 行", failed.record)
         assertTrue("replay 不得显示未落盘裁定", RoyalDecisionLedger.replay().isEmpty())
         assertTrue("压制表不得看幽灵裁定", RoyalDecisionLedger.suppressedIds(BASE).isEmpty())
         assertTrue("208 不得先于权威账落盘", DecisionLedger.read(root).isEmpty())

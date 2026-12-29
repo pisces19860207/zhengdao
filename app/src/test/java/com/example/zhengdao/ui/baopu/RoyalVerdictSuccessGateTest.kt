@@ -8,8 +8,12 @@
 package com.example.zhengdao.ui.baopu
 
 import com.example.zhengdao.SrcRoots
+import com.example.zhengdao.baopu.DecisionActor
+import com.example.zhengdao.baopu.DecisionDraft
+import com.example.zhengdao.baopu.DecisionKind
 import com.example.zhengdao.baopu.DecisionLedger
 import com.example.zhengdao.baopu.agent.ConflictRoyalWiring
+import com.example.zhengdao.baopu.agent.RoyalConflictResult
 import com.example.zhengdao.baopu.agent.LearnWiring
 import com.example.zhengdao.baopu.agent.RoyalDecision
 import com.example.zhengdao.baopu.agent.RoyalDecisionLedger
@@ -124,18 +128,23 @@ internal class RoyalVerdictSuccessGateTest {
             verdict = RoyalVerdict.REJECT,
             record = { cf, v ->
                 recordArgs += cf.id to v
-                if (fail) null else DecisionLedger.record(
-                    com.example.zhengdao.baopu.DecisionDraft(
-                        kind = com.example.zhengdao.baopu.DecisionKind.ADVISOR_OPINION,
-                        actor = com.example.zhengdao.baopu.DecisionActor.USER,
-                        reason = "test",
-                        evidence = "conflict:${cf.id}",
-                        before = "a",
-                        after = v.cn,
-                        atMs = BASE,
-                        reversible = false,
-                    ),
-                )
+                if (fail) {
+                    RoyalConflictResult.failed("未装配落点")
+                } else {
+                    val rec = DecisionLedger.record(
+                        DecisionDraft(
+                            kind = DecisionKind.ADVISOR_OPINION,
+                            actor = DecisionActor.USER,
+                            reason = "test",
+                            evidence = "conflict:${cf.id}:${v.wire}:$BASE",
+                            before = "a",
+                            after = v.cn,
+                            atMs = BASE,
+                            reversible = false,
+                        ),
+                    )!!
+                    RoyalConflictResult.complete(rec, RoyalDecision(cf.id, v, BASE), "conflict:${cf.id}:${v.wire}:$BASE")
+                }
             },
             onAdvance = { picked += 1 },
             failureReason = { "未装配落点" },
@@ -227,6 +236,60 @@ internal class RoyalVerdictSuccessGateTest {
         SimulatedUserWiring.tick(root, productsDir, emptyList(), BASE + 1_000L)
         assertEquals("收工同步不重复漏否", 1, opLines(SimulatedUserStore.OP_MISS))
         assertEquals("收工同步不重复异见", 1, opLines(SimulatedUserStore.OP_DISSENT))
+    }
+
+    @Test
+    fun R3_冲突御案_权威已生效208待补回执可区分且不推进_补齐后才确认() {
+        val c = conflict("pending-receipt")
+        var phase = 0
+        var picked = 0
+
+        fun pick(): RoyalVerdictReceipt = RoyalVerdictGate.conflict(
+            conflict = c,
+            verdict = RoyalVerdict.REJECT,
+            record = { cf, v ->
+                if (phase == 0) {
+                    RoyalConflictResult.pending(
+                        decision = RoyalDecision(cf.id, v, BASE),
+                        record = null,
+                        eventKey = "conflict:${cf.id}:reject:$BASE",
+                        missing208 = true,
+                        missing950 = false,
+                        reason = "御批已生效，208 待补，请再点一次补齐",
+                    )
+                } else {
+                    val rec = DecisionLedger.record(
+                        DecisionDraft(
+                            kind = DecisionKind.ADVISOR_OPINION,
+                            actor = DecisionActor.USER,
+                            reason = "御案冲突裁决（已驳）：太假／太套路",
+                            evidence = "conflict:${cf.id}:reject:$BASE",
+                            before = "AUDIT:太假 ／ PATROL:太套路",
+                            after = "已驳",
+                            atMs = BASE,
+                            reversible = false,
+                        ),
+                    )!!
+                    RoyalConflictResult.complete(rec, RoyalDecision(cf.id, v, BASE), "conflict:${cf.id}:reject:$BASE")
+                }
+            },
+            onAdvance = { picked += 1 },
+            failureReason = { "未装配落点" },
+        )
+
+        val pending = pick()
+        assertFalse("部分成功不得给完整成功回执（1498 回执闸不放松）", pending.confirmed)
+        assertTrue("权威已生效必须可区分", pending.effective)
+        assertEquals(RoyalReceiptStatus.EFFECTIVE_PENDING, pending.status)
+        assertTrue("用户可见文案须写明已生效：${pending.reason}", pending.reason.contains("已生效"))
+        assertTrue("用户可见文案须写明 208 待补：${pending.reason}", pending.reason.contains("208 待补"))
+        assertEquals("208 待补时保留原卡不推进", 0, picked)
+
+        phase = 1
+        val ok = pick()
+        assertTrue("补齐后回执确认", ok.confirmed)
+        assertEquals(RoyalReceiptStatus.CONFIRMED, ok.status)
+        assertEquals("补齐后才推进一次", 1, picked)
     }
 
     // ── R1 源码闸：两条 UI 入口都由回执决定后续，且带负例自检 ─────────────────

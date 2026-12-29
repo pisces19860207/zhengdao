@@ -9,6 +9,7 @@ package com.example.zhengdao.baopu.agent
 
 import com.example.zhengdao.SrcRoots
 import com.example.zhengdao.baopu.DecisionActor
+import com.example.zhengdao.baopu.DecisionDraft
 import com.example.zhengdao.baopu.DecisionKind
 import com.example.zhengdao.baopu.DecisionLedger
 import com.example.zhengdao.baopu.inspect.OpinionConflict
@@ -91,10 +92,13 @@ internal class Royal208ReconcileTest {
         val obstruct = ledgerFile()
         assertTrue("用同名目录强制 208 追加失败", obstruct.mkdirs())
 
-        assertNull(
-            "御批落盘成功但 208 写失败 ⇒ record 返回 null（1498 回执语义不变）",
-            ConflictRoyalWiring.record(c, RoyalVerdict.REJECT, BASE),
-        )
+        val partial = ConflictRoyalWiring.record(c, RoyalVerdict.REJECT, BASE)
+        assertEquals("御批落盘成功但 208 写失败 ⇒ 返回部分成功态", RoyalConflictStatus.AUTHORITY_EFFECTIVE_PENDING, partial.status)
+        assertTrue("权威账已生效", partial.authorityEffective)
+        assertTrue("208 待补", partial.missing208)
+        assertFalse("950 已成功", partial.missing950)
+        assertNull("208 还没记上", partial.record)
+        assertEquals("稳定事件键", "conflict:${c.id}:reject:$BASE", partial.eventKey)
         assertEquals("御批权威账已永久生效", 1, RoyalDecisionLedger.replay().size)
         assertTrue("208 此时没有这一行", rows().isEmpty())
         val royalBefore = RoyalDecisionLedger.fileIn(root).readBytes()
@@ -156,10 +160,24 @@ internal class Royal208ReconcileTest {
     @Test
     fun `已有旧格式conflict行_不重写不补第二条且历史字节不动`() {
         val c = conflict("legacy")
-        val rec = ConflictRoyalWiring.record(c, RoyalVerdict.APPROVE, BASE)
-        assertNotNull(rec)
+        assertNotNull(RoyalDecisionLedger.record(c.id, RoyalVerdict.APPROVE, BASE, suggestion = "漏账／账实不符"))
+        assertNotNull(
+            DecisionLedger.recordTo(
+                root,
+                DecisionDraft(
+                    kind = DecisionKind.ADVISOR_OPINION,
+                    actor = DecisionActor.USER,
+                    reason = "御案冲突裁决（已批）：漏账／账实不符",
+                    evidence = "conflict:${c.id}",
+                    before = "PATROL:漏账 ／ AUDIT:账实不符",
+                    after = "已批",
+                    atMs = BASE,
+                    reversible = false,
+                ),
+            ),
+        )
         val old = rows().single()
-        assertEquals("537 正常路径的旧格式 evidence", "conflict:${c.id}", old.evidence)
+        assertEquals("537 历史旧格式 evidence", "conflict:${c.id}", old.evidence)
         val before = ledgerFile().readBytes()
 
         val r = ConflictRoyalWiring.reconcile()
@@ -172,7 +190,22 @@ internal class Royal208ReconcileTest {
     @Test
     fun `同冲突不同时间裁定_旧行认领前者_后一次不被吞`() {
         val c = conflict("multi-time")
-        assertNotNull(ConflictRoyalWiring.record(c, RoyalVerdict.HOLD, BASE))
+        assertNotNull(RoyalDecisionLedger.record(c.id, RoyalVerdict.HOLD, BASE, suggestion = "漏账／账实不符"))
+        assertNotNull(
+            DecisionLedger.recordTo(
+                root,
+                DecisionDraft(
+                    kind = DecisionKind.ADVISOR_OPINION,
+                    actor = DecisionActor.USER,
+                    reason = "御案冲突裁决（已搁置）：漏账／账实不符",
+                    evidence = "conflict:${c.id}",
+                    before = "PATROL:漏账 ／ AUDIT:账实不符",
+                    after = "已搁置",
+                    atMs = BASE,
+                    reversible = false,
+                ),
+            ),
+        )
         val firstRowBytes = ledgerFile().readBytes()
         // 第二次裁定：御批已落盘、208 缺失（模拟 208 写失败后的状态）
         assertNotNull(RoyalDecisionLedger.record(c.id, RoyalVerdict.APPROVE, BASE + 1_000L, suggestion = "漏账／账实不符"))

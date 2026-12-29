@@ -106,34 +106,70 @@ internal object RoyalDecisionLedger {
             RunLog.log("抱朴御批：意见 id 为空，不落账")
             return null
         }
-        val row = RoyalDecision(opinionId, verdict, now, cardKey.ifBlank { opinionId })
+        var row = RoyalDecision(opinionId, verdict, now, cardKey.ifBlank { opinionId })
+        var isNew = true
+        var shouldNotify = true
         val persisted = synchronized(this) {
-            val r = root()
-            if (r == null) {
-                lastError = "未装配落点"
-                RunLog.log("抱朴御批：未装配落点，不落账（${row.opinionId}）")
-                false
-            } else if (appendToDisk(r, row)) {
-                memory.add(row)
-                if (memory.size > MEMORY_CAP) memory.removeAt(0)
+            val existing = findByTripleLocked(opinionId, verdict, now)
+            if (existing != null) {
+                row = existing
+                isNew = false
+                shouldNotify = !isFeedbackSettledLocked(existing, suggestion)
                 true
             } else {
-                false
+                val r = root()
+                if (r == null) {
+                    lastError = "未装配落点"
+                    RunLog.log("抱朴御批：未装配落点，不落账（${row.opinionId}）")
+                    false
+                } else if (appendToDisk(r, row)) {
+                    memory.add(row)
+                    if (memory.size > MEMORY_CAP) memory.removeAt(0)
+                    true
+                } else {
+                    false
+                }
             }
         }
         if (!persisted) return null
         lastError = null
-        RunLog.log(logLine(row))
+        if (isNew) RunLog.log(logLine(row))
         // 第一千四百四十九批＋第一千四百七十二批：真实御批（批/驳/搁置）的唯一反馈调用点——
         // 权威账已落盘后才通知 950 拟真用户闭环回看记账（有预测⇒命中/误否＋求证回答；无预测的驳⇒漏否）。
+        // 1527：同一事件（意见 id＋裁定＋时刻）重试不追加权威账；950 已落齐则不再通知，缺失才补写。
         // 只读裁定结果、不改裁定；闭环层异常吞掉（御批账落盘不受影响）。
-        runCatching {
-            com.example.zhengdao.baopu.userprofile.SimulatedUserWiring.onUserVerdict(
-                row.cardKey, row.verdict, suggestion, row.atMs,
-            )
+        if (shouldNotify) {
+            runCatching {
+                com.example.zhengdao.baopu.userprofile.SimulatedUserWiring.onUserVerdict(
+                    row.cardKey, row.verdict, suggestion, row.atMs,
+                )
+            }
         }
         return row
     }
+
+    /** 1527：同一事件三元组（意见 id＋裁定＋决定时刻）的已有权威行；重启后从磁盘认，内存再兜底。 */
+    private fun findByTripleLocked(opinionId: String, verdict: RoyalVerdict, atMs: Long): RoyalDecision? {
+        val fromFile = root()?.let { r ->
+            runCatching {
+                val f = fileIn(r)
+                if (!f.isFile) emptyList() else f.readLines(Charsets.UTF_8).mapNotNull(RoyalDecision::parse)
+            }.getOrDefault(emptyList())
+        }.orEmpty()
+        return fromFile.firstOrNull { it.opinionId == opinionId && it.verdict == verdict && it.atMs == atMs }
+            ?: memory.lastOrNull { it.opinionId == opinionId && it.verdict == verdict && it.atMs == atMs }
+    }
+
+    /** 1527：读盘判断某次裁定的 950 反馈是否已全部落齐（不写盘；失败/未知按未落齐）。 */
+    internal fun feedbackSettled(row: RoyalDecision, suggestion: String): Boolean =
+        runCatching {
+            com.example.zhengdao.baopu.userprofile.SimulatedUserWiring.verdictSettled(
+                row.cardKey, row.verdict, suggestion, row.atMs,
+            )
+        }.getOrDefault(false)
+
+    private fun isFeedbackSettledLocked(row: RoyalDecision, suggestion: String): Boolean =
+        feedbackSettled(row, suggestion)
 
     private fun appendToDisk(root: File, row: RoyalDecision): Boolean = runCatching {
         val f = fileIn(root)

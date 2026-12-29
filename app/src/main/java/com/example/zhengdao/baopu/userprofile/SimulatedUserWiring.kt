@@ -139,6 +139,61 @@ internal object SimulatedUserWiring {
     }
 
     /**
+     * 1527：读盘判断某次御批（cardKey＋裁定＋决定时刻）的 950 反馈是否已全部落齐（与 [applyVerdict] 同口径，不写盘）。
+     *
+     * 同一事件重试时据此跳过已成功部分、只补缺项；HOLD 不写反馈视为已落齐；无落点按未落齐。
+     */
+    fun verdictSettled(
+        cardKey: String,
+        verdict: RoyalVerdict,
+        suggestion: String,
+        nowMs: Long,
+        root: File? = currentRoot(),
+    ): Boolean {
+        if (verdict == RoyalVerdict.HOLD || cardKey.isBlank()) return true
+        val r = root ?: return false
+        return synchronized(lock) {
+            verdictSettledIn(SimulatedUserStore.load(r), cardKey, verdict, suggestion, nowMs)
+        }
+    }
+
+    private fun verdictSettledIn(
+        state: SimulatedUserState,
+        cardKey: String,
+        verdict: RoyalVerdict,
+        suggestion: String,
+        nowMs: Long,
+    ): Boolean {
+        if (!feedbackRowsSettled(state, cardKey, verdict)) return false
+        val text = suggestion.trim()
+        if (text.isEmpty()) return true
+        val candidate = DissentCase(text, verdict.cn, nowMs, cardKey)
+        return state.dissents.any { it.isSameDissent(candidate) }
+    }
+
+    private fun feedbackRowsSettled(state: SimulatedUserState, cardKey: String, verdict: RoyalVerdict): Boolean {
+        val pid = predictionIdOf(cardKey)
+        val existing = state.predictions.firstOrNull { it.id == pid }
+        return when {
+            existing == null -> verdict != RoyalVerdict.REJECT || state.misses.any { it.target == cardKey }
+            existing.outcome == LookbackOutcome.PENDING -> false
+            else -> probeSettled(state, pid, existing.outcome, verdict)
+        }
+    }
+
+    private fun probeSettled(
+        state: SimulatedUserState,
+        pid: String,
+        outcome: LookbackOutcome,
+        verdict: RoyalVerdict,
+    ): Boolean {
+        val expected = if (verdict == RoyalVerdict.REJECT) LookbackOutcome.HIT else LookbackOutcome.FALSE_REJECT
+        if (outcome != expected) return true
+        val answer = if (verdict == RoyalVerdict.REJECT) ProbeAnswer.PLUS else ProbeAnswer.MINUS
+        return state.probes.any { it.predictionId == pid && it.answer == answer }
+    }
+
+    /**
      * ①③④ 每轮收工的真触发（TriggerWiring.onRunSettled 调）：扫真实用户消息理由 → 同步真实御批 →
      * 记预测 → 周抽取 → 月重放＋校准。无数据 ⇒ 零写入（冷启动）。
      */

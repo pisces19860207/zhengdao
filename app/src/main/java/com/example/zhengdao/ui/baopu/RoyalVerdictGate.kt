@@ -5,17 +5,30 @@
 // 纯逻辑、零 Compose/零 IO，依赖以函数参数注入，供普通御案与冲突御案两条入口共用并由 JVM 失败注入单测直驱。
 package com.example.zhengdao.ui.baopu
 
-import com.example.zhengdao.baopu.DecisionRecord
+import com.example.zhengdao.baopu.agent.RoyalConflictResult
+import com.example.zhengdao.baopu.agent.RoyalConflictStatus
 import com.example.zhengdao.baopu.agent.RoyalDecision
 import com.example.zhengdao.baopu.agent.RoyalVerdict
 import com.example.zhengdao.baopu.inspect.OpinionConflict
+
+/** 回执三态：完整成功／权威已生效但缺项待补／可重试失败（1527 起区分部分成功）。 */
+internal enum class RoyalReceiptStatus { CONFIRMED, EFFECTIVE_PENDING, FAILED }
 
 /**
  * 御批成功回执：权威账返回成功行/208 行才发 [CONFIRMED]，否则带用户可见原因。
  *
  * 失败时原卡与输入原样保留，用户可直接再点一次重试；不推进 UI 进度、不触发学习。
+ * 1527：[EFFECTIVE_PENDING]＝权威已生效但 950/208 待补（`confirmed=false`，不推进进度，保留卡供补齐；
+ * 文案明确区别于「御批没记上」的可重试失败）。
  */
-internal data class RoyalVerdictReceipt(val confirmed: Boolean, val reason: String = "") {
+internal data class RoyalVerdictReceipt(
+    val confirmed: Boolean,
+    val reason: String = "",
+    val status: RoyalReceiptStatus = if (confirmed) RoyalReceiptStatus.CONFIRMED else RoyalReceiptStatus.FAILED,
+) {
+    /** 权威账是否已生效（成功或部分成功）；失败回执为 false。 */
+    val effective: Boolean get() = status != RoyalReceiptStatus.FAILED
+
     companion object {
         val CONFIRMED = RoyalVerdictReceipt(true)
 
@@ -23,6 +36,12 @@ internal data class RoyalVerdictReceipt(val confirmed: Boolean, val reason: Stri
             confirmed = false,
             reason = "御批没记上，原卡与选择已保留，请再点一次" +
                 (reason?.takeIf { it.isNotBlank() }?.let { "（$it）" } ?: ""),
+        )
+
+        fun pending(reason: String?): RoyalVerdictReceipt = RoyalVerdictReceipt(
+            confirmed = false,
+            reason = reason?.takeIf { it.isNotBlank() } ?: "御批已生效，208 待补，请再点一次补齐",
+            status = RoyalReceiptStatus.EFFECTIVE_PENDING,
         )
     }
 }
@@ -53,12 +72,19 @@ internal object RoyalVerdictGate {
     fun conflict(
         conflict: OpinionConflict,
         verdict: RoyalVerdict,
-        record: (OpinionConflict, RoyalVerdict) -> DecisionRecord?,
+        record: (OpinionConflict, RoyalVerdict) -> RoyalConflictResult,
         onAdvance: () -> Unit,
         failureReason: () -> String? = { null },
     ): RoyalVerdictReceipt {
-        if (record(conflict, verdict) == null) return RoyalVerdictReceipt.failed(failureReason())
-        onAdvance()
-        return RoyalVerdictReceipt.CONFIRMED
+        val result = record(conflict, verdict)
+        return when (result.status) {
+            RoyalConflictStatus.COMPLETE -> {
+                onAdvance()
+                RoyalVerdictReceipt.CONFIRMED
+            }
+            RoyalConflictStatus.AUTHORITY_EFFECTIVE_PENDING -> RoyalVerdictReceipt.pending(result.reason)
+            RoyalConflictStatus.AUTHORITY_FAILED ->
+                RoyalVerdictReceipt.failed(result.reason.ifBlank { failureReason() })
+        }
     }
 }

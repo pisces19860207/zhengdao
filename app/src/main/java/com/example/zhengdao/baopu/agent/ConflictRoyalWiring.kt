@@ -39,6 +39,72 @@ internal data class Royal208ReconcileResult(
     val reason: String = "",
 )
 
+/**
+ * 1527：一次冲突御批的结果状态。
+ *
+ * `COMPLETE`＝御批权威账、950 反馈、208 记录都已完成；
+ * `AUTHORITY_EFFECTIVE_PENDING`＝权威账已生效，950 反馈或 208 记录至少一项待补（重试只补缺项，不重写权威账、不重发已成功反馈）；
+ * `AUTHORITY_FAILED`＝权威账没落上（未写 208、未通知 950，可重试）。
+ */
+internal enum class RoyalConflictStatus {
+    COMPLETE,
+    AUTHORITY_EFFECTIVE_PENDING,
+    AUTHORITY_FAILED,
+}
+
+/**
+ * 1527：冲突御案一次用户决定的返回语义（替代原来只有「成功记录／null」二分的返回）。
+ *
+ * @param record 208 决策记录（完整成功或 208 已补齐时有值；208 待补时为空）
+ * @param decision 御批权威账的裁定行（权威已生效时必有值；权威写失败时为空）
+ * @param eventKey 稳定事件键（`conflict:<冲突 id>:<裁定 wire>:<决定时刻>`）
+ * @param missing208 208 决策记录是否仍待补
+ * @param missing950 950 反馈是否仍待补（部分写或写失败）
+ * @param reason 给 UI 的可见原因（完整成功为空）
+ */
+internal data class RoyalConflictResult(
+    val status: RoyalConflictStatus,
+    val record: DecisionRecord? = null,
+    val decision: RoyalDecision? = null,
+    val eventKey: String = "",
+    val missing208: Boolean = false,
+    val missing950: Boolean = false,
+    val reason: String = "",
+) {
+    val complete: Boolean get() = status == RoyalConflictStatus.COMPLETE
+    val authorityEffective: Boolean get() = status != RoyalConflictStatus.AUTHORITY_FAILED
+
+    companion object {
+        fun failed(reason: String): RoyalConflictResult =
+            RoyalConflictResult(RoyalConflictStatus.AUTHORITY_FAILED, reason = reason)
+
+        fun complete(record: DecisionRecord, decision: RoyalDecision, eventKey: String): RoyalConflictResult =
+            RoyalConflictResult(
+                status = RoyalConflictStatus.COMPLETE,
+                record = record,
+                decision = decision,
+                eventKey = eventKey,
+            )
+
+        fun pending(
+            decision: RoyalDecision,
+            record: DecisionRecord?,
+            eventKey: String,
+            missing208: Boolean,
+            missing950: Boolean,
+            reason: String,
+        ): RoyalConflictResult = RoyalConflictResult(
+            status = RoyalConflictStatus.AUTHORITY_EFFECTIVE_PENDING,
+            record = record,
+            decision = decision,
+            eventKey = eventKey,
+            missing208 = missing208,
+            missing950 = missing950,
+            reason = reason,
+        )
+    }
+}
+
 /** 1504：单条御批对账后的落点（循环里只做计数／遇失败即停）。 */
 private enum class ReconcileOutcome { APPENDED, DUPLICATE, LEGACY, FAILED }
 
@@ -67,39 +133,126 @@ internal object ConflictRoyalWiring {
             .sortedBy { it.atMs }
 
     /**
-     * 裁一次冲突：御批账一行（压制重复上卡）＋ 208 一行（决策中心可查）。
+     * 裁一次冲突：御批账一行（压制重复上卡）＋ 950 反馈 ＋ 208 一行（决策中心可查）。
      *
-     * 御批账是权威账：先落盘成功（并触发唯一 950 反馈入口），再记 208；御批账写失败 ⇒ null、不写 208。
+     * 1527 稳定事件键：`conflict:<冲突 id>:<裁定 wire>:<决定时刻>`。同一冲突、同一裁定、同一本地自然日
+     * 的重复点击/重试/重启/重开页面都视为同一事件——复用当日首次裁定的 `atMs`，不追加第二条御批权威账、
+     * 不重复触发 950；隔日再裁（如搁置到期后再裁）或改裁为另一裁定则是新事件，正常落新行。
+     * 208 走 [DecisionLedger.recordOnce] 幂等写入（与 1504 的 `reconcileEventKeyOf` 同键；旧格式
+     * `conflict:<id>` 行识别为已记、不改写历史行）。
      *
-     * 1504：与 [reconcile] 同锁（`@Synchronized` 同一监视器）——正常御批写旧格式行走完后对账才看盘，
-     * 对账补写新键行走完后正常御批才落盘，避免「旧行 + 新键行」同一条御批的竞态双写。
+     * 御批账是权威账：先落盘成功（并触发唯一 950 反馈入口），再记 208；权威账写失败 ⇒ 不写 208、不通知 950。
+     * 权威已生效但 950 或 208 未完成 ⇒ 返回 [RoyalConflictStatus.AUTHORITY_EFFECTIVE_PENDING]，
+     * 调用方据此显示「已生效、待补」，重试只补缺项。
      *
-     * @return 208 的那一行；没装配落点/御批账写失败 ⇒ null
+     * 1504：与 [reconcile] 同锁（`@Synchronized` 同一监视器），避免正常御批与对账竞态双写。
      */
     @Synchronized
     fun record(
         conflict: OpinionConflict,
         verdict: RoyalVerdict,
         now: Long = System.currentTimeMillis(),
-    ): DecisionRecord? {
-        // 1472：950 反馈只由御批账落盘成功后的唯一入口触发；这里只把建议原文交给御批账，不再重复回调。
+    ): RoyalConflictResult {
+        // 1472：950 反馈只由御批账落盘后的唯一入口触发；这里只把建议原文交给御批账，不再重复回调。
         val suggestion = "${conflict.a.gist}／${conflict.b.gist}"
-        RoyalDecisionLedger.record(conflict.id, verdict, now, suggestion = suggestion) ?: return null
-        val a = conflict.a
-        val b = conflict.b
-        return DecisionLedger.record(
-            DecisionDraft(
-                kind = DecisionKind.ADVISOR_OPINION,
-                actor = DecisionActor.USER,
-                reason = "御案冲突裁决（${verdict.cn}）：${a.gist}／${b.gist}",
-                evidence = "conflict:${conflict.id}",
-                before = "${a.source.name}:${a.gist} ／ ${b.source.name}:${b.gist}",
-                after = verdict.cn,
-                atMs = now,
-                // 意见没有反方向：裁完就是把这一页翻过去，不在决策中心开"撤销裁决"的口子
-                reversible = false,
-            ),
+        val eventAt = sameDayEventAtOrNow(conflict.id, verdict, now)
+        val royal = recordRoyal(conflict, verdict, eventAt, suggestion)
+            ?: return RoyalConflictResult.failed(RoyalDecisionLedger.lastError ?: "御批账没落上")
+        val eventKey = reconcileEventKeyOf(royal)
+        val feedbackOk = RoyalDecisionLedger.feedbackSettled(royal, suggestion)
+        val record208 = ensureDecision208(conflict, verdict, royal, eventKey)
+        if (feedbackOk && record208 != null) {
+            return RoyalConflictResult.complete(record208, royal, eventKey)
+        }
+        return RoyalConflictResult.pending(
+            decision = royal,
+            record = record208,
+            eventKey = eventKey,
+            missing208 = record208 == null,
+            missing950 = !feedbackOk,
+            reason = pendingReason(record208 == null, !feedbackOk),
         )
+    }
+
+    /** 同一冲突＋同一裁定＋同一本地自然日复用当日事件时刻（重试不换键）；否则用本次 `now` 开新事件。 */
+    private fun sameDayEventAtOrNow(conflictId: String, verdict: RoyalVerdict, now: Long): Long {
+        val today = RoyalDecisionLedger.dayOf(now)
+        return RoyalDecisionLedger.replay()
+            .filter {
+                it.opinionId == conflictId && it.verdict == verdict &&
+                    RoyalDecisionLedger.dayOf(it.atMs) == today
+            }
+            .maxByOrNull { it.atMs }
+            ?.atMs ?: now
+    }
+
+    /** 御批权威账落盘入口（1472/1498 边界：唯一调用点保留原签名与建议参数）。 */
+    private fun recordRoyal(
+        conflict: OpinionConflict,
+        verdict: RoyalVerdict,
+        now: Long,
+        suggestion: String,
+    ): RoyalDecision? {
+        val row = RoyalDecisionLedger.record(conflict.id, verdict, now, suggestion = suggestion) ?: return null
+        return row
+    }
+
+    /** 208 幂等补齐：新键命中 / 旧格式 `conflict:<id>` 认领 ⇒ 不重复写；缺失按稳定事件键 `recordOnce`。 */
+    private fun ensureDecision208(
+        conflict: OpinionConflict,
+        verdict: RoyalVerdict,
+        royal: RoyalDecision,
+        eventKey: String,
+    ): DecisionRecord? {
+        val root = DecisionLedger.installedRoot() ?: return null
+        val existing = DecisionLedger.readAllStrict(root) ?: return null
+        existing.firstOrNull { it.evidence == eventKey }?.let { return it }
+        existing.firstOrNull { isLegacy208For(it, conflict, royal) }?.let { return it }
+        val draft = normalDraft(conflict, verdict, royal.atMs, eventKey)
+        return when (DecisionLedger.recordOnce(root, eventKey, draft)) {
+            DecisionAppend.APPENDED -> DecisionLedger.readAllStrict(root)?.firstOrNull { it.evidence == eventKey }
+            DecisionAppend.DUPLICATE -> DecisionLedger.readAllStrict(root)?.firstOrNull { it.evidence == eventKey }
+            DecisionAppend.FAILED -> null
+        }
+    }
+
+    /** 旧格式 208 行（537 历史行）是否已覆盖这次裁定：三要素全同才算，避免吞掉后一次裁定。 */
+    private fun isLegacy208For(row: DecisionRecord, conflict: OpinionConflict, d: RoyalDecision): Boolean =
+        row.kind == DecisionKind.ADVISOR_OPINION &&
+            row.evidence == legacyEventKeyOf(conflict) &&
+            row.atMs == d.atMs &&
+            row.after == d.verdict.cn
+
+    /** 537 历史 208 行的事件键字面式（旧行兼容识别，不追改历史行）。 */
+    private fun legacyEventKeyOf(conflict: OpinionConflict): String = "conflict:${conflict.id}"
+
+    /** 正常路径 208 草稿：字段形状与 537 一致，只有 evidence 改为稳定事件键。 */
+    private fun normalDraft(
+        conflict: OpinionConflict,
+        verdict: RoyalVerdict,
+        atMs: Long,
+        eventKey: String,
+    ): DecisionDraft = DecisionDraft(
+        kind = DecisionKind.ADVISOR_OPINION,
+        actor = DecisionActor.USER,
+        reason = "御案冲突裁决（${verdict.cn}）：${conflict.a.gist}／${conflict.b.gist}",
+        evidence = eventKey,
+        before = "${conflict.a.source.name}:${conflict.a.gist} ／ ${conflict.b.source.name}:${conflict.b.gist}",
+        after = verdict.cn,
+        atMs = atMs,
+        // 意见没有反方向：裁完就是把这一页翻过去，不在决策中心开"撤销裁决"的口子
+        reversible = false,
+    )
+
+    /** 部分成功的用户可见原因：明确区分「已生效、缺项待补」与权威账失败。 */
+    private fun pendingReason(missing208: Boolean, missing950: Boolean): String {
+        val missing = listOfNotNull(
+            if (missing950) "950 反馈待补" else null,
+            if (missing208) "208 待补" else null,
+        ).joinToString("、")
+        val detail = if (missing208) DecisionLedger.lastError?.takeIf { it.isNotBlank() } else null
+        val suffix = detail?.let { "（$it）" } ?: ""
+        return "御批已生效，$missing，请再点一次补齐$suffix"
     }
 
     /**
