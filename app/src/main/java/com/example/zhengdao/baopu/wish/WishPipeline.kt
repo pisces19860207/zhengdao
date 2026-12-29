@@ -186,8 +186,16 @@ internal class WishPipeline(
             contexts[ctx.wishId] = ctx.copy(stage = WishStage.PROMOTED)
             return WishOutcome.Promoted(ctx.wishId, ctx.product)
         }
+        // 1524：已有凭据存在但非法/损坏/路径不安全 ⇒ fail-closed（不 freshTarget、不写任何文件、不改凭据）。
+        WishPromoteTx.readState(workspaceRoot, key).let { state ->
+            if (state is WishReceiptRead.Invalid) return promoteRejected(ctx, gray, state.reason)
+        }
         if (!ports.doPromote(ctx)) {
             return promoteFailed(ctx, gray, key, "转正写盘失败", "转正写盘失败（uses=${gray.uses}）")
+        }
+        val receiptState = WishPromoteTx.readState(workspaceRoot, key)
+        if (receiptState is WishReceiptRead.Invalid) {
+            return promoteRejected(ctx, gray, receiptState.reason)
         }
         val entry = WishLedgerEntry(
             wishId = ctx.wishId,
@@ -202,13 +210,21 @@ internal class WishPipeline(
             return promoteFailed(ctx, gray, key, "转正机器账写失败，保持灰度待重试（未记 PROMOTED）",
                 "转正机器账写失败（uses=${gray.uses}）")
         }
-        val receipt = WishPromoteTx.read(workspaceRoot, key)
-        if (receipt != null && !WishPromoteTx.write(workspaceRoot, receipt.copy(machineDone = true))) {
+        if (receiptState is WishReceiptRead.Present &&
+            !WishPromoteTx.write(workspaceRoot, receiptState.receipt.copy(machineDone = true))
+        ) {
             return promoteFailed(ctx, gray, key, "转正事务提交凭据写失败（机器账已落，待重放收口）",
                 "转正事务提交未完成（uses=${gray.uses}）")
         }
         contexts[ctx.wishId] = ctx.copy(stage = WishStage.PROMOTED)
         return WishOutcome.Promoted(ctx.wishId, ctx.product)
+    }
+
+    /** 安全拒绝：凭据非法时只退回内存灰度、不落任何盘（连 PROMOTE_FAILED 也不写）。 */
+    private fun promoteRejected(ctx: WishContext, gray: GrayRecord, reason: String): WishOutcome {
+        grays[ctx.wishId] = gray.copy(state = GrayState.GRAY)
+        contexts[ctx.wishId] = ctx.copy(stage = WishStage.GRAY, grayUses = gray.uses)
+        return WishOutcome.PromoteFailed(ctx.wishId, ctx.product, "转正事务凭据非法：$reason")
     }
 
     /** 失败一律退回灰度、落 PROMOTE_FAILED、返回失败态；不对外报成功。 */

@@ -40,6 +40,7 @@ import com.example.zhengdao.baopu.wish.WishPorts
 import com.example.zhengdao.baopu.wish.WishProduct
 import com.example.zhengdao.baopu.wish.WishPromoteReceipt
 import com.example.zhengdao.baopu.wish.WishPromoteTx
+import com.example.zhengdao.baopu.wish.WishReceiptRead
 import com.example.zhengdao.baopu.wish.WishSelfCheck
 import com.example.zhengdao.baopu.wish.WishWiring
 import com.example.zhengdao.ui.baopu.BaopuLongformPolicy
@@ -398,16 +399,39 @@ internal object WishIOWiring {
         }
     }.getOrDefault(false)
 
-    /** 认已冻落点；首次才由 [freshTarget] 算出并写进 INTENT 凭据。 */
+    /**
+     * 认已冻落点；首次才由 [freshTarget] 算出并写进 INTENT 凭据。
+     * 1524：凭据存在但非法／损坏／路径不安全一律 fail-closed（返回 null），
+     * 绝不因为 read 返回 null 就退回 [freshTarget] 覆盖旧落点。
+     */
     private fun beginTx(workspace: File, ctx: WishContext, freshTarget: () -> String?): WishPromoteReceipt? {
         val key = WishPromoteTx.keyOf(ctx.wishId)
-        val target = WishPromoteTx.read(workspace, key)?.target ?: freshTarget() ?: return null
-        return WishPromoteTx.begin(workspace, key, ctx.wishId, ctx.product, target, RealClock.nowMillis())
+        return when (val state = WishPromoteTx.readState(workspace, key)) {
+            is WishReceiptRead.Invalid -> null
+            is WishReceiptRead.Present -> {
+                val existing = state.receipt
+                if (existing.wishId != ctx.wishId || existing.product != ctx.product.name) return null
+                if (!targetAllowed(workspace, ctx, existing.target)) return null
+                WishPromoteTx.begin(
+                    workspace, key, ctx.wishId, ctx.product, existing.target, RealClock.nowMillis(),
+                )
+            }
+            WishReceiptRead.Missing -> {
+                val target = freshTarget() ?: return null
+                if (!targetAllowed(workspace, ctx, target)) return null
+                WishPromoteTx.begin(workspace, key, ctx.wishId, ctx.product, target, RealClock.nowMillis())
+            }
+        }
     }
+
+    /** 目标是否落在当前产品允许的落点内（路径边界＋产品规则；小说另验真书元数据存在）。 */
+    private fun targetAllowed(workspace: File, ctx: WishContext, target: String): Boolean =
+        WishPromoteTx.safeTargetFile(workspace, ctx.product, target) != null
 
     /**
      * 内容转正：稿进 `产物/`（179 命名＋序号，落点由事务凭据冻结）＋业务台账一行
      * （appendLedger 的多写者协议，按文件名去重）；失败不报成功，重试不换名。
+     * 1524：正式文件落点每次经 [WishPromoteTx.safeTargetFile] 复核；凭据非法直接拒绝。
      */
     private fun promoteContentTx(workspace: File, ctx: WishContext): Boolean {
         val draft = File(draftDir(workspace, ctx.wishId), CONTENT_DRAFT)
@@ -415,13 +439,12 @@ internal object WishIOWiring {
         val text = runCatching { draft.readText(Charsets.UTF_8) }.getOrElse { return false }
         var receipt = beginTx(workspace, ctx) {
             val dir = productDir(workspace)
-            dir.mkdirs()
             val name = deliveredFileName(dir, Calendar.getInstance(), titleOf(text))
-            File(dir, name).relativeTo(workspace).invariantSeparatorsPath
+            "$PRODUCT_DIR/$name"
         } ?: return false
-        val formal = File(workspace, receipt.target)
-        if (!receipt.formalDone || !contentMatches(formal, text)) {
-            if (!writeContentFormal(formal, text)) return false
+        val formal = WishPromoteTx.safeTargetFile(workspace, ctx.product, receipt.target) ?: return false
+        if (!receipt.formalDone || !contentMatches(workspace, ctx.product, receipt.target, text)) {
+            if (!writeContentFormal(workspace, ctx.product, receipt.target, text)) return false
             receipt = receipt.copy(formalDone = true)
             if (!WishPromoteTx.write(workspace, receipt)) return false
         }
@@ -430,15 +453,21 @@ internal object WishIOWiring {
             receipt = receipt.copy(ledgerDone = true)
             if (!WishPromoteTx.write(workspace, receipt)) return false
         }
-        return contentMatches(formal, text) && ledgerHasFile(workspace, formal.name)
+        return contentMatches(workspace, ctx.product, receipt.target, text) &&
+            ledgerHasFile(workspace, formal.name)
     }
 
-    private fun writeContentFormal(formal: File, text: String): Boolean {
-        if (contentMatches(formal, text)) return true
-        if (formal.isDirectory || formal.exists()) return false
-        formal.parentFile?.mkdirs()
-        return runCatching { formal.writeText(text, Charsets.UTF_8) }.isSuccess &&
-            contentMatches(formal, text)
+    private fun writeContentFormal(
+        workspace: File,
+        product: WishProduct,
+        target: String,
+        text: String,
+    ): Boolean {
+        if (contentMatches(workspace, product, target, text)) return true
+        val formal = WishPromoteTx.safeTargetFile(workspace, product, target) ?: return false
+        if (formal.exists()) return false
+        return WishPromoteTx.writeTargetText(workspace, product, target, text, overwrite = false) &&
+            contentMatches(workspace, product, target, text)
     }
 
     private fun appendBusinessLedger(workspace: File, fileName: String, text: String): Boolean {
@@ -451,8 +480,8 @@ internal object WishIOWiring {
         return ledgerMsg == null
     }
 
-    private fun contentMatches(file: File, text: String): Boolean =
-        file.isFile && runCatching { file.readText(Charsets.UTF_8) == text }.getOrDefault(false)
+    private fun contentMatches(workspace: File, product: WishProduct, target: String, text: String): Boolean =
+        WishPromoteTx.readTargetText(workspace, product, target) == text
 
     /** 业务台账按正式文件名精确去重（凭据更新失败也不至于重复追加一行）。 */
     private fun ledgerHasFile(workspace: File, name: String): Boolean {
@@ -482,21 +511,25 @@ internal object WishIOWiring {
         var receipt = beginTx(workspace, ctx) {
             val bodyDir = File(NovelProjectStore.projectDir(workspace, book.name), NOVEL_BODY_DIR)
             val seq = "%03d".format(bodyDir.listFiles { f -> f.isFile }.orEmpty().size + 1)
-            File(bodyDir, "第${seq}章-许愿.md").relativeTo(workspace).invariantSeparatorsPath
+            "$NOVEL_ROOT_DIR/${book.name}/$NOVEL_BODY_DIR/第${seq}章-许愿.md"
         } ?: return false
-        val formal = File(workspace, receipt.target)
-        if (!receipt.formalDone || !contentMatches(formal, text)) {
-            if (!contentMatches(formal, text)) {
+        val formal = WishPromoteTx.safeTargetFile(workspace, ctx.product, receipt.target) ?: return false
+        if (!receipt.formalDone || !contentMatches(workspace, ctx.product, receipt.target, text)) {
+            if (!contentMatches(workspace, ctx.product, receipt.target, text)) {
                 if (formal.exists()) return false
-                formal.parentFile?.mkdirs()
-                if (!runCatching { draft.copyTo(formal, overwrite = false) }.isSuccess) return false
-                if (!contentMatches(formal, text)) return false
+                if (!WishPromoteTx.writeTargetText(
+                        workspace, ctx.product, receipt.target, text, overwrite = false,
+                    )
+                ) {
+                    return false
+                }
+                if (!contentMatches(workspace, ctx.product, receipt.target, text)) return false
             }
             // 小说没有独立业务台账（只与机器账配对），正文落成就等价于交付账完成。
             receipt = receipt.copy(formalDone = true, ledgerDone = true)
             if (!WishPromoteTx.write(workspace, receipt)) return false
         }
-        return contentMatches(formal, text)
+        return contentMatches(workspace, ctx.product, receipt.target, text)
     }
 
     /** 回滚：技能走 510 的撤销口；内容／小说把草稿改名 `.deleted-<stamp>`（归档不真删）。 */
@@ -522,9 +555,10 @@ internal object WishIOWiring {
 
     private const val SKILL_ASSET_NAME = "微头条流程"
     private const val TRACK = "许愿"
+    private const val PRODUCT_DIR = "产物"
 
     /** 产物目录（`<工作区>/产物`；与 GenerateImage.artifactDir 同一处真源的字面）。 */
-    private fun productDir(workspace: File): File = File(workspace, "产物")
+    private fun productDir(workspace: File): File = File(workspace, PRODUCT_DIR)
 
     private fun stash(ctx: WishContext, r: RehearsalReading): RehearsalReading {
         notes[ctx.wishId] = r.note

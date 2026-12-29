@@ -80,14 +80,14 @@ internal object WishWiring {
      */
     private fun promoteSkill(ctx: WishContext, projectRoot: File, stamp: String): Boolean {
         val name = skillName(ctx.wishText) ?: return false
-        val file = File(File(SkillRules.projectSkillDir(projectRoot), name), SkillRules.SKILL_FILE)
-        val target = file.relativeTo(projectRoot).invariantSeparatorsPath
         val key = WishPromoteTx.keyOf(ctx.wishId)
-        var receipt = WishPromoteTx.begin(
-            projectRoot, key, ctx.wishId, ctx.product, target, RealClock.nowMillis(),
-        ) ?: return false
+        val expected = File(File(SkillRules.projectSkillDir(projectRoot), name), SkillRules.SKILL_FILE)
+            .relativeTo(projectRoot).invariantSeparatorsPath
+        val initial = beginSkillReceipt(ctx, projectRoot, key, expected) ?: return false
+        val file = WishPromoteTx.safeTargetFile(projectRoot, ctx.product, initial.target) ?: return false
+        var receipt = initial
         if (!receipt.formalDone || !formalPromoted(file)) {
-            if (!promoteFormal(file, name, stamp)) return false
+            if (!promoteFormal(projectRoot, ctx.product, receipt.target, file, name, stamp)) return false
             receipt = receipt.copy(formalDone = true)
             if (!WishPromoteTx.write(projectRoot, receipt)) return false
         }
@@ -99,21 +99,56 @@ internal object WishWiring {
         return formalPromoted(file)
     }
 
-    private fun formalPromoted(file: File): Boolean = runCatching {
-        file.isFile && SkillStore.statusOf(file.readText(Charsets.UTF_8)) == "active"
-    }.getOrDefault(false)
+    private fun beginSkillReceipt(
+        ctx: WishContext,
+        projectRoot: File,
+        key: String,
+        expected: String,
+    ): WishPromoteReceipt? = when (val state = WishPromoteTx.readState(projectRoot, key)) {
+        is WishReceiptRead.Invalid -> null
+        is WishReceiptRead.Present -> {
+            val existing = state.receipt
+            val same = existing.wishId == ctx.wishId && existing.product == ctx.product.name &&
+                existing.target == expected
+            if (same) {
+                WishPromoteTx.begin(
+                    projectRoot, key, ctx.wishId, ctx.product, expected, RealClock.nowMillis(),
+                )
+            } else {
+                null
+            }
+        }
+        WishReceiptRead.Missing -> WishPromoteTx.begin(
+            projectRoot, key, ctx.wishId, ctx.product, expected, RealClock.nowMillis(),
+        )
+    }
 
-    private fun promoteFormal(file: File, name: String, stamp: String): Boolean {
-        val body = runCatching { file.readText(Charsets.UTF_8) }.getOrElse { return false }
+    private fun formalPromoted(file: File): Boolean {
+        val body = WishPromoteTx.readTextNoFollow(file) ?: return false
+        return SkillStore.statusOf(body) == "active"
+    }
+
+    private fun promoteFormal(
+        workspace: File,
+        product: WishProduct,
+        target: String,
+        file: File,
+        name: String,
+        stamp: String,
+    ): Boolean {
+        val body = WishPromoteTx.readTextNoFollow(file) ?: return false
         if (SkillStore.statusOf(body) == "active") return true
         if (!SkillStore.canPromote(body)) return false
-        val backup = File(file.parentFile, "$name${SkillStore.BACKUP_MARK}$stamp")
+        val parentRel = target.substringBeforeLast('/', "")
+        val backupRel = "$parentRel/${name}${SkillStore.BACKUP_MARK}$stamp"
+        val backup = WishPromoteTx.safeWorkspaceFile(workspace, backupRel) ?: return false
         if (backup.exists() && !backup.isFile) return false
-        return runCatching {
-            if (!backup.isFile) file.copyTo(backup, overwrite = false)
-            file.writeText(SkillStore.promoteBody(body), Charsets.UTF_8)
-            formalPromoted(file)
-        }.getOrDefault(false)
+        if (!backup.isFile) {
+            if (!WishPromoteTx.writeWorkspaceText(workspace, backupRel, body, overwrite = false)) return false
+        }
+        val next = SkillStore.promoteBody(body)
+        if (!WishPromoteTx.writeTargetText(workspace, product, target, next, overwrite = true)) return false
+        return formalPromoted(file)
     }
 
     /** 审计账已记过同一转正（按事务起点时间＋技能名）则跳过，否则真调并认 Boolean。 */

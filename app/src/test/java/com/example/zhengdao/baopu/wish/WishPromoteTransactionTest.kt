@@ -18,6 +18,7 @@ import com.example.zhengdao.baopu.SkillRules
 import com.example.zhengdao.baopu.SkillStore
 import com.example.zhengdao.baopu.agent.WishIOWiring
 import com.example.zhengdao.baopu.cards.CitationMessages
+import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -26,6 +27,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import java.io.File
+import java.nio.file.Files
 
 class WishPromoteTransactionTest {
 
@@ -64,13 +66,15 @@ class WishPromoteTransactionTest {
             if (f.isFile) f.readText(Charsets.UTF_8) else null
         },
         stamp = { "20261228-010000" },
-        citationMessages = CitationMessages(
-            prefix = "依据：",
-            emptyHint = "先读人设/知识库",
-            ledgerHint = "台账只用于查重，不能当依据",
-            badRefHint = "依据来源要写文件:行 或 URL+日期",
-            danglingHint = "依据指向的条目不存在：%1\$s",
-        ),
+        citationMessages = citationMessages(),
+    )
+
+    private fun citationMessages() = CitationMessages(
+        prefix = "依据：",
+        emptyHint = "先读人设/知识库",
+        ledgerHint = "台账只用于查重，不能当依据",
+        badRefHint = "依据来源要写文件:行 或 URL+日期",
+        danglingHint = "依据指向的条目不存在：%1\$s",
     )
 
     private fun pipeline() = WishPipeline(workspace, ports()) { 1_000_000L }
@@ -122,6 +126,63 @@ class WishPromoteTransactionTest {
 
     private fun receiptOf(wishId: String): WishPromoteReceipt? =
         WishPromoteTx.read(workspace, WishPromoteTx.keyOf(wishId))
+
+    // ── 1524：路径边界攻击/兼容辅助 ───────────────────────────────────────
+
+    private fun seedRawReceipt(
+        wishId: String,
+        product: WishProduct,
+        target: String,
+        formalDone: Boolean = false,
+        ledgerDone: Boolean = false,
+        machineDone: Boolean = false,
+    ): File {
+        val f = WishPromoteTx.fileIn(workspace, WishPromoteTx.keyOf(wishId))
+        f.parentFile?.mkdirs()
+        val o = JSONObject()
+            .put("eventKey", WishPromoteTx.keyOf(wishId))
+            .put("wishId", wishId)
+            .put("product", product.name)
+            .put("target", target)
+            .put("formalDone", formalDone)
+            .put("ledgerDone", ledgerDone)
+            .put("machineDone", machineDone)
+            .put("createdAtMs", 0L)
+            .put("note", "raw-seed")
+        f.writeText(o.toString() + "\n", Charsets.UTF_8)
+        return f
+    }
+
+    /**
+     * 1524：优先建真实符号链接；本机无权限时退回 Windows 目录联接点（junction）。
+     * 两者都是文件系统重解析点；真实文件 symlink 本机不可建（报告里区分已执行/未执行）。
+     */
+    private fun createDirLink(link: File, targetDir: File): Boolean {
+        link.parentFile?.mkdirs()
+        if (link.exists() || Files.isSymbolicLink(link.toPath())) return false
+        val sym = runCatching { Files.createSymbolicLink(link.toPath(), targetDir.toPath()) }.isSuccess
+        if (sym) return true
+        if (System.getProperty("os.name").orEmpty().lowercase().contains("win")) {
+            val proc = runCatching {
+                ProcessBuilder("cmd", "/c", "mklink", "/J", link.absolutePath, targetDir.absolutePath)
+                    .redirectErrorStream(true).start()
+            }.getOrNull() ?: return false
+            val out = proc.inputStream.bufferedReader().use { it.readText() }
+            val code = proc.waitFor()
+            if (code != 0) println("createDirLink mklink failed rc=$code: $out")
+            return code == 0 && Files.exists(link.toPath())
+        }
+        return false
+    }
+
+    private fun newTemp(tag: String): File = tempDir(tag).also { allRoots += it }
+
+    private fun treeSnapshot(root: File): String =
+        root.walkTopDown().filter { it.isFile }
+            .sortedBy { it.relativeTo(root).invariantSeparatorsPath }
+            .joinToString("|") {
+                "${it.relativeTo(root).invariantSeparatorsPath}:${WishIOWiring.sha256(it)}"
+            }
 
     /** 真 IO 故障：把目标文件替换成同名目录（原文本留作恢复）。 */
     private fun blockWithDir(f: File): String? {
@@ -371,4 +432,314 @@ class WishPromoteTransactionTest {
         assertEquals("PROMOTED 只一行", 1, promotedCount(wishId))
         assertEquals("事务已提交", true, receiptOf(wishId)!!.committed)
     }
+    // ── 1524：目标路径边界攻击矩阵（真盘行为，不只源码正则） ──────────────
+
+    @Test
+    fun `1524_攻击_target语法越界与非法字符_一律failClosed且不写盘`() {
+        val p = pipeline()
+        val outside = newTemp("zd-w1524-out")
+        val targets = listOf(
+            "../${outside.name}/逃逸.md",
+            "产物/../${outside.name}/逃逸.md",
+            File(outside, "绝对路径.md").absolutePath,
+            "C:/Windows/Temp/zd1524_逃逸.md",
+            "/tmp/zd1524_逃逸.md",
+            "产物\\20261228_许愿_1_逃逸.md",
+            "产物//20261228_许愿_1_逃逸.md",
+            "产物/./20261228_许愿_1_逃逸.md",
+            "产物/20261228_许愿_1_逃逸.md/",
+            "产物/20261228_许愿_1_逃逸\u0001.md",
+            "",
+        )
+        for (target in targets) {
+            val wishId = submitToGray(p, "我想要一个能把想法变成微头条的流程", WishProduct.CONTENT)
+            val receipt = seedRawReceipt(wishId, WishProduct.CONTENT, target)
+            val before = receipt.readBytes()
+            val outcome = useToThreshold(p, wishId)
+            assertTrue("攻击 target=[$target] 必须失败，实际：$outcome", outcome is WishOutcome.PromoteFailed)
+            assertFalse("失败不得落 PROMOTED：$target", stagesOf(wishId).contains(WishStage.PROMOTED))
+            assertTrue("原凭据字节不得变：$target", before.contentEquals(receipt.readBytes()))
+            assertEquals("失败不得落正式文件：$target", 0, deliveredFiles().size)
+        }
+        assertTrue("外部目录不得出现任何文件", outside.listFiles().orEmpty().isEmpty())
+    }
+
+    @Test
+    fun `1524_攻击_target必须按产品规则重新推导_不符failClosed`() {
+        assertTrue(WishPromoteTx.isValidTarget(WishProduct.SKILL, "技能/整理书稿/SKILL.md"))
+        assertTrue(WishPromoteTx.isValidTarget(WishProduct.CONTENT, "产物/20261228_许愿_1_测试稿.md"))
+        assertTrue(WishPromoteTx.isValidTarget(WishProduct.CONTENT, "产物/20261228_许愿_1_测试稿_2.md"))
+        assertTrue(WishPromoteTx.isValidTarget(WishProduct.NOVEL, "小说/测试书/正文/第001章-许愿.md"))
+        assertFalse(WishPromoteTx.isValidTarget(WishProduct.CONTENT, "产物/随便写的.md"))
+        assertFalse(WishPromoteTx.isValidTarget(WishProduct.CONTENT, "技能/整理书稿/SKILL.md"))
+        assertFalse(WishPromoteTx.isValidTarget(WishProduct.SKILL, "技能/../SKILL.md"))
+        assertFalse(WishPromoteTx.isValidTarget(WishProduct.NOVEL, "小说/测试书/正文/第0章-许愿.md"))
+        assertFalse(WishPromoteTx.isValidTarget(WishProduct.NOVEL, "小说/测试书/正文/第001章-许愿.txt"))
+
+        val p = pipeline()
+        val wishId = submitToGray(p, "我想要一个能把想法变成微头条的流程", WishProduct.CONTENT)
+        val receipt = seedRawReceipt(wishId, WishProduct.CONTENT, "产物/随便写的.md")
+        val before = receipt.readBytes()
+        val outcome = useToThreshold(p, wishId)
+        assertTrue("规则不符的目标必须拒绝：$outcome", outcome is WishOutcome.PromoteFailed)
+        assertTrue("原凭据字节不得变", before.contentEquals(receipt.readBytes()))
+        assertEquals("不得退回 freshTarget 落正式文件", 0, deliveredFiles().size)
+
+        val p2 = WishPipeline(workspace, ports()) { 2_000_000L }
+        val wish = "把工作区里的 .md 合并成一本"
+        val skillWish = submitToGray(p2, wish, WishProduct.SKILL)
+        readySkillForPromotion(wish)
+        val wrong = seedRawReceipt(skillWish, WishProduct.SKILL, "技能/别的技能/SKILL.md")
+        val wrongBefore = wrong.readBytes()
+        val wrongOutcome = useToThreshold(p2, skillWish)
+        assertTrue("技能目标与本次技能名不符必须拒绝：$wrongOutcome", wrongOutcome is WishOutcome.PromoteFailed)
+        assertTrue("技能原凭据字节不得变", wrongBefore.contentEquals(wrong.readBytes()))
+        assertFalse("不得写别的技能目录", File(workspace, "技能/别的技能").exists())
+    }
+
+    @Test
+    fun `1524_攻击_内容产物目录链接逃逸_目标不存在也拒绝`() {
+        val p = pipeline()
+        val wishId = submitToGray(p, "我想要一个能把想法变成微头条的流程", WishProduct.CONTENT)
+        val outside = newTemp("zd-w1524-out")
+        assertTrue("要能创建目录链接/联接点", createDirLink(File(workspace, "产物"), outside))
+        val outcome = useToThreshold(p, wishId)
+        assertTrue("父目录被链接时转正必须拒绝：$outcome", outcome is WishOutcome.PromoteFailed)
+        assertFalse(stagesOf(wishId).contains(WishStage.PROMOTED))
+        assertFalse("不得写凭据", WishPromoteTx.fileIn(workspace, WishPromoteTx.keyOf(wishId)).exists())
+        assertTrue("outside 不得出现文件", outside.listFiles().orEmpty().isEmpty())
+    }
+
+    @Test
+    fun `1524_攻击_小说正文目录链接逃逸_目标不存在也拒绝`() {
+        val book = File(workspace, "小说/测试书").apply { mkdirs() }
+        File(book, "book.json").writeText(
+            "{\"format\":\"zhengdao-novel/1\",\"title\":\"测试书\",\"outline\":\"少年上山学艺\"," +
+                "\"chapterTargetWords\":3000,\"characters\":[{\"name\":\"阿岩\",\"desc\":\"樵夫\"}]}",
+            Charsets.UTF_8,
+        )
+        val bodyDir = File(book, "正文").apply { mkdirs() }
+        File(bodyDir, "第一章.md").writeText("第一章　上山。\n" + "山道很长，走到天黑才到山门。\n".repeat(30))
+        val p = pipeline()
+        val wishId = submitToGray(p, "我想要一个能把大纲变成正文的书", WishProduct.NOVEL)
+        val outside = newTemp("zd-w1524-out")
+        val moved = newTemp("zd-w1524-bodyold")
+        assertTrue("移走正文旧章", File(bodyDir, "第一章.md").renameTo(File(moved, "第一章.md")))
+        assertTrue("清掉正文目录", bodyDir.delete())
+        assertTrue("要能创建正文目录链接/联接点", createDirLink(bodyDir, outside))
+        val outcome = useToThreshold(p, wishId)
+        assertTrue("正文目录被链接时转正必须拒绝：$outcome", outcome is WishOutcome.PromoteFailed)
+        assertFalse(stagesOf(wishId).contains(WishStage.PROMOTED))
+        assertFalse("不得写凭据", WishPromoteTx.fileIn(workspace, WishPromoteTx.keyOf(wishId)).exists())
+        assertTrue("outside 不得出现文件", outside.listFiles().orEmpty().isEmpty())
+    }
+
+    @Test
+    fun `1524_攻击_技能目录链接逃逸_拒绝`() {
+        val p = pipeline()
+        val wish = "把工作区里的 .md 合并成一本"
+        val wishId = submitToGray(p, wish, WishProduct.SKILL)
+        readySkillForPromotion(wish)
+        val outside = newTemp("zd-w1524-out")
+        val moved = newTemp("zd-w1524-skillold")
+        val skillRoot = File(workspace, "技能")
+        assertTrue("移走技能目录", skillRoot.renameTo(File(moved, "技能")))
+        assertTrue("要能创建技能目录链接/联接点", createDirLink(skillRoot, outside))
+        val outcome = useToThreshold(p, wishId)
+        assertTrue("技能目录被链接时转正必须拒绝：$outcome", outcome is WishOutcome.PromoteFailed)
+        assertFalse(stagesOf(wishId).contains(WishStage.PROMOTED))
+        assertFalse("不得写凭据", WishPromoteTx.fileIn(workspace, WishPromoteTx.keyOf(wishId)).exists())
+        assertTrue("outside 不得出现文件", outside.listFiles().orEmpty().isEmpty())
+    }
+
+    @Test
+    fun `1524_攻击_目标位置被重解析点替换_拒绝且外部不变`() {
+        val p = pipeline()
+        val wishId = submitToGray(p, "我想要一个能把想法变成微头条的流程", WishProduct.CONTENT)
+        val outside = newTemp("zd-w1524-out")
+        val productDir = File(workspace, "产物").apply { mkdirs() }
+        val target = "产物/20261229_许愿_1_目标链.md"
+        assertTrue("要能创建目标位置联接点", createDirLink(File(productDir, "20261229_许愿_1_目标链.md"), outside))
+        val receipt = seedRawReceipt(wishId, WishProduct.CONTENT, target)
+        val before = receipt.readBytes()
+        val outcome = useToThreshold(p, wishId)
+        assertTrue("目标位置被链接替换必须拒绝：$outcome", outcome is WishOutcome.PromoteFailed)
+        assertFalse(stagesOf(wishId).contains(WishStage.PROMOTED))
+        assertTrue("原凭据字节不得变", before.contentEquals(receipt.readBytes()))
+        assertTrue("外部目录不得出现文件", outside.listFiles().orEmpty().isEmpty())
+    }
+
+    @Test
+    fun `1524_攻击_凭据文件被重解析点替换_拒绝读写且外部不变`() {
+        val p = pipeline()
+        val wishId = submitToGray(p, "我想要一个能把想法变成微头条的流程", WishProduct.CONTENT)
+        val outside = newTemp("zd-w1524-cred")
+        val sentinel = File(outside, "sentinel.txt").apply { writeText("outside-orig", Charsets.UTF_8) }
+        val credFile = WishPromoteTx.fileIn(workspace, WishPromoteTx.keyOf(wishId))
+        assertTrue("要能创建凭据位置联接点", createDirLink(credFile, outside))
+        val before = sentinel.readBytes()
+        val outcome = useToThreshold(p, wishId)
+        assertTrue("凭据被链接替换必须拒绝：$outcome", outcome is WishOutcome.PromoteFailed)
+        assertFalse(stagesOf(wishId).contains(WishStage.PROMOTED))
+        assertTrue("外部哨兵字节不得变", before.contentEquals(sentinel.readBytes()))
+        assertEquals(listOf("sentinel.txt"), outside.listFiles().orEmpty().map { it.name })
+        assertEquals(0, deliveredFiles().size)
+        val rec = WishPromoteReceipt(
+            WishPromoteTx.keyOf(wishId), wishId, "CONTENT", "产物/20261229_许愿_1_合法.md",
+        )
+        assertFalse("直接写凭据也必须拒绝", WishPromoteTx.write(workspace, rec))
+        assertTrue("读凭据必须识别为非法", WishPromoteTx.readState(workspace, rec.eventKey) is WishReceiptRead.Invalid)
+    }
+
+    @Test
+    fun `1524_攻击_凭据目录被重解析点替换_不改外部凭据不fresh`() {
+        val p = pipeline()
+        val wishId = submitToGray(p, "我想要一个能把想法变成微头条的流程", WishProduct.CONTENT)
+        val outside = newTemp("zd-w1524-cred-dir")
+        val key = WishPromoteTx.keyOf(wishId)
+        val credName = WishPromoteTx.fileIn(workspace, key).name
+        val evilReceipt = File(outside, credName)
+        evilReceipt.writeText(
+            "{\"eventKey\":\"$key\",\"wishId\":\"$wishId\",\"product\":\"CONTENT\"," +
+                "\"target\":\"产物/20261229_许愿_1_外部凭据.md\",\"formalDone\":false," +
+                "\"ledgerDone\":false,\"machineDone\":false}",
+            Charsets.UTF_8,
+        )
+        val before = evilReceipt.readBytes()
+        val transDir = File(workspace, "许愿/_转正事务")
+        if (transDir.exists()) assertTrue(transDir.deleteRecursively())
+        assertTrue("要能创建凭据目录联接点", createDirLink(transDir, outside))
+        val outcome = useToThreshold(p, wishId)
+        assertTrue("凭据目录被链接替换必须拒绝：$outcome", outcome is WishOutcome.PromoteFailed)
+        assertTrue("外部凭据字节不得变", before.contentEquals(evilReceipt.readBytes()))
+        assertFalse("不得落外部凭据指定的正式文件", File(workspace, "产物/20261229_许愿_1_外部凭据.md").exists())
+        assertEquals(0, deliveredFiles().size)
+        assertTrue(WishPromoteTx.readState(workspace, key) is WishReceiptRead.Invalid)
+    }
+
+    @Test
+    fun `1524_攻击_工作区自身被重解析点替换_拒绝并零写盘`() {
+        val victim = newTemp("zd-w1524-victim")
+        val linkWs = File(workspace.parentFile, "zd-w1524-linkws-${System.nanoTime()}")
+        assertTrue("要能创建工作区联接点", createDirLink(linkWs, victim))
+        allRoots += linkWs
+        val target = "产物/20261229_许愿_1_合法.md"
+        assertTrue("工作区为链接时不得解析目标", WishPromoteTx.safeTargetFile(linkWs, WishProduct.CONTENT, target) == null)
+        val key = WishPromoteTx.keyOf("w1524-ws")
+        assertTrue(WishPromoteTx.readState(linkWs, key) is WishReceiptRead.Invalid)
+        val rec = WishPromoteReceipt(key, "w1524-ws", "CONTENT", target)
+        assertFalse(WishPromoteTx.write(linkWs, rec))
+        assertTrue(victim.listFiles().orEmpty().isEmpty())
+
+        val draft = File(victim, "许愿/w1524-ws/草稿/草稿卡.md")
+        draft.parentFile?.mkdirs()
+        draft.writeText("标题：许愿草稿\n依据：x\n" + "正文".repeat(60), Charsets.UTF_8)
+        val before = treeSnapshot(victim)
+        val io = WishIOWiring.ports(
+            workspace = linkWs,
+            persona = PersonaFiles(projectRoot = personaProj, globalRoot = personaGlob),
+            cacheRoot = cacheRoot,
+            readSkillAsset = { null },
+            stamp = { "20261228-010000" },
+            citationMessages = citationMessages(),
+        )
+        val ctx = WishContext("w1524-ws", "我想要一个能把想法变成微头条的流程", WishProduct.CONTENT)
+        assertFalse("工作区为链接时真转正必须拒绝", io.doPromote(ctx))
+        assertEquals("外部目录不得被写任何字节", before, treeSnapshot(victim))
+    }
+
+    @Test
+    fun `1524_旧凭据_内容相对落点按原落点兼容`() {
+        seedOldBusinessLedger()
+        val p = pipeline()
+        val wishId = submitToGray(p, "我想要一个能把想法变成微头条的流程", WishProduct.CONTENT)
+        val legacyTarget = "产物/20261228_许愿_1_旧版落点.md"
+        val receiptFile = seedRawReceipt(wishId, WishProduct.CONTENT, legacyTarget)
+        val outcome = useToThreshold(p, wishId)
+        assertTrue("合法旧相对凭据要兼容：$outcome", outcome is WishOutcome.Promoted)
+        val formal = File(workspace, legacyTarget)
+        assertTrue("应落原冻结落点", formal.isFile)
+        assertEquals(
+            "不得另造当日新落点",
+            listOf(legacyTarget),
+            deliveredFiles().map { it.relativeTo(workspace).invariantSeparatorsPath },
+        )
+        assertTrue("业务台账记的是旧落点名", File(workspace, "产物/台账.md").readText(Charsets.UTF_8).contains("旧版落点.md"))
+        assertEquals(true, receiptOf(wishId)!!.committed)
+        assertTrue(receiptFile.isFile)
+    }
+
+    @Test
+    fun `1524_旧凭据_技能相对落点按原落点兼容`() {
+        val p = pipeline()
+        val wish = "把工作区里的 .md 合并成一本"
+        val wishId = submitToGray(p, wish, WishProduct.SKILL)
+        val name = requireNotNull(WishWiring.skillName(wish))
+        val file = readySkillForPromotion(wish)
+        val target = file.relativeTo(workspace).invariantSeparatorsPath
+        assertTrue(target.endsWith("/SKILL.md"))
+        seedRawReceipt(wishId, WishProduct.SKILL, target)
+        val outcome = useToThreshold(p, wishId)
+        assertTrue("合法旧技能相对凭据要兼容：$outcome", outcome is WishOutcome.Promoted)
+        assertEquals("active", SkillStore.statusOf(file.readText(Charsets.UTF_8)))
+        assertEquals(1, file.parentFile!!.listFiles { it.name.contains(SkillStore.BACKUP_MARK) }!!.size)
+        assertEquals(
+            1,
+            SkillPromote.promoteLines(workspace, personaGlob).count {
+                it.name == name && it.action == SkillPromote.ACTION_PROMOTE
+            },
+        )
+        assertEquals(true, receiptOf(wishId)!!.committed)
+    }
+
+    @Test
+    fun `1524_既有凭据损坏或事件键不符_不freshTarget不改凭据`() {
+        val p = pipeline()
+        val wishId = submitToGray(p, "我想要一个能把想法变成微头条的流程", WishProduct.CONTENT)
+        val f = WishPromoteTx.fileIn(workspace, WishPromoteTx.keyOf(wishId))
+        f.parentFile?.mkdirs()
+        f.writeText("{broken-json", Charsets.UTF_8)
+        val before = f.readBytes()
+        val first = useToThreshold(p, wishId)
+        assertTrue("损坏凭据必须拒绝：$first", first is WishOutcome.PromoteFailed)
+        assertTrue("损坏凭据字节不得改", before.contentEquals(f.readBytes()))
+        assertEquals("不得 freshTarget 落正式文件", 0, deliveredFiles().size)
+
+        val p2 = WishPipeline(workspace, ports()) { 2_000_000L }
+        val wish2 = submitToGray(p2, "我想要一个能把想法变成微头条的流程", WishProduct.CONTENT)
+        val f2 = WishPromoteTx.fileIn(workspace, WishPromoteTx.keyOf(wish2))
+        f2.parentFile?.mkdirs()
+        val wrongKey = JSONObject()
+            .put("eventKey", "not-the-key")
+            .put("wishId", wish2)
+            .put("product", "CONTENT")
+            .put("target", "产物/20261229_许愿_1_合法名.md")
+            .put("formalDone", false)
+            .put("ledgerDone", false)
+            .put("machineDone", false)
+        f2.writeText(wrongKey.toString() + "\n", Charsets.UTF_8)
+        val before2 = f2.readBytes()
+        val second = useToThreshold(p2, wish2)
+        assertTrue("事件键不符必须拒绝：$second", second is WishOutcome.PromoteFailed)
+        assertTrue("事件键不符原文件不得改", before2.contentEquals(f2.readBytes()))
+        assertEquals(0, deliveredFiles().size)
+    }
+
+    @Test
+    fun `1524_既有凭据目标被链接偷换_不写旧目标不fresh`() {
+        val p = pipeline()
+        val wishId = submitToGray(p, "我想要一个能把想法变成微头条的流程", WishProduct.CONTENT)
+        val outside = newTemp("zd-w1524-oldout")
+        val oldName = "20261229_许愿_1_旧目标.md"
+        val oldFile = File(outside, oldName).apply { writeText("旧目标原字节", Charsets.UTF_8) }
+        assertTrue("要能创建产物目录联接点", createDirLink(File(workspace, "产物"), outside))
+        val receipt = seedRawReceipt(wishId, WishProduct.CONTENT, "产物/$oldName")
+        val before = receipt.readBytes()
+        val outcome = useToThreshold(p, wishId)
+        assertTrue("旧凭据目标被链接偷换必须拒绝：$outcome", outcome is WishOutcome.PromoteFailed)
+        assertEquals("旧目标原字节不得改", "旧目标原字节", oldFile.readText(Charsets.UTF_8))
+        assertEquals("外部目录不得多文件", listOf(oldName), outside.listFiles().orEmpty().map { it.name })
+        assertTrue("原凭据字节不得改", before.contentEquals(receipt.readBytes()))
+    }
+
 }
