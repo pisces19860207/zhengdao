@@ -81,4 +81,4 @@ python w1477_detekt.py &amp;&amp; python w1477_detekt.py --wall
 cd wt-1477 &amp;&amp; ZHENGDAO_ROOT=$PWD python tools/check-detekt-budget.py
 python tools/check-public-surface.py &amp;&amp; python tools/check-dep-direction.py &amp;&amp; \
 python tools/check-entry-coverage.py --strict &amp;&amp; python tools/check-test-temp.py
-python w1477_mutations.py             # 4 刀变异，逐字节还原</code></pre></div></body></html>
+python w1477_mutations.py             # 4 刀变异，逐字节还原</code></pre><hr><h2>验收合并备注（蓝总管，2026-12-31）</h2><p><strong>验收合并：</strong>合前 origin/main=09007d1e2；原 bd15ff274 零冲突 rebase；链 53794cdd0→0a9b2714d→验收 docs。终树本地全链 rc0，BUILD SUCCESSFUL in 2h 21m 6s；全量 1883XML/20197例/0失败/0错误/8跳，detekt 179/179，lint 0/0，release 编译成功，testtemp 296≤315，静态闸全rc0。作者未跑的 Gradle 全量与 lint 由我补跑，无代码/测试验收修。</p><p><strong>边界：</strong>核心链路已接生产（默认关、关时零读零写，1024 网络/权重未动）；但 resetSession 无生产调用点（BaopuChatController.deleteSession 未调用），『显式结束/删除才清』仅 API＋单测层面成立，生产删除会话后 carry 保留至 30 天 TTL 或未来补调用；持久化写失败静默且无 fsync；重启以进程内 reset/reinstall 模拟，真机未验；作者 4 刀变异未复演。完整验收备注见同名 .md 末尾。</p></div></body></html>
