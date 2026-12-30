@@ -16,7 +16,6 @@ import com.example.zhengdao.baopu.wish.WishPorts
 import com.example.zhengdao.baopu.wish.WishProduct
 import com.example.zhengdao.baopu.wish.WishPromoteReceipt
 import com.example.zhengdao.baopu.wish.WishPromoteTx
-import com.example.zhengdao.baopu.wish.WishWiring
 import com.example.zhengdao.baopu.wish.WishUsageLedger
 import com.example.zhengdao.baopu.wish.WishUseEvent
 import com.example.zhengdao.baopu.wish.WishUseSource

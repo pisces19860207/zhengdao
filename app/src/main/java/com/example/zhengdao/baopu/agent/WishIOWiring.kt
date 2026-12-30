@@ -561,7 +561,6 @@ internal object WishIOWiring {
             WishProduct.SKILL -> WishWiring.skillDeliverablesPresent(workspace, receipt)
             WishProduct.CONTENT -> verifyContentDeliverables(workspace, product, formal, receipt)
             WishProduct.NOVEL -> verifyNovelDeliverables(workspace, product, formal, receipt)
-            else -> false
         }
     }
 
