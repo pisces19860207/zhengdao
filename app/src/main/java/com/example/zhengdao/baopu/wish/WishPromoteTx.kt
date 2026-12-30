@@ -21,6 +21,13 @@
 //   · 目标与每一级父目录做真实路径／符号链接／重解析点检查；工作区自身是链接也拒绝；
 //   · 凭据文件读写同样走安全路径＋不跟随符号链接的流式写读；
 //   · 凭据「缺失」与「存在但非法／损坏／不安全」必须分清：后者一律 fail-closed。
+//
+// 第一千五百三十一批 · 原子移动能力与父目录耐久性（P2）：
+//   · 凭据替换与正式文件落点一律要求 ATOMIC_MOVE；不支持即安全失败（fail-closed），
+//     保留旧文件与旧凭据，绝不静默降级普通 Files.move 后仍返回完整成功；
+//   · rename 后按平台能力同步父目录元数据（目录 FileChannel.force(true)）：
+//     SYNCED 才可宣称「原子且耐久」；UNSUPPORTED 显式标注能力边界、不再宣称全平台耐久；
+//     FAILED 一律安全失败、不报成功。能力结论见 [WishAtomicCapability]／[WishAtomicCommit]。
 package com.example.zhengdao.baopu.wish
 
 import com.example.zhengdao.baopu.SkillStore
@@ -31,6 +38,7 @@ import com.example.zhengdao.ui.baopu.BaopuLongformPolicy
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
+import java.nio.channels.FileChannel
 import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
 import java.nio.file.LinkOption
@@ -92,12 +100,52 @@ internal data class WishReceiptScan(
     val damagedFiles: List<String>,
 )
 
+/** 1531 · 父目录元数据同步结论；UNSUPPORTED 与 FAILED 都不是「耐久已确认」。 */
+internal enum class WishDirSyncStatus { SYNCED, UNSUPPORTED, FAILED }
+
+/** 1531 · 一次原子写提交的实际能力（不再用「全平台原子」笼统承诺）。 */
+internal data class WishAtomicCapability(
+    val atomicMove: Boolean,
+    val dirSync: WishDirSyncStatus,
+) {
+    /** 只有真 ATOMIC_MOVE 且父目录元数据同步成功，才可宣称「原子且耐久落盘」。 */
+    val atomicAndDurable: Boolean get() = atomicMove && dirSync == WishDirSyncStatus.SYNCED
+}
+
+/** 1531 · 提交结果：成功必须带能力；失败必须带原因，绝不把非原子回退伪装成原子提交。 */
+internal sealed interface WishAtomicCommit {
+    data class Ok(val capability: WishAtomicCapability) : WishAtomicCommit
+    data class Failed(val reason: String) : WishAtomicCommit
+
+    val isOk: Boolean get() = this is Ok
+}
+
+/**
+ * 1531 · 故障注入点（仅 JVM 单测；生产恒 null）。
+ * [moveOverride] 替换底层 `Files.move(..., ATOMIC_MOVE)` 调用，可抛 [AtomicMoveNotSupportedException]
+ * 模拟平台不支持原子移动（注入点在真实 move 调用处，回退实现若存在会被真实触发）；
+ * [dirSyncStatusWhen] 第二参为 rename 前后阶段，返回 [WishDirSyncStatus.FAILED] 触发安全失败。
+ */
+internal data class WishAtomicInjection(
+    val moveOverride: ((Path, Path, Array<StandardCopyOption>) -> Unit)? = null,
+    val dirSyncStatusWhen: ((Path, Boolean) -> WishDirSyncStatus)? = null,
+)
+
 /** 转正事务凭据的读写口（纯 IO 壳；判据在调用方与测试矩阵）。 */
 internal object WishPromoteTx {
 
     const val DIR_NAME = "_转正事务"
     const val KEY_PREFIX = "wish-promote|"
     private const val TEMP_SUFFIX = ".tmp"
+
+    /** 测试注入口（生产恒 null）；由单测在 @After 清空，不进入任何持久化状态。 */
+    @Volatile
+    var testInjection: WishAtomicInjection? = null
+
+    /** 最近一次原子写提交的能力/失败结论（供诊断与断言；生产只读）。 */
+    @Volatile
+    var lastCommit: WishAtomicCommit = WishAtomicCommit.Failed("尚未提交")
+        private set
 
     /** 稳定事件键：wishId 在 submit 时生成并落账，进程重启仍可复算。 */
     fun keyOf(wishId: String): String = KEY_PREFIX + wishId
@@ -185,7 +233,18 @@ internal object WishPromoteTx {
         target: File,
         receipt: WishPromoteReceipt,
     ): WishReceiptRead = runCatching {
-        moveAtomic(tmp.toPath(), target.toPath(), overwrite = true)
+        val targetPath = target.toPath()
+        val dir = targetPath.parent
+        val channel = openDirSyncChannel(dir)
+        try {
+            moveAtomic(tmp.toPath(), targetPath, overwrite = true, testInjection)
+            val sync = finishDirSync(dir, channel)
+            if (sync == WishDirSyncStatus.FAILED) {
+                return@runCatching WishReceiptRead.Damaged("临时凭据恢复后父目录同步失败", WishReceiptDamage.HALF_WRITTEN)
+            }
+        } finally {
+            runCatching { channel?.close() }
+        }
         cleanupStaleTemps(workspace, eventKey)
         WishReceiptRead.Valid(receipt)
     }.getOrElse { WishReceiptRead.Damaged("临时凭据恢复失败", WishReceiptDamage.HALF_WRITTEN) }
@@ -256,22 +315,35 @@ internal object WishPromoteTx {
     }
 
     /**
-     * 原子写回凭据（同一事件键永远同一个目标文件，整体替换，不建第二份）：
-     * 同目录唯一临时文件 → 完整写入＋flush＋fsync → 原子 rename 替换；新文件完整落盘前旧凭据保持原样。
-     * [faultAt] 仅测试注入：`half-written`（写一半未 sync）、`temp-written`（临时文件完整、rename 前）。
+     * 原子写回凭据（同一事件键永远同一个目标文件，整体替换，不建第二份）；
+     * 兼容 Boolean 调用口，能力/失败语义见 [commit]。
      */
     fun write(
         workspace: File,
         receipt: WishPromoteReceipt,
         faultAt: ((String) -> Unit)? = null,
-    ): Boolean {
+    ): Boolean = commit(workspace, receipt, faultAt).isOk
+
+    /**
+     * 原子写回凭据并给出能力结论：同目录唯一临时文件 → 完整写入＋flush＋fsync →
+     * ATOMIC_MOVE 替换 → 父目录元数据同步；任一步不支持/失败均安全失败、旧凭据保持完整。
+     * [faultAt] 仅测试注入：`half-written`（写一半未 sync）、`temp-written`（临时文件完整、rename 前）。
+     */
+    fun commit(
+        workspace: File,
+        receipt: WishPromoteReceipt,
+        faultAt: ((String) -> Unit)? = null,
+    ): WishAtomicCommit {
         if (receipt.eventKey.isBlank() || receipt.wishId.isBlank() ||
             receipt.product.isBlank() || receipt.target.isBlank()
         ) {
-            return false
+            return WishAtomicCommit.Failed("凭据字段为空")
         }
-        val product = WishProduct.entries.firstOrNull { it.name == receipt.product } ?: return false
-        if (safeTargetFile(workspace, product, receipt.target) == null) return false
+        val product = WishProduct.entries.firstOrNull { it.name == receipt.product }
+            ?: return WishAtomicCommit.Failed("凭据产品类型不合法")
+        if (safeTargetFile(workspace, product, receipt.target) == null) {
+            return WishAtomicCommit.Failed("凭据目标路径不安全")
+        }
         val targetName = fileIn(workspace, receipt.eventKey).name
         val bytes = (encode(receipt).toString() + "\n").toByteArray(Charsets.UTF_8)
         return writeAtomicFile(
@@ -361,8 +433,8 @@ internal object WishPromoteTx {
     }
 
     /**
-     * 按产品规则校验目标后原子写文本（不跟随符号链接；父目录按需创建并复验）。
-     * [faultAt] 测试注入：`<stagePrefix>half-written` / `<stagePrefix>temp-written`。
+     * 按产品规则校验目标后原子写文本（不跟随符号链接；父目录按需创建并复验）；
+     * 兼容 Boolean 调用口，能力/失败语义见 [commitTargetText]。
      */
     fun writeTargetText(
         workspace: File,
@@ -372,8 +444,23 @@ internal object WishPromoteTx {
         overwrite: Boolean,
         faultAt: ((String) -> Unit)? = null,
         stagePrefix: String = "formal-",
-    ): Boolean {
-        if (safeTargetFile(workspace, product, target) == null) return false
+    ): Boolean = commitTargetText(
+        workspace, product, target, text, overwrite, faultAt, stagePrefix,
+    ).isOk
+
+    /** 正式文件原子落点并给出能力结论；不支持 ATOMIC_MOVE 或目录同步失败即安全失败。 */
+    fun commitTargetText(
+        workspace: File,
+        product: WishProduct,
+        target: String,
+        text: String,
+        overwrite: Boolean,
+        faultAt: ((String) -> Unit)? = null,
+        stagePrefix: String = "formal-",
+    ): WishAtomicCommit {
+        if (safeTargetFile(workspace, product, target) == null) {
+            return WishAtomicCommit.Failed("正式目标路径不安全")
+        }
         return writeAtomicFile(
             workspace = workspace,
             relative = target,
@@ -404,32 +491,97 @@ internal object WishPromoteTx {
         stagePrefix: String,
         faultAt: ((String) -> Unit)?,
         staleInDir: (File) -> List<File>,
-    ): Boolean {
-        val first = safeWorkspaceFile(workspace, relative) ?: return false
-        if (!writeTargetAllowed(first.toPath(), overwrite)) return false
-        if (!ensureParentDir(first.toPath())) return false
-        val f = safeWorkspaceFile(workspace, relative) ?: return false
+    ): WishAtomicCommit {
+        val first = safeWorkspaceFile(workspace, relative) ?: return recordFailure("目标路径不安全")
+        if (!writeTargetAllowed(first.toPath(), overwrite)) return recordFailure("目标不允许写")
+        if (!ensureParentDir(first.toPath())) return recordFailure("父目录建不了")
+        val f = safeWorkspaceFile(workspace, relative) ?: return recordFailure("目标路径不安全")
         val p = f.toPath()
-        if (!writeTargetAllowed(p, overwrite)) return false
-        val dir = p.parent?.toFile() ?: return false
-        return runCatching {
-            val stale = staleInDir(dir)
-            val tmp = File.createTempFile(tempPrefix, TEMP_SUFFIX, dir)
-            FileOutputStream(tmp).use { out ->
-                val cut = bytes.size / 2
-                out.write(bytes, 0, cut)
-                out.flush()
-                faultAt?.invoke(stagePrefix + "half-written")
-                out.write(bytes, cut, bytes.size - cut)
-                out.flush()
-                out.fd.sync()
+        if (!writeTargetAllowed(p, overwrite)) return recordFailure("目标不允许写")
+        val dir = p.parent ?: return recordFailure("无父目录")
+        val commit = runCatching {
+            val stale = staleInDir(dir.toFile())
+            val tmp = File.createTempFile(tempPrefix, TEMP_SUFFIX, dir.toFile())
+            writeTemp(tmp, bytes, faultAt, stagePrefix)
+            val channel = openDirSyncChannel(dir)
+            try {
+                moveAtomic(tmp.toPath(), p, overwrite, testInjection)
+                val sync = finishDirSync(dir, channel)
+                if (sync == WishDirSyncStatus.FAILED) {
+                    WishAtomicCommit.Failed("父目录元数据同步失败")
+                } else {
+                    stale.forEach { runCatching { it.delete() } }
+                    WishAtomicCommit.Ok(WishAtomicCapability(atomicMove = true, dirSync = sync))
+                }
+            } finally {
+                runCatching { channel?.close() }
             }
-            faultAt?.invoke(stagePrefix + "temp-written")
-            moveAtomic(tmp.toPath(), p, overwrite)
-            stale.forEach { runCatching { it.delete() } }
-            true
-        }.getOrDefault(false)
+        }.getOrElse { WishAtomicCommit.Failed("原子写失败：${it.javaClass.simpleName}(${it.message ?: ""})") }
+        lastCommit = commit
+        return commit
     }
+
+    private fun recordFailure(reason: String): WishAtomicCommit =
+        WishAtomicCommit.Failed(reason).also { lastCommit = it }
+
+    private fun writeTemp(
+        tmp: File,
+        bytes: ByteArray,
+        faultAt: ((String) -> Unit)?,
+        stagePrefix: String,
+    ) {
+        FileOutputStream(tmp).use { out ->
+            val cut = bytes.size / 2
+            out.write(bytes, 0, cut)
+            out.flush()
+            faultAt?.invoke(stagePrefix + "half-written")
+            out.write(bytes, cut, bytes.size - cut)
+            out.flush()
+            out.fd.sync()
+        }
+        faultAt?.invoke(stagePrefix + "temp-written")
+    }
+
+    /** 目录同步前置：支持目录句柄的平台先打开并 force 一次，不支持则显式返回 null。 */
+    private fun openDirSyncChannel(dir: Path): FileChannel? {
+        val override = testInjection?.dirSyncStatusWhen
+        if (override != null) {
+            if (override(dir, false) == WishDirSyncStatus.FAILED) {
+                throw IllegalStateException("父目录同步预检失败")
+            }
+            return null
+        }
+        if (!probeDirSyncSupported()) return null
+        return FileChannel.open(dir, StandardOpenOption.READ).also { it.force(true) }
+    }
+
+    /** rename 后同步父目录；FAILED 由调用方安全失败，不报成功。 */
+    private fun finishDirSync(dir: Path, channel: FileChannel?): WishDirSyncStatus {
+        val override = testInjection?.dirSyncStatusWhen
+        if (override != null) return override(dir, true)
+        if (channel == null) return WishDirSyncStatus.UNSUPPORTED
+        return runCatching { channel.force(true); WishDirSyncStatus.SYNCED }
+            .getOrElse { WishDirSyncStatus.FAILED }
+    }
+
+    /** 平台能力探测：自建临时目录能否以 FileChannel 打开并 force（只探一次，进程内缓存）。 */
+    private fun probeDirSyncSupported(): Boolean {
+        cachedDirSyncSupported?.let { return it }
+        val ok = runCatching {
+            val probe = Files.createTempDirectory("zd-dirsync-probe")
+            try {
+                FileChannel.open(probe, StandardOpenOption.READ).use { it.force(true) }
+                true
+            } finally {
+                runCatching { Files.deleteIfExists(probe) }
+            }
+        }.getOrDefault(false)
+        cachedDirSyncSupported = ok
+        return ok
+    }
+
+    @Volatile
+    private var cachedDirSyncSupported: Boolean? = null
 
     private fun listTempFiles(dir: File, prefix: String): List<File> {
         if (!Files.isDirectory(dir.toPath(), LinkOption.NOFOLLOW_LINKS)) return emptyList()
@@ -439,21 +591,15 @@ internal object WishPromoteTx {
         }.orEmpty().toList()
     }
 
-    private fun moveAtomic(src: Path, target: Path, overwrite: Boolean) {
+    /** 1531：只认 ATOMIC_MOVE；不支持即抛出，绝不降级普通 Files.move 后伪报成功。 */
+    private fun moveAtomic(src: Path, target: Path, overwrite: Boolean, inj: WishAtomicInjection?) {
         val opts = if (overwrite) {
             arrayOf(StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
         } else {
             arrayOf(StandardCopyOption.ATOMIC_MOVE)
         }
-        try {
-            Files.move(src, target, *opts)
-        } catch (notAtomic: AtomicMoveNotSupportedException) {
-            if (overwrite) {
-                Files.move(src, target, StandardCopyOption.REPLACE_EXISTING)
-            } else {
-                Files.move(src, target)
-            }
-        }
+        val move = inj?.moveOverride
+        if (move != null) move(src, target, opts) else Files.move(src, target, *opts)
     }
 
     private fun encode(receipt: WishPromoteReceipt): JSONObject = JSONObject()
