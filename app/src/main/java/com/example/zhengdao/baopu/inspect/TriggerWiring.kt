@@ -132,6 +132,27 @@ internal object TriggerWiring {
         safe("御批208补偿") {
             com.example.zhengdao.baopu.agent.ConflictRoyalWiring.reconcile()
         }
+        // 第一千四百零五批 · SNN 排序可塑性影子路（默认关、离线、只学排序）：
+        // 开启时消费 1440 BrainFeedSource 的真读数，在 brain 包内离线学排序权重并追加影子账；
+        // 旁路、不参与产出计数，异常由 safe 兜底；默认关时只查一次偏好，零取数零写盘。
+        safe("SNN可塑性") {
+            if (ctx.getSharedPreferences("zhengdao-brain-plasticity", Context.MODE_PRIVATE)
+                    .getBoolean("snn_plasticity", false)
+            ) {
+                val plasticRoot = BrainFeedSource.memoryRoot()
+                val plasticRound = BrainFeedSource.roundOf(ctx, sessionId)
+                val plasticFeeds = if (plasticRoot != null && plasticRound != null) {
+                    BrainFeedSource.feedsOf(ctx, sessionId, nowMs)
+                } else {
+                    null
+                }
+                if (plasticRoot != null && plasticRound != null && plasticFeeds != null) {
+                    com.example.zhengdao.baopu.brain.SnnPlasticityWiring.onRunSettled(
+                        plasticRoot, plasticRound, plasticFeeds, enabled = true,
+                    )
+                }
+            }
+        }
         return ran
     }
 

@@ -945,4 +945,10 @@ R5 硬规七 · R6 报告首行 DONE）。
 | **1476** | `1476-776队列PROCESSING崩溃恢复-交付-20261230.md` | ⭐ **1476 776 队列 PROCESSING 崩溃恢复**——PROCESSING 状态行持久化 `leaseOwner`/`leaseStartedAtMs`/`leaseExpiresAtMs`（`claimLease` 签发 UUID 令牌，默认 TTL 5 分钟，到期边界 `nowMs >= leaseExpiresAtMs`）；`LoopQueueClose.consume` 消费前 `recoverExpired` 幂等回收过期 PROCESSING 为 PENDING（不加 attempts、保留 note/lastFailure），生产路径 resolve/reject/fail 传租约令牌校验；新增只增 `lastFailure` 修复 claim 清空 note 丢失败原因；旧格式无租约行按旧 state 行 `at`+默认 TTL、缺 at 即过期且不编造 owner；新增 11 例（LoopQueuesTest 6＋LoopQueueCloseTest 5）。rebase bd15ff274 后全量 1879XML/20173 例 0 红 8 跳、detekt179/179、lint0/0、testtemp296/315、public/entry/dep/wiring/license/law 全绿；两刀变异红/绿已验证复原 SHA 25864a92。 **蓝总管验收（2026-12-30）**：终树 3eaf69195 本地全链 rc0 1h46m07s（exit 6369s）：全量 1879XML/20173例 0红8跳、detekt179/179、lint0/0、release编译绿、testtemp296/315；静态闸全绿（entry1342/1307）；LoopQueueCloseTest16/16、LoopQueuesTest10/10、ClockInjectTest10/10；无代码/测试验收修。边界：未新增跨进程文件锁，@Synchronized仅保护单个LoopQueues实例；真正并发settle（多实例/跨进程）仍可能snapshot→append竞争，生产并发未验。 |
 <!-- 1220-TABLE-END -->
 
+## 2026-12-30 追加（锚点之外，不归 1220 机器段）
+
+| 批次 | 报告 | 说明 |
+|---|---|---|
+| **1405** | `1405-SNN可塑性-交付-20261230.md` | ⚠️ **首行 PARTIAL**（非 DONE）——1405 SNN 排序可塑性 v0：只学排序、影子路、离线、默认关；933 `SnnRanker.kt` 零改动，`BASELINE` 严格等价 933 字典序；reward-modulated STDP 离散档位学习＋1440 真 feeds 反馈与规则排序基线对照；`TriggerWiring.kt:138` 默认关旁路＋776 段C 候选参数桥（不自动生效）；7 套件 62 例 0 红、5 刀变异全咬住、detekt 179/179 真跑、六体闭集绿；64/128/256 同预算对照 128 一致率 1.000000 但获选质量无提升故不扩容；真实 feeds 学完「没用」如实记；**Gradle 全量单测／lint／test-temp 水位因跨树构建锁＋内存阻塞 NOT_RUN**，等蓝总管验收补跑。 |
+
 > **2026-12-24 根目录整理**：1220 机器段里原件位置写裸文件名的行，已随原件搬到 `_zd-archive/根目录整理-20261224/交付文档/` 而改为相对工作区根的路径（sha 未变、原件未删未改）；其余原件位置（`证道设计报告/…`、旧工作树）未动。整理清单见 `_zd-archive/根目录整理-20261224.md`。

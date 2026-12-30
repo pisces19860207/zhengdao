@@ -59,7 +59,42 @@ internal class ShadowRecorder(private val file: File) {
         return text
     }
 
+    /**
+     * 1405：影子可塑性账（只追加 brain 包内唯一写盘口）。
+     * 与 脑影.jsonl 同级不同文件，默认关时一次都不调；键序写死、逐字节可复现。
+     */
+    fun recordPlasticity(globalRoot: File, round: Long, training: PlasticTraining): String {
+        val text = plasticityLine(round, training) + "\n"
+        globalRoot.mkdirs()
+        plasticityFile(globalRoot).appendText(text, Charsets.UTF_8)
+        return text
+    }
+
     companion object {
+
+        /** 1405：可塑性影子账文件名。 */
+        const val PLASTICITY_FILE_NAME = "脑影可塑性.jsonl"
+
+        fun plasticityFile(globalRoot: File?): File = File(globalRoot, PLASTICITY_FILE_NAME)
+
+        /** 1405：可塑性一行账的纯文本（键序与小数位写死，不调用方自造读数）。 */
+        fun plasticityLine(round: Long, training: PlasticTraining): String =
+            buildString {
+                append("{\"round\":").append(round)
+                append(",\"seed\":").append(training.seed)
+                append(",\"steps\":").append(training.steps)
+                append(",\"agree0\":").append(fmt(training.baselineAgreement))
+                append(",\"agree1\":").append(fmt(training.finalAgreement))
+                append(",\"quality0\":").append(fmt(training.baselineQuality))
+                append(",\"quality1\":").append(fmt(training.finalQuality))
+                append(",\"improved\":").append(training.improved)
+                append(",\"weights\":\"").append(training.final.line()).append('"')
+                append('}')
+            }
+
+        private fun fmt(v: Double?): String =
+            if (v == null) "null" else String.format(Locale.ROOT, "%.6f", v)
+
 
         /** 账本文件名（放在抱朴记忆根下；与"进化影子.jsonl"同级、不同文件）。 */
         const val FILE_NAME = "脑影.jsonl"
