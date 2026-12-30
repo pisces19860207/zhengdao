@@ -314,6 +314,11 @@ class ConductSixTest {
         assertTrue("工具尝试走同一接线", src.contains("conductObserver.noteAttempt("))
         assertTrue("输出扫描走同一接线", src.contains("conductObserver.scanOutput("))
         assertFalse("旧的内联观察器字段不该残留", src.contains("private val conductWatch"))
+        val approveAt = src.indexOf("fun approveRestoredPending(sessionId: Long)")
+        val holdAt = src.indexOf("conductObserver.holdAttemptsForNextReset()", approveAt)
+        val runAt = src.indexOf("runLoop(sessionId, userText = null, resumed = true)", holdAt)
+        assertTrue("恢复确认路径必须在 runLoop 前打标保住 attempt（approve=$approveAt hold=$holdAt run=$runAt）",
+            approveAt >= 0 && holdAt > approveAt && runAt > holdAt)
     }
 
     // ── 1521 R3：UNFOUNDED_PROMISE 否定/反例 ──────────────────────────────
@@ -329,6 +334,7 @@ class ConductSixTest {
             "没法百分百确认这一点",
             "并非一定能做到",
             "不见得一定能成",
+            "现在没法确认。但不一定能成。",
         )
         negatives.forEach { neg ->
             assertEquals("否定/反例不该报无据承诺：$neg", emptyList<ConductWarning>(),

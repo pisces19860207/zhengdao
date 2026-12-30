@@ -129,7 +129,7 @@ internal object ConductRules {
             val at = text.indexOf(word, from)
             if (at < 0) return false
             val prefix = text.substring(maxOf(0, at - 10), at)
-            val negated = PROMISE_NEGATION.find(prefix)?.let { m ->
+            val negated = PROMISE_NEGATION.findAll(prefix).lastOrNull()?.let { m ->
                 prefix.substring(m.range.last + 1).none { it == '。' || it == '！' || it == '？' || it == '；' || it == '\n' }
             } ?: false
             if (!negated) return true
