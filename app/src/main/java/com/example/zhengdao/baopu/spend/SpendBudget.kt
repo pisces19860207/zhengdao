@@ -699,7 +699,9 @@ internal class SpendBudgetStore(
         require(requestId.isNotBlank()) { "提交 requestId 不能为空" }
         require(requestId.length <= SpendLedgerRules.MAX_REQUEST_ID_LEN) { "提交 requestId 过长" }
         require(stepKey.isNotBlank()) { "提交子操作键不能为空" }
-        require(note == null || note.length <= SpendLedgerRules.MAX_NOTE_LEN) { "提交备注过长" }
+        if (note != null && note.length > SpendLedgerRules.MAX_NOTE_LEN) {
+            return SpendSettleResult.Failed("提交备注过长")
+        }
         val key = "$requestId:$stepKey"
         if (key.length > SpendLedgerRules.MAX_COMMIT_KEY_LEN) {
             return SpendSettleResult.Failed("提交子操作键过长")

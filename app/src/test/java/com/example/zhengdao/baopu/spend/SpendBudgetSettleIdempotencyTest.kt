@@ -21,6 +21,7 @@ import java.time.ZoneOffset
 import java.util.Base64
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
+import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -247,7 +248,7 @@ class SpendBudgetSettleIdempotencyTest {
             assertEquals(SpendSettleResult.Settled(per), store.commitStep("multi-1", "image:$i", per, "第 $i 张"))
         }
         assertEquals(4, store.rows().size)
-        assertEquals(total, store.usedDaily(fixedNow, zone))
+        assertEquals(total.toLong(), store.usedDaily(fixedNow, zone))
         assertTrue(store.pendingRows().isEmpty())
         assertEquals("结算记录合计全部单位",
             total, store.settledRows().single { it.requestId == "multi-1" }.units)
@@ -258,7 +259,7 @@ class SpendBudgetSettleIdempotencyTest {
             assertEquals("重试键", "multi-1:image:$i", (replay as SpendSettleResult.AlreadyCommittedStep).key)
         }
         assertEquals("重试不新增账本行", 4, store.rows().size)
-        assertEquals("重试不重复扣", total, store.usedDaily(fixedNow, zone))
+        assertEquals("重试不重复扣", total.toLong(), store.usedDaily(fixedNow, zone))
 
         val restarted = SpendBudgetStore(storage)
         assertEquals("重启后消费键仍在", 4, restarted.consumedStepKeys("multi-1").size)
@@ -318,7 +319,7 @@ class SpendBudgetSettleIdempotencyTest {
         storage.failFromWrite = Int.MAX_VALUE
         assertEquals(listOf(pendingId), SpendBudgetRuntime.pendingReservations().map { it.requestId })
         assertTrue(SpendBudgetRuntime.pendingAuditLine().contains(pendingId))
-        assertEquals("重启后未决预占仍计入已用", weights().weightOf(SpendAction.EVAL_V35),
+        assertEquals("重启后未决预占仍计入已用", weights().weightOf(SpendAction.EVAL_V35).toLong(),
             restarted.usedDaily(fixedNow, zone))
         assertTrue("重启后同一 requestId 仍不得二次外发",
             SpendBudgetRuntime.guard(SpendAction.EVAL_V35, 1, pendingId) is SpendVerdict.AlreadyReserved)
@@ -355,7 +356,61 @@ class SpendBudgetSettleIdempotencyTest {
         assertEquals("消费键含 requestId 与 stepKey",
             listOf("${r.requestId}:image:0"), SpendBudgetRuntime.consumedStepKeys(r.requestId))
         assertEquals("整笔已结算", SpendSettlement.COMMITTED,
-            store.settledRows().single { it.requestId == r.requestId }.outcome)
+             store.settledRows().single { it.requestId == r.requestId }.outcome)
+    }
+
+    // ── ④ 与 1523 严格账本合并：新增 committedSteps 同样 fail-closed ─────────────
+
+    @Test
+    fun `committedSteps脏数据_严格判CORRUPT_不覆盖且拒绝commitStep`() {
+        val base = JSONObject()
+            .put("dailyLimit", 20)
+            .put("weeklyLimit", 80)
+            .put("gateEnabled", true)
+            .put("ledger", JSONArray())
+            .put("reservations", JSONArray())
+            .put("settled", JSONArray())
+        val step = JSONObject()
+            .put("key", "req-1:image:0")
+            .put("requestId", "req-1")
+            .put("units", 1)
+            .put("ts", fixedNow)
+        val variants = ArrayList<Pair<String, JSONObject>>()
+        variants += "非数组" to JSONObject(base.toString()).put("committedSteps", "bad")
+        variants += "重复key" to JSONObject(base.toString()).put(
+            "committedSteps", JSONArray().put(step).put(JSONObject(step.toString())),
+        )
+        val badKey = JSONObject(step.toString()).put("key", "other:image:0")
+        val badUnits = JSONObject(step.toString()).put("units", Integer.valueOf(0))
+        val badTs = JSONObject(step.toString()).put("ts", 0L)
+        variants += "key与requestId不符" to JSONObject(base.toString()).put("committedSteps", JSONArray().put(badKey))
+        variants += "units为0" to JSONObject(base.toString()).put("committedSteps", JSONArray().put(badUnits))
+        variants += "ts为0" to JSONObject(base.toString()).put("committedSteps", JSONArray().put(badTs))
+        variants.forEach { (label, raw) ->
+            val storage = FaultyStorage(raw.toString())
+            val store = SpendBudgetStore(storage)
+            assertTrue("$label 必须判 CORRUPT", store.isCorrupt())
+            assertEquals("$label 不得覆盖旧账", raw.toString(), storage.raw)
+            assertTrue("$label commitStep 必须拒绝",
+                store.commitStep("req-1", "image:0", 1) is SpendSettleResult.Failed)
+            assertEquals("$label 不得写盘", 0, storage.writes)
+        }
+    }
+
+    @Test
+    fun `commitStep_超长备注或子操作键拒绝_账本仍可重载`() {
+        val (store, storage) = freshStore()
+        val reserve = store.reserveStrict("req-1", SpendAction.IMAGE_GENERATION, 4, "四张", fixedNow, zone, weights())
+        assertTrue(reserve is SpendReserveResult.Reserved)
+        val reservedUnits = (reserve as SpendReserveResult.Reserved).reservation.units
+        assertTrue("超长备注必须拒绝",
+            store.commitStep("req-1", "image:0", 1, "x".repeat(1025)) is SpendSettleResult.Failed)
+        assertTrue("超长键必须拒绝",
+            store.commitStep("req-1", "s".repeat(2000), 1) is SpendSettleResult.Failed)
+        assertFalse("失败不污染账本", store.isCorrupt())
+        assertEquals("预占仍未扣", reservedUnits, store.pendingRows().single().units)
+        assertEquals("未新增账行", 0, store.rows().size)
+        assertFalse("重载后仍不是损坏账", SpendBudgetStore(storage).isCorrupt())
     }
 
     // ── ⑤ 源码断言：调用点检查 record 结果、使用子操作键、无新增墙钟 ────────────────
