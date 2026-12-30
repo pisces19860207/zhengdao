@@ -189,7 +189,9 @@ internal object RoyalDecisionLedger {
                 if (!f.isFile) emptyList() else f.readLines(Charsets.UTF_8).mapNotNull(RoyalDecision::parse)
             }.getOrDefault(emptyList())
         }.orEmpty()
-        val all = (fromFile + memory).distinctBy { it.opinionId + ":" + it.atMs }
+        // 1529：回放去重与 record()/findByTripleLocked 同一口径（意见 id＋裁定＋时刻三元组）。
+        // 同毫秒不同裁定是两条权威事件，不许在回放层折叠；完全相同的三元组仍只回放一次。
+        val all = (fromFile + memory).distinctBy { Triple(it.opinionId, it.verdict, it.atMs) }
             .sortedByDescending { it.atMs }
         return if (limit > 0) all.take(limit) else all
     }
