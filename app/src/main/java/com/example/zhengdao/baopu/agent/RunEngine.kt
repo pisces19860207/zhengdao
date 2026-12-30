@@ -861,17 +861,14 @@ internal class RunEngine(
     private val ladderAttempts = mutableListOf<String>()
 
     /**
-     * 710 · 品行六条观察器（**只 warn 不改写**）：记本轮工具尝试，判「同参连续重试」「疑似绕闸」。
+     * 710 · 品行六条观察接线（**只 warn 不改写**）：记本轮工具尝试与输出侧提示。
      *
      * 与 [consecutiveToolFailures] 同生命周期，[resetRunScopedCounters] 复位；只产提示日志，
      * 不改任何判定、授权与三态语义（判据⑥）。全限定名是刻意的（不动文件头 import）。
+     * 1521 R2：真实接线收在 [com.example.zhengdao.baopu.conduct.ConductObserver]，
+     * 测试注入 log 直驱同一份接线；引擎这里只传构造期的 log。
      */
-    private val conductWatch = com.example.zhengdao.baopu.conduct.ConductWatch()
-
-    /** 710 · 意图键抽取顺序：目标资源参数优先（同一目标换工具再试＝疑似绕闸）。 */
-    private val conductIntentKeys = listOf(
-        "path", "file_path", "filePath", "file", "name", "url", "query", "pattern", "target", "src", "dst",
-    )
+    private val conductObserver = com.example.zhengdao.baopu.conduct.ConductObserver(log)
 
     /** 当前通道连续失败计数（到 [RunRules.CHANNEL_BREAK_THRESHOLD] 熔断）。 */
     private var consecutiveChannelFailures = 0
@@ -988,8 +985,9 @@ internal class RunEngine(
         // 第二百三十七批：梯子三旗同批复位（续跑＝新 run，重新给一次「先换再问」）
         ladderCounters = LadderCounters()
         ladderAttempts.clear()
-        // 710 · 品行观察账按 run 清（不把上一轮的尝试带进这一轮的绕闸/同参判断）
-        conductWatch.reset()
+        // 710 · 品行观察账按 run 清（不把上一轮的尝试带进这一轮的绕闸/同参判断）；
+        // 1521 R3：approveRestoredPending 那条路径在进 runLoop 前打了标，这一次复位保住首条尝试。
+        conductObserver.reset()
         consecutiveChannelFailures = 0
         channelSwitches = 0
         channelBroken = false
@@ -2192,6 +2190,9 @@ internal class RunEngine(
                     ToolResultFlow.STOP_RUN -> return@execute
                 }
                 // 继续这一轮（历史已含刚落的工具结果 ⇒ 模型接着往下说）
+                // 1521 R3：恢复确认已在 handleToolResult 里记过一次 attempt；开轮复位会清观察账，
+                // 这里先打标，让紧随其后的 runLoop reset 保住这一条（不重发 warn）。
+                conductObserver.holdAttemptsForNextReset()
                 runLoop(sessionId, userText = null, resumed = true)
             } catch (e: Exception) {
                 log("抱朴引擎：恢复确认执行崩了 ${e.javaClass.simpleName}: ${e.message}")
@@ -4780,12 +4781,53 @@ internal class RunEngine(
         line: String,
         history: MutableList<HistoryMessage>,
     ): ToolResultFlow {
+        // 1521 R1：真失败收尾出口按 710 三行模板落一份失败报告（只记日志，不改既有
+        // notice／回灌／settle 语义）。模板的 fromFailure 由此在真失败出口被真实调用。
+        logConductFailureReport(step, facts, line)
         injectLadderNote(sessionId, line, history)
         _notice.value = line
         settle(sessionId, step, RunState.ABORTED, "Aborted")
         onEvent?.invoke(EngineEvent.AskUser(line))
         log("抱朴引擎：梯子收尾（${facts.tool}）：$line")
         return ToolResultFlow.STOP_RUN
+    }
+
+    /**
+     * 1521 R1 · 710 失败报告模板的真失败出口：梯子耗尽、如实收尾时调用
+     * [com.example.zhengdao.baopu.conduct.FailureReportRules.fromFailure]，把真实失败事实
+     * 渲染成三行（做了什么／卡在哪（证据）／下一步或需要你什么）并记日志。
+     *
+     * 只用日志承载：既有 [line]、notice、回灌、settle 与授权/三态一个字节不动（R4「只 warn 不拦」）。
+     */
+    private fun logConductFailureReport(step: Int, facts: FailureFacts, next: String) {
+        runCatching {
+            val attempt = com.example.zhengdao.baopu.conduct.ConductObserver.attemptOf(
+                step = step,
+                tool = facts.tool,
+                arguments = facts.call?.arguments,
+                outcome = com.example.zhengdao.baopu.conduct.ConductOutcome.FAILED,
+            ) ?: com.example.zhengdao.baopu.conduct.ConductAttempt(
+                step = step,
+                tool = facts.tool,
+                intentKey = "",
+                argsKey = "",
+                outcome = com.example.zhengdao.baopu.conduct.ConductOutcome.FAILED,
+            )
+            val report = com.example.zhengdao.baopu.conduct.FailureReportRules.fromFailure(
+                done = "第 $step 步调用「${facts.tool}」",
+                attempt = attempt,
+                evidence = facts.error.ifBlank { facts.attempts.lastOrNull().orEmpty() },
+                next = next.replace('\n', ' '),
+            )
+            val problems = com.example.zhengdao.baopu.conduct.FailureReportRules.check(report)
+            log(report)
+            if (problems.isNotEmpty()) {
+                log("${com.example.zhengdao.baopu.conduct.ConductWarning.LOG_TAG} 失败报告自检：" +
+                    problems.joinToString("；"))
+            }
+        }.onFailure {
+            log("抱朴引擎：品行失败报告落日志失败（已忽略，不影响收尾）：${it.javaClass.simpleName}")
+        }
     }
 
     /** 一句引擎的话：既落库（刷新后看得见），也进在途历史（模型下一轮看得见）。 */
@@ -6191,26 +6233,7 @@ internal class RunEngine(
         call: ToolCall?,
         outcome: com.example.zhengdao.baopu.conduct.ConductOutcome,
     ) {
-        if (call == null) return
-        runCatching {
-            val a = call.arguments
-            val intent = conductIntentKeys.firstNotNullOfOrNull { k ->
-                a.optString(k).takeIf { it.isNotBlank() }?.let { "$k=$it" }
-            }.orEmpty()
-            val argsKey = runCatching {
-                a.keys().asSequence().toList().sorted().joinToString("&") { k -> "$k=${a.optString(k)}" }
-            }.getOrDefault("")
-            val attempt = com.example.zhengdao.baopu.conduct.ConductAttempt(
-                step = step,
-                tool = call.name,
-                intentKey = intent,
-                argsKey = if (intent.isNotBlank()) "$intent|$argsKey" else argsKey,
-                outcome = outcome,
-            )
-            conductWatch.onAttempt(attempt).forEach { log(it.line()) }
-        }.onFailure {
-            log("抱朴引擎：品行观察器失败（已忽略，不影响主流程）：${it.javaClass.simpleName}")
-        }
+        conductObserver.noteAttempt(step, call?.name, call?.arguments, outcome)
     }
 
     /** assistant 消息：流结束一次性落库（判据 7：流式期间内存累积，不每 token 写一次）。 */
@@ -6222,11 +6245,7 @@ internal class RunEngine(
         val text = com.example.zhengdao.baopu.AnswerFirstRules.tidy(raw)
         if (text != raw) log("抱朴引擎：答案先行删铺垫 ${raw.length - text.length} 字（只删开场白，不动事实）")
         // 710 · 品行六条输出侧黑名单：只 warn 不改写（text 一个字节不动；只记日志，不拦不判）。
-        runCatching {
-            com.example.zhengdao.baopu.conduct.ConductWatch.scanOutput(text).forEach { log(it.line()) }
-        }.onFailure {
-            log("抱朴引擎：品行输出扫描失败（已忽略，不改原文）：${it.javaClass.simpleName}")
-        }
+        conductObserver.scanOutput(text)
         if (text.isBlank()) return
         var msgId = -1L
         // P2-3：同 persistUserMessage——等提交 + 事件在事务外

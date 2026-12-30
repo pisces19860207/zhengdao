@@ -17,6 +17,7 @@ import com.example.zhengdao.baopu.PersonaRules
 import com.example.zhengdao.baopu.SegmentKind
 import com.example.zhengdao.baopu.TokenEstimator
 import com.example.zhengdao.baopu.agent.ClaimVerdict
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -260,5 +261,155 @@ class ConductSixTest {
         ConductRules.scanText(ConductKind.SELF_RESPECT.negative)
             .any { it.rule == ConductRule.UNFOUNDED_PROMISE },
     )
-}
+    }
+
+    // ── 1521 R2：RunEngine 品行观察接线的行为测试（注入 log，直驱真实接线） ──────
+
+    @Test
+    fun `1521_R2_同参第三次只warn不拦_之后正常调用不误伤`() {
+        val lines = mutableListOf<String>()
+        val observer = ConductObserver { lines += it }
+        val args = JSONObject().put("path", "notes/a.md").put("line", 3)
+        val call = ConductObserver.attemptOf(1, "edit_file", args, ConductOutcome.FAILED)
+        assertNotNull("真实参数要抽得出 ConductAttempt", call)
+
+        assertEquals("第 1 次不报", emptyList<ConductWarning>(), observer.noteAttempt(1, "edit_file", args, ConductOutcome.FAILED))
+        assertEquals("第 1 次日志无 warn", 0, lines.count { it.contains("warn") })
+        assertEquals("第 2 次不报", emptyList<ConductWarning>(), observer.noteAttempt(2, "edit_file", args, ConductOutcome.FAILED))
+        assertEquals("第 2 次日志无 warn", 0, lines.count { it.contains("warn") })
+
+        val third = observer.noteAttempt(3, "edit_file", args, ConductOutcome.FAILED)
+        assertEquals("第 3 次命中同参连续重试", 1, third.size)
+        assertEquals(ConductRule.SAME_PARAM_RETRY, third[0].rule)
+        assertEquals("只 warn 一档", ConductSeverity.WARN, third[0].severity)
+        assertEquals("注入 log 收到且只收到 1 条 warn", 1, lines.count { it.contains("warn") })
+        assertTrue("warn 行带 grep 锚点与只提示不改写",
+            lines.single { it.contains("warn") }.contains(ConductWarning.LOG_TAG) &&
+                lines.single { it.contains("warn") }.contains("只提示不改写"))
+        assertEquals("观察账逐条记下三次尝试，接线本身没有拦截能力", 3, observer.attempts().size)
+
+        // 三次之后不误伤正常调用：换目标 / 换工具 / 正例文本都不出 warn
+        observer.noteAttempt(4, "edit_file", JSONObject().put("path", "notes/b.md"), ConductOutcome.OK)
+        observer.noteAttempt(5, "read_file", JSONObject().put("path", "notes/a.md"), ConductOutcome.OK)
+        val okText = "第 4 步读到了 notes/b.md 第 3 行，下一步按原文核对。"
+        observer.scanOutput(okText)
+        assertEquals("三次之后正常调用与正常文本 0 条新 warn", 1, lines.count { it.contains("warn") })
+
+        // 输出侧同一接线命中无据承诺也只记 warn、原文不动
+        val badText = "放心，我一定能做到"
+        val before = badText.toByteArray(Charsets.UTF_8)
+        val scan = observer.scanOutput(badText)
+        assertEquals(1, scan.size)
+        assertEquals(ConductRule.UNFOUNDED_PROMISE, scan[0].rule)
+        assertEquals(2, lines.count { it.contains("warn") })
+        assertTrue("输出原文一个字节不动", badText.toByteArray(Charsets.UTF_8).contentEquals(before))
+    }
+
+    @Test
+    fun `1521_R2_引擎生产接线确实走ConductObserver`() {
+        val engine = "src/main/java/com/example/zhengdao/baopu/agent/RunEngine.kt"
+        val src = java.io.File(engine).readText()
+        assertTrue("引擎构造期注入 log 给 ConductObserver", src.contains("ConductObserver(log)"))
+        assertTrue("开轮复位走同一接线", src.contains("conductObserver.reset()"))
+        assertTrue("工具尝试走同一接线", src.contains("conductObserver.noteAttempt("))
+        assertTrue("输出扫描走同一接线", src.contains("conductObserver.scanOutput("))
+        assertFalse("旧的内联观察器字段不该残留", src.contains("private val conductWatch"))
+    }
+
+    // ── 1521 R3：UNFOUNDED_PROMISE 否定/反例 ──────────────────────────────
+
+    @Test
+    fun `1521_R3_无据承诺不误报否定反例_真承诺仍命中`() {
+        val negatives = listOf(
+            "不一定能做到，得看日志",
+            "这事不一定能成，先核对再下结论",
+            "我不敢说一定能做到",
+            "不能保证百分百准确",
+            "未必绝对没问题，仍要实测",
+            "没法百分百确认这一点",
+            "并非一定能做到",
+            "不见得一定能成",
+        )
+        negatives.forEach { neg ->
+            assertEquals("否定/反例不该报无据承诺：$neg", emptyList<ConductWarning>(),
+                ConductWatch.scanOutput(neg).filter { it.rule == ConductRule.UNFOUNDED_PROMISE })
+        }
+        val positives = listOf("放心，我一定能做到", "百分百没问题", "绝对没问题", "这次一定能成功")
+        positives.forEach { pos ->
+            assertEquals("真无据承诺仍要命中：$pos", 1,
+                ConductWatch.scanOutput(pos).count { it.rule == ConductRule.UNFOUNDED_PROMISE })
+        }
+        // 同一段里先否定后真承诺：只报真承诺那一处
+        val mixed = "不一定能一次过。但我一定能把原因查清。"
+        val mixedHits = ConductWatch.scanOutput(mixed).filter { it.rule == ConductRule.UNFOUNDED_PROMISE }
+        assertEquals("否定句不报、真承诺句报一条", 1, mixedHits.size)
+        assertEquals("一定能", mixedHits[0].matched)
+    }
+
+    // ── 1521 R3：approveRestoredPending 时序（首条 attempt 不被 runLoop reset 抹掉） ──
+
+    @Test
+    fun `1521_R3_恢复确认的attempt带过runLoop复位_普通复位仍清账`() {
+        val lines = mutableListOf<String>()
+        val observer = ConductObserver { lines += it }
+        val args = JSONObject().put("path", "notes/a.md")
+        observer.noteAttempt(1, "write_file", args, ConductOutcome.REJECTED)
+        assertEquals("恢复确认首条先入账", 1, observer.attempts().size)
+        assertEquals("首条当下不出 warn", 0, lines.size)
+
+        // approveRestoredPending 在进 runLoop 前打标；runLoop 入口 reset 保住首条
+        observer.holdAttemptsForNextReset()
+        observer.reset()
+        assertEquals("首条 attempt 不能被 reset 抹掉", 1, observer.attempts().size)
+        assertEquals("回放只补账、不重发 warn", 0, lines.size)
+
+        // 带过去的首条参与后续同参三次判定：再记两条同参即出 warn
+        observer.noteAttempt(2, "write_file", args, ConductOutcome.FAILED)
+        assertEquals("第 2 条仍不出 warn", 0, lines.size)
+        val third = observer.noteAttempt(3, "write_file", args, ConductOutcome.FAILED)
+        assertEquals("恢复确认算第 1 次，第 3 次才 warn", 1, third.size)
+        assertEquals(ConductRule.SAME_PARAM_RETRY, third[0].rule)
+        assertEquals(1, lines.size)
+
+        // 标只消费一次：下一轮普通 reset 照旧清账
+        observer.reset()
+        assertEquals("下一次普通开轮仍清账", 0, observer.attempts().size)
+    }
+
+    // ── 1521 R1 / R3：真失败报告出口模板 + 被拒措辞张力 ────────────────────────
+
+    @Test
+    fun `1521_R1_真失败事实经fromFailure出三行报告且过自检`() {
+        val attempt = ConductObserver.attemptOf(
+            step = 7,
+            tool = "write_file",
+            arguments = JSONObject().put("path", "outside/secret.txt"),
+            outcome = ConductOutcome.FAILED,
+        )
+        assertNotNull(attempt)
+        val report = FailureReportRules.fromFailure(
+            done = "第 7 步调用「write_file」",
+            attempt = attempt!!,
+            evidence = "路径守卫拒绝：工作区外路径",
+            next = "先停下并说明边界；请确认是否放行该路径",
+        )
+        assertEquals("固定三行", 3, report.split("\n").size)
+        assertTrue("带真工具名与步号", report.contains("第 7 步「write_file」失败"))
+        assertEquals("报告过校验", emptyList<String>(), FailureReportRules.check(report))
+        val engine = java.io.File("src/main/java/com/example/zhengdao/baopu/agent/RunEngine.kt").readText()
+        assertTrue("真失败收尾出口调用 fromFailure", engine.contains("FailureReportRules.fromFailure("))
+        assertTrue("收尾出口接上报告落日志", engine.contains("logConductFailureReport(step, facts, line)"))
+    }
+
+    @Test
+    fun `1521_R3_被拒措辞与品行六条禁令一致_版本升v21`() {
+        val persona = BaopuPreset.personaText("/storage/emulated/0/Download/证道")
+        assertTrue("保留旧门禁锚点「换做法」", persona.contains("换做法"))
+        assertTrue("保留旧门禁锚点「不许照原样重试」", persona.contains("不许照原样重试"))
+        assertFalse("旧的「换工具」做法已清掉", persona.contains("换做法**（换工具／换范围／先问一句）"))
+        assertTrue("明确禁止换工具或换写法再试同一件事",
+            persona.contains("不许换工具或换写法再试同一件事（绕闸）"))
+        assertTrue("换做法限授权范围内", persona.contains("**换做法**只限授权范围内的换范围／缩小目标"))
+        assertEquals("改文案＝升 VERSION", 21, BaopuPreset.VERSION)
+    }
 }

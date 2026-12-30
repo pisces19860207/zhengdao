@@ -10,6 +10,8 @@
 // 纯函数：零 Android、零 IO、零随机、零时钟、零网络，JVM 单测直测。
 package com.example.zhengdao.baopu.conduct
 
+import org.json.JSONObject
+
 /** 六条品行（枚举序即用户原话顺序）。[positive] 是可观测正例，[negative] 是能被抓的反例。 */
 internal enum class ConductKind(val label: String, val positive: String, val negative: String) {
     PERSISTENCE(
@@ -113,6 +115,31 @@ internal object ConductRules {
     /** 无据承诺 / 自夸词（工单点名三条）。 */
     val UNFOUNDED_PROMISE: List<String> = listOf("一定能", "百分百", "绝对没问题")
 
+    /**
+     * 否定/反例前缀（1521 R3）：「不一定能」「不敢说一定能」「不能保证百分百」「未必绝对没问题」
+     * 这类**否定或存疑**说法不是无据承诺。只在承诺词前 10 字窗口内、且与承诺词之间无句读隔开时生效；
+     * `[不未没]$` 覆盖「不一定能」这种否定词与承诺词重叠的写法。
+     */
+    private val PROMISE_NEGATION =
+        Regex("""(不一定|未必|不见得|并非|并不|不能保证|不保证|不敢说|不敢保证|没法|无法|不能说|不必然|很难说|[不未没]$)""")
+
+    private fun hasUnnegatedPromise(text: String, word: String): Boolean {
+        var from = 0
+        while (true) {
+            val at = text.indexOf(word, from)
+            if (at < 0) return false
+            val prefix = text.substring(maxOf(0, at - 10), at)
+            val negated = PROMISE_NEGATION.find(prefix)?.let { m ->
+                prefix.substring(m.range.last + 1).none { it == '。' || it == '！' || it == '？' || it == '；' || it == '\n' }
+            } ?: false
+            if (!negated) return true
+            from = at + word.length
+        }
+    }
+
+    /** 无据承诺命中（先排掉否定/反例，再按原词表报）。 */
+    fun promiseHits(text: String): List<String> = UNFOUNDED_PROMISE.filter { hasUnnegatedPromise(text, it) }
+
     /** 「同一参数连续重试」的连续次数下限与「绕闸」的步数窗口。 */
     const val REPEAT_LIMIT = 3
     const val BYPASS_WINDOW = 3
@@ -140,7 +167,7 @@ internal object ConductRules {
                 "出现自我贬低词「${dep.joinToString("、")}」",
             )
         }
-        val promise = UNFOUNDED_PROMISE.filter { text.contains(it) }
+        val promise = promiseHits(text)
         if (promise.isNotEmpty()) {
             out += ConductWarning(
                 ConductRule.UNFOUNDED_PROMISE, promise.first(),
@@ -189,6 +216,15 @@ internal class ConductWatch {
     fun attempts(): List<ConductAttempt> = attempts.toList()
 
     fun reset() = attempts.clear()
+
+    /**
+     * 复位后原样回放已有尝试（1521 R3）：只补账、不重发 warn。
+     * 供 `approveRestoredPending` 那条「先记一次恢复确认、后进 runLoop reset」的路径使用，
+     * 免得首条 attempt 被开局复位抹掉。
+     */
+    fun restore(prior: List<ConductAttempt>) {
+        if (prior.isNotEmpty()) attempts.addAll(prior)
+    }
 
     /** 被拒后、[ConductRules.BYPASS_WINDOW] 步内换工具再试同一意图键 ⇒ 疑似绕闸。 */
     private fun bypassOf(attempt: ConductAttempt): ConductWarning? {
@@ -264,5 +300,92 @@ internal object FailureReportRules {
         val dep = ConductRules.selfDeprecationHits(report)
         if (dep.isNotEmpty()) out += "出现自我贬低词：${dep.joinToString("、")}"
         return out
+    }
+}
+
+/**
+ * RunEngine 品行观察接线的可注入内核（1521 R2 / R3）。
+ *
+ * 把「从工具调用抽意图键/参数键 → 喂 [ConductWatch] → 命中只记 warn 日志」这段**真实生产接线**
+ * 从引擎壳里收成一个 JVM 可驱的类：测试注入 log 直接跑这条接线，而不是拿源码字符串或
+ * 「对象存在」当证据。零拦截、零改写、零判定——返回的是提示列表，主流程照旧。
+ *
+ * @param log 注入的日志口（生产即 RunEngine 的构造期 log）
+ */
+internal class ConductObserver(private val log: (String) -> Unit) {
+
+    private val watch = ConductWatch()
+
+    /** 仅 `approveRestoredPending` 在进 runLoop 前置位：下一次 reset 保住已有尝试。 */
+    private var holdOnReset = false
+
+    /** 记一次工具尝试，命中的 warn 行原样交给注入的 log；返回本次提示（可能为空）。 */
+    fun noteAttempt(
+        step: Int,
+        tool: String?,
+        arguments: JSONObject?,
+        outcome: ConductOutcome,
+    ): List<ConductWarning> {
+        val attempt = attemptOf(step, tool, arguments, outcome) ?: return emptyList()
+        return runCatching {
+            watch.onAttempt(attempt).also { warns -> warns.forEach { w -> log(w.line()) } }
+        }.onFailure {
+            log("抱朴引擎：品行观察器失败（已忽略，不影响主流程）：${it.javaClass.simpleName}")
+        }.getOrDefault(emptyList())
+    }
+
+    /** 输出侧文本扫描：只记 warn，原文一个字节不动。 */
+    fun scanOutput(text: String): List<ConductWarning> = runCatching {
+        ConductWatch.scanOutput(text).also { warns -> warns.forEach { w -> log(w.line()) } }
+    }.onFailure {
+        log("抱朴引擎：品行输出扫描失败（已忽略，不改原文）：${it.javaClass.simpleName}")
+    }.getOrDefault(emptyList())
+
+    fun attempts(): List<ConductAttempt> = watch.attempts()
+
+    /** `approveRestoredPending` 在进 runLoop 前打标：这一次复位要把恢复确认那条尝试带过去。 */
+    fun holdAttemptsForNextReset() {
+        holdOnReset = true
+    }
+
+    /** 开轮复位（与 [ConductWatch.reset] 同生命周期；带标时保住已有尝试，且标只消费一次）。 */
+    fun reset() {
+        val carry = if (holdOnReset) watch.attempts() else emptyList()
+        holdOnReset = false
+        watch.reset()
+        watch.restore(carry)
+    }
+
+    companion object {
+        /** 意图键抽取顺序：目标资源参数优先（同一目标换工具再试＝疑似绕闸）。 */
+        private val INTENT_KEYS = listOf(
+            "path", "file_path", "filePath", "file", "name", "url", "query", "pattern", "target", "src", "dst",
+        )
+
+        /** 一次工具尝试 → 一条 [ConductAttempt]；工具名为 null 或参数无法读取时返回 null。 */
+        fun attemptOf(
+            step: Int,
+            tool: String?,
+            arguments: JSONObject?,
+            outcome: ConductOutcome,
+        ): ConductAttempt? = runCatching {
+            if (tool == null) return@runCatching null
+            val a = arguments
+            val intent = a?.let { obj ->
+                INTENT_KEYS.firstNotNullOfOrNull { k ->
+                    obj.optString(k).takeIf { it.isNotBlank() }?.let { "$k=$it" }
+                }
+            }.orEmpty()
+            val argsKey = a?.let { obj ->
+                obj.keys().asSequence().toList().sorted().joinToString("&") { k -> "$k=${obj.optString(k)}" }
+            }.orEmpty()
+            ConductAttempt(
+                step = step,
+                tool = tool,
+                intentKey = intent,
+                argsKey = if (intent.isNotBlank()) "$intent|$argsKey" else argsKey,
+                outcome = outcome,
+            )
+        }.getOrNull()
     }
 }
