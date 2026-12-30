@@ -7,8 +7,10 @@
 package com.example.zhengdao.baopu.state.simulate
 
 import com.example.zhengdao.baopu.state.impact.ForceKind
+import com.example.zhengdao.baopu.state.injury.DepthTier
 import com.example.zhengdao.baopu.state.injury.InjuryLink
 import com.example.zhengdao.baopu.state.injury.InjuryMechanism
+import com.example.zhengdao.baopu.state.injury.InjurySheet
 import com.example.zhengdao.baopu.state.injury.InjuryZone
 import com.example.zhengdao.baopu.worldmodel.WorldModel
 import org.junit.Assert.assertEquals
@@ -22,12 +24,22 @@ internal class InjurySourceTest {
 
     private val penileStage = "810/926/731/734/1009 阴茎状态"
 
+    /** 测试夹具显式给全场景因素（不靠输入契约默认值；不代表生产真源）。 */
     private fun scene(
         force: ForceKind = ForceKind.BLUNT,
         tier: Int = 3,
         subzoneCode: String? = "shaftMid",
         siteId: String? = null,
-    ): InjurySceneInput = InjurySceneInput(force = force, impactTier = tier, subzoneCode = subzoneCode, siteId = siteId)
+        depth: DepthTier? = DepthTier.SHALLOW,
+        elapsedRounds: Int? = 0,
+    ): InjurySceneInput = InjurySceneInput(
+        force = force,
+        impactTier = tier,
+        subzoneCode = subzoneCode,
+        siteId = siteId,
+        depth = depth,
+        elapsedRounds = elapsedRounds,
+    )
 
     @Test
     fun `正例_775子区经有损口径真进748判据与唯一渲染行`() {
@@ -101,10 +113,48 @@ internal class InjurySourceTest {
     }
 
     @Test
+    fun `负例_缺深浅档或经过轮次不补SHALLOW_0`() {
+        val noDepth = scene(depth = null)
+        assertNull("缺深浅不得补 SHALLOW 出完整判定", InjurySource.inputFrom(noDepth))
+        assertEquals("受击后果=absent(未给748深浅档)", InjurySource.lineFrom(noDepth))
+        assertEquals(listOf("depth"), InjurySource.missingFactors(noDepth))
+
+        val noElapsed = scene(elapsedRounds = null)
+        assertNull("缺经过轮次不得补 0 出完整判定", InjurySource.inputFrom(noElapsed))
+        assertEquals("受击后果=absent(未给748经过轮次)", InjurySource.lineFrom(noElapsed))
+        assertEquals(listOf("elapsedRounds"), InjurySource.missingFactors(noElapsed))
+
+        val bothMissing = scene(depth = null, elapsedRounds = null)
+        assertEquals(listOf("depth", "elapsedRounds"), InjurySource.missingFactors(bothMissing))
+        val beat = SimBeat(penile = SimScenarios.penileTick(), injury = noElapsed)
+        val done = SimEngine.advance(SceneState.start(), listOf(beat)) as SimRun.Done
+        val stage = done.trace.steps.single().stages.first { it.part == penileStage }
+        // SimStep ⑤ 段只接 InjuryInput?，任何缺席统一落 ABSENT_TAG（1519 消费位置不改）；
+        // 细分缺席原因由 InjurySource.lineFrom 给出，见上方断言。
+        assertTrue("推演读数须落明确 absent", stage.read.contains(InjurySource.ABSENT_TAG))
+        assertFalse("缺项不得伪装成机制行", stage.read.contains("受击后果=机制="))
+    }
+
+    @Test
+    fun `正例_显式深浅与轮次与748既有档不回归`() {
+        val full = scene(depth = DepthTier.DEEP, elapsedRounds = 2)
+        val input = requireNotNull(InjurySource.inputFrom(full))
+        assertEquals(DepthTier.DEEP, input.depth)
+        assertEquals(2, input.elapsedRounds)
+        val line = InjurySource.lineFrom(full)
+        assertEquals(InjurySheet.render(input), line.removePrefix("受击后果="))
+        assertTrue("深档须进渲染行", line.contains("深浅=深"))
+        assertEquals(listOf<String>(), InjurySource.missingFactors(full))
+    }
+
+    @Test
     fun `缺省_无受击输入_世界模型与推演都走明确absent`() {
         assertNull(WorldModel.injuryOutcome(null))
         assertEquals(InjurySource.ABSENT_TAG, WorldModel.injuryLine(null))
         assertEquals(InjurySource.ABSENT_TAG, InjurySource.lineFrom(null))
+        assertEquals(listOf("InjurySceneInput"), InjurySource.missingFactors(null))
+        val noSite = scene(subzoneCode = null, siteId = null)
+        assertEquals(listOf("subzoneCode/siteId"), InjurySource.missingFactors(noSite))
         val done = SimEngine.advance(SceneState.start(), listOf(SimScenarios.penileAlignedBeat())) as SimRun.Done
         val stage = done.trace.steps.single().stages.first { it.part == penileStage }
         assertTrue(stage.read.contains(InjurySource.ABSENT_TAG))

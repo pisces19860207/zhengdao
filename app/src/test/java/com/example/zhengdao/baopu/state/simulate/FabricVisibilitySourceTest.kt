@@ -9,27 +9,40 @@ import com.example.zhengdao.baopu.body.SilhouettePosture
 import com.example.zhengdao.baopu.body.SilhouetteState
 import com.example.zhengdao.baopu.worldmodel.WorldModel
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** 1519 · 687：FabricVisibilityWire 真接世界模型/推演步的行为测试（正例/负例/缺省）。 */
+/** 1519 · 687 + 1532 显式缺席语义：FabricVisibilityWire 真接世界模型/推演步的行为测试。 */
 class FabricVisibilitySourceTest {
 
-    private val stand = FabricSceneInput("12oz牛仔", SilhouettePosture.STAND)
+    /** 测试夹具显式给全六项（不靠输入契约默认值；不代表生产真源）。 */
+    private val stand = FabricSceneInput(
+        fabricName = "12oz牛仔",
+        posture = SilhouettePosture.STAND,
+        pressure = ExternalPressure.NONE,
+        colorDepth = ColorDepth.MEDIUM,
+        wetFilm = 0,
+        beatsElapsed = 0,
+    )
 
     private fun surfaceNote(beat: SimBeat): String {
         val done = SimEngine.advance(SceneState.start(), listOf(beat)) as SimRun.Done
         return done.trace.steps.single().stages.first { it.part == SURFACE_STAGE }.note
     }
 
+    /** 仅用于测试对照：显式确认夹具四因素齐全后直呼 687 原生口。 */
+    private fun directGrade(input: FabricSceneInput) = FabricVisibilityWire.grade(
+        FabricVisibilityWire.FIXTURE, input.fabricName, input.posture,
+        requireNotNull(input.pressure), requireNotNull(input.colorDepth),
+        requireNotNull(input.wetFilm), requireNotNull(input.beatsElapsed),
+    )
+
     @Test
     fun 正例_Wire同源分档与来源标签进推演() {
-        val direct = FabricVisibilityWire.grade(
-            FabricVisibilityWire.FIXTURE, stand.fabricName, stand.posture,
-            stand.pressure, stand.colorDepth, stand.wetFilm, stand.beatsElapsed,
-        )
+        val direct = directGrade(stand)
         val fromFacade = WorldModel.fabricVisibility(stand)
         assertEquals(direct, fromFacade)
         val table = (fromFacade as FabricVisibilityVerdict.Graded).table
@@ -67,9 +80,49 @@ class FabricVisibilitySourceTest {
     }
 
     @Test
+    fun 负例_只给部分因素不静默补NONE_MEDIUM_0() {
+        val partials = listOf(
+            "pressure" to stand.copy(pressure = null),
+            "colorDepth" to stand.copy(colorDepth = null),
+            "wetFilm" to stand.copy(wetFilm = null),
+            "beatsElapsed" to stand.copy(beatsElapsed = null),
+        )
+        for ((field, partial) in partials) {
+            assertNull("缺 $field 不得产出完整判读", FabricVisibilitySource.verdictOf(partial))
+            assertNull("门面缺 $field 须走 absent", WorldModel.fabricVisibility(partial))
+            assertEquals("缺 $field 附注须空串", "", FabricVisibilitySource.line(partial))
+            assertEquals(listOf(field), FabricVisibilitySource.missingFactors(partial))
+            assertFalse("推演不得静默写 687 判定：${field}", surfaceNote(SimBeat(fabric = partial)).contains("687 布料可见度"))
+        }
+        // 即便其余因素都是非默认档，缺一项仍整条缺席，不猜 beatsElapsed=0。
+        val almostFull = stand.copy(
+            pressure = ExternalPressure.OBJECT,
+            colorDepth = ColorDepth.DARK,
+            wetFilm = 3,
+            beatsElapsed = null,
+        )
+        assertNull(WorldModel.fabricVisibility(almostFull))
+        assertEquals(listOf("beatsElapsed"), FabricVisibilitySource.missingFactors(almostFull))
+        assertEquals("", surfaceNote(SimBeat(fabric = almostFull)))
+    }
+
+    @Test
+    fun 正例_显式完整输入四因素组合与687既有档不回归() {
+        val wetDecayed = stand.copy(pressure = ExternalPressure.HAND, colorDepth = ColorDepth.DARK, wetFilm = 3, beatsElapsed = 2)
+        val direct = directGrade(wetDecayed)
+        assertEquals(direct, WorldModel.fabricVisibility(wetDecayed))
+        val graded = direct as FabricVisibilityVerdict.Graded
+        assertEquals("687 湿衰减 3-2=1 不回归", 1, graded.table.wetFilm)
+        assertTrue("手压须进 H 变化档", graded.table.zones.any { "手压" in it.heightBand.grade })
+        assertTrue("深色不透不回归", graded.table.zones.all { it.sheerTier == com.example.zhengdao.baopu.body.ClothSheerTier.OPAQUE })
+        assertTrue("推演附注须真含显式完整判读", surfaceNote(SimBeat(fabric = wetDecayed)).contains(graded.sentence))
+    }
+
+    @Test
     fun 缺省_未给面料姿态即absent_不补默认档() {
         assertNull("门面缺输入返 null（absent）", WorldModel.fabricVisibility(null))
         assertEquals("", FabricVisibilitySource.line(null))
+        assertEquals(listOf("FabricSceneInput"), FabricVisibilitySource.missingFactors(null))
         assertEquals("", surfaceNote(SimBeat()))
     }
 

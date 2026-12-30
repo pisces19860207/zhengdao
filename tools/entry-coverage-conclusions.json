@@ -1179,17 +1179,17 @@
         "decl": "app/src/main/java/com/example/zhengdao/baopu/body/FabricVisibility.kt:388",
         "prod_refs": [
           "app/src/main/java/com/example/zhengdao/baopu/state/simulate/FabricVisibilitySource.kt:15",
-          "app/src/main/java/com/example/zhengdao/baopu/state/simulate/FabricVisibilitySource.kt:32",
-          "app/src/main/java/com/example/zhengdao/baopu/state/simulate/FabricVisibilitySource.kt:33"
+          "app/src/main/java/com/example/zhengdao/baopu/state/simulate/FabricVisibilitySource.kt:34",
+          "app/src/main/java/com/example/zhengdao/baopu/state/simulate/FabricVisibilitySource.kt:35"
         ],
         "test_refs": [
           "app/src/test/java/com/example/zhengdao/baopu/body/FabricVisibilityTest.kt:18",
           "app/src/test/java/com/example/zhengdao/baopu/body/FabricVisibilityTest.kt:301",
           "app/src/test/java/com/example/zhengdao/baopu/state/simulate/FabricVisibilitySourceTest.kt:7",
-          "app/src/test/java/com/example/zhengdao/baopu/state/simulate/FabricVisibilitySourceTest.kt:29",
-          "app/src/test/java/com/example/zhengdao/baopu/state/simulate/FabricVisibilitySourceTest.kt:30",
-          "app/src/test/java/com/example/zhengdao/baopu/state/simulate/FabricVisibilitySourceTest.kt:62",
-          "app/src/test/java/com/example/zhengdao/baopu/state/simulate/FabricVisibilitySourceTest.kt:63"
+          "app/src/test/java/com/example/zhengdao/baopu/state/simulate/FabricVisibilitySourceTest.kt:37",
+          "app/src/test/java/com/example/zhengdao/baopu/state/simulate/FabricVisibilitySourceTest.kt:38",
+          "app/src/test/java/com/example/zhengdao/baopu/state/simulate/FabricVisibilitySourceTest.kt:75",
+          "app/src/test/java/com/example/zhengdao/baopu/state/simulate/FabricVisibilitySourceTest.kt:76"
         ],
         "self_file_refs": 0
       }
