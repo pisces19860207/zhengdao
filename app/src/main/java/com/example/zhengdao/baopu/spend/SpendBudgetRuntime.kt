@@ -3,6 +3,7 @@
 // 第七百一十七批 · 外发花费预算的进程级接线口（零 Android 依赖，JVM 直测）。
 // 第一千五百批 · guard 即原子预占（检查＋预留＋先落盘），record 即提交，release 即释放；
 // installFailClosed 表达「权重坏／缺失」的明确拒绝状态，恢复后切回 Active。
+// 第一千五百三十批 · 账本 READ_FAILED/CORRUPT 时 install 即落明确 fail-closed 状态，恢复后重新 install 切回 Active。
 //
 // 为什么要有这一层：三类外发路径（GenerateImageTool / PortraitAppearanceTool / EvalHarness）
 // 都在工具/评测线程里执行，各自不该再造一份账本与权重表。装配层（BaopuRuntime）启动时装一次
@@ -74,9 +75,13 @@ internal object SpendBudgetRuntime {
         zoneProvider: () -> ZoneId,
     ) {
         installed = SpendRuntimeState(store, weights, now, zoneProvider)
-        statusFlow.value = SpendBudgetStatus(
-            SpendBudgetStatus.State.ACTIVE, source = weights.source, asOf = weights.asOf,
-        )
+        // 1530：账本读取失败/损坏时装配即落明确 fail-closed 状态，不让读取异常裸逃到 UI/装配层。
+        val blocked = store.blockedReason()
+        statusFlow.value = if (blocked != null) {
+            SpendBudgetStatus(SpendBudgetStatus.State.FAIL_CLOSED, reason = blocked)
+        } else {
+            SpendBudgetStatus(SpendBudgetStatus.State.ACTIVE, source = weights.source, asOf = weights.asOf)
+        }
     }
 
     /** 权重表读不到/损坏/校验不过时的明确 fail-closed 状态；恢复后再次调用 [install] 即切回 Active。 */

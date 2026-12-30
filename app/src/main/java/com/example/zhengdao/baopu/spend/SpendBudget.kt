@@ -5,6 +5,8 @@
 // 第一千五百二十三批 · 账本损坏 fail-closed 收口：仅「存储值不存在（null）」算首次安装；
 //   空串/空白/非 JSON/缺必需数组或字段/坏行/越界大数一律 CORRUPT，不重置、不跳行、不清账、不覆盖；
 //   日/周累计、估算与预算比较全部 Long，累加以 Math.addExact 防溢出。
+// 第一千五百三十批 · 存储读取异常独立 READ_FAILED：先读并解析成功再提交内存，读/解析失败都不清空已有有效内存账；
+//   读取抛异常既不裸逃也不并进首次安装/CORRUPT，READ_FAILED 与 CORRUPT 同样 fail-closed 且拒绝覆盖原盘。
 //
 // 分工（派工单 §三）：630 管「装多少工具进上下文」，本文件管「一次动作花多少」。
 // 口径：
@@ -279,12 +281,16 @@ internal sealed interface SpendSettleResult {
     data class Failed(val reason: String) : SpendSettleResult
 }
 
+/** 账本读取三态＋成功态（1530）：null 首次安装 / 读到内容但解析失败 CORRUPT / 读取本身抛异常 READ_FAILED。 */
+internal enum class SpendLoadState { FIRST_INSTALL, OK, CORRUPT, READ_FAILED }
+
 /**
  * 外发花费账本（进程级一份；上限、账本、未决预占与幂等结算表同一份 JSON）。
  *
  * 单测与 UI 都拿同一实例：拨盘改了上限，下一次判据立刻按新上限判，不用重启。
  * 1500：预占/提交/释放都在同一把 @Synchronized 锁内，先落盘再返回；写盘失败整体回滚。
  * 1523：[storage.read()] 返回 null 才是首次安装；空串/空白/坏结构一律 CORRUPT 且不覆盖原盘。
+ * 1530：读取抛异常进 READ_FAILED（带原因、不裸逃）；load 先读+解析成功再提交内存，失败保留旧有效内存账并 fail-closed。
  */
 internal class SpendBudgetStore(
     private val storage: SpendBudgetStorage,
@@ -297,39 +303,67 @@ internal class SpendBudgetStore(
     private val pending = LinkedHashMap<String, SpendReservation>()
     private val settled = LinkedHashMap<String, SpendSettlement>()
     private val consumedSteps = LinkedHashMap<String, SpendCommitStep>()
-    private var corruptRaw: String? = null
+    private var loadState: SpendLoadState = SpendLoadState.FIRST_INSTALL
+    private var readFailureReason: String? = null
 
     init {
         load()
     }
 
-    /** 读盘；只有 null（键/文件不存在）算首次安装，其余任何读到的内容必须严格解析通过。 */
+    /**
+     * 事务化读盘：先读+全量解析成功，再提交到内存；读/解析失败都绝不先清空已有有效内存账。
+     * 仅 [storage.read] 返回 null 才是首次安装；读到内容但解析失败为 CORRUPT；读取本身抛异常为 READ_FAILED。
+     */
     @Synchronized
     fun load() {
-        dailyLimit = SpendLimits.DEFAULT_DAILY
-        weeklyLimit = SpendLimits.DEFAULT_WEEKLY
-        gateEnabled = true
-        ledger.clear()
-        pending.clear()
-        settled.clear()
-        consumedSteps.clear()
-        corruptRaw = null
-        val raw = storage.read() ?: return
-        try {
-            val parsed = parse(raw)
-            dailyLimit = parsed.dailyLimit
-            weeklyLimit = parsed.weeklyLimit
-            gateEnabled = parsed.gateEnabled
-            ledger.addAll(parsed.ledger)
-            pending.putAll(parsed.pending)
-            settled.putAll(parsed.settled)
-            consumedSteps.putAll(parsed.consumedSteps)
-            trimSettledLocked()
-            trimCommittedLocked()
+        val raw: String? = try {
+            storage.read()
         } catch (t: Throwable) {
-            corruptRaw = raw
-            log("外发花费账本损坏，已拒绝外发与覆盖：${t.javaClass.simpleName}")
+            val detail = "${t.javaClass.simpleName}${t.message?.let { ": $it" } ?: ""}"
+            loadState = SpendLoadState.READ_FAILED
+            readFailureReason = detail
+            log("外发花费账本读取失败，已拒绝外发与覆盖（保留旧内存账供审计）：$detail")
+            return
         }
+        if (raw == null) {
+            commitParsed(
+                ParsedLedger(
+                    SpendLimits.DEFAULT_DAILY, SpendLimits.DEFAULT_WEEKLY, true,
+                    emptyList(), emptyMap(), emptyMap(), emptyMap(),
+                ),
+            )
+            loadState = SpendLoadState.FIRST_INSTALL
+            readFailureReason = null
+            return
+        }
+        val parsed = try {
+            parse(raw)
+        } catch (t: Throwable) {
+            loadState = SpendLoadState.CORRUPT
+            readFailureReason = null
+            log("外发花费账本损坏，已拒绝外发与覆盖（保留旧内存账供审计）：${t.javaClass.simpleName}")
+            return
+        }
+        commitParsed(parsed)
+        loadState = SpendLoadState.OK
+        readFailureReason = null
+    }
+
+    /** 仅在整个账本读+解析成功后调用；失败路径绝不触碰内存账。 */
+    private fun commitParsed(parsed: ParsedLedger) {
+        dailyLimit = parsed.dailyLimit
+        weeklyLimit = parsed.weeklyLimit
+        gateEnabled = parsed.gateEnabled
+        ledger.clear()
+        ledger.addAll(parsed.ledger)
+        pending.clear()
+        pending.putAll(parsed.pending)
+        settled.clear()
+        settled.putAll(parsed.settled)
+        consumedSteps.clear()
+        consumedSteps.putAll(parsed.consumedSteps)
+        trimSettledLocked()
+        trimCommittedLocked()
     }
 
     private data class ParsedLedger(
@@ -411,9 +445,7 @@ internal class SpendBudgetStore(
     }
 
     private fun persist() {
-        if (corruptRaw != null) {
-            throw IllegalStateException("外发花费账本损坏，拒绝覆盖旧账本")
-        }
+        blockedReason()?.let { throw IllegalStateException(it) }
         val rows = JSONArray()
         ledger.forEach { rows.put(it.toJson()) }
         val res = JSONArray()
@@ -475,10 +507,24 @@ internal class SpendBudgetStore(
         }
     }
 
-    @Synchronized fun isCorrupt(): Boolean = corruptRaw != null
+    @Synchronized fun loadState(): SpendLoadState = loadState
+
+    @Synchronized fun isCorrupt(): Boolean = loadState == SpendLoadState.CORRUPT
+
+    @Synchronized fun isReadFailed(): Boolean = loadState == SpendLoadState.READ_FAILED
+
+    @Synchronized fun readFailureReason(): String? = readFailureReason
 
     @Synchronized fun corruptReason(): String? =
-        if (corruptRaw != null) "外发花费账本损坏，已拒绝外发且不覆盖旧账" else null
+        if (isCorrupt()) "外发花费账本损坏，已拒绝外发且不覆盖旧账" else null
+
+    /** 统一阻断原因：CORRUPT / READ_FAILED 都拒绝外发与覆盖；OK / FIRST_INSTALL 为 null。 */
+    @Synchronized fun blockedReason(): String? = when (loadState) {
+        SpendLoadState.CORRUPT -> "外发花费账本损坏，已拒绝外发且不覆盖旧账"
+        SpendLoadState.READ_FAILED ->
+            "外发花费账本读取失败，已拒绝外发且不覆盖旧账：${readFailureReason ?: "未知读取异常"}"
+        else -> null
+    }
 
     @Synchronized fun dailyLimit(): Int = dailyLimit
 
@@ -507,6 +553,7 @@ internal class SpendBudgetStore(
 
     /** 外发真发生时记一行 usage；失败/被拦的外发不记（0 外发＝0 花费）。 */
     @Synchronized fun record(action: SpendAction, units: Int, note: String, nowMs: Long) {
+        blockedReason()?.let { throw IllegalStateException(it) }
         if (units <= 0) return
         require(units <= SpendLedgerRules.MAX_UNITS) { "单笔记账单位数越界：$units" }
         require(nowMs in 1L..SpendLedgerRules.MAX_TS_MS) { "单笔记账时间戳越界：$nowMs" }
@@ -554,7 +601,7 @@ internal class SpendBudgetStore(
         zone: ZoneId,
         weights: SpendWeights,
     ): SpendVerdict {
-        if (corruptRaw != null) return SpendVerdict.FailClosed(corruptReason()!!)
+        blockedReason()?.let { return SpendVerdict.FailClosed(it) }
         if (units <= 0) return SpendVerdict.FailClosed("外发预算估算单位数非正：$units")
         val estimate = try {
             Math.multiplyExact(weights.weightOf(action).toLong(), units.toLong())
@@ -634,7 +681,7 @@ internal class SpendBudgetStore(
         require(requestId.length <= SpendLedgerRules.MAX_REQUEST_ID_LEN) { "预占 requestId 过长" }
         require(note.length <= SpendLedgerRules.MAX_NOTE_LEN) { "预占备注过长" }
         require(units > 0) { "预占单位数必须为正" }
-        if (corruptRaw != null) return SpendReserveResult.FailClosed(corruptReason()!!)
+        blockedReason()?.let { return SpendReserveResult.FailClosed(it) }
         settled[requestId]?.let { return SpendReserveResult.AlreadySettled(it) }
         pending[requestId]?.let { return SpendReserveResult.AlreadyReserved(it) }
         val verdict = evaluate(action, units, nowMs, zone, weights)
@@ -658,7 +705,7 @@ internal class SpendBudgetStore(
     /** 提交已预留额度（units 为空则提交全部；部分提交用于多张生图逐张结算）；幂等。 */
     @Synchronized
     fun commit(requestId: String, units: Int? = null, note: String? = null): SpendSettleResult {
-        if (corruptRaw != null) return SpendSettleResult.Failed(corruptReason()!!)
+        blockedReason()?.let { return SpendSettleResult.Failed(it) }
         settled[requestId]?.let { return SpendSettleResult.AlreadySettled(it) }
         val r = pending[requestId] ?: return SpendSettleResult.Unknown(requestId)
         val take = units ?: r.units
@@ -695,7 +742,7 @@ internal class SpendBudgetStore(
         units: Int,
         note: String? = null,
     ): SpendSettleResult {
-        if (corruptRaw != null) return SpendSettleResult.Failed(corruptReason()!!)
+        blockedReason()?.let { return SpendSettleResult.Failed(it) }
         require(requestId.isNotBlank()) { "提交 requestId 不能为空" }
         require(requestId.length <= SpendLedgerRules.MAX_REQUEST_ID_LEN) { "提交 requestId 过长" }
         require(stepKey.isNotBlank()) { "提交子操作键不能为空" }
@@ -737,7 +784,7 @@ internal class SpendBudgetStore(
     /** 释放未决预占（发送失败/取消）；幂等。 */
     @Synchronized
     fun release(requestId: String, units: Int? = null): SpendSettleResult {
-        if (corruptRaw != null) return SpendSettleResult.Failed(corruptReason()!!)
+        blockedReason()?.let { return SpendSettleResult.Failed(it) }
         settled[requestId]?.let { return SpendSettleResult.AlreadySettled(it) }
         val r = pending[requestId] ?: return SpendSettleResult.Unknown(requestId)
         val give = units ?: r.units
