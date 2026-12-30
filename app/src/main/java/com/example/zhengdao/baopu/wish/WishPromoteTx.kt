@@ -143,6 +143,7 @@ internal object WishPromoteTx {
     fun scan(workspace: File): WishReceiptScan {
         val dir = safeWorkspaceFile(workspace, "${WishLedger.DIR_NAME}/$DIR_NAME")
             ?: return WishReceiptScan(emptyList(), listOf(DIR_NAME))
+        if (!Files.exists(dir.toPath(), LinkOption.NOFOLLOW_LINKS)) return WishReceiptScan(emptyList(), emptyList())
         if (!Files.isDirectory(dir.toPath(), LinkOption.NOFOLLOW_LINKS)) {
             return WishReceiptScan(emptyList(), listOf(DIR_NAME))
         }

@@ -513,4 +513,12 @@ class WishPromoteCredentialDurabilityTest {
         assertEquals(1, fixed.fixed)
         assertTrue(receiptOf(wishId)!!.committed)
     }
+
+    @Test
+    fun `工作区对账入口_空工作区无凭据目录不误报损坏`() {
+        val report = WishIOWiring.reconcilePendingPromotions(workspace)
+        assertEquals(0, report.blocked)
+        assertEquals(0, report.failed)
+        assertTrue("没有凭据目录不应被当成损坏凭据：${report.damagedFiles}", report.damagedFiles.isEmpty())
+    }
 }
