@@ -159,8 +159,8 @@ internal data class ScaleRow(
         if (v == null) "absent" else String.format(Locale.ROOT, "%.6f", v)
 }
 
-/** 复标定结论：只有 128/256 相对 64 严格更好才支持扩容。 */
-internal data class ScaleVerdict(
+/** 复标定测量报告（不是判定结论）：只有 128/256 相对 64 严格更好才支持扩容。 */
+internal data class PlasticScaleReport(
     val rows: List<ScaleRow>,
     val expandSupported: Boolean,
     val reason: String,
@@ -175,7 +175,7 @@ internal object SnnPlasticScaleBench {
         samples: List<PlasticSample>,
         seed: Long = SnnPlasticLearner.DEFAULT_SEED,
         budgetSteps: Int = samples.size,
-    ): ScaleVerdict {
+    ): PlasticScaleReport {
         require(samples.isNotEmpty()) { "复标定样本不许为空" }
         val rows = SIZES.map { size ->
             val net = PlasticScaleNet(size, seed)
@@ -203,7 +203,7 @@ internal object SnnPlasticScaleBench {
             strictlyBetter(row.finalAgreement, base.finalAgreement) &&
                 (row.finalQuality ?: 0.0) >= (base.finalQuality ?: 0.0)
         }
-        return ScaleVerdict(
+        return PlasticScaleReport(
             rows = rows,
             expandSupported = support,
             reason = if (support) "64/128/256 同预算对照显示扩容有数据支持" else "扩容没用：128/256 未严格优于 64，维持 64",
