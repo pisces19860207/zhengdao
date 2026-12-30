@@ -47,6 +47,10 @@ internal class ReservoirCarryTable(
     @Synchronized
     fun sessions(): List<String> = table.keys.toList()
 
+    /** 持久化读出：当前全部会话 carry 只读快照（不改访问序）。 */
+    @Synchronized
+    fun snapshot(): Map<String, ReservoirCarry> = LinkedHashMap(table)
+
     companion object {
         const val DEFAULT_MAX_SESSIONS = 32
     }

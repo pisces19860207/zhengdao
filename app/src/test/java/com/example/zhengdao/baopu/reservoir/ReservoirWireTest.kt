@@ -75,7 +75,7 @@ class ReservoirWireTest {
         val report = ReservoirShadow.onRoundEnd(4, listOf(TemporalEvent(session = "S", zone = "glans", worldEventTier = 2, latencyBucket = 2)))
         assertNotNull(report)
         val line = WorldModel.snnReservoir()
-        assertTrue("应含四出口", line.contains("[SNN时序] 轮=4") && line.contains("排序=") && line.contains("下一惊异=") &&
+        assertTrue("应含四出口", line.contains("[SNN时序] 轮=4") && line.contains("排序=") && line.contains("下一升级代理=") &&
             line.contains("异常=") && line.contains("门控建议="))
         assertEquals(line, SimStep.snnReservoir())
         val carryAfter = ReservoirShadow.currentCarry()

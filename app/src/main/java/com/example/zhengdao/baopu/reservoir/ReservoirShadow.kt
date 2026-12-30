@@ -6,7 +6,7 @@
 //   · 未装 / enabled=false / 无 feeds / 全安静轮 ⇒ 返回 null、不出行、不改任何状态
 //     （`snapshotLine()` 恒为 `[SNN时序] absent`，与未装逐字节一致）；
 //   · 活跃轮：共享一份 1024 reservoir 跑一轮（安静事件跳过，不步进），carry 只留压缩有界状态；
-//   · 出口只给：排序分 / 下一状态惊异预测 / 异常分 / 门控建议 —— 不裁决、不改档、不写盘。
+//   · 出口只给：排序分 / 下一升级代理预测 / 异常分 / 门控建议 —— 不裁决、不改档、自身不写盘。
 // 候选共享：16 个候选只读同一份 16 维特征的低维 readout，不按候选各开一张网。
 package com.example.zhengdao.baopu.reservoir
 
@@ -200,14 +200,23 @@ internal object ReservoirShadow {
     fun candidateReads(): Long = candidateReads
 
     fun boundarySwitches(): Long = boundarySwitches
-
     fun activeSession(): String = activeSession
-
     @Synchronized
     fun currentCarry(): ReservoirCarry? = carries?.get(activeSession)
-
     @Synchronized
     fun carryOf(session: String): ReservoirCarry? = carries?.get(session)
+    /** 跨进程恢复：把持久化的该会话 carry 装回表（规模不符 → false，不装）。 */
+    @Synchronized
+    fun restoreCarry(session: String, carry: ReservoirCarry): Boolean {
+        val m = machine ?: return false
+        val table = carries ?: return false
+        if (carry.n != m.n) return false
+        table.put(session, carry)
+        return true
+    }
+    /** 持久化读出：全部会话 carry 快照（排序写盘由装配层定）。 */
+    @Synchronized
+    fun carrySnapshot(): Map<String, ReservoirCarry> = carries?.snapshot().orEmpty()
 
     @Synchronized
     fun sessionCount(): Int = carries?.size() ?: 0
@@ -217,7 +226,7 @@ internal object ReservoirShadow {
     private fun render(round: Long, result: ReservoirRound, output: ReservoirOutput): String = buildString {
         append(LINE_HEAD).append(" 轮=").append(round)
         append(" 排序=").append(fmt(output.rankScore))
-        append(" 下一惊异=").append(fmt(output.nextSurprise))
+        append(" 下一升级代理=").append(fmt(output.nextSurprise))
         append(" 异常=").append(fmt(output.anomalyScore))
         append(" 门控建议=").append(output.gateHint)
         append(" 活跃=").append(result.activeEvents)

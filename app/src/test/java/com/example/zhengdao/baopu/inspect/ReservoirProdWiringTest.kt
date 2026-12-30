@@ -138,7 +138,7 @@ class ReservoirProdWiringTest {
             assertTrue(
                 "四出口须齐：$line",
                 line.contains("[SNN时序] 轮=1") && line.contains("排序=") &&
-                    line.contains("下一惊异=") && line.contains("异常=") && line.contains("门控建议="),
+                    line.contains("下一升级代理=") && line.contains("异常=") && line.contains("门控建议="),
             )
             assertEquals(report!!.line, line)
             assertEquals(2, report.activeEvents + report.quietEvents)
@@ -182,11 +182,15 @@ class ReservoirProdWiringTest {
             assertFalse("新会话 carry 独立于旧会话", c2.sameState(ReservoirShadow.carryOf("101")))
             assertEquals(1L, ReservoirShadow.boundarySwitches())
 
-            // 切回 101：边界重置，旧 101 的 carry 不续用
+            // 切回 101：1477 起切换会话不得清目标会话 carry，旧 101 的 carry 续用（8+4＝12）
             appendRound(wsRoot, 101L, 1_770_000_180_000L)
             assertNotNull(ReservoirWiring.onRunSettled(101L))
-            assertEquals("跨边界重入也要从空起跑", 4L, ReservoirShadow.carryOf("101")!!.totalSteps)
+            assertEquals("切回保留旧 carry", 12L, ReservoirShadow.carryOf("101")!!.totalSteps)
             assertEquals(2L, ReservoirShadow.boundarySwitches())
+            // 只有明确结束/删除（resetSession）才清；只清目标会话，202 不受影响
+            ReservoirWiring.resetSession(101L)
+            assertNull("显式 reset 才清 101", ReservoirShadow.carryOf("101"))
+            assertEquals("清 101 不碰 202", 4L, ReservoirShadow.carryOf("202")!!.totalSteps)
         } finally {
             ReservoirWiring.resetForTest()
         }
@@ -275,13 +279,15 @@ class ReservoirProdWiringTest {
         val world = feed.events[1]
         assertEquals(3, world.worldEventTier) // simCalled=8 → tier 3
         assertEquals(2, world.anomaly)        // simConflicts=2
-        assertEquals(1, world.surprise)       // simPending=1
+        assertEquals(1, world.pendingEscalationProxy)  // simPending=1（代理，不是真实惊异）
         assertEquals(2, world.latencyBucket)  // tx-valid=50ms → bucket 2
-        assertEquals(3, world.tierChange)     // 0→3
+        assertEquals(0, world.tierChange)     // 1477：首拍无上一拍基准，不以 0 当真实基准
+        assertEquals(0, world.simAbsentDelta) // 同理：跨批首事件无基准 ⇒ 缺席差 absent
+        assertFalse("首拍无世界基准须明确标 absent", world.hasWorldBaseline)
         assertEquals(0, world.toolOutcome)    // 事件账没有工具成败字段，不编造
         assertEquals("world_state", world.zone)
         assertEquals(1000L, feed.events[0].timeMs)
         assertEquals(1, feed.events[2].anomaly)   // CONFLICT +1
-        assertEquals(1, feed.events[3].surprise)  // ESCALATION +1
+        assertEquals(1, feed.events[3].pendingEscalationProxy)  // ESCALATION +1
     }
 }

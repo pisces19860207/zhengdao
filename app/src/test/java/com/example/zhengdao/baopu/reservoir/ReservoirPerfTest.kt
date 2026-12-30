@@ -16,10 +16,10 @@ class ReservoirPerfTest {
         worldEventTier = (i % 4),
         tierChange = (i % 7) - 3,
         toolOutcome = 1 + (i % 2),
-        rpe = (i % 5) - 2,
+        simAbsentDelta = (i % 5) - 2,
         latencyBucket = (i + 1) % 4,
         anomaly = i % 3,
-        surprise = (i + 2) % 4,
+        pendingEscalationProxy = (i + 2) % 4,
     )
 
     private fun percentile(sorted: LongArray, q: Double): Double {

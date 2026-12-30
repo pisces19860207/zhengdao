@@ -19,10 +19,10 @@ internal object ReservoirReplayFixture {
                 val event = eventOf(s, t, session)
                 val phase = t % 8
                 val latency = event.latencyBucket
-                val surpriseNext = if ((latency >= 2 && event.rpe < 0) || event.surprise >= 2) 1 else 0
+                val surpriseNext = if ((latency >= 2 && event.simAbsentDelta < 0) || event.pendingEscalationProxy >= 2) 1 else 0
                 val anomalyLabel = if (event.toolOutcome == 2 || event.anomaly >= 2) 1 else 0
-                val gate = (latency + (if (event.rpe > 0) 1 else 0)).coerceIn(0, 3)
-                val rank = if (event.rpe > 0 || event.toolOutcome == 1) 1 else 0
+                val gate = (latency + (if (event.simAbsentDelta > 0) 1 else 0)).coerceIn(0, 3)
+                val rank = if (event.simAbsentDelta > 0 || event.toolOutcome == 1) 1 else 0
                 val proxy = (event.worldEventTier + event.tierChange).coerceIn(0, 3)
                 val stimulus = if (phase % 2 == 0) proxy else (proxy + 1).coerceIn(0, 3)
                 out.add(
@@ -68,10 +68,10 @@ internal object ReservoirReplayFixture {
             worldEventTier = world,
             tierChange = tierChange,
             toolOutcome = tool,
-            rpe = rpe,
+            simAbsentDelta = rpe,
             latencyBucket = latency,
             anomaly = anomaly,
-            surprise = surprise,
+            pendingEscalationProxy = surprise,
         )
     }
 }

@@ -33,7 +33,7 @@ internal object ReservoirParams {
     const val EXC_NUM = 4
     const val EXC_DEN = 5
 
-    /** 输入事件流通道数：世界模型事件 / 档位变化 / 工具成败 / RPE / 延迟 / 异常 / 惊异 / 上下文。 */
+    /** 输入事件流通道数：世界模型事件 / 档位变化 / 工具成败 / 缺席差代理 / 延迟 / 异常 / 待升级代理 / 上下文。 */
     const val CHANNELS = 8
 
     /** 每个输入通道固定投射到的神经元数。 */

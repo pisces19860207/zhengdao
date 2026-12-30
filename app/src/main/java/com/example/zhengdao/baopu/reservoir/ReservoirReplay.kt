@@ -35,7 +35,7 @@ internal data class ReadoutMetrics(
 ) {
     fun line(): String = buildString {
         append("rows=").append(rows)
-        append(" 下一惊异 acc=").append(fmt(nextSurpriseAcc)).append(" brier=").append(fmt(nextSurpriseBrier))
+        append(" 下一升级代理 acc=").append(fmt(nextSurpriseAcc)).append(" brier=").append(fmt(nextSurpriseBrier))
         append(" 异常 acc=").append(fmt(anomalyAcc)).append(" brier=").append(fmt(anomalyBrier))
         append(" 门控 MAE=").append(fmt(gateMae))
         append(" 排序 acc=").append(fmt(rankAcc))
@@ -90,7 +90,8 @@ internal object ReservoirEvaluator {
     fun baseRate(samples: List<ReplaySample>): Double =
         if (samples.isEmpty()) 0.0 else samples.sumOf { it.nextSurprise } / samples.size
 
-    fun bucketRpe(delta: Double): Int = (delta * 100.0).roundToInt().coerceIn(-3, 3)
+    /** 离线 legacy 账本的 spikeRate 相邻差量化到 -3..3（离线特征，不是真实 RPE）。 */
+    fun bucketDelta(delta: Double): Int = (delta * 100.0).roundToInt().coerceIn(-3, 3)
 
     /** 四舍五入到小数点后 digits 位（离线写权重/报告用）。 */
     fun rounded(source: FloatArray, digits: Int = 4): FloatArray {

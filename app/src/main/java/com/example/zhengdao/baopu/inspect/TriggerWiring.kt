@@ -109,8 +109,9 @@ internal object TriggerWiring {
         // 第一千四百四十八批 · 1444 SNN 时序 reservoir 影子喂入：紧随 776 智能闭环入账之后，
         // 读它刚落的真实事件账 → TemporalEvent → 按会话边界推进 carry；默认关时零取数零状态，
         // 进程内只 install 一次，旁路、不参与 ran 计数（与脑影/神经读数/世界推演同口径）。
+        // 第一千四百七十七批：传本轮墙钟 nowMs 供 reservoir 状态持久化做 TTL 过期清理（-1 才不判，这里必传）。
         safe("时序 reservoir") {
-            ReservoirWiring.onRunSettled(sessionId)
+            ReservoirWiring.onRunSettled(sessionId, nowMs)
         }
         // 第一千四百四十九批 · 950 拟真用户真反馈闭环（周/月触发等价＝每轮收工一跳）：
         // 扫真实用户显式理由 → 同步真实御批（回看命中/误否、漏否、异见）→ 为上浮卡记预测 →

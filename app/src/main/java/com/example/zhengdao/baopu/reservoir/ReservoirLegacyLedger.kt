@@ -5,9 +5,10 @@
 // 只做无损字段解析与最小工程映射，不从账本里发明不存在的事实：
 //   脑影行字段：round / zone / proxyTier / snnTier / agree / spikeRate / seed。
 //   映射：世界模型事件=snnTier；档位变化=proxyTier 同 zone 相邻差；工具成败=agree；
-//        RPE=spikeRate 相邻差量化；异常=|snnTier−proxyTier|；惊异=!agree；
-//        延迟=账本无此字段 ⇒ 恒 0（不编造）；上下文=zone；session=每 100 轮一段。
-// 标签取自「同一 zone 下一轮」：下一状态惊异/异常/建议门控/排序偏好（全部是离线标签）。
+//        simAbsentDelta=spikeRate 相邻差量化（代理，不是真实 RPE）；异常=|snnTier−proxyTier|；
+//        pendingEscalationProxy=!agree（代理，不是真实惊异）；延迟=账本无此字段 ⇒ 恒 0（不编造）；
+//        上下文=zone；session=每 100 轮一段。
+// 标签取自「同一 zone 下一轮」：下一升级代理/异常/建议门控/排序偏好（全部是离线标签）。
 package com.example.zhengdao.baopu.reservoir
 
 internal data class LegacyShadowRow(
@@ -79,10 +80,10 @@ internal object ReservoirLegacyLedger {
                 worldEventTier = row.snnTier.coerceIn(0, 3),
                 tierChange = (row.proxyTier - oldTier).coerceIn(-3, 3),
                 toolOutcome = if (row.agree) 1 else 2,
-                rpe = ReservoirEvaluator.bucketRpe(row.spikeRate - oldRate),
+                simAbsentDelta = ReservoirEvaluator.bucketDelta(row.spikeRate - oldRate),
                 latencyBucket = 0,
                 anomaly = diff,
-                surprise = if (row.agree) 0 else minOf(3, 1 + diff),
+                pendingEscalationProxy = if (row.agree) 0 else minOf(3, 1 + diff),
             )
             val nextDiff = kotlin.math.abs(next.snnTier - next.proxyTier)
             out.add(

@@ -22,10 +22,10 @@ class ReservoirCoreTest {
         worldEventTier = 2,
         tierChange = 1,
         toolOutcome = 1,
-        rpe = 1,
+        simAbsentDelta = 1,
         latencyBucket = 2,
         anomaly = 1,
-        surprise = 1,
+        pendingEscalationProxy = 1,
     )
 
     private fun quiet(): TemporalEvent = TemporalEvent(session = "S0", zone = "glans", timeMs = 5L)
@@ -139,7 +139,7 @@ class ReservoirCoreTest {
         assertArrayEquals(cont1.features, cont2.features, 0.0f)
         assertTrue(cont1.carry.sameState(cont2.carry))
         // 不同事件必须改变状态（负例守卫）
-        val other = m1.runRound(listOf(TemporalEvent(worldEventTier = 3, anomaly = 3, surprise = 3)))
+        val other = m1.runRound(listOf(TemporalEvent(worldEventTier = 3, anomaly = 3, pendingEscalationProxy = 3)))
         assertFalse("换输入不许同帧", cont1.features.contentEquals(other.features))
     }
 
