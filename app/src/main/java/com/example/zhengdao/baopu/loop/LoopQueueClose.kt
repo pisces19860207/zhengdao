@@ -7,6 +7,7 @@
 //   ② 用户补证据：候选（缺口队列）补证 → 候选证据更新（状态/值/批准位不动）；
 //   ③ 冲突消解：御批账有最终裁定（批/驳）→ 错题出队并带可跳裁定落点；
 //   ④ 处理失败：处理中写盘失败 → 回待处理重新入队（重入次数 +1）。
+//   ⑤ 崩溃恢复（1476）：PROCESSING 带持久化租约；收工消费前把过期 PROCESSING 回收为 PENDING。
 // 全在收工后台跑；不改主判定、不改段C 约束、不改候选状态。
 package com.example.zhengdao.baopu.loop
 
@@ -21,6 +22,7 @@ internal data class QueueConsumeReport(
     val resolved: Int = 0,
     val rejected: Int = 0,
     val requeued: Int = 0,
+    val recovered: Int = 0,
 )
 
 /** 候选补证结局（闭集）。 */
@@ -61,6 +63,8 @@ internal object LoopQueueClose {
         queues: LoopQueues = LoopQueues(wsRoot),
     ): QueueConsumeReport {
         val ledger = LoopLedger(wsRoot)
+        // 1476：消费前先回收已过期的 PROCESSING（幂等，不加 attempts，不覆盖失败原因/备注）。
+        val recovered = queues.recoverExpired(nowMs)
         val pending = (queues.wrong() + queues.gap()).filter { it.state == QueueState.PENDING }
         var resolved = 0
         var rejected = 0
@@ -74,7 +78,7 @@ internal object LoopQueueClose {
                 else -> Unit
             }
         }
-        return QueueConsumeReport(resolved, rejected, requeued)
+        return QueueConsumeReport(resolved, rejected, requeued, recovered)
     }
 
     /**
@@ -95,15 +99,16 @@ internal object LoopQueueClose {
         if (item.state != QueueState.PENDING) return EvidenceSupplyResult.NO_ITEM
         if (extra.isEmpty() || extra.any { !LoopRefs.jumpable(it.locator()) }) return EvidenceSupplyResult.INVALID
         if (ledger.records().none { it.id == candidateId }) return EvidenceSupplyResult.INVALID
-        if (!queues.claim(item.kind, item.key, nowMs)) return EvidenceSupplyResult.WRITE_FAILED
+        val lease = queues.claimLease(item.kind, item.key, nowMs) ?: return EvidenceSupplyResult.WRITE_FAILED
+        val owner = lease.owner
         val written = runCatching {
             writeEvidence?.invoke(ledger, candidateId, extra, nowMs)
                 ?: ledger.amendEvidence(candidateId, extra, nowMs)
         }.getOrDefault(false)
-        if (!written) return requeueEvidence(queues, item, nowMs, "补证落账失败")
+        if (!written) return requeueEvidence(queues, item, nowMs, "补证落账失败", owner)
         val ref = "ledger:" + LedgerFiles.RECORDS + "#" + candidateId
-        val done = runCatching { queues.resolve(item.kind, item.key, ref, nowMs) }.getOrDefault(false)
-        if (!done) return requeueEvidence(queues, item, nowMs, "出队落账失败")
+        val done = runCatching { queues.resolve(item.kind, item.key, ref, nowMs, owner) }.getOrDefault(false)
+        if (!done) return requeueEvidence(queues, item, nowMs, "出队落账失败", owner)
         return EvidenceSupplyResult.UPDATED
     }
 
@@ -112,8 +117,9 @@ internal object LoopQueueClose {
         item: QueueItem,
         nowMs: Long,
         reason: String,
+        leaseOwner: String,
     ): EvidenceSupplyResult {
-        runCatching { queues.fail(item.kind, item.key, reason, nowMs) }
+        runCatching { queues.fail(item.kind, item.key, reason, nowMs, leaseOwner) }
         safeLog("智能队列：补证处理失败已重新入队 " + item.kind.cn + "｜" + item.key)
         return EvidenceSupplyResult.WRITE_FAILED
     }
@@ -165,16 +171,17 @@ internal object LoopQueueClose {
         disp: QueueDisposition,
         nowMs: Long,
     ): QueueState? {
-        if (!queues.claim(item.kind, item.key, nowMs)) return null
+        val lease = queues.claimLease(item.kind, item.key, nowMs) ?: return null
+        val owner = lease.owner
         val ok = runCatching {
             when (disp.terminal) {
-                QueueState.RESOLVED -> queues.resolve(item.kind, item.key, disp.ref, nowMs)
-                QueueState.REJECTED -> queues.reject(item.kind, item.key, disp.note, nowMs, disp.ref)
+                QueueState.RESOLVED -> queues.resolve(item.kind, item.key, disp.ref, nowMs, owner)
+                QueueState.REJECTED -> queues.reject(item.kind, item.key, disp.note, nowMs, disp.ref, owner)
                 else -> false
             }
         }.getOrDefault(false)
         if (ok) return disp.terminal
-        val back = runCatching { queues.fail(item.kind, item.key, "解决落账失败", nowMs) }.getOrDefault(false)
+        val back = runCatching { queues.fail(item.kind, item.key, "解决落账失败", nowMs, owner) }.getOrDefault(false)
         if (!back) return null
         safeLog("智能队列：处理失败已重新入队 " + item.kind.cn + "｜" + item.key)
         return QueueState.PENDING

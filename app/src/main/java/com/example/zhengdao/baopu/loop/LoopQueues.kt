@@ -4,6 +4,8 @@
 // 第一千四百五十一批 · 队列消费闭环：条目四态生命周期（待处理 → 处理中 → 已解/驳回；
 // 处理失败由「处理中」回「待处理」重新入队），写盘仍是 append-only 行账（enqueue 行＋state 迁移行），
 // 读方按行折叠出每条最新状态；`wrong()`/`gap()` 只返回在队条目（待处理/处理中），终态即退出队列。
+// 第一千四百七十六批 · PROCESSING 租约（owner/start/expires）与过期回收为 PENDING；
+// 另设只增的 lastFailure 保留上一轮失败原因，note 语义不变。
 //
 // 错题＝判错 / 被否（CONFLICT）；缺口＝UNKNOWN 待补。两队列只有各自的写入入口与各自的
 // 文件（错题队列.jsonl / 缺口队列.jsonl），读方也只认自己那本、对不上 kind 的行直接跳过。
@@ -12,6 +14,7 @@ package com.example.zhengdao.baopu.loop
 
 import com.example.zhengdao.core.RunLog
 import java.io.File
+import java.util.UUID
 import org.json.JSONObject
 
 /** 两队列的闭集：文件分开，kind 绑定文件。 */
@@ -39,6 +42,18 @@ internal enum class QueueState(val wire: String, val cn: String) {
     val active: Boolean get() = this == PENDING || this == PROCESSING
 }
 
+/** PROCESSING 租约：owner 令牌 + 开始/到期时刻（毫秒）。 */
+internal data class QueueLease(val owner: String, val startedAtMs: Long, val expiresAtMs: Long)
+
+/** 队列租约策略：默认 5 分钟（毫秒）；到期边界 nowMs >= expiresAtMs 算过期。 */
+internal object QueueLeasePolicy {
+    const val TTL_MS: Long = 5 * 60L * 1000L
+    const val OWNER_PREFIX: String = "lease-"
+
+    fun isExpired(item: QueueItem, nowMs: Long): Boolean =
+        item.state == QueueState.PROCESSING && nowMs >= item.leaseExpiresAtMs
+}
+
 /** 队列一条：带目标、摘要、可跳 ref 与两边/原始证据；另带生命周期状态。 */
 internal data class QueueItem(
     val id: String,
@@ -53,6 +68,11 @@ internal data class QueueItem(
     val attempts: Int = 0,
     val resolutionRef: String = "",
     val note: String = "",
+    /** 上一轮失败原因（只增：claim/回收不清空）；成功/驳回不抹掉历史。 */
+    val lastFailure: String = "",
+    val leaseOwner: String = "",
+    val leaseStartedAtMs: Long = 0L,
+    val leaseExpiresAtMs: Long = 0L,
 ) {
     init {
         require(key.isNotBlank() && target.isNotBlank() && summary.isNotBlank()) { "队列条目不得为空" }
@@ -107,19 +127,49 @@ internal class LoopQueues(
         time: BItemp,
     ): Boolean = add(QueueKind.GAP, key, target, summary, ref, evidence, time)
 
-    /** 待处理 → 处理中（仅当条目当前为待处理）。 */
+    /** 待处理 → 处理中（仅当条目当前为待处理）；签发新租约并落盘。 */
     @Synchronized
     fun claim(kind: QueueKind, key: String, nowMs: Long): Boolean =
-        move(kind, key, QueueState.PROCESSING, nowMs, resolutionRef = "", note = "", bumpAttempts = false)
+        claimLease(kind, key, nowMs) != null
 
-    /** 处理中 → 已解（必须带可跳的裁定/结果落点）。 */
+    /** 认领并返回本次租约令牌（owner/start/expires）；写盘失败或状态不符返回 null。 */
     @Synchronized
-    fun resolve(kind: QueueKind, key: String, resolutionRef: String, nowMs: Long): Boolean {
-        if (!LoopRefs.jumpable(resolutionRef)) return false
-        return move(kind, key, QueueState.RESOLVED, nowMs, resolutionRef = resolutionRef, note = "", bumpAttempts = false)
+    fun claimLease(
+        kind: QueueKind,
+        key: String,
+        nowMs: Long,
+        ttlMs: Long = QueueLeasePolicy.TTL_MS,
+    ): QueueLease? {
+        if (ttlMs <= 0L) return null
+        val lease = QueueLease(
+            owner = QueueLeasePolicy.OWNER_PREFIX + UUID.randomUUID(),
+            startedAtMs = nowMs,
+            expiresAtMs = expiryOf(nowMs, ttlMs),
+        )
+        val ok = move(
+            kind, key, QueueState.PROCESSING, nowMs, resolutionRef = "", note = "",
+            bumpAttempts = false, lease = lease,
+        )
+        return if (ok) lease else null
     }
 
-    /** 处理中 → 驳回（终态；理由记 note，可选带可跳落点）。 */
+    /** 处理中 → 已解（必须带可跳的裁定/结果落点；传 leaseOwner 时校验当前租约）。 */
+    @Synchronized
+    fun resolve(
+        kind: QueueKind,
+        key: String,
+        resolutionRef: String,
+        nowMs: Long,
+        leaseOwner: String = "",
+    ): Boolean {
+        if (!LoopRefs.jumpable(resolutionRef)) return false
+        return move(
+            kind, key, QueueState.RESOLVED, nowMs, resolutionRef = resolutionRef, note = "",
+            bumpAttempts = false, leaseOwner = leaseOwner, clearLease = true,
+        )
+    }
+
+    /** 处理中 → 驳回（终态；理由记 note，可选带可跳落点；传 leaseOwner 时校验当前租约）。 */
     @Synchronized
     fun reject(
         kind: QueueKind,
@@ -127,15 +177,41 @@ internal class LoopQueues(
         reason: String,
         nowMs: Long,
         resolutionRef: String = "",
+        leaseOwner: String = "",
     ): Boolean {
         if (resolutionRef.isNotBlank() && !LoopRefs.jumpable(resolutionRef)) return false
-        return move(kind, key, QueueState.REJECTED, nowMs, resolutionRef = resolutionRef, note = reason, bumpAttempts = false)
+        return move(
+            kind, key, QueueState.REJECTED, nowMs, resolutionRef = resolutionRef, note = reason,
+            bumpAttempts = false, leaseOwner = leaseOwner, clearLease = true,
+        )
     }
 
-    /** 处理失败：处理中 → 待处理（重新入队），重入次数 +1，失败原因记 note。 */
+    /** 处理失败：处理中 → 待处理（重新入队），重入次数 +1，note 与 lastFailure 记原因。 */
     @Synchronized
-    fun fail(kind: QueueKind, key: String, reason: String, nowMs: Long): Boolean =
-        move(kind, key, QueueState.PENDING, nowMs, resolutionRef = "", note = reason, bumpAttempts = true)
+    fun fail(kind: QueueKind, key: String, reason: String, nowMs: Long, leaseOwner: String = ""): Boolean =
+        move(
+            kind, key, QueueState.PENDING, nowMs, resolutionRef = "", note = reason,
+            bumpAttempts = true, leaseOwner = leaseOwner, lease = null,
+            lastFailure = reason, clearLease = true,
+        )
+
+    /** 回收所有已过期的 PROCESSING 为 PENDING；幂等，不加 attempts、不覆盖 note/lastFailure。 */
+    @Synchronized
+    fun recoverExpired(nowMs: Long): Int {
+        var recovered = 0
+        QueueKind.entries.forEach { kind ->
+            snapshot(kind).values
+                .filter { QueueLeasePolicy.isExpired(it, nowMs) }
+                .forEach { item ->
+                    val ok = move(
+                        kind, item.key, QueueState.PENDING, nowMs, resolutionRef = "", note = null,
+                        bumpAttempts = false, lastFailure = null, clearLease = true,
+                    )
+                    if (ok) recovered++
+                }
+        }
+        return recovered
+    }
 
     private fun add(
         kind: QueueKind,
@@ -151,24 +227,40 @@ internal class LoopQueues(
         return append(kind, itemToJson(item).toString())
     }
 
+    private fun expiryOf(startMs: Long, ttlMs: Long): Long =
+        if (startMs > Long.MAX_VALUE - ttlMs) Long.MAX_VALUE else startMs + ttlMs
+
     private fun move(
         kind: QueueKind,
         key: String,
         next: QueueState,
         nowMs: Long,
         resolutionRef: String,
-        note: String,
+        note: String?,
         bumpAttempts: Boolean,
+        leaseOwner: String = "",
+        lease: QueueLease? = null,
+        lastFailure: String? = null,
+        clearLease: Boolean = false,
     ): Boolean {
         val cur = find(kind, key) ?: return false
         if (!cur.state.canGoTo(next)) return false
+        if (leaseOwner.isNotBlank() && leaseOwner != cur.leaseOwner) return false
         val updated = cur.copy(
             state = next,
             attempts = if (bumpAttempts) cur.attempts + 1 else cur.attempts,
             resolutionRef = resolutionRef,
-            note = note,
+            note = note ?: cur.note,
+            lastFailure = lastFailure ?: cur.lastFailure,
+            leaseOwner = if (clearLease) "" else lease?.owner ?: cur.leaseOwner,
+            leaseStartedAtMs = if (clearLease) 0L else lease?.startedAtMs ?: cur.leaseStartedAtMs,
+            leaseExpiresAtMs = if (clearLease) 0L else lease?.expiresAtMs ?: cur.leaseExpiresAtMs,
         )
-        val line = JSONObject()
+        return append(kind, stateLine(kind, updated, nowMs))
+    }
+
+    private fun stateLine(kind: QueueKind, updated: QueueItem, nowMs: Long): String =
+        JSONObject()
             .put("v", 1)
             .put("op", "state")
             .put("kind", kind.wire)
@@ -178,10 +270,12 @@ internal class LoopQueues(
             .put("attempts", updated.attempts)
             .put("resRef", updated.resolutionRef)
             .put("note", updated.note)
+            .put("lastFailure", updated.lastFailure)
+            .put("leaseOwner", updated.leaseOwner)
+            .put("leaseStartedAtMs", updated.leaseStartedAtMs)
+            .put("leaseExpiresAtMs", updated.leaseExpiresAtMs)
             .put("at", nowMs)
             .toString()
-        return append(kind, line)
-    }
 
     private fun append(kind: QueueKind, line: String): Boolean {
         if (writeGate != null && !writeGate.invoke(kind, line)) {
@@ -231,10 +325,48 @@ internal class LoopQueues(
         if (resRef.isNotBlank() && !LoopRefs.jumpable(resRef)) return
         if (next == QueueState.RESOLVED && resRef.isBlank()) return
         val attempts = o.optInt("attempts", cur.attempts).let { if (it < 0) cur.attempts else it }
+        val note = o.optString("note")
+        val lastFailure = transitionFailure(o, next, note, cur.lastFailure)
+        val lease = leaseFromStateRow(o, next)
         val updated = runCatching {
-            cur.copy(state = next, attempts = attempts, resolutionRef = resRef, note = o.optString("note"))
+            cur.copy(
+                state = next,
+                attempts = attempts,
+                resolutionRef = resRef,
+                note = note,
+                lastFailure = lastFailure,
+                leaseOwner = lease.owner,
+                leaseStartedAtMs = lease.startedAtMs,
+                leaseExpiresAtMs = lease.expiresAtMs,
+            )
         }.getOrNull() ?: return
         out[cur.id] = updated
+    }
+
+    private fun transitionFailure(o: JSONObject, next: QueueState, note: String, previous: String): String =
+        when {
+            o.has("lastFailure") -> o.optString("lastFailure")
+            next == QueueState.PENDING && note.isNotBlank() -> note
+            else -> previous
+        }
+
+    /** 新格式按显式租约字段回读；旧格式（无 owner）只用旧 state 行的 at 作旧时间依据，缺时间即过期。 */
+    private fun leaseFromStateRow(o: JSONObject, next: QueueState): QueueLease {
+        if (next != QueueState.PROCESSING) return QueueLease("", 0L, 0L)
+        val owner = o.optString("leaseOwner")
+        if (owner.isNotBlank()) {
+            val start = o.optLong("leaseStartedAtMs", 0L).coerceAtLeast(0L)
+            val rawExpires = o.optLong("leaseExpiresAtMs", 0L)
+            val expires = when {
+                rawExpires > 0L -> rawExpires
+                start > 0L -> expiryOf(start, QueueLeasePolicy.TTL_MS)
+                else -> 0L
+            }
+            return QueueLease(owner, start, expires)
+        }
+        val legacyStart = o.optLong("at", 0L).coerceAtLeast(0L)
+        val legacyExpires = if (legacyStart > 0L) expiryOf(legacyStart, QueueLeasePolicy.TTL_MS) else 0L
+        return QueueLease("", legacyStart, legacyExpires)
     }
 
     private fun parseItem(o: JSONObject, kind: QueueKind): QueueItem? {
@@ -247,6 +379,7 @@ internal class LoopQueues(
         val resRef = o.optString("resRef")
         if (resRef.isNotBlank() && !LoopRefs.jumpable(resRef)) return null
         if (state == QueueState.RESOLVED && resRef.isBlank()) return null
+        val lease = leaseFromStateRow(o, state)
         return runCatching {
             QueueItem(
                 id = o.optString("id").ifBlank { kind.wire + ":" + key },
@@ -261,6 +394,10 @@ internal class LoopQueues(
                 attempts = o.optInt("attempts", 0).coerceAtLeast(0),
                 resolutionRef = resRef,
                 note = o.optString("note"),
+                lastFailure = o.optString("lastFailure"),
+                leaseOwner = lease.owner,
+                leaseStartedAtMs = lease.startedAtMs,
+                leaseExpiresAtMs = lease.expiresAtMs,
             )
         }.getOrNull()
     }
@@ -280,4 +417,5 @@ internal class LoopQueues(
         .put("attempts", item.attempts)
         .put("resRef", item.resolutionRef)
         .put("note", item.note)
+        .put("lastFailure", item.lastFailure)
 }

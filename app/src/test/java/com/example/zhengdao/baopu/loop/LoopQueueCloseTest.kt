@@ -458,4 +458,136 @@ internal class LoopQueueCloseTest {
         val port = src("app/src/main/java/com/example/zhengdao/baopu/state/simulate/LoopQueueReadPort.kt")
         assertTrue(port.lines().first { it.startsWith("package ") }.contains("com.example.zhengdao.baopu.state.simulate"))
     }
+
+    // ── R8（1476）：PROCESSING 租约、过期回收与防双跑 ─────────────────────────
+
+    @Test
+    fun `R8_生产settle路径回收过期PROCESSING并重新claim完成`() {
+        val (root, cardKey, q) = adjudicatedConflict("approve")
+        val sim = WorldSimRuntime.SimReading(SimCodes.CONFLICT, 1, 7, listOf(simConflict()), 0, 2)
+        val key = q.wrong().single().key
+        val first = q.claimLease(QueueKind.WRONG, key, 1_600L, 1_000L) ?: error("首次认领应成功")
+        assertTrue(q.fail(QueueKind.WRONG, key, "上一轮失败原因", 1_601L, first.owner))
+        val crash = q.claimLease(QueueKind.WRONG, key, 1_700L, 1_000L) ?: error("崩溃前认领应成功")
+        assertEquals(QueueState.PROCESSING, q.find(QueueKind.WRONG, key)!!.state)
+        assertEquals(1, q.find(QueueKind.WRONG, key)!!.attempts)
+        assertEquals("上一轮失败原因", q.find(QueueKind.WRONG, key)!!.lastFailure)
+        assertEquals(crash.owner, q.find(QueueKind.WRONG, key)!!.leaseOwner)
+
+        val unexpired = LoopService.settle(root, 2_699L, 7L, world = { world(sim) })
+        assertEquals("未到期生产收工不回收", 0, unexpired.queueResolved)
+        assertEquals(QueueState.PROCESSING, q.find(QueueKind.WRONG, key)!!.state)
+        assertEquals(crash.owner, q.find(QueueKind.WRONG, key)!!.leaseOwner)
+
+        val gone = LoopService.settle(root, 2_700L, 7L, world = { world(sim) })
+        assertEquals("到期点生产 settle 回收后重新 claim 并完成", 1, gone.queueResolved)
+        val done = q.all(QueueKind.WRONG).single()
+        assertEquals(QueueState.RESOLVED, done.state)
+        assertEquals(1, done.attempts)
+        assertEquals("上一轮失败原因", done.lastFailure)
+        assertEquals("ledger:" + RoyalDecisionLedger.FILE_NAME + "#" + cardKey, done.resolutionRef)
+        assertEquals("", done.leaseOwner)
+
+        val linesBefore = q.fileOf(QueueKind.WRONG).readLines().size
+        val again = LoopService.settle(root, 2_800L, 7L, world = { world(sim) })
+        assertEquals(0, again.queueResolved)
+        assertEquals(linesBefore, q.fileOf(QueueKind.WRONG).readLines().size)
+        assertEquals(QueueState.RESOLVED, q.find(QueueKind.WRONG, key)!!.state)
+    }
+
+    @Test
+    fun `R8_consume边界_未到期不动_到期回收_重复claim只成一个`() {
+        val root = ws()
+        val q = LoopQueues(root)
+        assertTrue(q.addGap("g1", "身.体力", "待补", "ledger:缺口队列.jsonl#g1", ev(), BItemp(1L, 2L)))
+        val first = q.claimLease(QueueKind.GAP, "g1", 1_000L, 100L) ?: error("认领应成功")
+        val file = q.fileOf(QueueKind.GAP)
+        val before = file.readLines().size
+
+        val early = LoopQueueClose.consume(root, 1_099L, emptyList())
+        assertEquals(0, early.recovered)
+        assertEquals(before, file.readLines().size)
+        assertEquals(0, q.find(QueueKind.GAP, "g1")!!.attempts)
+        assertEquals(QueueState.PROCESSING, q.find(QueueKind.GAP, "g1")!!.state)
+        assertTrue("未到期第二个 claim 失败", q.claimLease(QueueKind.GAP, "g1", 1_099L, 100L) == null)
+        assertEquals(before, file.readLines().size)
+
+        val onTime = LoopQueueClose.consume(root, 1_100L, emptyList())
+        assertEquals(1, onTime.recovered)
+        val back = q.find(QueueKind.GAP, "g1")!!
+        assertEquals(QueueState.PENDING, back.state)
+        assertEquals(0, back.attempts)
+        assertEquals("", back.leaseOwner)
+        assertEquals(first.owner != "", true)
+        assertEquals(0, LoopQueueClose.consume(root, 1_100L, emptyList()).recovered)
+        val again = q.claimLease(QueueKind.GAP, "g1", 1_100L, 100L) ?: error("回收后应可认领")
+        assertTrue(q.claimLease(QueueKind.GAP, "g1", 1_101L, 100L) == null)
+        assertTrue(again.owner != first.owner)
+        assertTrue(q.resolve(QueueKind.GAP, "g1", "ledger:缺口队列.jsonl#g1", 1_102L, again.owner))
+    }
+
+    @Test
+    fun `R8_旧格式PROCESSING经真实consume回收且保留备注`() {
+        val root = ws()
+        val q = LoopQueues(root)
+        assertTrue(q.addGap("legacy", "身.体力", "待补", "ledger:缺口队列.jsonl#legacy", ev(), BItemp(1L, 2L)))
+        q.fileOf(QueueKind.GAP).appendText(
+            """{"v":1,"op":"state","kind":"gap","id":"gap:legacy","key":"legacy","state":"processing","attempts":3,"resRef":"","note":"旧备注","at":1000}""" + "\n",
+        )
+        val file = q.fileOf(QueueKind.GAP)
+        val before = file.readLines().size
+        assertEquals(0, LoopQueueClose.consume(root, 1_000L + QueueLeasePolicy.TTL_MS - 1L, emptyList()).recovered)
+        assertEquals(before, file.readLines().size)
+        assertEquals(QueueState.PROCESSING, q.find(QueueKind.GAP, "legacy")!!.state)
+        assertEquals(1, LoopQueueClose.consume(root, 1_000L + QueueLeasePolicy.TTL_MS, emptyList()).recovered)
+        val back = q.find(QueueKind.GAP, "legacy")!!
+        assertEquals(QueueState.PENDING, back.state)
+        assertEquals(3, back.attempts)
+        assertEquals("旧备注", back.note)
+        assertEquals("", back.leaseOwner)
+        val lease = q.claimLease(QueueKind.GAP, "legacy", 2_000L) ?: error("回收后应可认领")
+        assertTrue(q.resolve(QueueKind.GAP, "legacy", "ledger:缺口队列.jsonl#legacy", 2_001L, lease.owner))
+        assertEquals(3, q.all(QueueKind.GAP).single().attempts)
+    }
+
+    @Test
+    fun `R8_consume回收写闸拒绝不改状态_恢复后可回收`() {
+        val root = ws()
+        val q = LoopQueues(root)
+        assertTrue(q.addGap("g1", "身.体力", "待补", "ledger:缺口队列.jsonl#g1", ev(), BItemp(1L, 2L)))
+        val lease = q.claimLease(QueueKind.GAP, "g1", 1_000L, 100L) ?: error("认领应成功")
+        val file = q.fileOf(QueueKind.GAP)
+        val before = file.readLines().size
+        val gated = LoopQueues(root) { _, _ -> false }
+        val denied = LoopQueueClose.consume(root, 1_100L, emptyList(), gated)
+        assertEquals(0, denied.recovered)
+        assertEquals(before, file.readLines().size)
+        val still = LoopQueues(root).find(QueueKind.GAP, "g1")!!
+        assertEquals(QueueState.PROCESSING, still.state)
+        assertEquals(lease.owner, still.leaseOwner)
+        assertEquals(1, LoopQueueClose.consume(root, 1_100L, emptyList()).recovered)
+        assertEquals(QueueState.PENDING, LoopQueues(root).find(QueueKind.GAP, "g1")!!.state)
+    }
+
+    @Test
+    fun `R8_生产LoopQueueClose经claimLease并按租约令牌操作`() {
+        val close = flat(src("app/src/main/java/com/example/zhengdao/baopu/loop/LoopQueueClose.kt"))
+        val queues = flat(src("app/src/main/java/com/example/zhengdao/baopu/loop/LoopQueues.kt"))
+        val service = flat(src("app/src/main/java/com/example/zhengdao/baopu/loop/LoopService.kt"))
+        assertTrue(close.contains("val recovered = queues.recoverExpired(nowMs)"))
+        assertTrue(close.contains("queues.claimLease(item.kind, item.key, nowMs)"))
+        assertFalse("生产路径不得走旧无令牌 claim", close.contains("queues.claim("))
+        assertTrue(close.contains("queues.resolve(item.kind, item.key, ref, nowMs, owner)"))
+        assertTrue(close.contains("queues.resolve(item.kind, item.key, disp.ref, nowMs, owner)"))
+        assertTrue(close.contains("queues.reject(item.kind, item.key, disp.note, nowMs, disp.ref, owner)"))
+        assertTrue(close.contains("queues.fail(item.kind, item.key, reason, nowMs, leaseOwner)"))
+        assertTrue(close.contains("queues.fail(item.kind, item.key, \"解决落账失败\", nowMs, owner)"))
+        assertTrue(service.contains("LoopQueueClose.consume(wsRoot, nowMs, decisions)"))
+        val consumeAt = close.indexOf("fun consume(")
+        val recoverAt = close.indexOf("val recovered = queues.recoverExpired(nowMs)")
+        val pendingAt = close.indexOf("val pending = (queues.wrong() + queues.gap()).filter")
+        assertTrue("回收须在消费前", consumeAt >= 0 && recoverAt > consumeAt && pendingAt > recoverAt)
+        assertTrue(queues.contains("nowMs >= item.leaseExpiresAtMs"))
+        assertFalse("核心逻辑不得偷用墙钟", queues.contains("System.current" + "TimeMillis("))
+    }
 }
