@@ -5,6 +5,8 @@
 // 但 SnnRanker 实际取的是 ShadowNet.runRound 的 rates.last()（末窗放电率，ShadowNet.kt:126），
 // 再经 MapToTier.turgor 切成 turgor 档参与排序（SnnRanker.kt:120）。
 // 本测试针对这条**实际信号链**给跨相位 CV、档位稳定性、排序稳定性与耗时读数。
+// 1460 起排序消费点改为尾均值稳定读数（见 SnnTailMeanStabilityTest）；本文件的 T1/T2 继续钉住
+// 旧末窗口径（rates.last()）的 CV 与锁档事实，T0 锚点已按 1460 消费点更新、ShadowNet 末窗锚点不动。
 package com.example.zhengdao.baopu.brain
 
 import org.junit.Assert.assertEquals
@@ -47,13 +49,17 @@ class SnnWindowStabilityTest {
 
     private data class Firing(val t: Int, val a: Int, val d: Int)
 
+    /** 1460：与生产 firingOf 同口径——turgor 吃尾均值（本轮窗率末尾 TAIL_MEAN_WINDOWS 窗平均）。 */
+    private fun tailMeanRateOf(r: CalibNet.Round) =
+        r.windowRates.takeLast(SnnRanker.TAIL_MEAN_WINDOWS).average()
+
     /** 用注入相位的镜像复算 sorting 实际消费的三档 firing（与 firingOf 同口径）。 */
     private fun firingAt(c: RankCandidate, phase: Double, ampValue: Double): Firing {
         val tier = SnnRanker.stimulusTier(c, scene)
         val r = CalibNet(rankZone, phase = phase, phaseAmp = ampValue).run(Encode.currentOf(tier))
         @Suppress("DEPRECATION")
         return Firing(
-            MapToTier.turgor(r.spikeRate),
+            MapToTier.turgor(tailMeanRateOf(r)),
             MapToTier.arousal(r.meanPotential),
             MapToTier.adaptation(r.adaptSlope),
         )
@@ -71,12 +77,16 @@ class SnnWindowStabilityTest {
             ).map { it.id }
 
     // ── T0 信号链锚点 + 镜像一致性 ──────────────────────────────────────────
+    // 1460 更新：turgor 消费点从 round.spikeRate 改为 tailMeanOf(round)（稳定口径），
+    // 旧末窗口径保留为回滚分支；ShadowNet 末窗 rates.last() 锚点原样保留（语义未变）。
     @Test
     fun `T0_实际信号链锚点与镜像一致性`() {
         val ranker = srcText("SnnRanker.kt")
         val shadow = srcText("ShadowNet.kt")
         assertTrue("排序器 zone 必须仍是 snn-rank", ranker.contains("RANK_ZONE = \"snn-rank\""))
-        assertTrue("排序器必须仍取末窗率 turgor(round.spikeRate)", ranker.contains("MapToTier.turgor(round.spikeRate)"))
+        assertTrue("排序器 turgor 必须切在稳定读数上（1460）", ranker.contains("MapToTier.turgor(turgorRate)"))
+        assertTrue("排序器必须吃尾均值 tailMeanOf(round)（1460）", ranker.contains("tailMeanOf(round)"))
+        assertTrue("旧末窗口径必须保留为回滚分支", ranker.contains("else round.spikeRate"))
         assertTrue("ShadowNet 必须仍是末窗 rates.last()", shadow.contains("spikeRate = rates.last()"))
         for (tier in 0..Encode.MAX_TIER) {
             val prod = ShadowNet(rankZone).runRound(Encode.currentOf(tier)).frame()
@@ -118,7 +128,7 @@ class SnnWindowStabilityTest {
         assertEquals("tier0 无刺激末窗率必须恒 0", 0.0, mean(zero), 0.0)
     }
 
-    // ── T2 末窗率经 turgor 切点后是否变档（排序器实际消费的档）──────────────
+    // ── T2 末窗率经 turgor 切点后是否变档（旧末窗口径；稳定口径锁档见 SnnTailMeanStabilityTest）──
     @Test
     fun `T2_末窗映射turgor档跨相位稳定`() {
         println("[1404:TIER] 末窗 spikeRate → MapToTier.turgor 跨相位档位分布")
@@ -128,11 +138,20 @@ class SnnWindowStabilityTest {
                     .run(Encode.currentOf(tier))
                 MapToTier.turgor(r.spikeRate)
             }
-            println("[1404:TIER] tier=$tier 档位序列=${got.joinToString("")} 不同档数=${got.toSet().size}")
+            val tailGot = IntArray(phases) { p ->
+                val r = CalibNet(rankZone, phase = p.toDouble() / phases, phaseAmp = amp)
+                    .run(Encode.currentOf(tier))
+                MapToTier.turgor(r.windowRates.takeLast(SnnRanker.TAIL_MEAN_WINDOWS).average())
+            }
+            println("[1404:TIER] tier=$tier 档位序列=${got.joinToString("")} 不同档数=${got.toSet().size}" +
+                " 尾均值档位序列=${tailGot.joinToString("")}")
             assertTrue("档位必须落在 0..3（tier$tier）", got.all { it in 0..MapToTier.TIER_MAX })
             // 真判据：末窗抖动虽大，但不许跨切点、不许变档——这是排序器信号稳定的核心结论。
             assertEquals("tier$tier 末窗率跨相位必须锁在同一档（不跨 MapToTier 切点）", 1, got.toSet().size)
             assertEquals("tier$tier 映射档必须等于刺激档（切点对齐不漂移）", tier, got.first())
+            // 1460：稳定口径同样必须锁单档且等于刺激档（与旧口径一致，排序才能零回归）。
+            assertEquals("tier$tier 尾均值口径也必须锁同一档", 1, tailGot.toSet().size)
+            assertEquals("tier$tier 尾均值映射档必须等于刺激档", tier, tailGot.first())
         }
         // 负例守卫：切点两侧的末窗率必须给出不同档——否则"锁单档"判据恒真、失去意义。
         assertEquals("RATE_CUTS 第一切点=0.005：下侧必须 0 档", 0, MapToTier.turgor(0.004))

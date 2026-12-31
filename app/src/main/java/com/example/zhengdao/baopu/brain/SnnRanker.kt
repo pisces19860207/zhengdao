@@ -13,6 +13,8 @@
 //   · 确定性：同输入两次排序逐位一致；零随机源（拓扑种子在 788 的 ShadowNet）；
 //   · 无训练路径：本文件没有可变权重、没有更新循环、没有学习入口；
 //   · 开关：默认开（2026-12-16 用户定），不接任何用户设置项；只留兜底关参数。
+//   · 1460：turgor 读数默认吃末尾 300ms 窗均值（稳定口径，本轮窗率导出）；
+//     旧末窗单窗 rates.last() 留 TAIL_MEAN_READING_DEFAULT=false 一行回滚。
 package com.example.zhengdao.baopu.brain
 
 /** 排序开关：默认开；不读偏好、没有用户设置键（兜底关＝调用方显式传 false）。 */
@@ -20,6 +22,9 @@ internal object SnnRankSwitch {
 
     /** 默认开（用户 2026-12-16 定；原派工单「默认关」已被此条覆盖）。 */
     const val ENABLED_DEFAULT: Boolean = true
+
+    /** 1460：true＝末尾 300ms 窗均值（默认稳定口径）；false＝旧末窗单窗 rates.last()（回滚开关）。 */
+    const val TAIL_MEAN_READING_DEFAULT: Boolean = true
 }
 
 /**
@@ -108,6 +113,13 @@ internal object SnnRanker {
     /** 表长自检（测试用）。 */
     fun bucketTableSize(): Int = STIMULUS_BUCKETS.size
 
+    /** 1460：尾均值窗数＝3×100ms＝300ms（828 实测口径，改窗长只动这行）。 */
+    internal const val TAIL_MEAN_WINDOWS = 3
+
+    /** 稳定读数：[round] 本轮真实窗率的末尾 [TAIL_MEAN_WINDOWS] 窗平均（窗不足取全部，单轮内导出）。 */
+    internal fun tailMeanOf(round: ShadowRound) =
+        round.windowRates.takeLast(TAIL_MEAN_WINDOWS).average()
+
     /** 候选＋上下文档位 → 刺激档（0..3）。 */
     fun stimulusTier(candidate: RankCandidate, scene: RankScene): Int {
         val sum = candidate.relevanceTier + candidate.urgencyTier + candidate.ruleTier +
@@ -118,12 +130,18 @@ internal object SnnRanker {
     /**
      * 跑一次固定网络，取两套有效放电特征档（复用 788 的 ShadowNet/Encode/MapToTier，
      * 不改任何 LIF 参数）。828 作废的兴奋度档不入特征、不调用已下线的膜电位映射。
+     * 1460：turgor 默认切在 [tailMeanOf] 稳定读数上；[tailMeanReading]=false 回落旧末窗单窗口径。
      */
-    fun firingOf(candidate: RankCandidate, scene: RankScene): RankFiring {
+    fun firingOf(
+        candidate: RankCandidate,
+        scene: RankScene,
+        tailMeanReading: Boolean = SnnRankSwitch.TAIL_MEAN_READING_DEFAULT,
+    ): RankFiring {
         val net = ShadowNet(RANK_ZONE)
         val round = net.runRound(Encode.currentOf(stimulusTier(candidate, scene)), RANK_STEPS)
+        val turgorRate = if (tailMeanReading) tailMeanOf(round) else round.spikeRate
         return RankFiring(
-            turgorTier = MapToTier.turgor(round.spikeRate),
+            turgorTier = MapToTier.turgor(turgorRate),
             adaptTier = MapToTier.adaptation(round.adaptSlope),
         )
     }
