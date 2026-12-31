@@ -102,3 +102,25 @@ P4 [text][label]   P5 href="…" src="…"  P6 [![徽章](图)](链)
 - 不做 1483 的许可清单工作；不动其它工作树与私有账本。
 - 已知扫描局限见 §1（徽章双层链接/行内代码 span/尖括号空格路径），不冒充全覆盖。
 - 本机无 actionlint、无 GitHub 在线 run（见 §6）。
+
+---
+
+**验收备注（蓝总管，2027-01-01）**：合前 `origin/main=93394dc67`（含 1532/1533/1534/1406）；交付树原基线 `d805808f7`，验收 rebase 到 `93394dc67`（零冲突）。链：`ee67c43f8`（fix，rebase 前 `fe4df03d8`）→`13a5ad43e`（docs，rebase 前 `6d1691871`）→本验收 docs 提交另记。README 追加节只有 1 行 1482，验收就地追加后缀。原报告按 `d805808f7` 基线读数、行号留原文，以下为验收终态。
+
+**验收读数（验收终树，纯工具＋workflow，零 Android 代码改动）**：
+- `python tools/docs-autoroute.py --selftest` → 两段 PASS：`links selftest PASS`＋`selftest PASS`，rc=0；
+- `--check-links` → 扫描文件 1014、链接 556（外部 360／纯锚点 9／空 0）、相对目标 187、断链 15（全部存量，与报告 §3 基线一致），rc=0；
+- 干跑（无 `--apply`）→「无需收纳」，rc=0，跑后 `git status` clean（不写盘）；
+- `python tools/check-doc-ledger.py --strict` → rc=0（输出「工程文档已移出公开仓…跳过」，当前公开仓无工程文档账本可检；在线 workflow 同口径）；
+- PyYAML 解析 `.github/workflows/docs-autoroute.yml` 成功：job `route` 6 步（自检／链接基线／自动收纳／有改动提交回 main／推送后复验）；
+- 静态闸 12 项＋`check-entry-coverage --strict`（1342/1307）＋`entry-coverage-ledger --check`＋`wiring-report --check`＋`git diff --check` 全 rc=0；`git status` clean；
+- **未跑 Android／Gradle**：本批零 app／Kotlin 改动，按派单「不改 Kotlin 可免」，detekt／lint／全量单测／水位 NOT_RUN（如实记）；
+- GitHub Actions 在线 run：作者交付时 NOT_RUN（本单禁 push）；合并后由 push 触发，以合后 CI〔docs-autoroute〕记录为准。
+
+**验收结论**：通过，合入 main；无验收修。
+
+**边界登记**：
+1. 存量断链 15 条不修（历史截图/附件未随仓；1235 页签文案式 href 归存量），新断链 0；扫描已知局限：徽章双层链接只解析到内层图目标、行内代码 span 不豁免、尖括号含空格路径不解析、单括号简写引用不解析。
+2. workflow 的「GITHUB_TOKEN push 不触发其它 workflow」通过在**同一 workflow 内复验**（`--selftest`＋`--check-links`＋`check-doc-ledger --strict`）解决，未加 dispatch、不成环；本机无 actionlint，YAML 仅做语法解析（PyYAML）。
+3. 作者 3 刀变异我未复演（按其报告与 selftest 记录登记）；验收树 `--apply` 无候选移动（「无需收纳」），守卫的 moved-file／referer／同搬放行／存量不拦由 selftest 正负例覆盖。
+4. 本批零 Kotlin／Rust／jniLibs／PROVENANCE／依赖／版本号改动；合后 CI 完整流水线复核。
