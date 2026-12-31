@@ -1,21 +1,30 @@
-# 证道（Zhengdao）文档自动收纳流水线（2026-12-23 · docs 收纳之后）
+# 证道（Zhengdao）文档自动收纳流水线（2026-12-23 · docs 收纳之后；1482 · 2026-12-31 加链接完整性守卫）
 # 独立开发声明：本文件为本项目原创，不含对第三方源码的拷贝。
 #
 # 为什么要它：用户 2026-12-23「如果可以的话就在 github 弄个什么工作流，自动把以后的文档收纳归类
 # （能自动路由放置时最好的了），免得又是到处都是」。
-# 做什么：推送到 main 且改到 docs/** 或根级 .md/.html 时，跑 tools/docs-autoroute.py --apply，
-# 把「一眼能定类」的放错文档搬回 docs/ 的子目录（批次报告/派工单/写法令/事实账/ui），并以
-# github-actions[bot] 提交回 main：
-#   交付/对账/回改报告 → docs/批次报告/   ｜ 派工单-* → docs/派工单/
-#   写法令细则-* → docs/写法令/          ｜ *-facts.md/制度事实表* 等 → docs/事实账/
-#   UI*/高保真 html → docs/ui/
+# 做什么：推送到 main 且改到 docs/** 或根级 .md/.html 时：
+#   ① --selftest：夹具自测（移动/保留/冲突/幂等 ＋ 1482 的链接解析与断链正负例），失败即红；
+#   ② --check-links：链接基线报告（存量断链如实列出，不拦截），无搬运时也照跑；
+#   ③ --apply：真搬。搬前对每个候选移动做「移动前 vs 移动后」相对链接解析模拟，会引入
+#      新断链的移动整批拦截（fail-closed，exit 1，一个都不搬，打印 源文件:行/链接/原目标/搬后目标）；
+#   ④ 有搬运就以 github-actions[bot] 提交回 main：
+#      交付/对账/回改报告 → docs/批次报告/   ｜ 派工单-* → docs/派工单/
+#      写法令细则-* → docs/写法令/          ｜ *-facts.md/制度事实表* 等 → docs/事实账/
+#      UI*/高保真 html → docs/ui/
+#   ⑤ 提交/推送后，在同一 workflow 内对新 HEAD 复验：--selftest ＋ --check-links ＋
+#      tools/check-doc-ledger.py --strict（文档账本一致性门禁，有发现即红）。
+#      为什么在同一 workflow 里复验：GITHUB_TOKEN 的 push 不会再触发其它 workflow ⇒
+#      自动搬迁后的链接/账本再验证必须就地做；本 workflow 不发任何 dispatch 事件，
+#      故也不会循环触发。
 # 不搬：名字在 app/ tools/ .github/ README/ AGENTS.md/… 里字面出现（`docs/<名>`）的机检锚点，
 # 以及 tools/docs-autoroute-keep.txt 里列出的（动态拼路径的旧名标本，如 1222）。目标同名不覆盖。
-# 安全：本 workflow 只 add/commit/push 自己的搬迁（脚本失败即不提交）；GITHUB_TOKEN 的 push
-# 不会再触发其它 workflow，不会成环；自动提交带 [docs-autoroute] 标记便于检索。
+# 安全：本 workflow 只 add/commit/push 自己的搬迁（脚本失败即不提交，set -euo pipefail）；
+# GITHUB_TOKEN 的 push 不会再触发其它 workflow，不会成环；自动提交带 [docs-autoroute] 标记便于检索。
 # 手动：Actions 页选 docs-autoroute → Run workflow（workflow_dispatch）；或本地
-#   python3 tools/docs-autoroute.py          # 干跑
-#   python3 tools/docs-autoroute.py --apply  # 真搬
+#   python3 tools/docs-autoroute.py                        # 干跑
+#   python3 tools/docs-autoroute.py --apply                # 真搬（含断链守卫）
+#   python3 tools/docs-autoroute.py --check-links          # 链接基线报告
 #   python3 tools/docs-autoroute.py --selftest
 
 name: docs-autoroute
@@ -46,7 +55,13 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: 自动收纳（只搬可确定归属的；不搬锚点/keep 名单）
+      - name: 自检（selftest：移动/保留/冲突/幂等 + 链接解析与断链正负例）
+        run: python3 tools/docs-autoroute.py --selftest
+
+      - name: 链接基线（存量断链如实列出；只读不拦截，无搬运时也跑）
+        run: python3 tools/docs-autoroute.py --check-links
+
+      - name: 自动收纳（只搬可确定归属的；搬前断链模拟，会新增断链的移动整批拦截）
         run: python3 tools/docs-autoroute.py --apply
 
       - name: 有改动就提交回 main
@@ -70,3 +85,11 @@ jobs:
           done
           echo "::error title=docs-autoroute 推送失败::3 次 pull --rebase + push 都失败，请人工查看"
           exit 1
+
+      - name: 推送后复验（新 HEAD 上重跑链接检查与文档账本门禁；失败即红）
+        run: |
+          python3 tools/docs-autoroute.py --selftest
+          python3 tools/docs-autoroute.py --check-links
+          python3 tools/check-doc-ledger.py --strict
+          git fetch origin main
+          echo "HEAD=$(git rev-parse HEAD) origin/main=$(git rev-parse origin/main)"
