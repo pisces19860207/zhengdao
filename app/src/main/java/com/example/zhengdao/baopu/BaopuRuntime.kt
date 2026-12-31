@@ -912,7 +912,7 @@ internal object BaopuRuntime {
             val reason = spendWeightsError(appCtx)
                 ?: "权重表读不到/校验失败（${SpendWeights.ASSET_PATH}）"
             RunLog.log("外发花费预算：权重表不可用，预算闸 fail-closed（$reason）")
-            SpendBudgetRuntime.installFailClosed(reason)
+            SpendBudgetRuntime.installFailClosed(reason, spendBudgetStore(appCtx))
             return
         }
         SpendBudgetRuntime.install(spendBudgetStore(appCtx), weights)

@@ -104,6 +104,8 @@ internal fun SpendBudgetDialRow() {
                 )
             },
         )
+        // 1534：重启后遗留的未决预占显示、对账依据与补记/释放入口（与同一份运行时/账本相连）。
+        SpendPendingRecoverySection()
     }
 }
 

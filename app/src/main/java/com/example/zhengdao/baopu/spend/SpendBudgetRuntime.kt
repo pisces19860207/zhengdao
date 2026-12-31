@@ -15,6 +15,7 @@ package com.example.zhengdao.baopu.spend
 
 import com.example.zhengdao.baopu.science.time.RealClock
 import java.time.ZoneId
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -26,11 +27,12 @@ internal data class SpendBudgetStatus(
     val source: String? = null,
     val asOf: String? = null,
 ) {
-    enum class State { NOT_INSTALLED, ACTIVE, FAIL_CLOSED }
+    enum class State { NOT_INSTALLED, ACTIVE, PENDING_RECOVERY, FAIL_CLOSED }
 
     fun line(): String = when (state) {
         State.NOT_INSTALLED -> "外发花费预算：未装配"
         State.ACTIVE -> "外发花费预算：正常（$source @ $asOf）"
+        State.PENDING_RECOVERY -> "外发花费预算：待对账/阻断新外发（$reason）"
         State.FAIL_CLOSED -> "外发花费预算：已拒绝外发（$reason）"
     }
 }
@@ -47,6 +49,12 @@ internal object SpendBudgetRuntime {
 
     @Volatile
     private var installed: SpendRuntimeState? = null
+
+    /**
+     * 重启后从盘里读出的未决预占（1534）：本进程新放的预占不在这里，正常并发的多笔预占不受影响；
+     * 只有「上个进程遗留、本进程复位后仍在」的未决预占会在对账前阻断新外发。
+     */
+    private val orphanPendingIds: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
     private val seq = AtomicLong(0)
 
@@ -75,13 +83,8 @@ internal object SpendBudgetRuntime {
         zoneProvider: () -> ZoneId,
     ) {
         installed = SpendRuntimeState(store, weights, now, zoneProvider)
-        // 1530：账本读取失败/损坏时装配即落明确 fail-closed 状态，不让读取异常裸逃到 UI/装配层。
-        val blocked = store.blockedReason()
-        statusFlow.value = if (blocked != null) {
-            SpendBudgetStatus(SpendBudgetStatus.State.FAIL_CLOSED, reason = blocked)
-        } else {
-            SpendBudgetStatus(SpendBudgetStatus.State.ACTIVE, source = weights.source, asOf = weights.asOf)
-        }
+        rememberPendingAtInstall(store)
+        statusFlow.value = installStatus(store, weights)
     }
 
     /** 权重表读不到/损坏/校验不过时的明确 fail-closed 状态；恢复后再次调用 [install] 即切回 Active。 */
@@ -93,12 +96,15 @@ internal object SpendBudgetRuntime {
             zoneProvider = { ZoneId.systemDefault() },
             failureReason = reason,
         )
+        orphanPendingIds.clear()
+        store?.pendingRows()?.forEach { orphanPendingIds.add(it.requestId) }
         statusFlow.value = SpendBudgetStatus(SpendBudgetStatus.State.FAIL_CLOSED, reason = reason)
     }
 
     /** 单测隔离用：拔掉接线并清掉卡。 */
     fun resetForTest() {
         installed = null
+        orphanPendingIds.clear()
         exhaustedCard.value = null
         statusFlow.value = SpendBudgetStatus(SpendBudgetStatus.State.NOT_INSTALLED)
     }
@@ -117,8 +123,51 @@ internal object SpendBudgetRuntime {
      */
     fun guard(action: SpendAction, count: Int = 1, requestId: String? = null): SpendVerdict {
         val cur = installed ?: return SpendVerdict.Allow(0)
+        val store = cur.store
+        val pending = store?.pendingRows().orEmpty()
+        if (requestId != null) {
+            pending.firstOrNull { it.requestId == requestId }?.let { return alreadyReserved(it) }
+        }
+        syncOrphanPending(pending)
+        orphanBlockVerdict(pending)?.let { return it }
+        guardBlockVerdict(cur, store, pending)?.let { return it }
+        val ready = store ?: return SpendVerdict.FailClosed("外发花费账本未装配")
+        val weights = cur.weights ?: return SpendVerdict.FailClosed("外发花费权重表不可用")
+        val nowMs = cur.now()
+        val rid = requestId ?: nextRequestId(action, nowMs)
+        return reserveVerdict(ready.reserveStrict(rid, action, count, "", nowMs, cur.zoneProvider(), weights))
+    }
+
+    private fun alreadyReserved(r: SpendReservation): SpendVerdict = SpendVerdict.AlreadyReserved(
+        r,
+        "重复 requestId 已预占，禁止第二次外发：${r.requestId}（请到「设置 → 外发花费预算」对账恢复）",
+    )
+
+    private fun orphanBlockVerdict(pending: List<SpendReservation>): SpendVerdict? {
+        val orphans = pending.filter { it.requestId in orphanPendingIds }
+        if (orphans.isEmpty()) return null
+        val current = statusFlow.value
+        val reason = if (current.state == SpendBudgetStatus.State.FAIL_CLOSED && current.reason != null) {
+            current.reason.orEmpty()
+        } else {
+            pendingBlockReason(orphans)
+        }
+        if (current.state != SpendBudgetStatus.State.FAIL_CLOSED) {
+            statusFlow.value = SpendBudgetStatus(SpendBudgetStatus.State.PENDING_RECOVERY, reason = reason)
+        }
+        return SpendVerdict.FailClosed(reason)
+    }
+
+    private fun guardBlockVerdict(
+        cur: SpendRuntimeState,
+        store: SpendBudgetStore?,
+        pending: List<SpendReservation>,
+    ): SpendVerdict? {
         val stuck = statusFlow.value
-        if (stuck.state == SpendBudgetStatus.State.FAIL_CLOSED) {
+        if (stuck.state == SpendBudgetStatus.State.PENDING_RECOVERY) {
+            reconcilePendingState(cur, store, pending)?.let { return it }
+            if (pending.isNotEmpty()) return SpendVerdict.FailClosed(pendingBlockReason(pending))
+        } else if (stuck.state == SpendBudgetStatus.State.FAIL_CLOSED) {
             return SpendVerdict.FailClosed(stuck.reason ?: "外发花费预算已拒绝外发，待对账恢复")
         }
         if (cur.weights == null) {
@@ -126,30 +175,76 @@ internal object SpendBudgetRuntime {
             statusFlow.value = SpendBudgetStatus(SpendBudgetStatus.State.FAIL_CLOSED, reason = reason)
             return SpendVerdict.FailClosed(reason)
         }
-        val store = cur.store
-        if (store == null) return SpendVerdict.FailClosed("外发花费账本未装配")
-        val nowMs = cur.now()
-        val rid = requestId ?: nextRequestId(action, nowMs)
-        val result = store.reserveStrict(rid, action, count, "", nowMs, cur.zoneProvider(), cur.weights)
-        return when (result) {
-            is SpendReserveResult.Reserved -> SpendVerdict.Allow(result.reservation.units.toLong(), result.reservation)
-            is SpendReserveResult.AlreadyReserved -> SpendVerdict.AlreadyReserved(
-                result.reservation,
-                "重复 requestId 已预占，禁止第二次外发：${result.reservation.requestId}（请用原预占提交/释放或对账）",
-            )
-            is SpendReserveResult.AlreadySettled -> SpendVerdict.AlreadySettled(
-                result.settlement,
-                "重复 requestId 已结算，禁止重复外发：${result.settlement.requestId}",
-            )
-            is SpendReserveResult.Blocked -> {
-                exhaustedCard.value = result.card
-                SpendVerdict.Blocked(result.card, result.estimate)
-            }
-            is SpendReserveResult.FailClosed -> {
-                statusFlow.value = SpendBudgetStatus(SpendBudgetStatus.State.FAIL_CLOSED, reason = result.reason)
-                SpendVerdict.FailClosed(result.reason)
-            }
+        return if (store == null) SpendVerdict.FailClosed("外发花费账本未装配") else null
+    }
+
+    private fun reserveVerdict(result: SpendReserveResult): SpendVerdict = when (result) {
+        is SpendReserveResult.Reserved -> SpendVerdict.Allow(result.reservation.units.toLong(), result.reservation)
+        is SpendReserveResult.AlreadyReserved -> alreadyReserved(result.reservation)
+        is SpendReserveResult.AlreadySettled -> SpendVerdict.AlreadySettled(
+            result.settlement,
+            "重复 requestId 已结算，禁止重复外发：${result.settlement.requestId}",
+        )
+        is SpendReserveResult.Blocked -> {
+            exhaustedCard.value = result.card
+            SpendVerdict.Blocked(result.card, result.estimate)
         }
+        is SpendReserveResult.FailClosed -> {
+            statusFlow.value = SpendBudgetStatus(SpendBudgetStatus.State.FAIL_CLOSED, reason = result.reason)
+            SpendVerdict.FailClosed(result.reason)
+        }
+    }
+
+    private fun rememberPendingAtInstall(store: SpendBudgetStore) {
+        orphanPendingIds.clear()
+        store.pendingRows().forEach { orphanPendingIds.add(it.requestId) }
+    }
+
+    private fun installStatus(store: SpendBudgetStore, weights: SpendWeights): SpendBudgetStatus {
+        // 1530：READ_FAILED / CORRUPT 一律先落 FAIL_CLOSED，不得被未决预占的 PENDING_RECOVERY 覆盖。
+        store.blockedReason()?.let { blocked ->
+            return SpendBudgetStatus(SpendBudgetStatus.State.FAIL_CLOSED, reason = blocked)
+        }
+        val pending = store.pendingRows()
+        if (pending.isNotEmpty()) {
+            return SpendBudgetStatus(SpendBudgetStatus.State.PENDING_RECOVERY, reason = pendingBlockReason(pending))
+        }
+        return SpendBudgetStatus(
+            SpendBudgetStatus.State.ACTIVE, source = weights.source, asOf = weights.asOf,
+        )
+    }
+
+    private fun syncOrphanPending(pending: List<SpendReservation>) {
+        if (pending.isEmpty()) {
+            orphanPendingIds.clear()
+        } else {
+            orphanPendingIds.retainAll(pending.map { it.requestId }.toSet())
+        }
+    }
+
+    /** PENDING_RECOVERY 且盘上已无未决预占（如外部/直接 store 结算）时对齐运行态；有未决则回阻断。 */
+    private fun reconcilePendingState(
+        cur: SpendRuntimeState,
+        store: SpendBudgetStore?,
+        pending: List<SpendReservation>,
+    ): SpendVerdict? {
+        if (pending.isNotEmpty()) {
+            statusFlow.value = SpendBudgetStatus(
+                SpendBudgetStatus.State.PENDING_RECOVERY, reason = pendingBlockReason(pending),
+            )
+            return null
+        }
+        val weights = cur.weights
+        if (weights == null) {
+            val reason = cur.failureReason ?: "外发花费权重表不可用"
+            statusFlow.value = SpendBudgetStatus(SpendBudgetStatus.State.FAIL_CLOSED, reason = reason)
+            return SpendVerdict.FailClosed(reason)
+        }
+        if (store == null) return SpendVerdict.FailClosed("外发花费账本未装配")
+        statusFlow.value = SpendBudgetStatus(
+            SpendBudgetStatus.State.ACTIVE, source = weights.source, asOf = weights.asOf,
+        )
+        return null
     }
 
     /** 显式原子预占接口（与 [guard] 同义，调用方可传自己的幂等 requestId）。 */
@@ -198,11 +293,18 @@ internal object SpendBudgetRuntime {
     }
 
     /** 外发失败/取消：释放预占（按 requestId 幂等，未决预占不会留到重启后占额度）。 */
-    fun release(reservation: SpendReservation): SpendSettleResult? =
-        installed?.store?.release(reservation.requestId)
+    fun release(reservation: SpendReservation): SpendSettleResult? = releaseDirect(reservation.requestId)
 
-    fun release(requestId: String): SpendSettleResult? =
-        installed?.store?.release(requestId)
+    fun release(requestId: String): SpendSettleResult? = releaseDirect(requestId)
+
+    /** 重启遗留的未决预占不得经工具失败路径无声释放，必须走恢复入口填写对账依据（1534）。 */
+    private fun releaseDirect(requestId: String): SpendSettleResult? {
+        val store = installed?.store ?: return null
+        if (requestId in orphanPendingIds) {
+            return SpendSettleResult.Failed("未决预占必须经恢复入口填写对账依据后释放，禁止无声释放：$requestId")
+        }
+        return store.release(requestId)
+    }
 
     /** 未决预占的审计入口（进程重启后仍从盘读出；不静默丢弃）。 */
     fun pendingReservations(): List<SpendReservation> =
@@ -213,6 +315,9 @@ internal object SpendBudgetRuntime {
 
     fun consumedStepKeys(requestId: String): List<String> =
         installed?.store?.consumedStepKeys(requestId) ?: emptyList()
+
+    fun recoveryRecords(): List<SpendRecoveryRecord> =
+        installed?.store?.recoveryRecords() ?: emptyList()
 
     /**
      * 未决预占恢复：对外部已发生的费用用 [SpendPendingRecovery.RETRY_COMMIT] 补记；
@@ -226,32 +331,72 @@ internal object SpendBudgetRuntime {
     ): SpendSettleResult {
         val cur = installed
         val store = cur?.store ?: return SpendSettleResult.Failed("外发花费预算未装配")
-        if (recovery == SpendPendingRecovery.RELEASE_UNFULFILLED && note.isNullOrBlank()) {
+        val reasonText = note?.trim()
+        if (recovery == SpendPendingRecovery.RELEASE_UNFULFILLED && reasonText.isNullOrBlank()) {
             return SpendSettleResult.Failed("释放未决预占必须写明对账依据，禁止无声释放")
         }
+        val hasPending = store.pendingRows().any { it.requestId == requestId }
+        val hasSettled = store.settledRows().any { it.requestId == requestId }
+        if (!hasPending && !hasSettled) {
+            return SpendSettleResult.Failed("未找到未决预占：$requestId")
+        }
+        val auditNote = reasonText.orEmpty()
+        val nowMs = cur.now()
         val result = try {
             when (recovery) {
                 SpendPendingRecovery.RETRY_COMMIT -> {
                     val remain = store.pendingRows().firstOrNull { it.requestId == requestId }?.units
-                    if (remain == null) store.commit(requestId, null, note)
-                    else store.commitStep(requestId, "recovery:$requestId", remain, note)
+                    if (remain == null) {
+                        store.commit(requestId, null, reasonText)
+                    } else {
+                        store.commitStep(
+                            requestId,
+                            "recovery:$requestId",
+                            remain,
+                            reasonText,
+                            recovery = SpendRecoveryRecord(requestId, recovery, auditNote, nowMs),
+                        )
+                    }
                 }
-                SpendPendingRecovery.RELEASE_UNFULFILLED -> store.release(requestId)
+                SpendPendingRecovery.RELEASE_UNFULFILLED -> store.release(
+                    requestId,
+                    recovery = SpendRecoveryRecord(requestId, recovery, auditNote, nowMs),
+                )
             }
         } catch (t: Throwable) {
             SpendSettleResult.Failed("预算恢复异常：${t.javaClass.simpleName}")
         }
+        applyRecoveryStatus(cur, store, result)
+        return result
+    }
+
+    private fun applyRecoveryStatus(
+        cur: SpendRuntimeState,
+        store: SpendBudgetStore,
+        result: SpendSettleResult,
+    ) {
+        val pendingNow = store.pendingRows()
+        syncOrphanPending(pendingNow)
         if (result is SpendSettleResult.Failed) {
             statusFlow.value = SpendBudgetStatus(
                 SpendBudgetStatus.State.FAIL_CLOSED,
-                reason = "$SETTLE_FAILURE_HEAD：${result.reason}；未决预占待对账恢复",
+                reason = "未决预占恢复失败：${result.reason}；未决预占待对账恢复",
             )
-        } else if (store.pendingRows().isEmpty() && cur.weights != null) {
+            return
+        }
+        if (pendingNow.isNotEmpty()) {
             statusFlow.value = SpendBudgetStatus(
-                SpendBudgetStatus.State.ACTIVE, source = cur.weights.source, asOf = cur.weights.asOf,
+                SpendBudgetStatus.State.PENDING_RECOVERY,
+                reason = pendingBlockReason(pendingNow),
+            )
+            return
+        }
+        val weights = cur.weights
+        if (weights != null) {
+            statusFlow.value = SpendBudgetStatus(
+                SpendBudgetStatus.State.ACTIVE, source = weights.source, asOf = weights.asOf,
             )
         }
-        return result
     }
 
     /** 状态摘要读数（689 那份摘要的同一根；没安装⇒null⇒摘要不插这一段）。 */
@@ -260,7 +405,10 @@ internal object SpendBudgetRuntime {
         if (cur.weights == null || cur.store == null) {
             return SpendBudgetStatus(SpendBudgetStatus.State.FAIL_CLOSED, cur.failureReason).line()
         }
-        return runCatching { cur.store.summaryLine(cur.now(), cur.zoneProvider(), cur.weights.unitLabel) }.getOrNull()
+        return when (statusFlow.value.state) {
+            SpendBudgetStatus.State.FAIL_CLOSED, SpendBudgetStatus.State.PENDING_RECOVERY -> statusFlow.value.line()
+            else -> runCatching { cur.store.summaryLine(cur.now(), cur.zoneProvider(), cur.weights.unitLabel) }.getOrNull()
+        }
     }
 
     fun unitLabel(): String = installed?.weights?.unitLabel ?: DEFAULT_UNIT_LABEL
@@ -277,6 +425,11 @@ internal object SpendBudgetRuntime {
             "请先对账/恢复未决预占（预算已拒绝外发）。"
 
     const val DEFAULT_UNIT_LABEL = "单位"
+
+    const val RECOVERY_HINT = "请到「设置 → 外发花费预算」的未决预占恢复区逐条对账处理"
+
+    fun pendingBlockReason(pending: List<SpendReservation>): String =
+        "存在 ${pending.size} 条未决预占待对账恢复（${pending.joinToString("、") { it.requestId }}）；已阻断新外发；$RECOVERY_HINT"
 }
 
 /** 未决预占的恢复决策（RETRY_COMMIT=外部已成功补记；RELEASE_UNFULFILLED=确认外部未发生费用才释放）。 */

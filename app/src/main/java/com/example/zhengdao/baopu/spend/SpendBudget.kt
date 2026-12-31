@@ -241,6 +241,38 @@ internal data class SpendCommitStep(
     }
 }
 
+/**
+ * 未决预占的恢复审计记录（1534）：补记/释放都要留下去向与对账依据，重启仍可查。
+ * 账本 `recoveries` 为可选数组（旧账本无此键合法，与 1526 的 committedSteps 同口径）。
+ */
+internal data class SpendRecoveryRecord(
+    val requestId: String,
+    val recovery: SpendPendingRecovery,
+    val note: String,
+    val ts: Long,
+) {
+    fun toJson(): JSONObject = JSONObject()
+        .put("requestId", requestId)
+        .put("decision", recovery.name)
+        .put("note", note)
+        .put("ts", ts)
+
+    companion object {
+        fun fromJson(o: JSONObject): SpendRecoveryRecord {
+            val requestId = SpendLedgerRules.exactString(o, "requestId", SpendLedgerRules.MAX_REQUEST_ID_LEN)
+            val decision = SpendLedgerRules.exactString(o, "decision", 32)
+            val recovery = SpendPendingRecovery.entries.firstOrNull { it.name == decision }
+                ?: throw IllegalArgumentException("账本 recovery 决策非法：$decision")
+            val note = SpendLedgerRules.exactString(
+                o, "note", SpendLedgerRules.MAX_NOTE_LEN,
+                allowBlank = recovery == SpendPendingRecovery.RETRY_COMMIT,
+            )
+            val ts = SpendLedgerRules.exactTs(o)
+            return SpendRecoveryRecord(requestId, recovery, note, ts)
+        }
+    }
+}
+
 /** 预算账本的落盘口（生产走 SharedPreferences 同步写，单测走内存夹具；整份 JSON 读/写）。 */
 internal interface SpendBudgetStorage {
     fun read(): String?
@@ -305,6 +337,7 @@ internal class SpendBudgetStore(
     private val consumedSteps = LinkedHashMap<String, SpendCommitStep>()
     private var loadState: SpendLoadState = SpendLoadState.FIRST_INSTALL
     private var readFailureReason: String? = null
+    private val recoveries = LinkedHashMap<String, SpendRecoveryRecord>()
 
     init {
         load()
@@ -329,7 +362,7 @@ internal class SpendBudgetStore(
             commitParsed(
                 ParsedLedger(
                     SpendLimits.DEFAULT_DAILY, SpendLimits.DEFAULT_WEEKLY, true,
-                    emptyList(), emptyMap(), emptyMap(), emptyMap(),
+                    emptyList(), emptyMap(), emptyMap(), emptyMap(), emptyMap(),
                 ),
             )
             loadState = SpendLoadState.FIRST_INSTALL
@@ -362,6 +395,8 @@ internal class SpendBudgetStore(
         settled.putAll(parsed.settled)
         consumedSteps.clear()
         consumedSteps.putAll(parsed.consumedSteps)
+        recoveries.clear()
+        recoveries.putAll(parsed.recoveries)
         trimSettledLocked()
         trimCommittedLocked()
     }
@@ -374,6 +409,7 @@ internal class SpendBudgetStore(
         val pending: Map<String, SpendReservation>,
         val settled: Map<String, SpendSettlement>,
         val consumedSteps: Map<String, SpendCommitStep>,
+        val recoveries: Map<String, SpendRecoveryRecord>,
     )
 
     /** 严格解析：先全量解析到局部对象，全部通过才提交到内存；任一坏处即抛异常触发 CORRUPT。 */
@@ -411,7 +447,33 @@ internal class SpendBudgetStore(
             require(!parsedSettled.containsKey(id)) { "账本 requestId 同时未决与已结算：$id" }
         }
         val parsedSteps = parseCommittedSteps(root)
-        return ParsedLedger(daily, weekly, gate, parsedLedger, parsedPending, parsedSettled, parsedSteps)
+        val parsedRecoveries = parseRecoveries(root, parsedPending, parsedSettled)
+        return ParsedLedger(daily, weekly, gate, parsedLedger, parsedPending, parsedSettled, parsedSteps, parsedRecoveries)
+    }
+
+    /** recoveries 为 1534 新增：旧账本无此键合法；有则逐行严格校验，坏行直接 CORRUPT。 */
+    private fun parseRecoveries(
+        root: JSONObject,
+        pending: Map<String, SpendReservation>,
+        settled: Map<String, SpendSettlement>,
+    ): Map<String, SpendRecoveryRecord> {
+        if (!root.has("recoveries")) return emptyMap()
+        val rows = SpendLedgerRules.exactArray(root, "recoveries")
+        val parsed = LinkedHashMap<String, SpendRecoveryRecord>()
+        for (i in 0 until rows.length()) {
+            val rec = SpendRecoveryRecord.fromJson(SpendLedgerRules.exactObject(rows, i, "recoveries"))
+            require(!parsed.containsKey(rec.requestId)) { "账本 recoveries 重复 requestId：${rec.requestId}" }
+            require(!pending.containsKey(rec.requestId)) { "账本 requestId 既有恢复记录又未决：${rec.requestId}" }
+            val outcome = settled[rec.requestId]?.outcome
+            val expected = if (rec.recovery == SpendPendingRecovery.RETRY_COMMIT) {
+                SpendSettlement.COMMITTED
+            } else {
+                SpendSettlement.RELEASED
+            }
+            require(outcome == null || outcome == expected) { "账本恢复记录与结算不一致：${rec.requestId}" }
+            parsed[rec.requestId] = rec
+        }
+        return parsed
     }
 
     /** committedSteps 为 1526 新增：旧账本无此键合法；有则必须全量严格通过，坏行直接 CORRUPT。 */
@@ -454,6 +516,8 @@ internal class SpendBudgetStore(
         settled.values.forEach { done.put(it.toJson()) }
         val steps = JSONArray()
         consumedSteps.values.forEach { steps.put(it.toJson()) }
+        val recs = JSONArray()
+        recoveries.values.forEach { recs.put(it.toJson()) }
         val root = JSONObject()
             .put("dailyLimit", dailyLimit)
             .put("weeklyLimit", weeklyLimit)
@@ -462,6 +526,7 @@ internal class SpendBudgetStore(
             .put("reservations", res)
             .put("settled", done)
             .put("committedSteps", steps)
+            .put("recoveries", recs)
         // 同步写：失败抛出，绝不在内存里先改后吞。
         storage.write(root.toString())
     }
@@ -474,11 +539,13 @@ internal class SpendBudgetStore(
         val pending: Map<String, SpendReservation>,
         val settled: Map<String, SpendSettlement>,
         val consumedSteps: Map<String, SpendCommitStep>,
+        val recoveries: Map<String, SpendRecoveryRecord>,
     )
 
     private fun snapshot(): Snapshot = Snapshot(
         dailyLimit, weeklyLimit, gateEnabled,
         ledger.toList(), LinkedHashMap(pending), LinkedHashMap(settled), LinkedHashMap(consumedSteps),
+        LinkedHashMap(recoveries),
     )
 
     private fun restore(s: Snapshot) {
@@ -493,6 +560,8 @@ internal class SpendBudgetStore(
         settled.putAll(s.settled)
         consumedSteps.clear()
         consumedSteps.putAll(s.consumedSteps)
+        recoveries.clear()
+        recoveries.putAll(s.recoveries)
     }
 
     /** 变更内存态后必须同步落盘；写盘失败整体回滚，保证「内存＝盘」。 */
@@ -586,6 +655,11 @@ internal class SpendBudgetStore(
     /** 某一 requestId 已消费的子操作键（对账/重试时区分已付款步骤与未付款步骤）。 */
     @Synchronized fun consumedStepKeys(requestId: String): List<String> =
         consumedSteps.values.filter { it.requestId == requestId }.map { it.key }
+
+    /** 未决预占恢复审计（1534）：按 requestId 查最近一次恢复决策与依据。 */
+    @Synchronized fun recoveryRecord(requestId: String): SpendRecoveryRecord? = recoveries[requestId]
+
+    @Synchronized fun recoveryRecords(): List<SpendRecoveryRecord> = recoveries.values.toList()
 
     @Synchronized fun usedDaily(nowMs: Long, zone: ZoneId): Long =
         sumUsageInRange(SpendWindows.dayStartMs(nowMs, zone), nowMs)
@@ -741,6 +815,7 @@ internal class SpendBudgetStore(
         stepKey: String,
         units: Int,
         note: String? = null,
+        recovery: SpendRecoveryRecord? = null,
     ): SpendSettleResult {
         blockedReason()?.let { return SpendSettleResult.Failed(it) }
         require(requestId.isNotBlank()) { "提交 requestId 不能为空" }
@@ -749,6 +824,7 @@ internal class SpendBudgetStore(
         if (note != null && note.length > SpendLedgerRules.MAX_NOTE_LEN) {
             return SpendSettleResult.Failed("提交备注过长")
         }
+        recoveryProblem(requestId, recovery)?.let { return SpendSettleResult.Failed(it) }
         val key = "$requestId:$stepKey"
         if (key.length > SpendLedgerRules.MAX_COMMIT_KEY_LEN) {
             return SpendSettleResult.Failed("提交子操作键过长")
@@ -763,15 +839,7 @@ internal class SpendBudgetStore(
             applyAndPersist {
                 ledger.add(SpendUsageRow(r.ts, r.action, units, note ?: r.note))
                 consumedSteps[key] = step
-                val total = consumedSteps.values.filter { it.requestId == requestId }.sumOf { it.units }
-                val remain = r.units - units
-                if (remain == 0) {
-                    pending.remove(requestId)
-                    settled[requestId] = SpendSettlement(requestId, r.action, total, r.ts, SpendSettlement.COMMITTED)
-                    trimSettledLocked()
-                } else {
-                    pending[requestId] = r.copy(units = remain)
-                }
+                finishCommitStepLocked(requestId, r, units, recovery)
                 trimCommittedLocked()
             }
             SpendSettleResult.Settled(units)
@@ -781,14 +849,46 @@ internal class SpendBudgetStore(
         }
     }
 
-    /** 释放未决预占（发送失败/取消）；幂等。 */
+    private fun recoveryProblem(requestId: String, recovery: SpendRecoveryRecord?): String? {
+        if (recovery == null) return null
+        if (recovery.requestId != requestId) return "恢复记录与 requestId 不一致"
+        if (recovery.note.length > SpendLedgerRules.MAX_NOTE_LEN) return "恢复备注过长"
+        return null
+    }
+
+    private fun finishCommitStepLocked(
+        requestId: String,
+        r: SpendReservation,
+        units: Int,
+        recovery: SpendRecoveryRecord?,
+    ) {
+        val total = consumedSteps.values.filter { it.requestId == requestId }.sumOf { it.units }
+        val remain = r.units - units
+        if (remain == 0) {
+            pending.remove(requestId)
+            settled[requestId] = SpendSettlement(requestId, r.action, total, r.ts, SpendSettlement.COMMITTED)
+            trimSettledLocked()
+        } else {
+            pending[requestId] = r.copy(units = remain)
+        }
+        recovery?.let { recoveries[it.requestId] = it }
+    }
+
+    /** 释放未决预占（发送失败/取消）；幂等。传 [recovery] 时同事务写入恢复审计（释放必须带依据）。 */
     @Synchronized
-    fun release(requestId: String, units: Int? = null): SpendSettleResult {
+    fun release(requestId: String, units: Int? = null, recovery: SpendRecoveryRecord? = null): SpendSettleResult {
         blockedReason()?.let { return SpendSettleResult.Failed(it) }
         settled[requestId]?.let { return SpendSettleResult.AlreadySettled(it) }
         val r = pending[requestId] ?: return SpendSettleResult.Unknown(requestId)
         val give = units ?: r.units
         if (give <= 0 || give > r.units) return SpendSettleResult.Failed("释放单位数越界")
+        if (recovery != null) {
+            if (recovery.requestId != requestId) return SpendSettleResult.Failed("恢复记录与 requestId 不一致")
+            if (recovery.note.length > SpendLedgerRules.MAX_NOTE_LEN) return SpendSettleResult.Failed("恢复备注过长")
+            if (recovery.recovery != SpendPendingRecovery.RELEASE_UNFULFILLED) {
+                return SpendSettleResult.Failed("释放预占的恢复决策不匹配")
+            }
+        }
         return try {
             applyAndPersist {
                 if (give == r.units) {
@@ -798,6 +898,7 @@ internal class SpendBudgetStore(
                 } else {
                     pending[requestId] = r.copy(units = r.units - give)
                 }
+                recovery?.let { recoveries[it.requestId] = it }
             }
             SpendSettleResult.Settled(give)
         } catch (t: Throwable) {

@@ -42,9 +42,15 @@ internal data class FailClosedPromptState(
 
 internal object SpendBudgetFailClosedUi {
 
-    /** 只有 FAIL_CLOSED 才有提示段；同一失败原因视为同一段。 */
+    /** FAIL_CLOSED 与 1534 的 PENDING_RECOVERY 都要给出可见提示；同一原因视为同一段。 */
     fun segmentOf(status: SpendBudgetStatus): String? =
-        if (status.state == SpendBudgetStatus.State.FAIL_CLOSED) status.reason.orEmpty() else null
+        if (status.state == SpendBudgetStatus.State.FAIL_CLOSED ||
+            status.state == SpendBudgetStatus.State.PENDING_RECOVERY
+        ) {
+            status.reason.orEmpty()
+        } else {
+            null
+        }
 
     /** 跟随运行态推进 UI 状态：同段保留已关闭；换段/原因变化/离开后重进一律重新可显示。 */
     fun observe(prev: FailClosedPromptState, status: SpendBudgetStatus): FailClosedPromptState {
