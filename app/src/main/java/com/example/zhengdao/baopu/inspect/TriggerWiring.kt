@@ -151,6 +151,16 @@ internal object TriggerWiring {
                     com.example.zhengdao.baopu.brain.SnnPlasticityWiring.onRunSettled(
                         plasticRoot, plasticRound, plasticFeeds, enabled = true,
                     )
+                    // 第一千四百零六批 · SNN 排序候选进 776 官方自进化链（闭集已扩、786 排序判分已覆盖）：
+                    // 学习链真实环节＝影子路同一确定性回放；无提升/无真实反例不产候选；
+                    // 只产 PENDING_HUMAN，双审任一否即停，绝不自动生效；默认关时本行不执行。
+                    // 旁路、不计 ran；提交失败由外层 safe 兜底只记一行日志。
+                    com.example.zhengdao.baopu.loop.evo.EvoPlasticityCandidate.submitForReview(
+                        com.example.zhengdao.baopu.BaopuRuntime.workspaceRoot(ctx),
+                        plasticRound,
+                        plasticFeeds,
+                        nowMs,
+                    )
                 }
             }
         }

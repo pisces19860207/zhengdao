@@ -102,7 +102,8 @@ internal class EvoGraderTest {
 
     @Test
     fun `假报告与模型自评一律不认`() {
-        assertEquals(1, GraderAuthority.entries.size)
+        // 第一千四百零六批：786 家族闭集扩为两把判分器（叙事＋排序），禁模型自评纪律不变。
+        assertEquals(2, GraderAuthority.entries.size)
         assertEquals("786-narrative-eval", GraderAuthority.NARRATIVE_786.wire)
         assertNull(Narrative786Score.parseReport("{\"schema\":\"self-eval\",\"score\":1.0}"))
         assertNull(Narrative786Score.parseReport("{\"schema\":\"narrative-eval-report/1\"}"))

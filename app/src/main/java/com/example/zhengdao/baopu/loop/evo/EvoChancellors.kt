@@ -15,9 +15,9 @@ import java.io.File
 /** 右相逐条核过的反例：投票＋真正核过的 id。 */
 internal data class EvoRightReview(val vote: ChancellorVote, val checked: List<String>)
 
-/** 左相：硬闸（含 evalPassed）＋786 证明；任一不满足即 VETO。 */
+/** 左相：硬闸（含 evalPassed）＋786 判分证明（1406 批：叙事/排序证据同纪律）；任一不满足即 VETO。 */
 internal object EvoLeftChancellor {
-    fun vote(proposal: EvoProposal, proof: EvoEvalProof?): ChancellorVote {
+    fun vote(proposal: EvoProposal, proof: EvoEvalEvidence?): ChancellorVote {
         val proofOk = proof != null && proposal.evaluation == proof && EvoEvalGate.passed(proof)
         return if (proofOk && EvoGuard.violations(proposal).isEmpty()) ChancellorVote.APPROVE else ChancellorVote.VETO
     }

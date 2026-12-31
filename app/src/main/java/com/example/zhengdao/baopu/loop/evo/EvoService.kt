@@ -233,7 +233,8 @@ internal object EvoService {
     /** 批准三笔写（审批记录→提案已批→生效参数）逐笔查返回值；全落稳返回 null，否则返回失败原因。 */
     private fun writeApproved(ledger: EvoLedger, stored: StoredEvoProposal, nowMs: Long): EvoApproveFail? {
         if (stored.changes.size != 1 || stored.counterexamples.isEmpty() || !stored.evalPassed ||
-            stored.graderWire != GraderAuthority.NARRATIVE_786.wire
+            // 1406 批：只认 786 家族闭集（叙事/排序）；其余 graderWire 一律 PREMISE 拒批。
+            !GraderAuthority.knows(stored.graderWire)
         ) {
             return EvoApproveFail.PREMISE
         }
@@ -323,7 +324,12 @@ internal object EvoService {
             status = status,
             atMs = nowMs,
             evalPassed = passed && EvoEvalGate.passed(proposal.evaluation),
-            graderWire = GraderAuthority.NARRATIVE_786.wire,
+            // 1406 批：账面 graderWire 按证据真身登记（叙事/排序），不再一律写叙事判分——
+            // 账与证据必须对得上，生效前提才能核。
+            graderWire = when (proposal.evaluation) {
+                is SnnRankEvalProof -> GraderAuthority.SNN_RANK_786.wire
+                else -> GraderAuthority.NARRATIVE_786.wire
+            },
         ),
     )
 

@@ -97,10 +97,14 @@ class BrainSourceAssertTest {
             .sorted()
             .toList()
         assertEquals(
-            "包外引用必须只在触发链路：TriggerWiring 接线 / BrainFeedSource 生产给源 / SimStep 只读出口：$hits",
+            // 第一千四百零六批：776 官方候选桥（EvoPlasticityCandidate）只读消费 1405 影子路
+            // 读数（ShadowFeed 签名）进自进化链；接线仍只在 TriggerWiring 默认关守卫内触发。
+            "包外引用必须只在触发链路：TriggerWiring 接线 / BrainFeedSource 生产给源 / SimStep 只读出口" +
+                " / 1406 SNN 排序候选桥：$hits",
             listOf(
                 "com/example/zhengdao/baopu/inspect/BrainFeedSource.kt",
                 "com/example/zhengdao/baopu/inspect/TriggerWiring.kt",
+                "com/example/zhengdao/baopu/loop/evo/EvoPlasticityCandidate.kt",
                 "com/example/zhengdao/baopu/state/simulate/SimStep.kt",
             ),
             hits,
@@ -116,8 +120,12 @@ class BrainSourceAssertTest {
             .sorted()
             .toList()
         assertEquals(
-            "933 排序器只许被 931 画像包四个桥接文件引用",
-            allowedRankFiles,
+            // 第一千四百零六批：776 候选桥与 786 排序判分只读调用 933 排序器（不写、不改判定）。
+            "933 排序器只许被 931 画像包四个桥接文件与 1406 evo 只读消费口引用",
+            (allowedRankFiles + listOf(
+                "com/example/zhengdao/baopu/loop/evo/EvoPlasticityCandidate.kt",
+                "com/example/zhengdao/baopu/loop/evo/EvoRankEval.kt",
+            )).sorted(),
             rankHits,
         )
 

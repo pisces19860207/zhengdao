@@ -40,7 +40,8 @@ class EvoPlasticityCandidateTest {
         assertEquals(3, candidate!!.cardLines.size)
         assertTrue("三行卡必须合规", EvoPlasticityCandidate.cardViolations(candidate).isEmpty())
         assertEquals(
-            PlasticCandidateGate.WAITING_PARAM_REGISTRY,
+            // 第一千四百零六批：闭集已扩，合格候选走官方链，不再停在「待扩闭集」。
+            PlasticCandidateGate.OFFICIAL_ELIGIBLE,
             EvoPlasticityCandidate.gate(candidate),
         )
         val reminders = listOf(true, true, true, true, true)

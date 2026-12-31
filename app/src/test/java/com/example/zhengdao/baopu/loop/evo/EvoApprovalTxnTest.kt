@@ -356,10 +356,10 @@ internal class EvoApprovalTxnTest {
             }
             assertTrue("$rel 出现公开顶层声明（硬规七）：$bad", bad.isEmpty())
         }
-        assertEquals(1, GraderAuthority.entries.size)
+        assertEquals(2, GraderAuthority.entries.size)
         assertEquals("786-narrative-eval", GraderAuthority.NARRATIVE_786.wire)
         assertEquals(
-            listOf("UNKNOWN_RATIO_LIMIT", "FIVE_APPROVALS_N", "CONFLICT_SURFACE_MIN"),
+            listOf("UNKNOWN_RATIO_LIMIT", "FIVE_APPROVALS_N", "CONFLICT_SURFACE_MIN", "SNN_RANK_REL"),
             EvoParamKey.entries.map { it.name },
         )
     }

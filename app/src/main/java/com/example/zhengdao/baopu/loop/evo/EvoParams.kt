@@ -8,6 +8,14 @@ internal enum class EvoParamKey(val cn: String, val affected: String) {
     UNKNOWN_RATIO_LIMIT("UNKNOWN 占比阈值", "上浮门槛与治理中心只读详情"),
     FIVE_APPROVALS_N("连续全批提醒次数", "决策中心人批与放水提醒"),
     CONFLICT_SURFACE_MIN("未消解冲突上浮条数", "决策中心御案冲突组"),
+    // 第一千四百零六批 · SNN 排序可塑性参数进官方闭集（本单核心）：档位即
+    // PlasticWeights.relevanceW 的合法界（0..3），出厂档 0 与 933 字典序严格等价（1405 证明）。
+    // 只承载「相关度维度」一档；其余四维（放电/适应/紧迫/规则）待后续批次给 schema 再扩，
+    // 学习结果只作该维度的校正方向（资格迹），候选＝「只动该维度一档」的投影权重并
+    // 机械验证投影自身有提升（见 EvoPlasticityCandidate.submitForReview，分阶段方案）。
+    // 生效语义＝「授权的相关度排序权重」；v0 生产排序消费点未接（NOT_APPLIED，见 1406 报告）：
+    // 人批落的是 776 生效账行，现行排序（933）在该消费点接线前逐字节不变。
+    SNN_RANK_REL("SNN相关度排序权重", "933 候选先后顺序（只排序，不改判定）"),
 }
 
 internal data class EvoParamSpec(
@@ -36,6 +44,9 @@ internal object EvoParamRegistry {
         ),
         EvoParamKey.CONFLICT_SURFACE_MIN to EvoParamSpec(
             EvoParamKey.CONFLICT_SURFACE_MIN, listOf(1.0, 2.0, 3.0), 0,
+        ),
+        EvoParamKey.SNN_RANK_REL to EvoParamSpec(
+            EvoParamKey.SNN_RANK_REL, listOf(0.0, 1.0, 2.0, 3.0), 0,
         ),
     )
 
@@ -81,12 +92,13 @@ internal enum class EvoProposalStatus(val wire: String, val cn: String) {
     DUPLICATE("duplicate", "重复拒收"),
 }
 
-/** 候选提案（仅参数/阈值；评估证明只能是 786 判分器读数）。 */
+/** 候选提案（仅参数/阈值；评估证明只能是 786 判分器读数——叙事或排序，同一禁自评纪律）。 */
 internal data class EvoProposal(
     val id: String,
     val changes: List<ParamChange>,
     val counterexamples: List<EvoCounterexample>,
-    val evaluation: EvoEvalProof? = null,
+    /** 第一千四百零六批：放宽为统一证据形态（叙事 [EvoEvalProof]／排序 [SnnRankEvalProof]）。 */
+    val evaluation: EvoEvalEvidence? = null,
 ) {
     init {
         require(id.isNotBlank()) { "提案 id 不得为空" }

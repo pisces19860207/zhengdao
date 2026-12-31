@@ -35,17 +35,52 @@ internal object EvoGuard {
             if (c.steps() == 0) out += EvoViolation.NO_CHANGE
         }
         if (proposal.counterexamples.isEmpty()) out += EvoViolation.NO_COUNTEREXAMPLE
+        // 判分闸（1406 批按证据形态分派，叙事路径行为逐字不变）：
+        // 叙事证明只认 786 叙事判分；排序证明只认 786 排序判分；其余（模型自评/手填）一律红。
+        evalViolations(proposal, graderWire, threshold, out)
+        return out.distinct()
+    }
+
+    private fun evalViolations(
+        proposal: EvoProposal,
+        graderWire: String,
+        threshold: EvoImprovementThreshold,
+        out: ArrayList<EvoViolation>,
+    ) {
+        when (val evidence = proposal.evaluation) {
+            null -> out += EvoViolation.NO_EVAL_PROOF
+            is EvoEvalProof -> narrativeViolations(graderWire, threshold, evidence, out)
+            is SnnRankEvalProof -> rankViolations(evidence, out)
+        }
+    }
+
+    private fun narrativeViolations(
+        graderWire: String,
+        threshold: EvoImprovementThreshold,
+        evidence: EvoEvalProof,
+        out: ArrayList<EvoViolation>,
+    ) {
         if (graderWire != GraderAuthority.NARRATIVE_786.wire) out += EvoViolation.GRADER_NOT_786
         when {
-            proposal.evaluation == null -> out += EvoViolation.NO_EVAL_PROOF
             EvoImprovementThreshold.validate(threshold) != null -> out += EvoViolation.EVAL_THRESHOLD_INVALID
-            else -> when (EvoEvalGate.verdict(proposal.evaluation, threshold)) {
+            else -> when (EvoEvalGate.verdict(evidence, threshold)) {
                 EvoEvalVerdict.ACTUAL_IMPROVEMENT -> Unit
                 EvoEvalVerdict.NO_IMPROVEMENT -> out += EvoViolation.EVAL_NO_IMPROVEMENT
                 EvoEvalVerdict.REGRESSION -> out += EvoViolation.EVAL_REGRESSION
             }
         }
-        return out.distinct()
+    }
+
+    private fun rankViolations(
+        evidence: SnnRankEvalProof,
+        out: ArrayList<EvoViolation>,
+    ) {
+        if (evidence.grader != GraderAuthority.SNN_RANK_786) out += EvoViolation.GRADER_NOT_786
+        when (EvoRankEvalGate.verdict(evidence)) {
+            EvoEvalVerdict.ACTUAL_IMPROVEMENT -> Unit
+            EvoEvalVerdict.NO_IMPROVEMENT -> out += EvoViolation.EVAL_NO_IMPROVEMENT
+            EvoEvalVerdict.REGRESSION -> out += EvoViolation.EVAL_REGRESSION
+        }
     }
 
     /** 配置补丁入口：只认参数键；出现判据/拓扑/结构类键直接红。 */

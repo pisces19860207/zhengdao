@@ -10,6 +10,17 @@ import org.json.JSONObject
 
 internal enum class GraderAuthority(val wire: String, val cn: String) {
     NARRATIVE_786("786-narrative-eval", "786 叙事评测集判分器"),
+    // 第一千四百零六批 · 786 判分器对 SNN 排序读数的扩展覆盖（本单核心）：
+    // 判分对象＝排序一致率/获选质量/真实逆序反例，读数来自 1405 确定性学习器对
+    // 真实 feeds 的离线回放（同 round/feeds/seed 逐字可复现）——与叙事判分同一纪律：
+    // 只认机械读数、禁模型自评；两把判分器同属 786 家族闭集，账面 wire 只认本枚举。
+    SNN_RANK_786("786-snn-rank-eval", "786 排序一致率判分器"),
+    ;
+
+    companion object {
+        /** 786 家族收窄口：审批/恢复前提只认本闭集里的 wire，其余（含手填）一律不可生效。 */
+        fun knows(wire: String): Boolean = entries.any { it.wire == wire }
+    }
 }
 
 /**
@@ -97,7 +108,13 @@ internal data class Narrative786Score private constructor(
 }
 
 /** 改前/改后都必须出自 786 判分器，同一真值集。 */
-internal data class EvoEvalProof(val baseline: Narrative786Score, val candidate: Narrative786Score)
+internal data class EvoEvalProof(val baseline: Narrative786Score, val candidate: Narrative786Score) : EvoEvalEvidence
+
+/**
+ * 第一千四百零六批 · 786 判分证明的统一形态：叙事（776 既有）或排序（1406 扩展）。
+ * EvoGuard／生效前提按本接口分派三态纪律，两种证明都过同一套「禁模型自评」闸。
+ */
+internal sealed interface EvoEvalEvidence
 
 internal enum class EvoEvalFail(val why: String) {
     NO_PROOF("没有 786 判分读数"),
@@ -147,6 +164,16 @@ internal object EvoEvalGate {
         proof: EvoEvalProof?,
         threshold: EvoImprovementThreshold = EvoImprovementPolicy.DEFAULT,
     ): Boolean = verdict(proof, threshold) == EvoEvalVerdict.ACTUAL_IMPROVEMENT
+
+    /** 第一千四百零六批 · 按证据形态分派的统一闸口：叙事/排序各自过同纪律三态，空证据一律不过。 */
+    fun passed(
+        evidence: EvoEvalEvidence?,
+        threshold: EvoImprovementThreshold = EvoImprovementPolicy.DEFAULT,
+    ): Boolean = when (evidence) {
+        null -> false
+        is EvoEvalProof -> passed(evidence, threshold)
+        is SnnRankEvalProof -> EvoRankEvalGate.passed(evidence)
+    }
 
     /** 准确率提升条数（分母 100）；整数差，不掺浮点噪声。 */
     private fun accuracyGain(proof: EvoEvalProof): Int =

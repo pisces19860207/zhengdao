@@ -143,7 +143,8 @@ internal object EvoApprovalTxn {
 
     private fun recoverable(stored: StoredEvoProposal): Boolean =
         stored.changes.size == 1 && stored.counterexamples.isNotEmpty() && stored.evalPassed &&
-            stored.graderWire == GraderAuthority.NARRATIVE_786.wire
+            // 1406 批：恢复前提同样只认 786 家族闭集（叙事/排序），其余 graderWire 不可恢复。
+            GraderAuthority.knows(stored.graderWire)
 
     private fun matches(change: ParamChange, e: EffectiveParam): Boolean =
         change.param == e.param && change.fromValue() == e.from && change.toValue() == e.to

@@ -235,10 +235,10 @@ internal class EvoProposalIdUniqueTest {
                 !line.startsWith("internal ") && !line.startsWith("private ")
         }
         assertTrue("新文件出现公开顶层声明（硬规七）：$bad", bad.isEmpty())
-        // 边界：EvoGuard／双审／786 判分闭集未扩
-        assertEquals(1, GraderAuthority.entries.size)
+        // 边界：EvoGuard／双审／786 判分闭集（第一千四百零六批扩：叙事＋排序两把 786 判分器）
+        assertEquals(2, GraderAuthority.entries.size)
         assertEquals(
-            listOf("UNKNOWN_RATIO_LIMIT", "FIVE_APPROVALS_N", "CONFLICT_SURFACE_MIN"),
+            listOf("UNKNOWN_RATIO_LIMIT", "FIVE_APPROVALS_N", "CONFLICT_SURFACE_MIN", "SNN_RANK_REL"),
             EvoParamKey.entries.map { it.name },
         )
     }

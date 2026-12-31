@@ -23,6 +23,12 @@
       "contains": "scope 须写 n=<样本数>",
       "reason": "拒收文案里的**格式占位**（教作者在 scope 里写样本数；<样本数> 本身已明示是占位符），不是计数读数、不输出数值",
       "expires": "2027-05-01"
+    },
+    {
+      "file": "app/src/main/java/com/example/zhengdao/baopu/loop/evo/EvoRankEval.kt",
+      "contains": "seed=$seed|steps=$steps|samples=$samples",
+      "reason": "786 排序判分证明的溯源参数（学习器随机种子/步数/样本数），标识读数来自哪次确定性运行，不是闸下限也不是计数读数",
+      "expires": "2027-05-01"
     }
   ]
 }

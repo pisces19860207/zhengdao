@@ -59,8 +59,9 @@ internal class EvoGuardTest {
             EvoGuard.patchViolations(mapOf("UNKNOWN_RATIO_LIMIT" to "0.25", "FIVE_APPROVALS_N" to "6"))
                 .contains(EvoViolation.TOO_MANY_CHANGES),
         )
+        // 第一千四百零六批：闭集由三项扩为四项（SNN_RANK_REL）；旧三项及其行为保持。
         assertEquals(
-            listOf("UNKNOWN_RATIO_LIMIT", "FIVE_APPROVALS_N", "CONFLICT_SURFACE_MIN"),
+            listOf("UNKNOWN_RATIO_LIMIT", "FIVE_APPROVALS_N", "CONFLICT_SURFACE_MIN", "SNN_RANK_REL"),
             EvoParamKey.entries.map { it.name },
         )
         val code = stripped(SrcRoots.find("app/src/main/java/com/example/zhengdao/baopu/loop/evo"))
