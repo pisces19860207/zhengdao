@@ -18,6 +18,7 @@
 import argparse
 import hashlib
 import json
+import math
 import re
 import sys
 from datetime import datetime
@@ -165,14 +166,25 @@ def _scan_forbidden_strings(obj, loc, errors):
             errors.append((loc, "ORIGINAL_IMAGE_FORBIDDEN", "字符串含图像扩展名或路径"))
 
 
+def _is_finite_number(value):
+    """区间端点须为有限实数：拒绝 bool、非数字以及 NaN/±Infinity。"""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return False
+    try:
+        return math.isfinite(value)
+    except OverflowError:
+        # 超大整数转 float 溢出：按非有限/不可表示处理，fail-closed
+        return False
+
+
 def validate_value(value, item):
-    """按基线闭集校验单条档位或区间；合法返回 True。"""
+    """按基线闭集校验单条档位或区间；合法返回 True（区间两端须为有限数且下界<上界）。"""
     if value is None:
         return True
     if item["kind"] == "interval":
         return (
             isinstance(value, list) and len(value) == 2
-            and all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in value)
+            and all(_is_finite_number(x) for x in value)
             and value[0] < value[1]
         )
     return isinstance(value, str) and value in item["levels"]
@@ -236,8 +248,12 @@ def validate_records(records_with_loc, baseline, cfg=None):
         else:
             for k, v in tiers.items():
                 if not validate_value(v, by_key[k]):
-                    errors.append((loc, "BAD_TIER_VALUE", k + " 值不在闭集或区间不合法"))
-                if by_key[k]["kind"] == "interval" and v is not None and v[0] == v[1]:
+                    detail = k + " 值不在闭集或区间不合法"
+                    if by_key[k]["kind"] == "interval":
+                        detail += "（区间两端须为有限数且下界小于上界）"
+                    errors.append((loc, "BAD_TIER_VALUE", detail))
+                if (by_key[k]["kind"] == "interval" and isinstance(v, list)
+                        and len(v) == 2 and v[0] == v[1]):
                     errors.append((loc, "POINT_VALUE_FORBIDDEN", k + " 区间宽度为 0 等同点值"))
 
         sr = rec.get("self_rating")
@@ -252,8 +268,12 @@ def validate_records(records_with_loc, baseline, cfg=None):
             else:
                 for k, v in ov.items():
                     if not validate_value(v, by_key[k]):
-                        errors.append((loc, "BAD_OVERRIDE_VALUE", k + " 改档不在闭集"))
-                    if by_key[k]["kind"] == "interval" and v is not None and v[0] == v[1]:
+                        detail = k + " 改档不在闭集"
+                        if by_key[k]["kind"] == "interval":
+                            detail += "（区间两端须为有限数且下界小于上界）"
+                        errors.append((loc, "BAD_OVERRIDE_VALUE", detail))
+                    if (by_key[k]["kind"] == "interval" and isinstance(v, list)
+                            and len(v) == 2 and v[0] == v[1]):
                         errors.append((loc, "POINT_VALUE_FORBIDDEN", k + " 改档区间宽度为 0"))
 
         cm = rec.get("capture_meta")
@@ -278,6 +298,11 @@ def validate_records(records_with_loc, baseline, cfg=None):
     return records, errors
 
 
+def _reject_non_finite_constant(token):
+    """json.loads 的 parse_constant：NaN/Infinity/-Infinity 字面量一律 fail-closed。"""
+    raise ValueError("非有限数值常量不允许: " + token)
+
+
 def parse_samples_text(text, baseline, cfg=None):
     pairs = []
     for idx, line in enumerate(text.splitlines(), 1):
@@ -285,9 +310,14 @@ def parse_samples_text(text, baseline, cfg=None):
         if not s:
             continue
         try:
-            pairs.append(("第" + str(idx) + "行", json.loads(s)))
+            pairs.append((
+                "第" + str(idx) + "行",
+                json.loads(s, parse_constant=_reject_non_finite_constant),
+            ))
         except json.JSONDecodeError as exc:
             return [], [("第" + str(idx) + "行", "BAD_JSON", str(exc))]
+        except ValueError as exc:
+            return [], [("第" + str(idx) + "行", "NON_FINITE_NUMBER", str(exc))]
     return validate_records(pairs, baseline, cfg)
 
 
@@ -934,6 +964,95 @@ def selftest():
     t16 = check("T16 session_id 上限 Schema/Python 一致 32 通过 33 拒绝",
                 schema_aligned and not e32 and any(e[1] == "CAPTURE_META_INCOMPLETE" for e in e33),
                 "schema=%s python=%d" % (sid_schema_max, CAPTURE_SHORT_LABEL_MAX_LEN))
+
+    # T17 区间有限数矩阵：合法有限区间通过；反向/相等/±Infinity/NaN/bool/非数字均拒绝
+    INTERVAL_KEY = "shoulder_width_interval_cm"
+
+    def _interval_errors(value, in_overrides=False):
+        recs = synth_records(1, baseline)
+        if in_overrides:
+            recs[0]["self_rating"]["overrides"][INTERVAL_KEY] = value
+        else:
+            recs[0]["tiers"][INTERVAL_KEY] = value
+        try:
+            return validate_records(_records_to_pairs(recs), baseline, cfg)[1]
+        except Exception as exc:  # 自测须把崩溃记成失败，而不是中断整个 selftest
+            return [("合成第1条", "SELFTEST_EXCEPTION", repr(exc))]
+
+    interval_valid = (
+        [39.0, 45.0],
+        [40, 44],
+        [-10.5, -2.0],
+        [1e300, 1e308],
+    )
+    interval_invalid = (
+        [45.0, 39.0],
+        [40.0, 40.0],
+        [float("inf"), 45.0],
+        [40.0, float("inf")],
+        [float("-inf"), 45.0],
+        [40.0, float("-inf")],
+        [float("nan"), 45.0],
+        [40.0, float("nan")],
+        [True, 45.0],
+        [40.0, False],
+        ["40", 44],
+        [40, "44"],
+        [None, 44],
+        42,
+        [40],
+        [40, 44, 45],
+        "40-44",
+    )
+    iv_valid_ok = all(not _interval_errors(v) for v in interval_valid)
+    iv_bad_hits = []
+    for v in interval_invalid:
+        errs = _interval_errors(v)
+        iv_bad_hits.append(any(
+            loc == "合成第1条" and code == "BAD_TIER_VALUE" and INTERVAL_KEY in detail
+            for loc, code, detail in errs
+        ))
+    eq_errs = _interval_errors([40.0, 40.0])
+    eq_point_ok = any(e[1] == "POINT_VALUE_FORBIDDEN" for e in eq_errs)
+    ov_errs = _interval_errors([40.0, float("inf")], in_overrides=True)
+    ov_bad_ok = any(
+        loc == "合成第1条" and code == "BAD_OVERRIDE_VALUE" and INTERVAL_KEY in detail
+        for loc, code, detail in ov_errs
+    )
+    t17 = check("T17 区间有限数矩阵（有限通过／反向相等／±Infinity/NaN/bool/非数字拒绝）",
+                iv_valid_ok and all(iv_bad_hits) and eq_point_ok and ov_bad_ok,
+                "正例 %d 条、负例 %d 条＋overrides 1 条" % (len(interval_valid), len(interval_invalid)))
+
+    # T18 JSONL 读入路径：NaN/Infinity/-Infinity 字面量 fail-closed；1e400 溢出由区间校验拒绝
+    good_rec = synth_records(1, baseline)[0]
+    good_line = json.dumps(good_rec, ensure_ascii=False)
+    needle = "[39.0, 45.0]"
+    parsed_recs, parsed_errs = parse_samples_text(good_line + "\n", baseline, cfg)
+    parse_good_ok = needle in good_line and len(parsed_recs) == 1 and not parsed_errs
+    literal_hits = []
+    for token, repl in (
+        ("Infinity", "[39.0, Infinity]"),
+        ("-Infinity", "[39.0, -Infinity]"),
+        ("NaN", "[NaN, 45.0]"),
+    ):
+        recs_p, errs_p = parse_samples_text(good_line.replace(needle, repl) + "\n", baseline, cfg)
+        literal_hits.append(
+            not recs_p and len(errs_p) == 1
+            and errs_p[0][0] == "第1行" and errs_p[0][1] == "NON_FINITE_NUMBER"
+            and token in errs_p[0][2]
+        )
+    overflow_hits = []
+    for repl in ("[39.0, 1e400]", "[-1e400, 45.0]"):
+        recs_p, errs_p = parse_samples_text(good_line.replace(needle, repl) + "\n", baseline, cfg)
+        overflow_hits.append(
+            not recs_p and any(
+                loc == "第1行" and code == "BAD_TIER_VALUE" and INTERVAL_KEY in detail
+                for loc, code, detail in errs_p
+            )
+        )
+    t18 = check("T18 JSONL 读入路径拒绝 NaN/Infinity 字面量与 1e400 溢出",
+                parse_good_ok and all(literal_hits) and all(overflow_hits),
+                "合法 1 条、字面量 3 条、溢出 2 条")
 
     # T12 变异自证（4 刀内存变异，核具体哪条自测断言被咬住）
     def mutate_and_test(name, cfg_mut, expected_fail):
