@@ -40,14 +40,18 @@ import com.example.zhengdao.baopu.state.zone.present
 import java.io.File
 import org.json.JSONObject
 
-/** 一条真实场景输入读数：两个字段各自可缺；[source]/[asOf] 必须齐。 */
+/** 一条真实场景输入读数：两个字段各自可缺；[source]/[asOf] 必须齐且 asOf 在有效期内。 */
 internal data class SceneInputReading(
     val penile: PenileTick?,
     val prostate: ProstateTick?,
     val source: String,
     val asOf: String,
 ) {
-    val usable: Boolean get() = source.isNotBlank() && asOf.isNotBlank()
+    /** 1480：出处齐且 asOf 合法、未过期、未超出未来容忍（与 SceneInputFreshness 同口径）。 */
+    val usable: Boolean get() = source.isNotBlank() && SceneInputFreshness.fresh(asOf)
+
+    /** 1480：读数行回显用的有效期结论（fresh / missing / bad-format / future / expired）。 */
+    val freshness: String get() = SceneInputFreshness.tag(asOf)
 }
 
 /** 默认场景输入卡取数口（与 1369/1230/1452 同一管法）：只校验、只返回，不写盘、不缓存。 */
@@ -56,6 +60,8 @@ internal object SceneInputCardSource {
     /** 读数文件名：与《卡.json》同目录，归属跟着卡走。 */
     const val READING_NAME: String = "场景输入.json"
 
+    /** 诊断码前缀：asOf 拒收码由 SceneInputFreshness.rejectCode 按此前缀拼出。 */
+    private const val CODE_PREFIX: String = "SIC-"
     const val CODE_NO_SCOPE: String = "SIC-NO-SCOPE"
     const val CODE_BAD_SCOPE: String = "SIC-BAD-SCOPE"
     const val CODE_CARD_MISSING: String = "SIC-CARD-MISSING"
@@ -63,7 +69,10 @@ internal object SceneInputCardSource {
     const val CODE_UNREADABLE: String = "SIC-UNREADABLE"
     const val CODE_BAD_JSON: String = "SIC-BAD-JSON"
     const val CODE_CROSS_SCOPE: String = "SIC-CROSS-SCOPE"
-    const val CODE_NO_PROVENANCE: String = "SIC-NO-PROVENANCE"
+    const val CODE_NO_PROVENANCE: String = CODE_PREFIX + "NO-PROVENANCE"
+    const val CODE_BAD_ASOF: String = CODE_PREFIX + "BAD-ASOF"
+    const val CODE_FUTURE_ASOF: String = CODE_PREFIX + "FUTURE-ASOF"
+    const val CODE_EXPIRED_ASOF: String = CODE_PREFIX + "EXPIRED-ASOF"
     const val CODE_BAD_GRADE: String = "SIC-BAD-GRADE"
 
     /** 731 区级输入只取充血半径档；其余维按 731 口径记缺席，不补默认零。 */
@@ -130,7 +139,10 @@ internal object SceneInputCardSource {
         }
         val source = json.optString("source", "").trim()
         val asOf = json.optString("asOf", "").trim()
-        if (source.isEmpty() || asOf.isEmpty()) return null to CODE_NO_PROVENANCE
+        if (source.isEmpty()) return null to CODE_NO_PROVENANCE
+        // 1480：asOf 必须过统一解析/有效期规则（格式/未来容忍/最大有效期），坏/过期一律拒绝。
+        val reject = SceneInputFreshness.rejectCode(asOf, CODE_PREFIX)
+        if (reject != null) return null to reject
 
         val penile = json.optJSONObject("penile")?.let { penileOf(it, source, root) }
         val prostate = json.optJSONObject("prostate")?.let(::prostateOf)

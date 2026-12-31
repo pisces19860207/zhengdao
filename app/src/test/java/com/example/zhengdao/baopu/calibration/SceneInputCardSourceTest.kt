@@ -12,6 +12,7 @@ import com.example.zhengdao.baopu.state.simulate.PenileState
 import com.example.zhengdao.baopu.state.workscope.WorkScopePaths
 import com.example.zhengdao.baopu.state.zone.ZoneDimensions
 import java.io.File
+import java.time.LocalDate
 import java.util.UUID
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -30,6 +31,8 @@ internal class SceneInputCardSourceTest {
 
     @Before
     fun setUp() {
+        // 1480：155 夹具日期 2026-12-23 为有效基准日（pin 时钟，避免墙钟漂移把夹具熬过期）。
+        SceneInputFreshness.installClock { LocalDate.of(2026, 12, 23) }
         ws = File(System.getProperty("java.io.tmpdir"), "zd1468-card-${UUID.randomUUID()}")
         ws.mkdirs()
         writeCard()
@@ -42,6 +45,7 @@ internal class SceneInputCardSourceTest {
 
     @After
     fun tearDown() {
+        SceneInputFreshness.resetClock()
         ws.deleteRecursively()
     }
 
@@ -182,5 +186,69 @@ internal class SceneInputCardSourceTest {
         assertFalse("出处闸须咬住空 asOf", SceneInputCardSource.code(poisoned, work, role).isEmpty())
         val badRadius = goodJson().replace("\"radius\":3", "\"radius\":9")
         assertNull("档序闸须咬住越界半径", SceneInputCardSource.parse(badRadius, work, role)!!.penile)
+    }
+
+    // ── 1480：asOf 解析/有效期（统一规则，时钟 pin 在 2026-12-23）──────────────
+
+    @Test
+    fun `R1_1480_有效asOf通过_读数可追source_asOf与有效期`() {
+        writeReading()
+        val got = requireNotNull(SceneInputCardSource.reading(ws, work, role)) { "有效 asOf 必须出读数" }
+        assertEquals("作者本轮设定", got.source)
+        assertEquals("2026-12-23", got.asOf)
+        assertTrue("有效期内 usable", got.usable)
+        assertEquals("fresh", got.freshness)
+        assertEquals("", SceneInputCardSource.code(goodJson(), work, role))
+    }
+
+    @Test
+    fun `R1_1480_缺失空串坏格式未来过期一律拒绝并点名诊断码`() {
+        val noKey = goodJson().replace(",\"asOf\":\"2026-12-23\"", "")
+        val cases = listOf(
+            noKey to SceneInputCardSource.CODE_NO_PROVENANCE,
+            goodJson().replace("\"asOf\":\"2026-12-23\"", "\"asOf\":\"\"") to SceneInputCardSource.CODE_NO_PROVENANCE,
+            goodJson().replace("\"asOf\":\"2026-12-23\"", "\"asOf\":\"   \"") to SceneInputCardSource.CODE_NO_PROVENANCE,
+            goodJson().replace("\"asOf\":\"2026-12-23\"", "\"asOf\":\"2026/12/23\"") to SceneInputCardSource.CODE_BAD_ASOF,
+            goodJson().replace("\"asOf\":\"2026-12-23\"", "\"asOf\":\"2026-02-30\"") to SceneInputCardSource.CODE_BAD_ASOF,
+            goodJson().replace("\"asOf\":\"2026-12-23\"", "\"asOf\":\"2026-12-23T00:00:00\"") to SceneInputCardSource.CODE_BAD_ASOF,
+            goodJson().replace("\"asOf\":\"2026-12-23\"", "\"asOf\":\"2026-12-25\"") to SceneInputCardSource.CODE_FUTURE_ASOF,
+            goodJson().replace("\"asOf\":\"2026-12-23\"", "\"asOf\":\"2026-11-22\"") to SceneInputCardSource.CODE_EXPIRED_ASOF,
+        )
+        cases.forEach { (text, expected) ->
+            assertEquals("须点名 $expected", expected, SceneInputCardSource.code(text, work, role))
+            assertNull("坏/过期 asOf 不得出读数：$text", SceneInputCardSource.parse(text, work, role))
+        }
+        // 落盘口同口径：过期文件也返回 null。
+        writeReading(goodJson().replace("\"asOf\":\"2026-12-23\"", "\"asOf\":\"2026-11-22\""))
+        assertNull("过期读数文件 ⇒ 取数口 null", SceneInputCardSource.reading(ws, work, role))
+    }
+
+    @Test
+    fun `R1_1480_有效期边界_30天与未来1天有效_31天与未来2天拒`() {
+        fun withAsOf(date: String): String =
+            goodJson().replace("\"asOf\":\"2026-12-23\"", "\"asOf\":\"$date\"")
+        // 基准 2026-12-23：−30 天=2026-11-23 有效；−31 天=2026-11-22 过期。
+        assertNotNull("30 天前仍有效", SceneInputCardSource.parse(withAsOf("2026-11-23"), work, role))
+        assertEquals(SceneInputCardSource.CODE_EXPIRED_ASOF,
+            SceneInputCardSource.code(withAsOf("2026-11-22"), work, role))
+        // +1 天=2026-12-24 容忍；+2 天=2026-12-25 拒。
+        assertNotNull("未来 1 天容忍", SceneInputCardSource.parse(withAsOf("2026-12-24"), work, role))
+        assertEquals(SceneInputCardSource.CODE_FUTURE_ASOF,
+            SceneInputCardSource.code(withAsOf("2026-12-25"), work, role))
+    }
+
+    @Test
+    fun `R1_1480_asOf改旧后usable变false_下游不得当当前`() {
+        val fresh = requireNotNull(SceneInputCardSource.parse(goodJson(), work, role))
+        assertTrue("基准日有效", fresh.usable)
+        val stale = fresh.copy(asOf = "2026-01-01")
+        assertFalse("改旧后 usable 必须 false", stale.usable)
+        assertEquals("expired", stale.freshness)
+        assertFalse("坏格式同样不可用", fresh.copy(asOf = "not-a-date").usable)
+        assertFalse("缺失同样不可用", fresh.copy(asOf = "").usable)
+        // 时钟前进 31 天：同一读数转过期（不变量依赖时钟缝）。
+        SceneInputFreshness.installClock { LocalDate.of(2027, 1, 23) }
+        assertFalse("时钟前进后原读数过期", fresh.usable)
+        assertEquals("expired", fresh.freshness)
     }
 }

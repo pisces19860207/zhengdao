@@ -16,6 +16,7 @@ import com.example.zhengdao.baopu.calibration.CalibrationAssembly
 import com.example.zhengdao.baopu.calibration.CalibrationPhysiology
 import com.example.zhengdao.baopu.calibration.PhysioCardSource
 import com.example.zhengdao.baopu.calibration.PhysioScene
+import com.example.zhengdao.baopu.calibration.SceneInputFreshness
 import com.example.zhengdao.baopu.calibration.SpatialPoseCardSource
 import com.example.zhengdao.baopu.state.cardsheet.CardSheetTemplate
 import com.example.zhengdao.baopu.state.geometry.FrameId
@@ -41,6 +42,7 @@ import com.example.zhengdao.baopu.worldmodel.SpatialPoseProbe
 import com.example.zhengdao.baopu.worldmodel.WorldModel
 import com.example.zhengdao.baopu.worldmodel.WorldSimSceneSource
 import java.io.File
+import java.time.LocalDate
 import java.util.UUID
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -71,6 +73,8 @@ internal class DefaultSceneSpatialProbeTest {
 
     @Before
     fun setUp() {
+        // 1480：夹具 asOf=2026-12-22 的有效期基准日（pin 时钟，避免墙钟漂移）。
+        SceneInputFreshness.installClock { LocalDate.of(2026, 12, 22) }
         CalibrationAssembly.resetForTest()
         BaopuRuntime.currentRoleId = null
         SceneSpatialPoseSource.detach()
@@ -82,6 +86,7 @@ internal class DefaultSceneSpatialProbeTest {
 
     @After
     fun tearDown() {
+        SceneInputFreshness.resetClock()
         CalibrationAssembly.resetForTest()
         BaopuRuntime.currentRoleId = null
         SceneSpatialPoseSource.detach()
@@ -218,7 +223,7 @@ internal class DefaultSceneSpatialProbeTest {
     fun `R3_探针源自身failclosed_坏reading直接回null`() {
         val reading = SceneSpatialPoseReading(
             mapOf(pelvis to Transform3.IDENTITY, glans to Transform3.IDENTITY),
-            pelvis, Sphere(Vec3.ZERO, 1.0), glans, Sphere(Vec3.ZERO, 1.0), "src", "asOf",
+            pelvis, Sphere(Vec3.ZERO, 1.0), glans, Sphere(Vec3.ZERO, 1.0), "src", "2026-12-22",
         )
         assertNotNull("好读数须出探针", SceneSpatialPoseSource.probeFrom(reading))
         assertNull("null 读数须拒", SceneSpatialPoseSource.probeFrom(null))
@@ -226,6 +231,41 @@ internal class DefaultSceneSpatialProbeTest {
         assertNull("空时点须拒", SceneSpatialPoseSource.probeFrom(reading.copy(asOf = "")))
         assertNull("空位姿须拒", SceneSpatialPoseSource.probeFrom(reading.copy(parentFromThis = emptyMap())))
         assertNull("同帧须拒", SceneSpatialPoseSource.probeFrom(reading.copy(frameB = pelvis)))
+        assertNull("坏格式 asOf 须拒", SceneSpatialPoseSource.probeFrom(reading.copy(asOf = "2026/12/22")))
+        assertNull("未来超容忍 asOf 须拒", SceneSpatialPoseSource.probeFrom(reading.copy(asOf = "2026-12-24")))
+        assertNull("过期 asOf 须拒", SceneSpatialPoseSource.probeFrom(reading.copy(asOf = "2026-11-21")))
+    }
+
+    @Test
+    fun `R3_1480_过期空间姿态卡不得进推演_读数行可追有效期`() {
+        writeCard()
+        feedPhysioOnly()
+        val freshJson = goodPoseJson()
+        // 先在基准日 2026-12-22 解析出一份有效读数（供下游对象层复核）。
+        val inMemory = requireNotNull(SpatialPoseCardSource.parse(freshJson, work, role))
+        assertTrue("基准日读数可用", inMemory.usable)
+        // 过期文件：SPS-EXPIRED-ASOF，取数口 null，默认场景不写 pose 口。
+        val expiredJson = freshJson.replace("\"asOf\":\"2026-12-22\"", "\"asOf\":\"2026-06-01\"")
+        assertEquals(SpatialPoseCardSource.CODE_EXPIRED_ASOF,
+            SpatialPoseCardSource.code(expiredJson, work, role))
+        writePoseJson(expiredJson)
+        val input = WorldSimSceneSource.scene() ?: error("生理真源仍在，须拿到 SceneInput")
+        assertNull("过期姿态卡不得写 pose 口", input.beats.first().pose)
+        val line = WorldModel.spatialPoseSource()
+        assertTrue("无有效读数时如实 absent：$line", line.contains("absent"))
+
+        // 下游旁路：即便 provider 手里还攥着早先解析的读数，时钟前进后 usable 立即 false，
+        // probeFrom/poseForScene 收敛 null，读数行保留 source/asOf 并标 valid=expired/admitted=false。
+        SceneSpatialPoseSource.install { inMemory }
+        SceneInputFreshness.installClock { LocalDate.of(2027, 1, 25) }
+        assertNull("过期读数不得产出探针", SceneSpatialPoseSource.probe())
+        assertNull("过期读数不得给 pose 口", SceneSpatialPoseSource.poseForScene())
+        val staleLine = WorldModel.spatialPoseSource()
+        assertTrue("行须可追 source：$staleLine", staleLine.contains("source=作者本轮设定"))
+        assertTrue("行须可追 asOf：$staleLine", staleLine.contains("asOf=2026-12-22"))
+        assertTrue("行须标有效期结论：$staleLine", staleLine.contains("valid=expired"))
+        assertTrue("行须标已拒：$staleLine", staleLine.contains("admitted=false"))
+        assertTrue("门面与 SimStep 逐字相等", staleLine == com.example.zhengdao.baopu.state.simulate.SimStep.spatialPoseSourceLine())
     }
 
     @Test

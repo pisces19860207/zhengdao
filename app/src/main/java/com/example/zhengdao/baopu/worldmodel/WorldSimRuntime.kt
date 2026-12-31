@@ -93,6 +93,16 @@ internal object WorldSimRuntime {
     fun lastReading(): SimReading? = reading
 
     /**
+     * 1480 · 连续场景入口的起点缝：上一轮真走完（SimRun.Done）的终态。
+     * 首拍/Reset（detach/resetForTest）后为 null ⇒ 调用方回落到 [WorldSimSceneSource.scene]；
+     * Refused / absent 不推进它（失败那轮没有新终态）。只读。
+     */
+    @Volatile
+    private var lastTerminal: SceneState? = null
+
+    fun lastTerminalState(): SceneState? = lastTerminal
+
+    /**
      * 738 尾部要的 0..1 行贡献者。存成字段而不是每次现取函数引用：
      * 摘缝要按同一性把它从表里去掉，bound callable reference 每次求值都是新对象（照 1185）。
      */
@@ -111,11 +121,12 @@ internal object WorldSimRuntime {
         traceSink = trace
     }
 
-    /** 回滚位：摘缝由装配层调 removeBodyLine；这里只把源与回执清掉。 */
+    /** 回滚位：摘缝由装配层调 removeBodyLine；这里只把源与回执清掉（1480：同时清连续起点）。 */
     fun detach() {
         scene = null
         traceSink = null
         reading = null
+        lastTerminal = null
         receipts.clear()
     }
 
@@ -138,6 +149,9 @@ internal object WorldSimRuntime {
         // 1467：真实推演收口后走预测编码生产环（上一拍已给档 → 下一拍实际档 → 惊异分级）；
         // 旁路只报不裁决，未装/缺数据 absent，异常不外带（与上方读源同口径）。
         runCatching { com.example.zhengdao.baopu.inspect.PredictiveWiring.onSimRun(input.initial, run) }
+        // 1480：真走完才推进连续起点（下一轮生产 scene 闭包据此经 sceneFrom 接上一拍终态）；
+        // Refused 不推进，保留上一终态；detach 清空回到首拍。
+        if (run is SimRun.Done) lastTerminal = run.state
         return emit(render(run))
     }
 

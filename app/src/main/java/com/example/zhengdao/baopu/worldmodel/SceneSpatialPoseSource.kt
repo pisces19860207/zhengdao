@@ -20,6 +20,7 @@
 // 边界：不改 1423 五态语义、不改 1427 六条约束、不动 1428 任何文件；全 internal（硬规七）。
 package com.example.zhengdao.baopu.worldmodel
 
+import com.example.zhengdao.baopu.calibration.SceneInputFreshness
 import com.example.zhengdao.baopu.state.geometry.ConvexShape
 import com.example.zhengdao.baopu.state.geometry.FrameId
 import com.example.zhengdao.baopu.state.geometry.Transform3
@@ -38,10 +39,13 @@ internal data class SceneSpatialPoseReading(
     val source: String,
     val asOf: String,
 ) {
-    /** 出处不齐 / 位姿空表 ⇒ 不可用（生产侧收敛为 null，不进 1428 判定）。 */
+    /** 出处不齐 / asOf 无效或过期或超未来容忍 / 位姿空表 ⇒ 不可用（生产侧收敛为 null，不进 1428 判定）。 */
     val usable: Boolean
-        get() = source.isNotBlank() && asOf.isNotBlank() &&
+        get() = source.isNotBlank() && SceneInputFreshness.fresh(asOf) &&
             parentFromThis.isNotEmpty() && frameA != frameB
+
+    /** 1480：读数行回显用的有效期结论（fresh / missing / bad-format / future / expired）。 */
+    val freshness: String get() = SceneInputFreshness.tag(asOf)
 }
 
 /** 默认场景源的空间探针生产口（1428 探针的上游给源）。 */
@@ -78,12 +82,12 @@ internal object SceneSpatialPoseSource {
      */
     fun poseForScene(): PoseTick? = probe()?.let { PoseTick(spatial = it) }
 
-    /** 只读回显行：在场给出处/帧数，缺则 absent（不写被自身门禁扫到的判定词）。 */
+    /** 只读回显行：出处/asOf/有效期结论常显；被拒（过期/坏格式/未来）标 admitted=false。 */
     fun line(): String {
-        val r = runCatching { poseProvider?.invoke() }.getOrNull()
-        if (r == null || !r.usable) return ABSENT
-        return "空间姿态源[1452]:source=" + r.source + ",asOf=" + r.asOf +
-            ",frames=" + r.parentFromThis.size
+        val r = runCatching { poseProvider?.invoke() }.getOrNull() ?: return ABSENT
+        val head = "空间姿态源[1452]:source=" + r.source + ",asOf=" + r.asOf +
+            ",valid=" + r.freshness + ",frames=" + r.parentFromThis.size
+        return if (r.usable) head else head + ",admitted=false"
     }
 
     /** absent 文案拼着写，免得源码门禁扫到自己。 */

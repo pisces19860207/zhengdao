@@ -65,16 +65,18 @@ internal object DefaultSceneInputs {
         return StimulusReading(level, basis, StimulusCarrier.SCENE)
     }
 
-    /** 只读回显行：逐字段报在场/缺席与出处，供门面与 SimStep 只读可达。 */
+    /** 只读回显行：逐字段报在场/缺席与出处/有效期结论，供门面与 SimStep 只读可达。 */
     fun line(physio: PhysioScene?): String {
-        val reading = runCatching { readingProvider?.invoke() }.getOrNull()?.takeIf { it.usable }
+        val raw = runCatching { readingProvider?.invoke() }.getOrNull()
+        val reading = raw?.takeIf { it.usable }
         val stim = if (physio == null) ABSENT else "在场(1369/1440)"
         val drive = if (physio == null) ABSENT else "在场(1436←stimulusReading)"
         return "默认场景输入源[1468]｜penile=" + (if (reading?.penile != null) "在场" else ABSENT) +
             "｜sexualDrive=" + drive +
             "｜stimulusReading=" + stim +
             "｜prostate=" + (if (reading?.prostate != null) "在场" else ABSENT) +
-            "｜source=" + (reading?.source ?: "none") + "｜asOf=" + (reading?.asOf ?: "none")
+            "｜source=" + (raw?.source ?: "none") + "｜asOf=" + (raw?.asOf ?: "none") +
+            "｜valid=" + (raw?.freshness ?: "none")
     }
 
     /** absent 文案拼着写，免得源码门禁扫到自己。 */

@@ -9,6 +9,7 @@ import com.example.zhengdao.baopu.calibration.CalibrationAssembly
 import com.example.zhengdao.baopu.calibration.PhysioCardSource
 import com.example.zhengdao.baopu.calibration.PhysioScene
 import com.example.zhengdao.baopu.calibration.SceneInputCardSource
+import com.example.zhengdao.baopu.calibration.SceneInputFreshness
 import com.example.zhengdao.baopu.state.cardsheet.CardSheetTemplate
 import com.example.zhengdao.baopu.state.environment.EnvironmentSolver
 import com.example.zhengdao.baopu.state.impact.ForceKind
@@ -42,6 +43,7 @@ import com.example.zhengdao.baopu.worldmodel.ThermoP2SceneWiring
 import com.example.zhengdao.baopu.worldmodel.WorldModel
 import com.example.zhengdao.baopu.worldmodel.WorldSimSceneSource
 import java.io.File
+import java.time.LocalDate
 import java.util.UUID
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
@@ -73,6 +75,8 @@ internal class ThermoP2Wiring1518Test {
 
     @Before
     fun setUp() {
+        // 1480：夹具 asOf=2026-12-29 的有效期基准日（pin 时钟，避免墙钟漂移）。
+        SceneInputFreshness.installClock { LocalDate.of(2026, 12, 29) }
         CalibrationAssembly.resetForTest()
         BaopuRuntime.currentRoleId = null
         DefaultSceneInputs.detach()
@@ -111,6 +115,7 @@ internal class ThermoP2Wiring1518Test {
 
     @After
     fun tearDown() {
+        SceneInputFreshness.resetClock()
         CalibrationAssembly.resetForTest()
         BaopuRuntime.currentRoleId = null
         DefaultSceneInputs.detach()

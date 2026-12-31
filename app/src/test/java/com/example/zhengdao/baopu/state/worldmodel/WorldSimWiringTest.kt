@@ -11,6 +11,7 @@ import com.example.zhengdao.SrcRoots
 import com.example.zhengdao.baopu.calibration.CalibrationPhysiology
 import com.example.zhengdao.baopu.calibration.CalibrationWiring
 import com.example.zhengdao.baopu.calibration.PhysioScene
+import com.example.zhengdao.baopu.calibration.SceneInputFreshness
 import com.example.zhengdao.baopu.state.physiology.PhysioInputs
 import com.example.zhengdao.baopu.state.simulate.SceneState
 import com.example.zhengdao.baopu.state.simulate.SimBeat
@@ -44,6 +45,8 @@ internal class WorldSimWiringTest {
     fun setUp() {
         CalibrationWiring.resetForTest()
         WorldSimRuntime.resetForTest()
+        // 1480：夹具 asOf=2026-12-18 的有效期基准日（pin 时钟，避免墙钟漂移）。
+        SceneInputFreshness.installClock { java.time.LocalDate.of(2026, 12, 18) }
         // 1402：install() 默认源是真源 WorldSimSceneSource，它读 CalibrationPhysiology.sceneProvider。
         // 这里给一份带出处的真源夹具（等价 1369 卡读数），好让"无参 install"仍走完一拍；
         // 需要测"真源缺 ⇒ absent"的用例在 WorldSimSceneInputTest 里显式清空。
@@ -62,6 +65,7 @@ internal class WorldSimWiringTest {
         WorldSimRuntime.detach()
         CalibrationWiring.resetForTest()
         CalibrationPhysiology.sceneProvider = null
+        SceneInputFreshness.resetClock()
     }
 
     // ── R1：生产侧（非测试）调用门面 simulate，且落点在运行期入口 ───────────

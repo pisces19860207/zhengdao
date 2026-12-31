@@ -9,6 +9,7 @@ import com.example.zhengdao.ContentAnchor
 import com.example.zhengdao.SrcRoots
 import com.example.zhengdao.baopu.calibration.CalibrationPhysiology
 import com.example.zhengdao.baopu.calibration.PhysioScene
+import com.example.zhengdao.baopu.calibration.SceneInputFreshness
 import com.example.zhengdao.baopu.state.physiology.AmbientTempBand
 import com.example.zhengdao.baopu.state.physiology.ActivityBand
 import com.example.zhengdao.baopu.state.physiology.DurationBand
@@ -66,12 +67,32 @@ internal class WorldSimSceneInputTest {
     fun setUp() {
         WorldSimRuntime.resetForTest()
         CalibrationPhysiology.sceneProvider = null
+        // 1480：夹具 asOf=2026-12-18 的有效期基准日（pin 时钟，避免墙钟漂移）。
+        SceneInputFreshness.installClock { java.time.LocalDate.of(2026, 12, 18) }
     }
 
     @After
     fun tearDown() {
         WorldSimRuntime.detach()
         CalibrationPhysiology.sceneProvider = null
+        SceneInputFreshness.resetClock()
+    }
+
+    @Test
+    fun `R3_1480_生理读数过期或坏格式_scene与sceneFrom都回null`() {
+        // 30 天边界：2026-12-18 的读数在 2027-01-17 仍 Fresh，在 2027-01-18 起过期。
+        SceneInputFreshness.installClock { java.time.LocalDate.of(2027, 1, 17) }
+        feedSource()
+        assertNotNull("30 天边界内仍可用", WorldSimSceneSource.scene())
+        SceneInputFreshness.installClock { java.time.LocalDate.of(2027, 1, 18) }
+        assertNull("过期生理读数不得进推演（scene）", WorldSimSceneSource.scene())
+        assertNull("过期生理读数不得进推演（sceneFrom）",
+            WorldSimSceneSource.sceneFrom(SceneState.start()))
+        CalibrationPhysiology.sceneProvider = {
+            PhysioScene(realInputs(), "1402夹具", "2026/12/18")
+        }
+        SceneInputFreshness.installClock { java.time.LocalDate.of(2026, 12, 18) }
+        assertNull("坏格式 asOf 不得进推演", WorldSimSceneSource.scene())
     }
 
     // ── R1：真输入链（从真源构造 SceneState/SimBeat → 门面），file:行 可点名 ──────

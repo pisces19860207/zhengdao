@@ -13,6 +13,7 @@ import com.example.zhengdao.baopu.state.geometry.FrameId
 import com.example.zhengdao.baopu.state.geometry.Sphere
 import com.example.zhengdao.baopu.state.workscope.WorkScopePaths
 import java.io.File
+import java.time.LocalDate
 import java.util.UUID
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -42,12 +43,15 @@ internal class SpatialPoseCardSourceTest {
 
     @Before
     fun setUp() {
+        // 1480：1452 夹具日期 2026-12-22 为有效基准日（pin 时钟，避免墙钟漂移）。
+        SceneInputFreshness.installClock { LocalDate.of(2026, 12, 22) }
         ws = File(System.getProperty("java.io.tmpdir"), "zd1452card-${UUID.randomUUID()}")
         ws.mkdirs()
     }
 
     @After
     fun tearDown() {
+        SceneInputFreshness.resetClock()
         ws.deleteRecursively()
     }
 
@@ -143,5 +147,65 @@ internal class SpatialPoseCardSourceTest {
         val code = SrcRoots.find("app/src/main/java/com/example/zhengdao/baopu/calibration/SpatialPoseCardSource.kt").readText()
         assertTrue(code.contains("internal object SpatialPoseCardSource"))
         assertFalse(Regex("^\\s*public\\s+(object|class|fun|val|var)").containsMatchIn(code))
+    }
+
+    // ── 1480：asOf 解析/有效期（与《场景输入.json》同一套规则，时钟 pin 2026-12-22）──
+
+    @Test
+    fun `R1_1480_有效asOf通过_读数可追出处与有效期`() {
+        val r = requireNotNull(SpatialPoseCardSource.parse(good(), work, role)) { "有效 asOf 必须出读数" }
+        assertEquals("作者本轮设定", r.source)
+        assertEquals("2026-12-22", r.asOf)
+        assertTrue("有效期内 usable", r.usable)
+        assertEquals("fresh", r.freshness)
+        assertEquals("", SpatialPoseCardSource.code(good(), work, role))
+    }
+
+    @Test
+    fun `R1_1480_缺失空串坏格式未来过期一律拒绝并点名诊断码`() {
+        fun withAsOf(v: String): String = good().replace("\"asOf\":\"2026-12-22\"", "\"asOf\":\"$v\"")
+        val cases = listOf(
+            good().replace(",\"asOf\":\"2026-12-22\"", "") to SpatialPoseCardSource.CODE_NO_PROVENANCE,
+            withAsOf("") to SpatialPoseCardSource.CODE_NO_PROVENANCE,
+            withAsOf("   ") to SpatialPoseCardSource.CODE_NO_PROVENANCE,
+            withAsOf("2026/12/22") to SpatialPoseCardSource.CODE_BAD_ASOF,
+            withAsOf("2026-02-30") to SpatialPoseCardSource.CODE_BAD_ASOF,
+            withAsOf("2026-12-22T00:00:00") to SpatialPoseCardSource.CODE_BAD_ASOF,
+            withAsOf("2026-12-24") to SpatialPoseCardSource.CODE_FUTURE_ASOF,
+            withAsOf("2026-11-21") to SpatialPoseCardSource.CODE_EXPIRED_ASOF,
+        )
+        cases.forEach { (text, expected) ->
+            assertEquals("须点名 $expected", expected, SpatialPoseCardSource.code(text, work, role))
+            assertNull("坏/过期 asOf 不得出读数：$text", SpatialPoseCardSource.parse(text, work, role))
+        }
+        writeCard()
+        writeReading(withAsOf("2026-11-21"))
+        assertNull("过期读数文件 ⇒ 取数口 null", SpatialPoseCardSource.reading(ws, work, role))
+    }
+
+    @Test
+    fun `R1_1480_有效期边界_30天与未来1天有效_31天与未来2天拒`() {
+        fun withAsOf(date: String): String = good().replace("\"asOf\":\"2026-12-22\"", "\"asOf\":\"$date\"")
+        // 基准 2026-12-22：−30 天=2026-11-22 有效；−31 天=2026-11-21 过期。
+        assertNotNull("30 天前仍有效", SpatialPoseCardSource.parse(withAsOf("2026-11-22"), work, role))
+        assertEquals(SpatialPoseCardSource.CODE_EXPIRED_ASOF,
+            SpatialPoseCardSource.code(withAsOf("2026-11-21"), work, role))
+        // +1 天=2026-12-23 容忍；+2 天=2026-12-24 拒。
+        assertNotNull("未来 1 天容忍", SpatialPoseCardSource.parse(withAsOf("2026-12-23"), work, role))
+        assertEquals(SpatialPoseCardSource.CODE_FUTURE_ASOF,
+            SpatialPoseCardSource.code(withAsOf("2026-12-24"), work, role))
+    }
+
+    @Test
+    fun `R1_1480_asOf改旧后usable变false_时钟前进同样过期`() {
+        val fresh = requireNotNull(SpatialPoseCardSource.parse(good(), work, role))
+        assertTrue(fresh.usable)
+        val stale = fresh.copy(asOf = "2026-01-01")
+        assertFalse("改旧后 usable 必须 false", stale.usable)
+        assertEquals("expired", stale.freshness)
+        assertFalse("坏格式不可用", fresh.copy(asOf = "bad").usable)
+        SceneInputFreshness.installClock { LocalDate.of(2027, 1, 22) }
+        assertFalse("时钟前进 31 天原读数过期", fresh.usable)
+        assertEquals("expired", fresh.freshness)
     }
 }

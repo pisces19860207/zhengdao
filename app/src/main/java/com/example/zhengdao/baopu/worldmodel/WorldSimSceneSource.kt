@@ -29,6 +29,7 @@
 package com.example.zhengdao.baopu.worldmodel
 
 import com.example.zhengdao.baopu.calibration.CalibrationPhysiology
+import com.example.zhengdao.baopu.calibration.SceneInputFreshness
 import com.example.zhengdao.baopu.state.simulate.SceneState
 import com.example.zhengdao.baopu.state.simulate.SimClock
 import com.example.zhengdao.baopu.state.simulate.SimDim
@@ -44,7 +45,7 @@ internal object WorldSimSceneSource {
     /** 真源：卡 + 《生理读数.json》六维档（1369），由 CalibrationAssembly 接好；null ⇒ 无真源。 */
     internal fun truePhysio() = runCatching { CalibrationPhysiology.sceneProvider?.invoke() }
         .getOrNull()
-        ?.takeIf { it.source.isNotBlank() && it.asOf.isNotBlank() }
+        ?.takeIf { it.source.isNotBlank() && SceneInputFreshness.fresh(it.asOf) }
 
     /**
      * 本轮真实场景输入：一拍，来自角色卡的六维生理档 ＋ 1468 四字段真源；起点空场（无快照）。
@@ -94,4 +95,13 @@ internal object WorldSimSceneSource {
             maxSteps = SimClock.MAX_STEPS,
         )
     }
+
+    /**
+     * 1480 · 连续场景入口（生产唯一入口，由 TriggerWiring 每轮收工调用）：
+     * 有上一拍终态 [previous] ⇒ 走 [sceneFrom] 接续（拍号/档表/快照原样带过去），
+     * 首拍或 Reset 后 previous 为 null ⇒ 回落到 [scene]（空起点）。
+     * 多拍接续不发明新状态，只是一轮把上一轮终态作为下一轮起点。
+     */
+    fun sceneNext(previous: SceneState?): WorldSimRuntime.SceneInput? =
+        if (previous == null) scene() else sceneFrom(previous)
 }

@@ -93,7 +93,13 @@ internal object TriggerWiring {
         // ⇒ 真源 null ⇒ absent，不冒充 SIM-OK、不造 joint=3/com=3 假姿态。
         safe("世界推演") {
             com.example.zhengdao.baopu.worldmodel.WorldSimRuntime.install(
-                scene = { com.example.zhengdao.baopu.worldmodel.WorldSimSceneSource.scene() },
+                // 1480：连续场景入口——上一轮真走完有终态就经 sceneNext→sceneFrom 接上一拍终态，
+                // 首拍/Reset（lastTerminalState 为 null）才回落到 scene()（空起点）。
+                scene = {
+                    com.example.zhengdao.baopu.worldmodel.WorldSimSceneSource.sceneNext(
+                        com.example.zhengdao.baopu.worldmodel.WorldSimRuntime.lastTerminalState(),
+                    ) ?: com.example.zhengdao.baopu.worldmodel.WorldSimSceneSource.scene()
+                },
                 trace = { line -> RunLog.log(line) },
             )
             com.example.zhengdao.baopu.calibration.CalibrationWiring.addBodyLine(

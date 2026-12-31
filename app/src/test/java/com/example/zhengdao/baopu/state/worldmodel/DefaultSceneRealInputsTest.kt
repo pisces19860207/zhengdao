@@ -10,6 +10,7 @@ import com.example.zhengdao.baopu.BaopuRuntime
 import com.example.zhengdao.baopu.calibration.CalibrationAssembly
 import com.example.zhengdao.baopu.calibration.PhysioCardSource
 import com.example.zhengdao.baopu.calibration.SceneInputCardSource
+import com.example.zhengdao.baopu.calibration.SceneInputFreshness
 import com.example.zhengdao.baopu.state.cardsheet.CardSheetTemplate
 import com.example.zhengdao.baopu.state.ejaculation.ArousalGrade
 import com.example.zhengdao.baopu.state.ejaculation.EjaculationChecks
@@ -30,6 +31,7 @@ import com.example.zhengdao.baopu.worldmodel.DefaultSceneInputs
 import com.example.zhengdao.baopu.worldmodel.WorldModel
 import com.example.zhengdao.baopu.worldmodel.WorldSimSceneSource
 import java.io.File
+import java.time.LocalDate
 import java.util.UUID
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -57,6 +59,8 @@ internal class DefaultSceneRealInputsTest {
 
     @Before
     fun setUp() {
+        // 1480：夹具 asOf=2026-12-23 的有效期基准日（pin 时钟，避免墙钟漂移）。
+        SceneInputFreshness.installClock { LocalDate.of(2026, 12, 23) }
         CalibrationAssembly.resetForTest()
         BaopuRuntime.currentRoleId = null
         DefaultSceneInputs.detach()
@@ -76,6 +80,7 @@ internal class DefaultSceneRealInputsTest {
 
     @After
     fun tearDown() {
+        SceneInputFreshness.resetClock()
         CalibrationAssembly.resetForTest()
         BaopuRuntime.currentRoleId = null
         DefaultSceneInputs.detach()
@@ -274,6 +279,69 @@ internal class DefaultSceneRealInputsTest {
         }
         assertEquals("scene() 与 sceneFrom() 两入口都走同一生产构造点", 2,
             SrcRoots.find(sceneSrc).readText().split("DefaultSceneInputs.beatOf(physio)").size - 1)
+    }
+
+    @Test
+    fun `R1_1480_有效读数行可追source_asOf与有效期`() {
+        val line = WorldModel.defaultSceneInputs()
+        assertTrue("行须带 source：$line", line.contains("｜source=1468夹具·作者设定"))
+        assertTrue("行须带 asOf：$line", line.contains("｜asOf=2026-12-23"))
+        assertTrue("行须带有效期结论：$line", line.contains("｜valid=fresh"))
+        assertTrue("有效路径四字段照旧在场", line.contains("penile=在场") && line.contains("prostate=在场"))
+    }
+
+    @Test
+    fun `R3_1480_过期场景输入卡_penile与prostate缺席不造档`() {
+        val stale = """
+            {"work":"$work","roleId":"$role",
+             "penile":{"state":"ERECT","zone":{"zoneId":"shaft","radius":3}},
+             "prostate":{"sensation":"DEEP_PRESS","trigger":"EXTERNAL"},
+             "source":"1468夹具·作者设定","asOf":"2026-01-01"}
+        """.trimIndent()
+        assertEquals(SceneInputCardSource.CODE_EXPIRED_ASOF,
+            SceneInputCardSource.code(stale, work, role))
+        writeInputs(stale)
+        val input = requireNotNull(WorldSimSceneSource.scene()) { "生理真源仍在，须拿到场景输入" }
+        val beat = input.beats.single()
+        assertNull("过期卡不得给 penile", beat.penile)
+        assertNull("过期卡不得给 prostate", beat.surface!!.prostate)
+        val line = WorldModel.defaultSceneInputs()
+        assertTrue("门面报 penile/prostate 缺席：$line",
+            line.contains("penile=absent") && line.contains("prostate=absent"))
+    }
+
+    @Test
+    fun `R3_1480_过期读数旁路_下游usable同口径拒且行标expired`() {
+        val freshJson = """
+            {"work":"$work","roleId":"$role",
+             "penile":{"state":"ERECT","zone":{"zoneId":"shaft","radius":3}},
+             "prostate":{"sensation":"DEEP_PRESS","trigger":"EXTERNAL"},
+             "source":"1468夹具·作者设定","asOf":"2026-12-23"}
+        """.trimIndent()
+        val inMemory = requireNotNull(SceneInputCardSource.parse(freshJson, work, role))
+        assertTrue("基准日读数可用", inMemory.usable)
+        DefaultSceneInputs.install { inMemory }
+        // 时钟前进 40 天：provider 仍回同一对象，但 usable 当场转 false，下游不得当当前。
+        SceneInputFreshness.installClock { LocalDate.of(2027, 2, 1) }
+        assertFalse("过期后 usable 必须 false", inMemory.usable)
+        // 1369 生理读数另写一份当天有效（asOf=2027-02-01），把「只剩过期场景输入卡」单独隔离出来：
+        // 否则 1369 自身也过期，scene() 会先回 null（WorldSimSceneSource.truePhysio）。
+        writePhysio(text = """
+            {"work":"$work","roleId":"$role",
+             "ambientTemp":1,"humidity":1,"activity":2,
+             "duration":1,"emotion":3,"individual":1,
+             "source":"1468夹具·作者设定","asOf":"2027-02-01"}
+        """.trimIndent())
+        val input = requireNotNull(WorldSimSceneSource.scene()) { "生理真源仍在，须拿到场景输入" }
+        val beat = input.beats.single()
+        assertNull("过期读数不得进 penile", beat.penile)
+        assertNull("过期读数不得进 prostate", beat.surface!!.prostate)
+        val line = WorldModel.defaultSceneInputs()
+        assertTrue("行须可追 source：$line", line.contains("source=1468夹具·作者设定"))
+        assertTrue("行须可追 asOf：$line", line.contains("asOf=2026-12-23"))
+        assertTrue("行须标 valid=expired：$line", line.contains("｜valid=expired"))
+        assertTrue("字段须如实缺席：$line",
+            line.contains("penile=absent") && line.contains("prostate=absent"))
     }
 
     @Test

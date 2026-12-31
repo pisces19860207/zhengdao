@@ -49,6 +49,8 @@ internal object SpatialPoseCardSource {
     /** 读数文件名：与《卡.json》同目录，归属跟着卡走。 */
     const val READING_NAME: String = "空间姿态.json"
 
+    /** 诊断码前缀：asOf 拒收码由 SceneInputFreshness.rejectCode 按此前缀拼出。 */
+    private const val CODE_PREFIX: String = "SPS-"
     const val CODE_NO_SCOPE: String = "SPS-NO-SCOPE"
     const val CODE_BAD_SCOPE: String = "SPS-BAD-SCOPE"
     const val CODE_CARD_MISSING: String = "SPS-CARD-MISSING"
@@ -56,7 +58,10 @@ internal object SpatialPoseCardSource {
     const val CODE_UNREADABLE: String = "SPS-UNREADABLE"
     const val CODE_BAD_JSON: String = "SPS-BAD-JSON"
     const val CODE_CROSS_SCOPE: String = "SPS-CROSS-SCOPE"
-    const val CODE_NO_PROVENANCE: String = "SPS-NO-PROVENANCE"
+    const val CODE_NO_PROVENANCE: String = CODE_PREFIX + "NO-PROVENANCE"
+    const val CODE_BAD_ASOF: String = CODE_PREFIX + "BAD-ASOF"
+    const val CODE_FUTURE_ASOF: String = CODE_PREFIX + "FUTURE-ASOF"
+    const val CODE_EXPIRED_ASOF: String = CODE_PREFIX + "EXPIRED-ASOF"
     const val CODE_BAD_POSE: String = "SPS-BAD-POSE"
     const val CODE_BAD_SHAPE: String = "SPS-BAD-SHAPE"
 
@@ -116,7 +121,10 @@ internal object SpatialPoseCardSource {
         }
         val source = root.optString("source", "").trim()
         val asOf = root.optString("asOf", "").trim()
-        if (source.isEmpty() || asOf.isEmpty()) return null to CODE_NO_PROVENANCE
+        if (source.isEmpty()) return null to CODE_NO_PROVENANCE
+        // 1480：asOf 走与场景输入卡同一套解析/有效期规则（不只看非空）。
+        val reject = SceneInputFreshness.rejectCode(asOf, CODE_PREFIX)
+        if (reject != null) return null to reject
 
         val poses = parsePoses(root.optJSONObject("poses")) ?: return null to CODE_BAD_POSE
         val ends = parseEnds(root) ?: return null to CODE_BAD_SHAPE

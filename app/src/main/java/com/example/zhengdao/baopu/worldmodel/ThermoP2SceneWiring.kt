@@ -77,15 +77,17 @@ internal object ThermoP2SceneWiring {
         reading: SceneInputReading?,
         priorTurgor: Int?,
     ): RealThermoInputs {
+        // 1480：与上游两卡同一口径——过期/坏 asOf 的读数在此再闸一次，直调也不旁路。
+        val admitted = reading?.takeIf { it.usable }
         val tag = "source=" + physio.source + ",asOf=" + physio.asOf
         val source = "1369《生理读数.json》"
         val sources = listOf(
             "$source ambientTemp/humidity/activity/duration（$tag）",
             "834 快照 environment段（${if (snapshot == null) "缺快照" else "已装配"}）",
-            "1468《场景输入.json》penile.zone.shape.radius（${reading?.source ?: "无出处"}）",
+            "1468《场景输入.json》penile.zone.shape.radius（${admitted?.source ?: "无出处"}）",
             "727 ForceHit 触碰事件（${hits.size} 项）",
         )
-        val radius = reading?.penile?.zone?.shape?.radius
+        val radius = admitted?.penile?.zone?.shape?.radius
         return RealThermoInputs(
             thermal = bandOf(physio.inputs.ambientTemp.level, ThermalBand.entries, { it.level },
                 "$source ambientTemp（$tag）"),
