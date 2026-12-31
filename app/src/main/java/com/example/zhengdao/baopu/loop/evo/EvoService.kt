@@ -24,18 +24,22 @@ import java.io.File
 
 internal data class EvoSubmitResult(
     val status: EvoProposalStatus,
-    /** 双审结论；1463 重复 ID 在双审之前即被拒收，此时为 null。 */
+    /** 双审结论；1463 重复 ID 与 1484 无法确认在双审之前即被拒收，此时为 null。 */
     val review: ReviewOutcome?,
     val violations: List<EvoViolation>,
     val escalations: List<EscalationThreshold>,
     val surfaced: Int,
     val fail: EvoSubmitFail? = null,
+    /** 1484：仅 [EvoSubmitFail.LEDGER_UNREADABLE] 时非空，透出 1511 读失败定位信息。 */
+    val failDetail: String? = null,
 )
 
 /** 提交写盘/拒收失败原因（任一失败不得报告已落盘/待批）。 */
 internal enum class EvoSubmitFail(val cn: String) {
     /** 1463：proposalId 已存在（任何状态），拒收且不写任何新行；重提须换新 ID。 */
     DUPLICATE_ID("提案 ID 已存在，重提须用新 ID"),
+    /** 1484：提案账读失败/坏行，三态为「无法确认」，fail-closed 拒收且不写任何新行。 */
+    LEDGER_UNREADABLE("提案账读取失败或格式异常，无法确认提案 ID 唯一性，已拒绝提交（可重试）"),
     REVIEW_NOT_PERSISTED("双审记录未落盘"),
     PROPOSAL_NOT_PERSISTED("提案未落盘"),
 }
@@ -120,18 +124,35 @@ internal object EvoGovernance {
         return "待批 $pending · 连续全批 $tail/$limit（$warn）"
     }
 
-    /** 1463 只读口：该提案 ID 是否已入提案账（任何状态）；路径空/读盘失败 ⇒ false，不写盘。 */
+    /**
+     * 1484 三态只读口：确认存在／确认不存在／无法确认；读盘失败、坏行、路径或 ID 空 ⇒ [EvoProposalIdVerdict.UNKNOWN]，
+     * 绝不静默降级为「确认不存在」，不写盘。
+     */
+    fun proposalIdCheck(rootPath: String?, proposalId: String): EvoProposalIdCheck {
+        if (rootPath.isNullOrBlank() || proposalId.isBlank()) {
+            return EvoProposalIdCheck(EvoProposalIdVerdict.UNKNOWN, "无工作区路径或提案 ID 为空，无法查账")
+        }
+        return runCatching { EvoLedger(File(rootPath)).proposalIdCheck(proposalId) }.getOrElse {
+            EvoProposalIdCheck(EvoProposalIdVerdict.UNKNOWN, "${it.javaClass.simpleName}: ${it.message}")
+        }
+    }
+
+    /**
+     * 1463 兼容 Boolean 只读口；1484 fail-closed：只有确认不存在才返回 false，
+     * 读盘失败/坏行归类「无法确认」并按占用侧 true 处理（不得当「未占用」放行）；路径/ID 空保持 false。
+     */
     fun proposalIdTaken(rootPath: String?, proposalId: String): Boolean {
         if (rootPath.isNullOrBlank() || proposalId.isBlank()) return false
-        return runCatching { EvoLedger(File(rootPath)).hasProposal(proposalId) }.getOrDefault(false)
+        return proposalIdCheck(rootPath, proposalId).verdict != EvoProposalIdVerdict.ABSENT
     }
 }
 
 internal object EvoService {
 
     /**
-     * 提交一条提案：开头先查重（1463：proposalId 已存在，任何状态都一律拒收，不写任何新行，
-     * 重提必须换新 ID）→ 硬闸不过 → BLOCKED；双审任一否 → VETOED 并上浮；
+     * 提交一条提案：开头先三态查重（1463：proposalId 已存在任何状态一律 DUPLICATE_ID；
+     * 1484：读盘失败/坏行「无法确认」⇒ UNSAVED + LEDGER_UNREADABLE，两种均不写任何新行、
+     * 不裸抛异常、不进硬闸/双审）→ 硬闸不过 → BLOCKED；双审任一否 → VETOED 并上浮；
      * 都过 → PENDING_HUMAN。写盘失败 → UNSAVED。
      */
     fun submit(
@@ -155,9 +176,16 @@ internal object EvoService {
         nowMs: Long,
         ledger: EvoLedger,
     ): EvoSubmitResult {
-        if (ledger.hasProposal(proposal.id)) {
+        val (dedupe, dedupeReason) = ledger.proposalIdCheck(proposal.id)
+        if (dedupe == EvoProposalIdVerdict.EXISTS) {
             return EvoSubmitResult(
                 EvoProposalStatus.DUPLICATE, null, emptyList(), emptyList(), 0, EvoSubmitFail.DUPLICATE_ID,
+            )
+        }
+        if (dedupe == EvoProposalIdVerdict.UNKNOWN) {
+            return EvoSubmitResult(
+                EvoProposalStatus.UNSAVED, null, emptyList(), emptyList(), 0,
+                EvoSubmitFail.LEDGER_UNREADABLE, dedupeReason,
             )
         }
         val bad = EvoGuard.violations(proposal)

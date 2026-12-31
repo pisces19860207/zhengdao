@@ -1156,7 +1156,7 @@ internal object SimStep {
      * 第一千四百六十三批 · 776 提案 ID 唯一性的只读出口。
      * 经中性口 [EvoProposalReadPort] 转发到 loop/evo/EvoGovernance.proposalIdTaken：
      * 只读查该 ID 是否已入提案账（任何状态）；不写盘、不进八阶段、不改任何状态；
-     * 路径空或读盘失败 ⇒ false。门面 WorldModel.evoProposalIdTaken 只转发本出口
+     * 路径空 ⇒ false，读盘失败/坏行 ⇒ true（1484 fail-closed，不可当未占用）。门面 WorldModel.evoProposalIdTaken 只转发本出口
      * （state/simulate/SimStep.kt:evoProposalIdTaken）。
      */
     fun evoProposalIdTaken(rootPath: String?, proposalId: String): Boolean =

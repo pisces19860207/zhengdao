@@ -45,6 +45,22 @@ internal sealed class EvoReadResult<out T> {
 /** 旧调用方读账失败时的显式异常，禁止静默返回空列表。 */
 internal class EvoLedgerReadException(message: String) : IllegalStateException(message)
 
+/**
+ * 1484：提案 ID 查重三态——确认存在／确认不存在／无法确认。
+ * 读盘失败与坏行一律 [UNKNOWN]，fail-closed，绝不降级成 [ABSENT] 放行提交。
+ */
+internal enum class EvoProposalIdVerdict(val cn: String) {
+    EXISTS("确认存在"),
+    ABSENT("确认不存在"),
+    UNKNOWN("无法确认"),
+}
+
+/** 1484：查重判定；仅 [UNKNOWN] 带 [reason]（来自 1511 读失败 uiText，可定位文件与错误）。 */
+internal data class EvoProposalIdCheck(
+    val verdict: EvoProposalIdVerdict,
+    val reason: String? = null,
+)
+
 internal object EvoFiles {
     const val PROPOSALS = "进化提案.jsonl"
     const val REVIEWS = "双审账.jsonl"
@@ -95,8 +111,19 @@ internal class EvoLedger(
         return map.values.toList()
     }
 
-    /** 1463：该提案 ID 是否已在提案账出现（任何状态）——submit 查重的唯一真相源。 */
+    /** 1463 旧 Boolean 查重口（读失败抛 [EvoLedgerReadException]）；1484 submit/治理口改用 [proposalIdCheck]。 */
     fun hasProposal(proposalId: String): Boolean = proposals().any { it.id == proposalId }
+
+    /**
+     * 1484：查重三态唯一真相源——复用 1511 [proposalsResult] 的读三态：
+     * Success ⇒ EXISTS/ABSENT；ReadFailed/Malformed ⇒ UNKNOWN（附可定位原因），绝不降级为 ABSENT。
+     */
+    fun proposalIdCheck(proposalId: String): EvoProposalIdCheck = when (val r = proposalsResult()) {
+        is EvoReadResult.Success -> EvoProposalIdCheck(
+            if (r.data.any { it.id == proposalId }) EvoProposalIdVerdict.EXISTS else EvoProposalIdVerdict.ABSENT,
+        )
+        is EvoReadResult.Failure -> EvoProposalIdCheck(EvoProposalIdVerdict.UNKNOWN, r.uiText)
+    }
 
     fun reviews(): List<EvoReviewRecord> = readLines(EvoFiles.REVIEWS).mapNotNull(::parseReview)
 

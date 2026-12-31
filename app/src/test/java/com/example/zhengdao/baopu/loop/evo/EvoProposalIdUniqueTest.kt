@@ -6,6 +6,7 @@
 package com.example.zhengdao.baopu.loop.evo
 
 import com.example.zhengdao.baopu.loop.LoopLedger
+import com.example.zhengdao.baopu.state.simulate.EvoProposalReadPort
 import com.example.zhengdao.baopu.state.simulate.SimStep
 import com.example.zhengdao.baopu.worldmodel.WorldModel
 import java.io.File
@@ -187,11 +188,15 @@ internal class EvoProposalIdUniqueTest {
                     "EvoProposalReadPort.taken(rootPath, proposalId)",
             ),
         )
-        assertTrue("中性口转发只读查重", port.contains("EvoGovernance.proposalIdTaken(rootPath, proposalId)"))
+        assertTrue("中性口转发 1463 兼容 Boolean 查重", port.contains("EvoGovernance.proposalIdTaken(rootPath, proposalId)"))
+        assertTrue("中性口转发 1484 三态查重", port.contains("EvoGovernance.proposalIdCheck(rootPath, proposalId)"))
 
         val root = ws()
         assertEquals(EvoProposalStatus.PENDING_HUMAN, submit(root, "p-wire", 1_000L).status)
         val path = root.absolutePath
+        assertEquals(EvoProposalIdVerdict.EXISTS, EvoProposalReadPort.check(path, "p-wire").verdict)
+        assertEquals(EvoProposalIdVerdict.ABSENT, EvoProposalReadPort.check(path, "p-absent").verdict)
+        assertEquals(EvoProposalIdVerdict.UNKNOWN, EvoProposalReadPort.check(null, "p-wire").verdict)
         assertTrue(WorldModel.evoProposalIdTaken(path, "p-wire"))
         assertEquals(
             "门面与 SimStep 同一份读数",
@@ -214,17 +219,21 @@ internal class EvoProposalIdUniqueTest {
                 .lines().filterNot { it.trim().startsWith("//") }.joinToString("\n"),
         )
         assertTrue(
-            "submit 开头先查重，再进 EvoGuard/双审",
+            "submit 开头先三态查重，再进 EvoGuard/双审；UNKNOWN ⇒ LEDGER_UNREADABLE 拒收",
             service.contains(
-                "): EvoSubmitResult { if (ledger.hasProposal(proposal.id)) { return EvoSubmitResult( " +
-                    "EvoProposalStatus.DUPLICATE, null, emptyList(), emptyList(), 0, EvoSubmitFail.DUPLICATE_ID, ) " +
-                    "} val bad = EvoGuard.violations(proposal)",
+                "val (dedupe, dedupeReason) = ledger.proposalIdCheck(proposal.id) " +
+                    "if (dedupe == EvoProposalIdVerdict.EXISTS) { return EvoSubmitResult( " +
+                    "EvoProposalStatus.DUPLICATE, null, emptyList(), emptyList(), 0, EvoSubmitFail.DUPLICATE_ID, ) } " +
+                    "if (dedupe == EvoProposalIdVerdict.UNKNOWN) { return EvoSubmitResult( " +
+                    "EvoProposalStatus.UNSAVED, null, emptyList(), emptyList(), 0, " +
+                    "EvoSubmitFail.LEDGER_UNREADABLE, dedupeReason, ) } val bad = EvoGuard.violations(proposal)",
             ),
         )
         val ledger = flat(src("app/src/main/java/com/example/zhengdao/baopu/loop/evo/EvoLedger.kt"))
         assertTrue(
-            "提案账提供唯一查重真相源",
-            ledger.contains("fun hasProposal(proposalId: String): Boolean = proposals().any { it.id == proposalId }"),
+            "提案账提供唯一三态查重真相源，读失败/坏行归类无法确认",
+            ledger.contains("fun proposalIdCheck(proposalId: String): EvoProposalIdCheck = when (val r = proposalsResult())") &&
+                ledger.contains("is EvoReadResult.Failure -> EvoProposalIdCheck(EvoProposalIdVerdict.UNKNOWN, r.uiText)"),
         )
         val newFile = src("app/src/main/java/com/example/zhengdao/baopu/state/simulate/EvoProposalReadPort.kt")
         val bad = newFile.lines().filter { line ->
