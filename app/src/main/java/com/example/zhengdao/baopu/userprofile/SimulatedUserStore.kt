@@ -20,6 +20,7 @@ import com.example.zhengdao.baopu.state.profile.CalibrationActionKind
 import com.example.zhengdao.baopu.state.profile.CalibrationLedger
 import com.example.zhengdao.baopu.state.profile.Confidence
 import com.example.zhengdao.baopu.state.profile.DissentCase
+import com.example.zhengdao.baopu.state.profile.DissentReplayCase
 import com.example.zhengdao.baopu.state.profile.ExplicitEvidence
 import com.example.zhengdao.baopu.state.profile.ExplicitExpression
 import com.example.zhengdao.baopu.state.profile.LayeredClaim
@@ -85,6 +86,7 @@ internal data class SimulatedUserState(
     val vocabNotes: List<String> = emptyList(),
     val probeRounds: List<ProbeRound> = emptyList(),
     val replayRounds: List<ReplayRound> = emptyList(),
+    val replayCases: List<DissentReplayCase> = emptyList(),
     val calibrations: List<CalibrationRound> = emptyList(),
     val lastMessageId: Long = 0L,
 ) {
@@ -114,6 +116,7 @@ internal object SimulatedUserStore {
     const val OP_REASON = "reason"
     const val OP_PROBE_ROUND = "probe_round"
     const val OP_REPLAY_ROUND = "replay_round"
+    const val OP_REPLAY_CASE = "replay_case"
     const val OP_CALIBRATION = "calibration"
     const val OP_CURSOR = "cursor"
 
@@ -220,6 +223,18 @@ internal object SimulatedUserStore {
             .put("count", round.count).put("at", round.atMs),
     )
 
+    /** 1478：一条异见的月度重放对照（不可重放的也落，标原因——不编造输入）。 */
+    fun appendReplayCase(root: File, month: String, outcome: DissentReplayCase, atMs: Long): Boolean = appendRow(
+        root,
+        JSONObject().put("v", VERSION).put("op", OP_REPLAY_CASE).put("month", month)
+            .put("cardKey", outcome.cardKey).put("suggestion", outcome.suggestion)
+            .put("userDecision", outcome.userDecision).put("caseAt", outcome.caseAtMs)
+            .put("replayable", outcome.replayable).put("whyNot", outcome.unreplayableReason)
+            .put("currentReason", outcome.currentReason).put("currentConfidence", outcome.currentConfidence)
+            .put("currentVerdict", outcome.currentVerdict).put("consistent", outcome.consistent)
+            .put("at", atMs),
+    )
+
     fun appendCalibration(root: File, round: CalibrationRound): Boolean = appendRow(
         root,
         JSONObject().put("v", VERSION).put("op", OP_CALIBRATION).put("month", round.month)
@@ -245,6 +260,7 @@ internal object SimulatedUserStore {
         val vocabNotes = ArrayList<String>()
         val probeRounds = ArrayList<ProbeRound>()
         val replayRounds = ArrayList<ReplayRound>()
+        val replayCases = ArrayList<DissentReplayCase>()
         val calibrations = ArrayList<CalibrationRound>()
         var cursor = 0L
 
@@ -259,6 +275,7 @@ internal object SimulatedUserStore {
             vocabNotes = vocabNotes,
             probeRounds = probeRounds,
             replayRounds = replayRounds,
+            replayCases = replayCases,
             calibrations = calibrations,
             lastMessageId = cursor,
         )
@@ -303,6 +320,7 @@ internal object SimulatedUserStore {
             OP_REASON -> reduceReason(o, c.reasons)
             OP_PROBE_ROUND -> reduceProbeRound(o, c.probeRounds)
             OP_REPLAY_ROUND -> reduceReplayRound(o, c.replayRounds)
+            OP_REPLAY_CASE -> reduceReplayCase(o, c.replayCases)
             OP_CALIBRATION -> reduceCalibration(o, c.calibrations)
             OP_CURSOR -> c.cursor = maxOf(c.cursor, o.optLong("msgId", 0L))
         }
@@ -328,6 +346,9 @@ internal object SimulatedUserStore {
             probesAnswered = state.probes.size,
             dissents = state.dissents.size,
             replays = state.replayRounds.size,
+            replayConsistent = state.replayCases.count { it.replayable && it.consistent },
+            replayInconsistent = state.replayCases.count { it.replayable && !it.consistent },
+            replayUnreplayable = state.replayCases.count { !it.replayable },
         )
     }
 
@@ -436,6 +457,28 @@ internal object SimulatedUserStore {
         val month = o.optString("month"); val at = o.optLong("at", 0L)
         if (month.isBlank() || at <= 0L) return
         into += ReplayRound(month, o.optInt("count", 0), at)
+    }
+
+    /** 1478：重放对照行折算（坏行跳过；同月同卡同案时刻不重复归集）。 */
+    private fun reduceReplayCase(o: JSONObject, into: MutableList<DissentReplayCase>) {
+        val month = o.optString("month"); val at = o.optLong("at", 0L)
+        val cardKey = o.optString("cardKey"); val suggestion = o.optString("suggestion")
+        val caseAt = o.optLong("caseAt", 0L)
+        if (month.isBlank() || at <= 0L || caseAt <= 0L || suggestion.isBlank()) return
+        val outcome = DissentReplayCase(
+            cardKey = cardKey,
+            suggestion = suggestion,
+            userDecision = o.optString("userDecision"),
+            caseAtMs = caseAt,
+            replayable = o.optBoolean("replayable", false),
+            unreplayableReason = o.optString("whyNot"),
+            currentReason = o.optString("currentReason"),
+            currentConfidence = o.optString("currentConfidence"),
+            currentVerdict = o.optString("currentVerdict"),
+            consistent = o.optBoolean("consistent", false),
+        )
+        if (into.any { it.caseAtMs == outcome.caseAtMs && it.cardKey == outcome.cardKey && it.suggestion == outcome.suggestion }) return
+        into += outcome
     }
 
     private fun reduceCalibration(o: JSONObject, into: MutableList<CalibrationRound>) {

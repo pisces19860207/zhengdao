@@ -62,12 +62,41 @@ internal data class LearningResult(
 /** 每月异议重放结果（原样分歧 + 是否还在分歧由调用方按当前输出核对）。 */
 internal data class DissentReplay(val cases: List<DissentCase>)
 
+/**
+ * 1478 · 单条异见的月度重放对照（S11）：把历史异见的可重放输入送进**当前判定链**
+ * （当前理由先验 ⇒ 预测用户会驳回），产出「历史 userDecision vs 当前判定」对照。
+ *
+ * 如实边界：
+ *   · 当前判定＝**当前理由先验链**的判定（与 writePredictions 同一条链），不是重跑当时的模型；
+ *   · 不可重放的记录（旧账缺卡片键 / 建议原文只是回退键）标 [replayable]=false 并给原因，
+ *     不编造输入，不用历史裁定回显冒充当前结果。
+ */
+internal data class DissentReplayCase(
+    val cardKey: String,
+    val suggestion: String,
+    val userDecision: String,
+    val caseAtMs: Long,
+    val replayable: Boolean,
+    val unreplayableReason: String,
+    /** 当前理由先验的词表词（可重放且先验存在时非空）。 */
+    val currentReason: String,
+    /** 当前置信档（LOW/MEDIUM/HIGH；可重放且先验存在时非空）。 */
+    val currentConfidence: String,
+    /** 当前先验链下的预测裁定（=用户会驳回；可重放且先验存在时非空）。 */
+    val currentVerdict: String,
+    /** 历史拍板与当前判定是否一致（不可重放恒 false，不冒充对照）。 */
+    val consistent: Boolean,
+)
+
 internal object SimulatedUserLoop {
 
     const val WEEKLY_HIGH_CONFIDENCE = 3
     const val MONTHLY_DISSENT = 3
     const val HUNGER_WEEKS = 2
     const val DAY_MS = 24L * 60L * 60L * 1000L
+
+    /** 当前先验链对一张待拍板卡的预测＝用户会驳回（与御批「驳回」同一文案；S10/S11 同一口径）。 */
+    const val REPLAY_PREDICTED_VERDICT = "已驳"
 
     /** S10 主动求证：每周抽 3 条高置信预测，只请用户回 + / −（不打扰）。 */
     fun weeklyHighConfidence(predictions: List<SimPrediction>): List<ProbeRequest> =
@@ -87,6 +116,39 @@ internal object SimulatedUserLoop {
                 .sortedByDescending { it.atMs }
                 .take(MONTHLY_DISSENT),
         )
+
+    /**
+     * 1478 S11 重放判定（纯函数）：一条历史异见 × 当前理由先验 → 对照结果。
+     *
+     * replayable=false（旧账缺输入）时如实标不可重放并给原因，不产对照；
+     * 先验缺失（冷启动无显式理由）同样不产对照——不猜。
+     */
+    fun dissentReplayOutcome(
+        case: DissentCase,
+        prior: Pair<RejectReason, Confidence>?,
+        replayable: Boolean,
+        unreplayableReason: String,
+    ): DissentReplayCase {
+        val havePrior = replayable && prior != null
+        val verdict = if (havePrior) REPLAY_PREDICTED_VERDICT else ""
+        return DissentReplayCase(
+            cardKey = case.cardKey,
+            suggestion = case.suggestion,
+            userDecision = case.userDecision,
+            caseAtMs = case.atMs,
+            replayable = havePrior,
+            unreplayableReason = if (havePrior) "" else {
+                when {
+                    !replayable -> unreplayableReason
+                    else -> "当前无理由先验（冷启动不猜），暂不能对照"
+                }
+            },
+            currentReason = prior?.first?.label?.takeIf { havePrior } ?: "",
+            currentConfidence = prior?.second?.name?.takeIf { havePrior } ?: "",
+            currentVerdict = verdict,
+            consistent = havePrior && case.userDecision == verdict,
+        )
+    }
 
     /**
      * S12 退化检测：连续两周零纠正 ⇒ 反馈饥饿（不当作「准」，提示去求证）。

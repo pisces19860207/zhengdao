@@ -69,9 +69,9 @@ internal data class CalibrationLedger(
     val misses: List<MissedReject> = emptyList(),
 )
 
-/** 校准动作：命中率 < 70% 只许先修词表/证据源，不许加大置信。 */
+/** 校准动作：命中率 < 70% 只许先记词表修订建议（1478 降格：只记录不自动改词表），不许加大置信。 */
 internal enum class CalibrationActionKind(val label: String) {
-    VOCAB_FIX("修词表"),
+    VOCAB_FIX("词表修订建议"),
     RAISE_CONFIDENCE("加大置信"),
 }
 

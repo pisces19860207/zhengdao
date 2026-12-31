@@ -264,23 +264,26 @@ internal class SimulatedUserFeedbackLoopTest {
         assertEquals(12, rates.total)
         assertTrue("低命中尚未修词表（动作空）", before.actions.isEmpty())
 
-        // 下月收工：月度校准 ⇒ 低命中 ⇒ 先修词表（applyLearning(VOCAB) + VOCAB_FIX 动作 + 词表修订）
+        // 下月收工：月度校准 ⇒ 低命中 ⇒ 记词表修订建议（1478 降格：只记录，不自动改词表）
         val nextMonth = BASE + 41L * DAY
         SimulatedUserWiring.tick(root, productsDir, emptyList(), nextMonth)
         val after = state()
-        assertEquals("只落一条修词表动作", 1, after.actions.size)
+        assertEquals("只落一条词表修订建议动作", 1, after.actions.size)
         assertEquals(CalibrationActionKind.VOCAB_FIX, after.actions.single().kind)
-        assertTrue("动作写明低命中先修词表", after.actions.single().note.contains("先修词表"))
+        assertTrue("动作写明词表修订建议", after.actions.single().note.contains("词表修订建议"))
+        assertTrue("如实写明未自动改词表", after.actions.single().note.contains("未自动改词表"))
         assertFalse("绝不出现加大置信", after.actions.any { it.kind == CalibrationActionKind.RAISE_CONFIDENCE })
-        assertEquals("词表修订真落盘 1 条", 1, after.vocabNotes.size)
+        assertEquals("词表建议真落盘 1 条", 1, after.vocabNotes.size)
         assertTrue(after.vocabNotes.single().contains("不加大置信"))
         val cal = after.calibrations.single { it.month == SimulatedUserWiring.monthKeyOf(nextMonth) }
         assertEquals("映射到动作记录", "vocab_fix", cal.action)
         assertEquals(67, cal.hitPct)
 
         val line = WorldModel.simulatedUser()
-        assertTrue("口径显示修词表次数：$line", line.contains("词表修=1次/记1条"))
+        assertTrue("口径显示词表建议次数：$line", line.contains("词表建议=1次/记1条"))
         assertTrue("口径显示命中率：$line", line.contains("命中67%"))
+        assertFalse("1478 降格：口径不得称词表已修复", line.contains("词表修="))
+        assertFalse("1478 降格：口径不得称已校准", line.contains("已校准"))
 
         // 再下月：已有修词表动作 ⇒ 不重复记、也不加大置信
         SimulatedUserWiring.tick(root, productsDir, emptyList(), BASE + 72L * DAY)

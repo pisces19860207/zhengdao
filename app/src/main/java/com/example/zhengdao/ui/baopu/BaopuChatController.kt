@@ -1001,6 +1001,16 @@ internal class BaopuChatController(
         }
     }
 
+    /** 1478：本周求证面板（950 真反馈闭环的当前周轮次；读盘慢，调用方须在 IO 线程调）。 */
+    fun weeklyProbePanel(): com.example.zhengdao.baopu.userprofile.WeeklyProbePanel? =
+        com.example.zhengdao.baopu.userprofile.SimulatedUserWiring.weeklyProbePanel(clock.nowMillis())
+
+    /** 1478：周求证 +/− 回答真落盘（读改账慢，调用方须在 IO 线程调）。 */
+    fun answerWeeklyProbe(predictionId: String, plus: Boolean): Boolean =
+        com.example.zhengdao.baopu.userprofile.SimulatedUserWiring.answerWeeklyProbe(
+            predictionId, plus, clock.nowMillis(),
+        )
+
     /** 每周一次批量（入口＝技能页「每周对拍」）：最近 7 天改过的技能逐个对拍。 */
     fun runWeeklyEval() {
         if (reflectionBusy) return

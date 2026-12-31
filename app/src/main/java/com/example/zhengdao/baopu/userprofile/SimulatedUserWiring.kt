@@ -15,9 +15,11 @@
 //      有预测 ⇒ SimulatedUserLoop.recordProbeAnswer(+ 批 / − 驳) 落盘 ＋ PredictionLedger.review 回看
 //      （驳=命中、批=误否）；没预测且用户驳 ⇒ 记漏否；同时把真实「建议 vs 用户拍板」落成 DissentCase。
 //   ③ 周/月真触发（每轮收工，按 UTC+8 周键/月键各只跑一次）：周抽高置信 3 条求证落盘；
-//      月重放近 30 天最近 3 条异见落盘 ＋ PredictionLedger.calibrate 月度三率。
+//      月重放近 30 天最近 3 条异见落盘（1478：逐条送**当前判定链**做「历史拍板 vs 当前判定」对照并落账）
+//      ＋ PredictionLedger.calibrate 月度三率。
 //   ④ applyLearning 真落画像/词表（只画像层）：收到用户显式理由词 ⇒ PROFILE（口味层条目，带原话证据）；
-//      命中率 <70% 且无修词表动作 ⇒ VOCAB 修词表（记 VOCAB_FIX 动作 + 词表修订）；绝不加大置信。
+//      命中率 <70% ⇒ 记**词表修订建议**（1478 降格：只记录建议，不自动改生产词表，待人工确认）；
+//      绝不加大置信。
 //   ⑤ 动态口径：每次落账/收工后把落盘折算的视图 bind 给 SimulatedUserReading（中性只读口读盘时也会刷新），
 //      无数据 ⇒ 冷启动中立/absent。
 //
@@ -42,6 +44,8 @@ import com.example.zhengdao.baopu.state.profile.CalibrationActionKind
 import com.example.zhengdao.baopu.state.profile.CalibrationReport
 import com.example.zhengdao.baopu.state.profile.Confidence
 import com.example.zhengdao.baopu.state.profile.DissentCase
+import com.example.zhengdao.baopu.state.profile.DissentReplay
+import com.example.zhengdao.baopu.state.profile.DissentReplayCase
 import com.example.zhengdao.baopu.state.profile.LearningTarget
 import com.example.zhengdao.baopu.state.profile.LookbackOutcome
 import com.example.zhengdao.baopu.state.profile.MissedReject
@@ -62,6 +66,17 @@ import java.time.ZoneOffset
 
 /** 一条用户消息行（只用于扫词表理由；不落库、不外传）。 */
 internal data class UserMessageRow(val id: Long, val createdAt: Long, val text: String)
+
+/** 1478：本周求证面板的一行（当前周轮次里的一条真实问题＋已答状态）。 */
+internal data class WeeklyProbeRow(
+    val predictionId: String,
+    val question: String,
+    val answered: Boolean,
+    val answerLabel: String,
+)
+
+/** 1478：当前周的求证面板（无轮次 ⇒ null；问题来自真实 ProbeRound，不造假题）。 */
+internal data class WeeklyProbePanel(val week: String, val rows: List<WeeklyProbeRow>)
 
 /** 一轮闭环收工的读数（日志/测试用）。 */
 internal data class LoopTickReport(val wrote: Int, val summary: String, val failed: Int = 0) {
@@ -259,7 +274,7 @@ internal object SimulatedUserWiring {
         val verdictWrites = syncDecisions(root, productsDir)
         val predictionWrites = writePredictions(root, productsDir, nowMs)
         val weekly = runWeekly(root, nowMs)
-        val monthly = runMonthly(root, nowMs)
+        val monthly = runMonthly(root, productsDir, nowMs)
         refreshView(root)
         val wrote = reasonWrites.wrote + verdictWrites.wrote + predictionWrites.wrote + weekly.wrote + monthly.wrote
         val failed = reasonWrites.failed + verdictWrites.failed + predictionWrites.failed + weekly.failed +
@@ -432,7 +447,7 @@ internal object SimulatedUserWiring {
         return WriteResult(wrote, failed)
     }
 
-    /** 真实理由先验：取最近一条用户显式理由；置信按该理由证据条数（≥3 高 / 2 中 / 1 低）。 */
+    /** 最近理由先验（口径如实：只取最近一条用户显式理由＋该理由证据条数的频次置信；非学成模型）。 */
     private fun reasonPriorOf(state: SimulatedUserState): Pair<RejectReason, Confidence>? {
         val latest = state.explicitReasons.maxByOrNull { it.atMs } ?: return null
         val count = state.explicitReasons.count { it.reason == latest.reason }
@@ -442,6 +457,72 @@ internal object SimulatedUserWiring {
             else -> Confidence.LOW
         }
         return latest.reason to confidence
+    }
+
+    // ── ③ 周求证的用户入口（1478）：读当前周真实轮次给 UI ＋ 收 +/− 回答真落盘 ──
+
+    /** 当前周求证面板：无轮次/无问题 ⇒ null（UI 如实空态，不造假问题）。 */
+    fun weeklyProbePanel(nowMs: Long, root: File? = currentRoot()): WeeklyProbePanel? {
+        val r = root ?: return null
+        return synchronized(lock) {
+            val state = SimulatedUserStore.load(r)
+            val week = weekKeyOf(nowMs)
+            val round = state.probeRounds.lastOrNull { it.week == week } ?: return@synchronized null
+            val rows = round.ids.mapIndexed { i, pid ->
+                val given = state.probes.firstOrNull { it.predictionId == pid }
+                WeeklyProbeRow(
+                    predictionId = pid,
+                    question = round.questions.getOrNull(i).orEmpty()
+                        .ifBlank { "这条高置信预测对不对？（回 + 或 −）" },
+                    answered = given != null,
+                    answerLabel = given?.answer?.label ?: "",
+                )
+            }.filter { it.question.isNotBlank() }
+            if (rows.isEmpty()) null else WeeklyProbePanel(week, rows)
+        }
+    }
+
+    /**
+     * 1478：周求证 +/− 回答（决策中心御案页签的真实入口）：
+     * ProbeRecord 真落盘（SimulatedUserLoop.recordProbeAnswer ＋ appendProbe），且与对应预测的
+     * 回看状态一致（+ ⇒ 预测命中、− ⇒ 误否；只对仍 PENDING 的预测补回看，已回看不重复）。
+     * 重复回答幂等（已答过任何答案 ⇒ 不再记账返回 false）；半写可重试补齐；不自动替用户答。
+     */
+    fun answerWeeklyProbe(predictionId: String, plus: Boolean, nowMs: Long, root: File? = currentRoot()): Boolean {
+        val r = root ?: return false
+        if (predictionId.isBlank()) return false
+        val wanted = if (plus) ProbeAnswer.PLUS else ProbeAnswer.MINUS
+        val outcome = synchronized(lock) {
+            val state = SimulatedUserStore.load(r)
+            // 只收真实周轮次里的问题（不收编外 id，防伪造落账）
+            if (state.probeRounds.none { predictionId in it.ids }) return@synchronized false
+            val existing = state.probes.lastOrNull { it.predictionId == predictionId }
+            var wrote = false
+            val used: ProbeAnswer = if (existing == null) {
+                val record: ProbeRecord = SimulatedUserLoop.recordProbeAnswer(predictionId, wanted, nowMs)
+                if (!SimulatedUserStore.appendProbe(r, record)) return@synchronized false
+                wrote = true
+                wanted
+            } else {
+                if (existing.answer != wanted) return@synchronized false // 已答过：幂等，不重复记账
+                existing.answer
+            }
+            val prediction = state.predictions.firstOrNull { it.id == predictionId }
+            if (prediction?.outcome == LookbackOutcome.PENDING) {
+                val feedback = if (used == ProbeAnswer.PLUS) SimUserFeedback.REJECTED else SimUserFeedback.ACCEPTED
+                val reviewed = PredictionLedger.review(prediction, feedback, nowMs)
+                if (reviewed.outcome != LookbackOutcome.PENDING) {
+                    if (!SimulatedUserStore.appendReview(r, predictionId, feedback, nowMs)) {
+                        return@synchronized false
+                    }
+                    wrote = true
+                }
+            }
+            if (wrote) refreshView(r)
+            wrote
+        }
+        if (outcome) traceSink?.invoke("拟真用户闭环：周求证已答 ${wanted.label}（$predictionId）")
+        return outcome
     }
 
     // ── ③ 周触发：每周抽 3 条高置信求证（落 PROBE_ROUND）────────────────
@@ -456,9 +537,9 @@ internal object SimulatedUserWiring {
         return if (SimulatedUserStore.appendProbeRound(root, round)) WriteResult(1, 0) else WriteResult(0, 1)
     }
 
-    // ── ③④ 月触发：异见重放 ＋ 月度三率校准（<70% 先修词表并落动作记录）──
+    // ── ③④ 月触发：异见重放（送当前判定链对照）＋ 月度三率校准（<70% 记词表修订建议）──
 
-    private fun runMonthly(root: File, nowMs: Long): WriteResult {
+    private fun runMonthly(root: File, productsDir: File?, nowMs: Long): WriteResult {
         val state = SimulatedUserStore.load(root)
         if (!state.hasData) return WriteResult(0, 0)
         val month = monthKeyOf(nowMs)
@@ -467,6 +548,11 @@ internal object SimulatedUserWiring {
         var failed = 0
         if (state.replayRounds.none { it.month == month }) {
             val replay = SimulatedUserLoop.monthlyDissentReplay(state.dissents, nowMs)
+            // 1478：逐条送当前判定链做「历史拍板 vs 当前判定」对照并落账（不可重放如实标注）。
+            val cases = runMonthlyReplayCases(root, state, replay, month, nowMs)
+            wrote += cases.wrote
+            failed += cases.failed
+            if (cases.failed > 0) return WriteResult(wrote, failed)
             // 1472 验收修：重放写失败不得继续写 calibration——否则下一跳会被「本月已有校准」早退，
             // 重放行就永久补不回来。这里立即返回失败，让本条消息停游标、下轮先补回放。
             if (!SimulatedUserStore.appendReplayRound(root, ReplayRound(month, replay.cases.size, nowMs))) {
@@ -490,6 +576,34 @@ internal object SimulatedUserWiring {
         return WriteResult(wrote, failed)
     }
 
+    /** 1478 S11：重放样本逐条送**当前判定链**（当前理由先验，与 writePredictions 同链）做对照并落账；同月幂等。 */
+    private fun runMonthlyReplayCases(
+        root: File,
+        state: SimulatedUserState,
+        replay: DissentReplay,
+        month: String,
+        nowMs: Long,
+    ): WriteResult {
+        if (replay.cases.isEmpty()) return WriteResult(0, 0)
+        val prior = reasonPriorOf(state)
+        var wrote = 0
+        var failed = 0
+        for (case in replay.cases) {
+            val (replayable, whyNot) = replayabilityOf(case)
+            val outcome: DissentReplayCase =
+                SimulatedUserLoop.dissentReplayOutcome(case, prior, replayable, whyNot)
+            if (SimulatedUserStore.appendReplayCase(root, month, outcome, nowMs)) wrote++ else failed++
+        }
+        return WriteResult(wrote, failed)
+    }
+
+    /** 1478：可重放性——有卡片键且建议原文不是回退键，才算有可重放输入；旧行/缺建议如实标缺输入。 */
+    private fun replayabilityOf(case: DissentCase): Pair<Boolean, String> = when {
+        case.cardKey.isBlank() -> false to "旧账无卡片键，无法关联当时判断输入"
+        case.suggestion == case.cardKey -> false to "建议原文缺失（当时只落了回退卡片键）"
+        else -> true to ""
+    }
+
     private fun resolveMonthlyAction(
         root: File,
         state: SimulatedUserState,
@@ -506,11 +620,13 @@ internal object SimulatedUserWiring {
     }
 
     /**
-     * 命中率 <70% ⇒ 先修词表：applyLearning(VOCAB) 真落词表修订 ＋ VOCAB_FIX 动作记录；不加大置信。
+     * 命中率 <70% ⇒ 记**词表修订建议**（1478 降格：applyLearning(VOCAB) 权限闸通过后只落建议记录
+     * ＋ VOCAB_FIX 动作；不自动改生产词表 RejectReasonVocab，待人工确认）；不加大置信。
      * 两笔各自看落盘返回值，任一失败返回 null（调用方不落 calibration，不改报 vocab_fix）。
      */
     private fun applyVocabFix(root: File, hitPct: Int, nowMs: Long): String? {
-        val note = "命中率 ${hitPct}% < ${PredictionLedger.HIT_FLOOR_PCT}%：先修词表与证据源，不加大置信"
+        val note = "命中率 ${hitPct}% < ${PredictionLedger.HIT_FLOOR_PCT}%：词表修订建议" +
+            "（只记录，未自动改词表，待人工确认），不加大置信"
         val learned = SimulatedUserLoop.applyLearning(LearningTarget.VOCAB, note, nowMs)
         if (!learned.applied) return "none"
         val state = SimulatedUserStore.load(root)

@@ -290,8 +290,17 @@ private fun RoyalTab(controller: BaopuChatController) {
     val rejects by produceState(initialValue = emptyList<String>(), tick) {
         value = withContext(Dispatchers.IO) { royalRejects(s) }
     }
+    // 1478：本周求证（950 真反馈闭环的用户入口；读盘走 IO；无轮次 ⇒ null 不渲染，不造假题）
+    val probes by produceState<com.example.zhengdao.baopu.userprofile.WeeklyProbePanel?>(initialValue = null, tick) {
+        value = withContext(Dispatchers.IO) {
+            runCatching { controller.weeklyProbePanel() }.getOrNull()
+        }
+    }
     LaunchedEffect(rejects) { rejects.forEach { RunLog.log(it) } }
-    DecisionTabBody(DecisionTab.ROYAL, empty = rows.isEmpty() && conflictRows.isEmpty()) {
+    DecisionTabBody(
+        DecisionTab.ROYAL,
+        empty = rows.isEmpty() && conflictRows.isEmpty() && probes == null,
+    ) {
         LazyColumn(Modifier.fillMaxSize().padding(16.dp)) {
             royalError?.let { msg ->
                 item(key = "royal-error") {
@@ -301,6 +310,20 @@ private fun RoyalTab(controller: BaopuChatController) {
                         color = zhengdaoErrorText(),
                         modifier = Modifier.padding(bottom = 8.dp),
                     )
+                }
+            }
+            // 1478：本周求证组（有当前周轮次才画；+/− 经控制器真落 950 求证账）
+            probes?.let { panel ->
+                item(key = "probe-group") {
+                    WeeklyProbeGroup(panel = panel, onAnswer = { pid, plus ->
+                        learnScope.launch {
+                            val ok = withContext(Dispatchers.IO) { controller.answerWeeklyProbe(pid, plus) }
+                            if (!ok) {
+                                RunLog.log("拟真用户闭环：周求证未落新账（已答过或写失败）$pid")
+                            }
+                            tick += 1
+                        }
+                    })
                 }
             }
             // 冲突组（537）：有才画，空组不留占位

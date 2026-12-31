@@ -157,6 +157,10 @@ internal data class SimulatedUserLoopView(
     val probesAnswered: Int = 0,
     val dissents: Int = 0,
     val replays: Int = 0,
+    /** 1478：月度重放对照三态（可重放且一致 / 可重放但不一致 / 不可重放缺输入）。 */
+    val replayConsistent: Int = 0,
+    val replayInconsistent: Int = 0,
+    val replayUnreplayable: Int = 0,
 ) {
     /** 有任何一笔真反馈/学习/预测才算有数据；空账或只剩空轮次 ⇒ 冷启动。 */
     val hasData: Boolean
@@ -208,7 +212,8 @@ internal object SimulatedUserReading {
         return "950拟真用户｜状态=运行中｜预测=${v.predictions}（待回看=${v.pending} 命中=${v.hits} " +
             "误否=${v.falseRejects} 漏否=${v.misses}）｜三率=命中${v.hitPct}%/误否${v.falseRejectPct}%/" +
             "漏否${v.missPct}%/方向=${v.direction.label}｜画像层=${v.profileClaims}条｜" +
-            "词表修=${v.vocabFixes}次/记${v.vocabNotes}条｜求证=${v.probesAsked}问/${v.probesAnswered}答｜" +
-            "异见=${v.dissents}条/重放${v.replays}" + tail
+            "词表建议=${v.vocabFixes}次/记${v.vocabNotes}条｜求证=${v.probesAsked}问/${v.probesAnswered}答｜" +
+            "异见=${v.dissents}条/重放${v.replays}（一致${v.replayConsistent}/不一致${v.replayInconsistent}/" +
+            "不可重放${v.replayUnreplayable}）" + tail
     }
 }

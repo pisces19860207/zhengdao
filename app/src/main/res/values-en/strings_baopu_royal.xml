@@ -47,4 +47,9 @@
     <string name="decision_tab_royal">Royal desk</string>
     <string name="decision_empty_royal">Nothing waits for you: what was held or decided stays on the ledger.</string>
     <string name="royal_tab_hint">Only what truly waits: the deferred queue plus what was just held back.</string>
+
+    <!-- 1478: 950 weekly probe (real user entry on the Royal desk tab) -->
+    <string name="probe_group_title">This week\'s probe</string>
+    <string name="probe_group_hint">Predictions from your past reasons: tap + (correct) or − (wrong); answers go to the simulated-user ledger.</string>
+    <string name="probe_already_answered">Answered %1$s</string>
 </resources>

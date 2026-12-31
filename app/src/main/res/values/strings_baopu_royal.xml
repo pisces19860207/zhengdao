@@ -56,4 +56,9 @@
     <string name="decision_tab_royal">御案</string>
     <string name="decision_empty_royal">眼下没有待你定的：压下的与已处置的都在账上，随时能翻。</string>
     <string name="royal_tab_hint">只列真的在等你的（延后队列＋刚压下的）；批/驳/搁置都会留账。</string>
+
+    <!-- 第一千四百七十八批 · 950 周求证（御案页签的真实用户入口） -->
+    <string name="probe_group_title">本周求证</string>
+    <string name="probe_group_hint">系统按你的历史理由做的预测，请点 +（说对了）或 −（说错了）；回答会记进拟真用户账。</string>
+    <string name="probe_already_answered">已答 %1$s</string>
 </resources>
