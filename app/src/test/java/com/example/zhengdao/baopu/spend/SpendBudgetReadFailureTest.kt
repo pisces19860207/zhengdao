@@ -244,7 +244,7 @@ class SpendBudgetReadFailureTest {
             assertTrue(SpendBudgetRuntime.guard(SpendAction.EVAL_V35, 1) is SpendVerdict.FailClosed)
             assertEquals(writesBefore, storage.writes)
 
-            // 存储恢复：再次 load 成功 ⇒ 提交新解析态、清除阻断、可重新装配 Active。
+            // 存储恢复：再次 load 成功 ⇒ 提交新解析态、清除 READ_FAILED 阻断。
             storage.failReads = false
             store.load()
             assertEquals(SpendLoadState.OK, store.loadState())
@@ -252,16 +252,34 @@ class SpendBudgetReadFailureTest {
             assertNull(store.blockedReason())
             assertEquals("读回合法账本", 8L, store.usedDaily(now, zone))
 
+            // 1534：账本仍有未决 res-1，安装后不得再显示 ACTIVE；先进入待对账并阻断新外发。
             SpendBudgetRuntime.install(store, w, now = { now }, zone = zone)
+            assertEquals(SpendBudgetStatus.State.PENDING_RECOVERY, SpendBudgetRuntime.status.value.state)
+            assertTrue("待对账理由须写明未决", SpendBudgetRuntime.status.value.reason!!.contains("待对账"))
+            val blocked = SpendBudgetRuntime.guard(SpendAction.EVAL_V35, 1)
+            assertTrue("有未决预占时新外发须阻断", blocked is SpendVerdict.FailClosed)
+            assertTrue(
+                "阻断理由为未决待对账，而非读取失败",
+                (blocked as SpendVerdict.FailClosed).reason.contains("待对账") &&
+                    !blocked.reason.contains("读取失败"),
+            )
+
+            // 通过恢复入口补记旧未决后，未决清零、回 ACTIVE 并允许新外发。
+            val recovered = SpendBudgetRuntime.recoverPending(
+                "res-1", SpendPendingRecovery.RETRY_COMMIT, "恢复后补记",
+            )
+            assertTrue("补记旧未决须成功：$recovered", recovered is SpendSettleResult.Settled)
             assertEquals(SpendBudgetStatus.State.ACTIVE, SpendBudgetRuntime.status.value.state)
+            assertFalse("旧未决已补记结清", store.pendingRows().any { it.requestId == "res-1" })
+
             val allowed = SpendBudgetRuntime.guard(SpendAction.VISION_DESCRIBE, 1)
             assertTrue("恢复后允许预占", allowed is SpendVerdict.Allow)
             val reservation = (allowed as SpendVerdict.Allow).reservation!!
             assertEquals("提交新预占成功",
                 SpendSettleResult.Settled(w.weightOf(SpendAction.VISION_DESCRIBE)),
                 SpendBudgetRuntime.record(SpendAction.VISION_DESCRIBE, "恢复后", reservation = reservation))
-            assertEquals("恢复期间写盘只来自成功预占与提交（2 次）", writesBefore + 2, storage.writes)
-            assertTrue("旧未决预占仍在", store.pendingRows().any { it.requestId == "res-1" })
+            // 补记旧未决 1 次 + 新预占 1 次 + 新提交 1 次。
+            assertEquals("恢复期间写盘来自补记、新预占与提交（3 次）", writesBefore + 3, storage.writes)
         } finally {
             SpendBudgetRuntime.resetForTest()
         }
