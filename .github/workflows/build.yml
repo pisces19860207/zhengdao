@@ -16,6 +16,10 @@
 #    terminal/ProotLauncher.kt:164-169 按 SHA256 钉死后释放）。设计与 PROVENANCE
 #    一直要求「用 Termux 官方产物、不要退回自编译上游版」，CI 这一步与它矛盾。
 #    2026-10-07 移除，见 docs/ERRATA.md E-016。
+#    📌 2026-12-31 现状注（第 1483 批 · 发布前许可清单复核）：上段是 2026-10-07 当时的事实
+#    快照。终端已于 2026-10-27 整仓拆出 zhengdao-term——`app/src/main/assets/proot/` 与
+#    `terminal/ProotLauncher.kt` 在主仓**均已不存在**，当前主仓既不自编译也不随包携带 proot。
+#    本段按历史口径保留备查，不改动本流水线的任何步骤。
 #
 # ⚠️ debug 包与 release 包**必须分目录**：早先两者同处 artifacts/，导致
 #    `gh release upload latest artifacts/*` 把 debug 包一并推给最终用户，

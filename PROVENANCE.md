@@ -15,6 +15,14 @@
 > `..\_zd-private\docs\`；
 > ④ 下一个发版起，主仓 APK 的随包第三方清单以届时发版说明与 `THIRD-PARTY-LICENSES.md` 的更新为准
 > （是否需要为"不含终端组件"的新包重写 §1–§7 与 Termux 节，待项目所有者定，见 256 批报告 Q 清单）。
+> ⑤ **2026-12-31 补充（第 1483 批 · 发布前许可清单复核）**：当前版本随包的第三方组件
+> **以 `THIRD-PARTY-LICENSES.md` 为唯一口径**——§8（Maven 运行时依赖）、§9（Rust 核
+> `libzhengdao_core.so` 静态链接的 crates）、§10（本地离线 ASR：sherpa-onnx 2.0.4 ＋ 内置中文
+> 声学模型）；随包许可证正文清单见 `licenses/README.md` 第一节。本文 §1–§7 与「第三方组件
+> 使用方式」表对 Termux / proot / rootfs / 字体的描述**继续按历史取证保留**，对应的是
+> ≤ v2.2.1 的已发布安装包，**不代表当前随包内容**。第 1483 批已实核当前主仓源码树（commit
+> `fcac830c5322`）：`app/src/main/java/com/termux/`、`app/src/main/cpp/termux/`、
+> `app/src/main/assets/proot/`、`app/src/main/assets/fonts/`、`rootfs/` 均已不存在。
 
 ## 第一方代码的版权与许可（2026-10-11）
 
