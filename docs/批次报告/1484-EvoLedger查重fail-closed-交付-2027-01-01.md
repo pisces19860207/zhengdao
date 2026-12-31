@@ -69,3 +69,18 @@ DONE
 - `EvoSubmitResult` 仅新增带默认值的 `failDetail`；`EvoSubmitFail.LEDGER_UNREADABLE` 是可重试提示，未提供自动回滚/自动重试机制，由调用方重试。
 - 三态只读口 `EvoGovernance.proposalIdCheck`／`EvoProposalReadPort.check` 已就位，但 SimStep/WorldModel 门面仍只暴露 1463 Boolean 兼容口，未新增门面三态方法（不改 UI/调用面）。
 - 未跑 release 编译、真机/模拟器 UI、APK 打包安装；作者之外独立复审后再谈合入。
+
+---
+
+**验收备注（蓝总管，2027-01-01）**：合前 `origin/main=6ffc4e5be`（含 1532/1533/1534/1406/1482/1483/1478/1480）；交付树原基线 `b94a6b3e5`，验收 rebase 到 `6ffc4e5be`（零冲突）。链：`ccbb71962`（fix，rebase 前 `7e3bda114`）→`11ecfad46`（docs，rebase 前 `4c18ea8f9`）→本验收 docs 提交另记。README 追加节中 1484 只有 1 行，验收就地追加后缀。报告首行已是 `DONE`，原文按其基线 `b94a6b3e5` 的读数、行号留原文，以下为验收终态。
+
+**验收读数（最终树 `11ecfad46`，含 `testDebugUnitTest`／`detektWall`／`detektReport`／`lintDebug`／`compileReleaseKotlin`）**：**rc=0，BUILD SUCCESSFUL in 50m 58s**（3059 秒）。全量 **1893 份 XML／20281 例／0 失败／0 错误／8 跳**（新 XML mtime 2027-01-01 06:22:51–06:22:53）；新测 `EvoDedupeFailClosedTest` **6/6**、旧 `EvoProposalIdUniqueTest` 4/4、`EvoApprovalReadFailureTest` 6/6、`EvoPlasticitySubmitTest` 11/11、`EvoRankEvalTest` 4/4、`SimSourceAssertTest` 12/12（均 0 红）；相对合前 main 的 1892/20275 增 1 套件／6 例。detekt **179/179**（引擎 136/136、冻结(UI) 43/44，check-detekt-budget rc=0）；lint **0 错误／0 警告**（lint-results-debug.xml mtime 2027-01-01 06:47:46；check-lint-budget rc=0，无压制、基线未抬高）；**release 编译绿**（作者未跑，验收补跑）；临时目录水位 **296 ≤ 315**（check-test-temp --strict，ci 模式）；静态闸 15 项（含 check-evo-anchor-wiring）＋`check-entry-coverage --strict`（1342/1307）＋`entry-coverage-ledger --check`＋`wiring-report --check`＋`git diff --check` 全 rc=0；`git status` clean、HEAD `11ecfad46`；相对合前 main 9 件 ＋407−19。
+
+**验收结论**：通过，合入 main；无生产／测试验收修（仅验收 docs＋README 后缀）。
+
+**边界登记（复核确认）**：
+1. 本单只收口查重 fail-closed：三态 `EvoProposalIdVerdict`（EXISTS／ABSENT／UNKNOWN）、`EvoLedger.proposalIdCheck` 复用 1511 `EvoReadResult`、`submitLocked` 在硬闸／双审／写盘前对 `UNKNOWN` 返回 `UNSAVED + LEDGER_UNREADABLE + failDetail`；`EXISTS` 保留 `DUPLICATE_ID`，`ABSENT` 正常提交；旧 Boolean 兼容口仅 `ABSENT` 返回 false（路径/ID 空仍 false 哨兵）。
+2. 未改审批／驳回／事务语义（1469/1510/1511/1522）、未改 UI、未改 `EvoProposal` 字段、未扩大到 1406 SNN／EvoParam／grader。
+3. `LEDGER_UNREADABLE` 为可重试提示，无自动重试／自动回滚机制；`SimStep`／`WorldModel` 门面仍只暴露 1463 Boolean 兼容口，未新增门面三态方法；`EvoGovernance.proposalIdCheck`／`EvoProposalReadPort.check` 三态口已就位。
+4. 作者 6 刀变异我未复演（按其报告与逐字节还原记录登记）；真机/模拟器/UI、APK 打包安装未验；`DONE` 仅表示本单计划工作完成，不代表 776／整网／生产已验。
+5. 验收时 main 已包含 1406 对 EvoService 等的改动，rebase 零冲突，最终树全链已覆盖合后集成（含 1406 的 EvoRankEvalTest/EvoPlasticitySubmitTest 均绿）。
