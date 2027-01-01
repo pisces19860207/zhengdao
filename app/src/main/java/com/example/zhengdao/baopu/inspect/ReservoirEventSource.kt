@@ -140,7 +140,7 @@ internal object ReservoirEventSource {
 
     /** simCalled / simBeats 分桶到 0..3（真读数 0→0，1-2→1，3-5→2，≥6→3）。 */
     internal fun worldTierOf(row: LoopEvent): Int =
-        maxOf(tierOf(intOf(row.fields["simCalled"])), tierOf(intOf(row.fields["simBeats"])))
+        maxOf(bucketOf(intOf(row.fields["simCalled"])), bucketOf(intOf(row.fields["simBeats"])))
 
     /** ROUND_SETTLED 的 sessionId 字段优先；缺省时从 id（ev:round:<session>:<ms>）回退，"-"/空归一为未知键。 */
     private fun sessionKeyOf(row: LoopEvent): String {
@@ -150,7 +150,8 @@ internal object ReservoirEventSource {
         return if (seg.isEmpty() || seg == "-") UNKNOWN_SESSION else seg
     }
 
-    private fun tierOf(v: Int): Int = when {
+    /** 1486：分桶口径原为私有 `tierOf`，公开给 64 维真实事件编码复用同一分桶（不改行为）。 */
+    internal fun bucketOf(v: Int): Int = when {
         v <= 0 -> 0
         v <= 2 -> 1
         v <= 5 -> 2
@@ -173,5 +174,5 @@ internal object ReservoirEventSource {
         }
     }
 
-    private fun intOf(raw: String?): Int = raw?.toIntOrNull()?.coerceIn(0, 64) ?: 0
+    internal fun intOf(raw: String?): Int = raw?.toIntOrNull()?.coerceIn(0, 64) ?: 0
 }

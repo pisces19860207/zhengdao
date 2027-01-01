@@ -44,6 +44,11 @@ internal data class ShadowFeed(
     val stimulusTier: Int,
     /** 本轮时长（毫秒）；步数＝时长/5，夹在 20..1200。 */
     val elapsedMs: Long = LifParams.MAX_STEPS * LifParams.DT_MS.toLong(),
+    /**
+     * 1486：真实事件列车（null＝旧刺激档表编码，默认；非 null＝真实事件级驱动，
+     * 空表＝合法安静轮）。由生产给源在显式开关打开时填入，影子本层不造事件。
+     */
+    val realEvents: List<ShadowEvent>? = null,
 )
 
 /**
@@ -147,7 +152,8 @@ internal object BrainShadow {
     /** 1440：在给定网上跑一轮事件编码；纯计算入口用新网，轮末入口用跨轮网。 */
     private fun runOn(net: ShadowNet, feed: ShadowFeed): ZoneShadow {
         val steps = stepsOf(feed.elapsedMs)
-        val events = EventEncode.encode(feed.stimulusTier, steps)
+        // 1486：真实事件列车优先（由生产给源按显式开关提供）；null 才走 1440 旧刺激档表。
+        val events = feed.realEvents ?: EventEncode.encode(feed.stimulusTier, steps)
         val round = net.runEvents(events)
         return ZoneShadow(
             turgorTier = MapToTier.turgor(round.spikeRate),

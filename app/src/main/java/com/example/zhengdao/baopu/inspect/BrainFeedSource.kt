@@ -19,6 +19,16 @@
 // 缺任一项（无会话号/无用户轮/无身体读数/无生理读数）⇒ null（ShadowWiring 记降级），
 // 不造默认档、不拿常量充读数。
 // 旁路：默认关；开关不开时 ShadowWiring 在调用这三个 provider 之前就返回，零读零写。
+//
+// 第一千四百八十六批 · 真实事件级驱动给源（默认关，显式开关 brain_shadow_real_events）：
+//   · 开关开 ⇒ 从真实 776 事件账（<wsRoot>/记忆/智能闭环/事件账.jsonl，LoopLedger 同一本）
+//     取最近两轮 ROUND_SETTLED 界定的本轮活动事件，逐条翻译成 RealEventPoint 交
+//     RealEventEncode 编出 ShadowEvent 列车，随 ShadowFeed.realEvents 进 BrainShadow；
+//   · 开关关 ⇒ 原样走 1440 生理读数刺激档 + EventEncode 写死表（旧路一字不动）；
+//   · 缺账/读失败/坏行/窗口边界不足 ⇒ ABSENT ⇒ 本给源返回 null（ShadowWiring 记 degraded，不落假账）；
+//     合法空事件（窗口有效、本轮零活动行）⇒ EMPTY ⇒ 安静轮（空事件表，不补 1 档、不查刺激档表）。
+//   · 强度只取账本行真字段：WORLD_STATE ← simCalled/simBeats 分桶（复用 1448 worldTierOf）；
+//     ESCALATION ← unresolved 分桶；CONFLICT/其它 ← 0 档（账行无强度字段，按无驱动，不编造）。
 package com.example.zhengdao.baopu.inspect
 
 import android.content.Context
@@ -26,11 +36,20 @@ import com.example.zhengdao.baopu.BaopuDb
 import com.example.zhengdao.baopu.BaopuRuntime
 import com.example.zhengdao.baopu.body.AnatomyZone
 import com.example.zhengdao.baopu.body.AnatomyZones
+import com.example.zhengdao.baopu.brain.RealEventEncode
+import com.example.zhengdao.baopu.brain.RealEventPoint
+import com.example.zhengdao.baopu.brain.RealEventTrain
+import com.example.zhengdao.baopu.brain.RealTrainStatus
 import com.example.zhengdao.baopu.brain.ShadowFeed
+import com.example.zhengdao.baopu.brain.ShadowEvent
 import com.example.zhengdao.baopu.calibration.CalibrationAssembly
 import com.example.zhengdao.baopu.calibration.CalibrationBodySource
 import com.example.zhengdao.baopu.calibration.CalibrationPhysiology
 import com.example.zhengdao.baopu.calibration.PhysioScene
+import com.example.zhengdao.baopu.loop.LedgerFiles
+import com.example.zhengdao.baopu.loop.LoopEvent
+import com.example.zhengdao.baopu.loop.LoopEventKind
+import com.example.zhengdao.baopu.loop.LoopLedger
 import com.example.zhengdao.baopu.state.form.BodyState
 import com.example.zhengdao.baopu.state.form.FormTables
 import com.example.zhengdao.baopu.state.form.ZoneTable
@@ -58,6 +77,14 @@ internal data class RoundBasics(val round: Long, val elapsedMs: Long)
 /** SNN 影子生产给源：唯一 ShadowFeed 生产构造点。 */
 internal object BrainFeedSource {
 
+    /** 1486：真实事件级驱动开关的偏好文件与键（默认关；与脑影总闸 brain_shadow 同在）。 */
+    const val REAL_PREFS = "zhengdao-brain-shadow"
+    const val REAL_KEY = "brain_shadow_real_events"
+
+    /** 真实事件级驱动开关：显式开才走 776 账逐条事件；默认关 ⇒ 旧刺激档表编码原样。 */
+    fun realEventsEnabled(ctx: Context): Boolean =
+        ctx.getSharedPreferences(REAL_PREFS, Context.MODE_PRIVATE).getBoolean(REAL_KEY, false)
+
     /** 账根＝208 已装配的抱朴记忆根（与 EvolutionShadowLog 同一个根）。 */
     fun memoryRoot(): File? = PatrolSources.memoryRoot()
 
@@ -74,22 +101,74 @@ internal object BrainFeedSource {
         val basics = runCatching { roundBasics(db, sid, nowMs) }.getOrNull() ?: return null
         val drive = runCatching { driveTier() }.getOrNull() ?: return null
         val zones = runCatching { zoneTiers() }.getOrNull()?.takeIf { it.isNotEmpty() } ?: return null
-        return feedsFrom(BrainRoundReading(basics.round, basics.elapsedMs, drive, zones))
+        val reading = BrainRoundReading(basics.round, basics.elapsedMs, drive, zones)
+        if (!realEventsEnabled(ctx)) return feedsFrom(reading)
+        val train = runCatching {
+            realEventsFrom(BaopuRuntime.workspaceRoot(ctx), RealEventEncode.nominalStepsOf(basics.elapsedMs))
+        }.getOrNull() ?: return null
+        if (train.status == RealTrainStatus.ABSENT) return null
+        return feedsFrom(reading, train.events)
     }
 
     /**
      * R1 生产构造点：真实轮次/物类读数 → [ShadowFeed] 列表。
      * 本文件是全生产唯一构造 `ShadowFeed(` 的地方；每物类一行，档位/时长逐字搬运不改写。
+     * 1486：[realEvents] 非 null（真实事件级驱动开）⇒ 整轮物类共用同一列真实事件列车；
+     * null（默认）⇒ 旧刺激档表编码。开关判断只在 [feedsOf]，本函数不读偏好、不造事件。
      */
-    fun feedsFrom(reading: BrainRoundReading): List<ShadowFeed> =
+    fun feedsFrom(
+        reading: BrainRoundReading,
+        realEvents: List<ShadowEvent>? = null,
+    ): List<ShadowFeed> =
         reading.zones.map { zone ->
             ShadowFeed(
                 zoneId = zone.zoneId,
                 proxyTier = zone.proxyTier,
                 stimulusTier = reading.driveTier,
                 elapsedMs = reading.elapsedMs,
+                realEvents = realEvents,
             )
         }
+
+    /**
+     * 1486 R2 真实事件源（只读 776 事件账，不写盘、不造事件）：
+     *   · 账本文件 <wsRoot>/记忆/智能闭环/事件账.jsonl 缺失 ⇒ ABSENT(no_ledger)；
+     *   · 读失败/解析异常 ⇒ ABSENT(unreadable_ledger)；非空行数≠解析行数（含坏行）⇒ ABSENT(corrupt_ledger)；
+     *   · ROUND_SETTLED 锚不足两轮（无上一轮边界）⇒ ABSENT(window_insufficient)；
+     *   · 窗口＝[上一轮 ROUND_SETTLED 的 validTimeMs, 本轮 ROUND_SETTLED 的 validTimeMs]，
+     *     活动事件＝本轮锚之后、非 ROUND_SETTLED 的逐行（顺序＝账本行序）；
+     *   · 合法空事件（窗口有效但零活动行）⇒ EMPTY，空列表安全返回；
+     *   · 其它越界/乱序/越档/超容量由 [RealEventEncode.encode] 判 ABSENT。
+     */
+    fun realEventsFrom(wsRoot: File, nominalSteps: Int): RealEventTrain {
+        val file = File(LedgerFiles.dirOf(wsRoot), LedgerFiles.EVENTS)
+        if (!file.isFile) return absentTrain("no_ledger", nominalSteps)
+        val raw = runCatching { file.readLines(Charsets.UTF_8) }.getOrNull()
+            ?: return absentTrain("unreadable_ledger", nominalSteps)
+        val rows = runCatching { LoopLedger(wsRoot).events() }.getOrNull()
+            ?: return absentTrain("unreadable_ledger", nominalSteps)
+        if (rows.size != raw.count { it.isNotBlank() }) return absentTrain("corrupt_ledger", nominalSteps)
+        val anchors = rows.indices.filter { rows[it].kind == LoopEventKind.ROUND_SETTLED }
+        if (anchors.size < 2) return absentTrain("window_insufficient", nominalSteps)
+        val start = rows[anchors[anchors.size - 2]].time.validTimeMs
+        val end = rows[anchors[anchors.size - 1]].time.validTimeMs
+        val first = anchors[anchors.size - 1] + 1
+        val points = (first until rows.size)
+            .filter { rows[it].kind != LoopEventKind.ROUND_SETTLED }
+            .map { i -> rows[i].let { RealEventPoint(it.id, it.time.validTimeMs, intensityTierOf(it)) } }
+        return RealEventEncode.encode(points, start, end, nominalSteps)
+    }
+
+    /** 逐行真实强度档：WORLD_STATE←simCalled/simBeats 分桶（复用 1448）；ESCALATION←unresolved 分桶；其它 0。 */
+    fun intensityTierOf(row: LoopEvent): Int = when (row.kind) {
+        LoopEventKind.WORLD_STATE -> ReservoirEventSource.worldTierOf(row)
+        LoopEventKind.ESCALATION ->
+            ReservoirEventSource.bucketOf(ReservoirEventSource.intOf(row.fields["unresolved"]))
+        else -> 0
+    }
+
+    private fun absentTrain(reason: String, nominalSteps: Int): RealEventTrain =
+        RealEventTrain(RealTrainStatus.ABSENT, nominalSteps = nominalSteps, absentReason = reason)
 
     /** 本会话用户消息条数（只读，参数绑定）。 */
     fun userRounds(db: BaopuDb, sessionId: Long): Long = db.read { d ->
