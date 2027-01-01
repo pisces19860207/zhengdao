@@ -1556,6 +1556,13 @@ internal class RunEngine(
         // 调解器弹卡闸（406 接线、507 收口成一道薄封装）：压下的卡不弹也不排队
         // （少问，不是延后问），工具侧如实收"没人答"。免打扰闸在它后面。
         AskGovernance.askViaMediator(mustAsk = mustAsk, card = cardLabelOf(req)) ?: return null
+        // 第一千四百五十八批：931 真源 → CardDecision.decide，只产一行提示留痕；
+        // 不改左相闸结论、不改卡面与是否弹卡；真源 absent / state 无读数时桥一次不调。
+        val promptNow = clock.nowMillis()
+        com.example.zhengdao.baopu.userprofile.ProfileBridgeWiring.beforeAsk(
+            ProfileAskBridge.availabilityState(quietGrant, quietShape(promptNow), promptNow),
+            promptNow,
+        )?.let { log(it) }
         // 免打扰弹卡闸（330 接线）：左相放行后再问 QuietMode——静默中这张卡压进补问队列
         // （记一条"因免打扰延后"）；放行则先按序补问积压，再出这张。
         if (quietDefer(req)) return null
@@ -1672,7 +1679,21 @@ internal class RunEngine(
         val now = clock.nowMillis()
         val ordered = ProfileAskBridge.orderBeforeShow(req, quietGrant, quietShape(now), now)
         ordered.trace?.let { log(it) }
-        return ordered.request
+        // 1458：931 真源 → MediatorProfileBridge.optionsAfterReading，只排多问卡的呈现先后；
+        // 与 1401 的卡内选项换序正交，集合／id／必答／默认／文案一律不动。
+        val state = ProfileAskBridge.availabilityState(quietGrant, quietShape(now), now)
+        val rearranged = com.example.zhengdao.baopu.userprofile.ProfileBridgeWiring.reorderByTitles(
+            ordered.request.questions,
+            { it.title },
+            state,
+            now,
+        )
+        return if (rearranged == null) {
+            ordered.request
+        } else {
+            log("用户画像提示排序｜只换问题先后，集合与答案键不动")
+            ordered.request.copy(questions = rearranged)
+        }
     }
 
     /** 问题形状 ⇒ 档感重量（406 排序建议的输入；只看形状不看内容）。 */

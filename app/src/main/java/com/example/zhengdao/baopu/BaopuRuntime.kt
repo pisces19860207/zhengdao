@@ -1473,6 +1473,8 @@ internal object BaopuRuntime {
         // 初始化装一次：只登记落点与留痕口；收工由 TriggerWiring 触发、御批由御案入口触发；
         // 只写画像层账（预测/回看/异见/画像层条目），不替用户拍板、不碰作品层判据。
         com.example.zhengdao.baopu.userprofile.SimulatedUserWiring.install { DecisionLedger.installedRoot() }
+        // 第一千四百五十八批：931 画像三条桥的唯一工作区根（与 1450 采集落点同一棵树）。
+        com.example.zhengdao.baopu.userprofile.ProfileBridgeWiring.install { workspaceRoot(appCtx) }
         // 第五百三十七批：意见冲突旁证落 `<工作区>/产物/.conflicts.jsonl`（点号开头、不计产物数）。
         // 落点随工作区走（多区天然隔离），不塞进全局 `抱朴记忆/`。
         OpinionWiring.installConflictProducts { MemoryLayout.productsDir(workspaceRoot(appCtx)) }

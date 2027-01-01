@@ -214,8 +214,13 @@ internal object ChancellorWiring {
         violationHistory: List<Violation> = emptyList(),
     ): ThreeCourtsReport? {
         if (referral.trigger() == null) return null
-        return ThreeCourts.convene(referral, submission, factSpecs, violationHistory, nowMs)
-            .also { RunLog.log(it.render()) }
+        val report = ThreeCourts.convene(referral, submission, factSpecs, violationHistory, nowMs)
+        // 1458：931 真源 → RightChancellorBridge.rankedHints，只把可忽略的提示顺序
+        // 追加进报告 notes；三态结论、findings、missing 与交人裁定一字不动。
+        val hints = com.example.zhengdao.baopu.userprofile.ProfileBridgeWiring.rankedRightHints(nowMs)
+        val out = if (hints.isEmpty()) report else report.copy(dali = report.dali.copy(notes = report.dali.notes + hints))
+        RunLog.log(out.render())
+        return out
     }
 
     /** 决策账快照（读口读不到 ⇒ 空集，不猜；与 [verifyLearningPromotion] 同一口径）。 */
