@@ -11,6 +11,9 @@
 //              [ZoneStateQuery.of] 现算）的既有档——**经 969 唯一生产者**
 //              WorldModel.shadowProxyTier（→ SimStep.shadowProxyTier → ProxyTierProducer.fromZone
 //              → 731 `ZoneState.shape.radius` 0–3），本件不重算、不造第二档；
+//              1487：730 真读数（最近一次真走完的世界推演终态 ThermoReading，体级、经 731 按区适配）
+//              在场 ⇒ 动态物类代理档优先；缺源/无效/读失败 ⇒ 回退 969 静态 shape.radius；
+//              仍缺 ⇒ 该区不出行（absent）。727 受击在生产无真输入，本件不接、不硬造。
 //   · 刺激档＝ 本轮《生理读数.json》六维真档（1369；带 source＋asOf）里「活动档」与「情绪档」
 //              的较高档（0–3）：这是本轮现存唯一的逐场档位真读数。
 // 缺任一项（无会话号/无用户轮/无身体读数/无生理读数）⇒ null（ShadowWiring 记降级），
@@ -32,8 +35,10 @@ import com.example.zhengdao.baopu.state.form.BodyState
 import com.example.zhengdao.baopu.state.form.FormTables
 import com.example.zhengdao.baopu.state.form.ZoneTable
 import com.example.zhengdao.baopu.state.geometry.Environment
+import com.example.zhengdao.baopu.state.thermo.ThermoReading
 import com.example.zhengdao.baopu.state.zone.ZoneStateQuery
 import com.example.zhengdao.baopu.worldmodel.WorldModel
+import com.example.zhengdao.baopu.worldmodel.WorldSimRuntime
 import java.io.File
 
 /** 一个物类的既有档读数（来自 731 ZoneState.shape.radius，0–3）。 */
@@ -118,6 +123,10 @@ internal object BrainFeedSource {
     fun driveTierOf(scene: PhysioScene): Int =
         maxOf(scene.inputs.activity.level, scene.inputs.emotion.level)
 
+    /** 本轮 730 真读数：最近一次真走完的世界推演终态 ThermoReading（体级，经 731 按区适配）；缺/未跑 ⇒ null。 */
+    fun worldThermo(): ThermoReading? =
+        runCatching { WorldSimRuntime.lastTerminalState()?.thermo }.getOrNull()
+
     /** 731 十三区读数：真源现读（660 BodyState ＋ 669 词表 ＋ 660 分区表）；缺源 ⇒ null。 */
     fun zoneTiers(): List<ZoneTierReading>? {
         val root = CalibrationAssembly.workspaceProvider?.invoke() ?: return null
@@ -126,22 +135,42 @@ internal object BrainFeedSource {
         val body = runCatching {
             CalibrationBodySource.feed(root, CalibrationAssembly.scopeSlug(), CalibrationAssembly.roleId()).state
         }.getOrNull() ?: return null
-        return runCatching { zoneTiersFrom(body, anatomy, zones) }.getOrNull()
+        return runCatching { zoneTiersFrom(body, anatomy, zones, worldThermo()) }.getOrNull()
     }
 
     /**
-     * 十三区既有档：全部经 969 唯一生产者 `WorldModel.shadowProxyTier`（→ SimStep →
-     * ProxyTierProducer → 731 `ZoneState.shape.radius` 0–3）读，本件不重算半径、不造第二档。
-     * 730/727 缺席按 731 自己口径记 pending（这里传 null，不补默认）；只消费代理档一维。
+     * 十三区代理档：逐区经 969 唯一读口 `WorldModel.shadowProxyTier`（→ SimStep →
+     * ProxyTierProducer.fromZone：动态 730 区级档优先、缺源回退 731 `shape.radius` 0–3）读。
+     * 本件不重算半径、不造第二档；727 缺席按 731 口径记 pending（传 impact=null，不补默认）。
      * 环境取既有默认 [Environment](0, 0)（与 BearingReach 默认一致；不影响代理档）。
+     *
+     * [thermo] 是真 730 读数（`WorldSimRuntime.lastTerminalState()?.thermo`）：在场则 731 把
+     * 730 的温湿区级档落进各区 ZoneState；缺省 null 与旧行为逐值相同（纯静态 969）。
+     * 730 读数在场但 731 拒收（越界/结构不合法）⇒ 读失败回退 thermo=null 的静态结果（不缺行、不抛）。
      */
-    fun zoneTiersFrom(body: BodyState, anatomy: List<AnatomyZone>, zones: ZoneTable): List<ZoneTierReading> {
+    fun zoneTiersFrom(
+        body: BodyState,
+        anatomy: List<AnatomyZone>,
+        zones: ZoneTable,
+        thermo: ThermoReading? = null,
+    ): List<ZoneTierReading> {
+        if (thermo == null) return zoneTiersWith(body, anatomy, zones, null)
+        return runCatching { zoneTiersWith(body, anatomy, zones, thermo) }.getOrNull()
+            ?: zoneTiersWith(body, anatomy, zones, null)
+    }
+
+    private fun zoneTiersWith(
+        body: BodyState,
+        anatomy: List<AnatomyZone>,
+        zones: ZoneTable,
+        thermo: ThermoReading?,
+    ): List<ZoneTierReading> {
         val query = ZoneStateQuery.of(
             body = body,
             anatomy = anatomy,
             zones = zones,
             environment = Environment(0.0, 0.0),
-            thermo = null,
+            thermo = thermo,
             impact = null,
             prepuce = null,
         )
