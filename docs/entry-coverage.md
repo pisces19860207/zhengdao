@@ -13,7 +13,7 @@
 | 生产可达（有生产引用，含同文件） | 1307 |
 | A 有定义无调用 | 4 |
 | B 只有测试在调 | 31 |
-| C 已接线默认关、无开启路径 | 3 |
+| C 已接线默认关、无开启路径 | 4 |
 | **NOT_WIRED（结论=接线，接线欠账）** | **29** |
 
 ## A 有定义无调用（生产侧零引用，含同文件）
@@ -78,6 +78,7 @@
 |---|---|---|---|---|
 | `orchestrate_engine_on` | `app/src/main/java/com/example/zhengdao/baopu/agent/OrchestrationGate.kt:37` | 写口 `OrchestrationSettings.set`（`app/src/main/java/com/example/zhengdao/baopu/agent/OrchestrationSettings.kt:19`）零调用方 | 接线 | 谁接：设置页「批量调用编排」开关调 agent/OrchestrationSettings.kt:19 的 set——214 批写口就绪，但该 object 是 internal 且生产零调用方，设置页也没有这个开关（全仓只有 agent/OrchestrationGate.kt:23 的注释与 agent/BatchRules.kt:51 的提示文本）⇒ 闸默认关且永远拨不开（真欠账） |
 | `eval_selfcheck_on` | `app/src/main/java/com/example/zhengdao/baopu/eval/SelfCheckGate.kt:42` | 无写点 | 不急 | 理由：84 批刻意设计——调试构建 BuildConfig.DEBUG 并联开箱即跑（ui/baopu/BaopuChatController.kt:2583 调 SelfCheckGate.enabledNow(BuildConfig.DEBUG, …)），Release 无拨动口；pref 默认 false 是 Release 兜底而非漏接。要 Release 开关另立批 |
+| `brain_shadow_real_events` | `app/src/main/java/com/example/zhengdao/baopu/inspect/BrainFeedSource.kt:86` | 无写点 | 不急 | 理由：1486 真实事件级驱动为显式偏好开关，默认关（BrainFeedSource.kt:86 getBoolean(REAL_KEY,false)）；生产无 putBoolean 写点、无设置页，开启路径设计上只走手动/测试写 prefs，且必须同时开脑影总闸 brain_shadow（TriggerWiring.kt:68）才生效；开启后只读 776 事件账走真实事件列车，不改判定、不落假账。非漏接，不删；若后续要给用户拨动口另立批。 |
 | `search_phone_on` | `app/src/main/java/com/example/zhengdao/baopu/search/SearchScopeSettings.kt:37` | 无写点 | 不急 | 理由：229 批停用的兼容读口——判定路径（SearchScopeRules.phoneAccessOf／plan）已不调用它（search/SearchScope.kt:27），键名保留专为读老 prefs（删＝老账变哑键，search/SearchScopeSettings.kt:4-10 文件头写明）；无行为影响 |
 
 ## 口径与边界

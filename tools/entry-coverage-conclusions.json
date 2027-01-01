@@ -654,6 +654,14 @@
     }
   },
   "C": {
+    "brain_shadow_real_events": {
+      "verdict": "not_urgent",
+      "note": "理由：1486 真实事件级驱动为显式偏好开关，默认关（BrainFeedSource.kt:86 getBoolean(REAL_KEY,false)）；生产无 putBoolean 写点、无设置页，开启路径设计上只走手动/测试写 prefs，且必须同时开脑影总闸 brain_shadow（TriggerWiring.kt:68）才生效；开启后只读 776 事件账走真实事件列车，不改判定、不落假账。非漏接，不删；若后续要给用户拨动口另立批。",
+      "auto": {
+        "scan": "C",
+        "read": "app/src/main/java/com/example/zhengdao/baopu/inspect/BrainFeedSource.kt:86"
+      }
+    },
     "orchestrate_engine_on": {
       "verdict": "wired",
       "note": "谁接：设置页「批量调用编排」开关调 agent/OrchestrationSettings.kt:19 的 set——214 批写口就绪，但该 object 是 internal 且生产零调用方，设置页也没有这个开关（全仓只有 agent/OrchestrationGate.kt:23 的注释与 agent/BatchRules.kt:51 的提示文本）⇒ 闸默认关且永远拨不开（真欠账）",

@@ -2490,6 +2490,17 @@
    },
    {
     "can_enable": false,
+    "key": "brain_shadow_real_events",
+    "key_expr": "REAL_KEY",
+    "note": "理由：1486 真实事件级驱动为显式偏好开关，默认关（BrainFeedSource.kt:86 getBoolean(REAL_KEY,false)）；生产无 putBoolean 写点、无设置页，开启路径设计上只走手动/测试写 prefs，且必须同时开脑影总闸 brain_shadow（TriggerWiring.kt:68）才生效；开启后只读 776 事件账走真实事件列车，不改判定、不落假账。非漏接，不删；若后续要给用户拨动口另立批。",
+    "read_file": "app/src/main/java/com/example/zhengdao/baopu/inspect/BrainFeedSource.kt",
+    "read_line": 86,
+    "snippet": "ctx.getSharedPreferences(REAL_PREFS, Context.MODE_PRIVATE).getBoolean(REAL_KEY, false)",
+    "verdict": "not_urgent",
+    "write_sites": []
+   },
+   {
+    "can_enable": false,
     "key": "search_phone_on",
     "key_expr": "KEY_PHONE_ON",
     "note": "理由：229 批停用的兼容读口——判定路径（SearchScopeRules.phoneAccessOf／plan）已不调用它（search/SearchScope.kt:27），键名保留专为读老 prefs（删＝老账变哑键，search/SearchScopeSettings.kt:4-10 文件头写明）；无行为影响",
@@ -2504,7 +2515,7 @@
  "summary": {
   "A": 4,
   "B": 31,
-  "C": 3,
+  "C": 4,
   "gates_with_write_path": 6,
   "not_wired": 29,
   "production_top_level_public": 1342,
