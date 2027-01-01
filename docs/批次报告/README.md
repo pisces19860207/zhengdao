@@ -998,3 +998,9 @@ R5 硬规七 · R6 报告首行 DONE）。
 | 批次 | 报告 | 说明 |
 |---|---|---|
 | **1482** | `1482-docs-autoroute链接完整性-交付-2026-12-31.md` | docs-autoroute 相对链接完整性：扫 docs 内 md/html 相对链接（inline/图片/引用式/HTML，外部与锚点跳过、围栏不扫）；搬运前「移动前 vs 移动后」模拟，会新增断链的移动整批 fail-closed 拦截 exit 1 不搬；存量断链 15 条如实列基线不整改；selftest 行为正负例全绿＋3 刀变异全咬住还原绿；workflow 加 selftest 步骤＋链接基线步骤＋推送后同 workflow 账本复验（不依赖其它 workflow、不成环）；基线 d805808f7、代码 fe4df03d8；GitHub Actions 在线 run NOT_RUN（本单禁 push），本地等价链路全绿 **验收（蓝总管，2027-01-01）**：合前 main `93394dc67`；rebase 零冲突（`fe4df03d8→6d1691871` 重放为 `ee67c43f8→13a5ad43e`）；验收本地：双 selftest PASS、`--check-links` 1014文件/556链接（外360/锚9/空0）/相对187/断链15（全存量、新断链0）、干跑不写盘、`check-doc-ledger --strict` rc0、workflow YAML 6步解析通过、静态闸全rc0、`git diff --check` 干净；无验收修；零 Android 代码故 detekt/lint/全量单测/水位 NOT_RUN（按派单可免）；作者3刀变异未复演；Actions 在线 run 以合后 CI 为准。 |
+
+## 2027-01-01 追加（锚点之外，不归 1220 机器段）
+
+| 批次 | 报告 | 说明 |
+|---|---|---|
+| **1458** | `1458-用户画像三条桥接通-交付-20270101.md` | ⭐ **首行 DONE**——1401/1430 遗留：931 `UserValues` 真源接进三条桥。新增唯一接线件 `userprofile/ProfileBridgeWiring.kt`（全 internal），`BaopuRuntime.kt:1477` 注入工作区根（与 1450 同一棵树）；真源只读 `UserValuesSource.readValues(root)`（八轴齐全＋观测时刻 >0 校验原样），state 取 `ProfileAskBridge.availabilityState`，counters 取左相治理账与本轮过闸真账；三桥生产调用点：`RunEngine.kt:1562`→`CardDecision.decide`（只产日志提示，不改弹卡闸与卡面）、`RunEngine.kt:1685`→`MediatorProfileBridge.optionsAfterReading`（只换多问卡呈现先后，集合/id/必答/默认不动）、`ChancellorWiring.kt:220`→`RightChancellorBridge.rankedHints`（只追加右相报告 notes，不碰三态）；缺源/缺轴/非法时刻/读失败/无真 state 一律 absent，桥一次不调。新增 `ProfileBridgeWiringTest` 9 例；开工基线 `139b8c9b0`，期间 origin/main 前进至 `4554b0867`（1488）后 rebase 至终基线并在终树重跑全链：定向 12 类 128 例 0 红、全量 **1895XML/20293例/0失败/0错误/8跳**（相对1488 +1类+9例；rebase 前 1894XML/20290例）、5 刀变异全 RED_OK 并还原、detekt **179/179**＋硬墙 rc0、lint **0/0**、testtemp **296/315**、静态闸 21 项全绿。未跑：真机/仪器测试、release APK、在线 CI；未 push/未合入。 |
